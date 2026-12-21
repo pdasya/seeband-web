@@ -66,22 +66,33 @@ $$
 $$
 
 with $\Delta = E_2 - E_1$ the electron energy of band 2 above band 1 and
-$\Delta_{300}$ the parameter `band_offset_k`. The slope α (eV/K, at most
-2 × 10⁻³ in size) is a value the researcher gives, 0 by default, and a fit never
-changes it: every fitted value and error is conditional on it. The result says
-whether α is unknown, a deliberate zero or taken from a named source. α > 0
-raises band 2. So a valence–conduction gap that closes on heating has α < 0, and
-a valence band 2 that lies lower and rises towards band 1, as Σ does towards L in
-PbTe, has α > 0. The bands keep their names where the edges cross.
+$\Delta_{300}$ the parameter `band_offset_k`. The slope α, in eV/K, is a value
+the researcher gives, 0 by default, and a fit never changes it: every fitted
+value and error is conditional on it. The result says whether α is unknown, a
+deliberate zero or taken from a named source. An α above 2 × 10⁻³ in size is
+refused as a slip of units; that limit is no range of validity.
+
+α > 0 raises band 2. So a valence–conduction gap that closes on heating has
+α < 0, a valence band 2 that lies lower and rises towards band 1, as Σ does
+towards L in PbTe, has α > 0, and a conduction band 2 that lies higher and comes
+down to band 1 has α < 0. The bands keep their names where the edges cross. A
+gap that closes gives two overlapping parabolic bands, with no hybridization and
+no change of the masses.
+
+The line has to hold over every measured temperature and up to 300 K. Band edges
+flatten on cooling, so a slope measured above 300 K is wrong for much colder
+data, and nothing in the fit shows it: for Si, the line through the published gap
+at 300 K and 800 K misses it by about 27 meV at 100 K.
 
 The excess n − p stays fixed at every temperature, and μ(T) is solved with the
 edges of each temperature. The masses, the band weight and the scattering do not
-follow the offset. A linear law does not hold down to 0 K, so with a slope the
+follow the offset. $E_F$ is measured from the edges at 0 K, so with a slope the
 filling is not given by $E_F$ but by n − p or by the chemical potential at
 300 K, μ(300 K) from band 1's edge (`mu_300_k`). That μ is the level itself with
 the edges at 300 K, so n − p does not depend on α. A fit reports the n − p of its
 μ with it: at exact compensation that is 0, and a rounded μ stands for a small
-doping that can turn the sign of S at low temperature.
+doping that can turn the sign of S at low temperature. Without $R_H$ this n − p is
+no measured concentration: it scales as $m_1^{3/2}$ of the mass held.
 
 ## Units and signs
 

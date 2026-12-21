@@ -10,6 +10,7 @@ from seeband_core import math_module as mm
 from seeband_core.band_models import DpbModel
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.doping_sweep import doping_sweep
+from seeband_core.engine_search import error_model
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     BandDiagramRequest,
@@ -51,6 +52,8 @@ def parameters(offset_ev, **extra):
         "G": 1.4,
         "C": 0.4,
         "D": 1.5,
+        "gb_ratio": 0.6,
+        "gb_barrier_k": 500.0,
     } | extra
 
 
@@ -61,7 +64,7 @@ def curves(bands, p, t, scattering="acPh", mode="dpb_s_rho_rh", kind="measured")
 
 @pytest.mark.parametrize("grid", GRIDS)
 @pytest.mark.parametrize("case", CASES)
-@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
+@pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized", "acPhGB"])
 def test_each_temperature_equals_a_constant_offset_at_its_own_value(case, grid, scattering):
     configuration, density, offset, slope = case
     t = GRIDS[grid]
@@ -405,6 +408,42 @@ def test_the_bounds_of_the_potential_hold_for_the_published_value(carrier):
     assert result.at_bounds == ("mu_300_k",)
 
 
+@pytest.mark.parametrize("starts", [0, 4])
+@pytest.mark.parametrize(
+    "mu_ev, limits_ev",
+    [
+        # The folded start stands for an excess past the lower bound: every curve is that bound's.
+        (0.0255, (0.0235, 0.06)),
+        # From the folded start the search would run against the upper bound.
+        (-0.03, (-0.5, 0.06)),
+    ],
+)
+def test_a_start_on_the_folded_side_ends_at_the_minimum_inside(mu_ev, limits_ev, starts):
+    bands = ExplicitBands("vb_cb", carrier_type="p", uses_chemical_potential=True)
+    truth = {"m1": 1.0, "mass_ratio": 1.5, "band_offset_k": 0.1 * EV, "mu_300_k": mu_ev * EV}
+    truth |= {"B": 1.0}
+    start = truth | {"mu_300_k": 0.055 * EV}
+    held = ("mass_ratio", "band_offset_k")
+    limits = {"mu_300_k": Bounds(*(v * EV for v in limits_ev))}
+    request = fit_request(bands, truth, start, T_FIT, held=held, bounds=limits, starts=starts)
+    result = DpbModel().fit(request)
+    assert result.status == "converged" and result.at_bounds == ()
+    assert result.parameters["mu_300_k"] == pytest.approx(truth["mu_300_k"], abs=1e-3)
+    assert result.diagnostics.engine.alternatives == ()
+
+    def seebeck(mu):
+        moved = dataclasses.replace(result, parameters=result.parameters | {"mu_300_k": mu})
+        return forward(moved, bands, T_FIT)["seebeck_v_per_k"]
+
+    # The standard error of one free parameter, from the exact model at the published value.
+    measured = request.measurements["seebeck"].values
+    sigma = error_model(("seebeck",)).sigma("seebeck", measured)
+    mu = result.parameters["mu_300_k"]
+    slope = (seebeck(mu + 0.1) - seebeck(mu - 0.1)) / 0.2 / sigma
+    expected = 1 / np.sqrt(slope @ slope)
+    assert result.parameter_errors["mu_300_k"] == pytest.approx(expected, rel=0.01)
+
+
 def test_bounds_with_only_the_other_carrier_type():
     truth = {"m1": 1.0, "mass_ratio": 1.5, "band_offset_k": 0.1 * EV, "mu_300_k": 0.0213 * EV}
     truth |= {"B": 1.0}
@@ -437,6 +476,15 @@ def test_a_held_potential_is_kept_or_refused_but_never_moved():
     refused = DpbModel().fit(fit_request(chosen, truth, wrong_side, T_FIT, held=held))
     assert refused.status == "failed" and refused.parameters["mu_300_k"] == 0.05 * EV
     assert refused.message.startswith("The chemical potential at 300 K gives carriers of the other")
+    # The nested grid moves the level with the band offset.
+    full = truth | {"A": 2e5, "F": 1.0, "G": 1.0}
+    nested = fit_request(
+        *(bands, full, full, T_FIT, "dpb_s_rho"),
+        held=("mu_300_k",),
+        band_parameters_from="nested",
+    )
+    with pytest.raises(ValueError, match="so it cannot hold it"):
+        DpbModel().fit(nested)
 
 
 @pytest.mark.parametrize("ratio", [0.5, 2.4])

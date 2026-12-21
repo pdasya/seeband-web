@@ -267,6 +267,14 @@ class EngineFit:
         del values
         return identifiability
 
+    def folds(self) -> bool:
+        """Whether the model folds a part of the search box onto the rest (`unfolded`)."""
+        return False
+
+    def unfolded(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        """`values`, or the point off the fold with the same curves."""
+        return values
+
     def canonical_labelling(self) -> bool:
         return False
 
@@ -371,6 +379,7 @@ class EngineFit:
             temperatures={q: t for q, (t, _) in self.data.items()},
             predict=self.predict,
             canonical=self.canonical if self.canonical_labelling() else None,
+            unfolded=self.unfolded if self.folds() else None,
             measured=self.request.measured_points,
             fine_tolerance=self.fine_tolerance,
             hints=hints,

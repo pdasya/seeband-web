@@ -846,7 +846,8 @@ class FitResult:
 
     `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k`. Keep it with the result: at
     exact compensation it is 0, and a rounded μ stands for a small doping that can turn the sign of
-    S at low temperature. `band_offset_slope` is set for explicit DPB.
+    S at low temperature. Without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is
+    set for explicit DPB.
     """
 
     parameters: Mapping[str, float]

@@ -28,11 +28,10 @@ from seeband_core.engine_result import (
     ALGORITHM,
     CallbackFailed,
     EngineFit,
-    Feed,
     check_engine_options,
     unit_coordinate,
 )
-from seeband_core.engine_search import AT_BOUND_UNIT, EngineOutcome, OutsideDomain, Solution
+from seeband_core.engine_search import OutsideDomain
 from seeband_core.explicit_transport import (
     density_at_potential,
     density_settings,
@@ -626,44 +625,21 @@ class _BandEngineFit(EngineFit):
         self.options = replace(self.options, budget_s=left)
         return self.run(on_iteration)
 
-    def _search(self, feed: Feed, began: float) -> tuple[EngineOutcome, bool]:
-        """The search's outcome, in the `mu_300_k` filling with every solution at its physical μ,
-        so that bounds, errors, profiles and alternatives are all read there."""
-        outcome, cut = super()._search(feed, began)
-        if not (self.reports_potential and self.potential_coordinate) or outcome.best is None:
-            return outcome, cut
-        best = self._physical(outcome.best)
-        alternatives = []
-        for a in outcome.alternatives:
-            try:
-                alternatives.append(self._physical(a))
-            except (ValueError, ArithmeticError):
-                continue
-        limited = set(outcome.bound_limited)
-        if self.level in best.active and self.level not in outcome.best.active:
-            limited.add(self.level)
+    def folds(self) -> bool:
         return (
-            replace(
-                outcome,
-                best=best,
-                alternatives=tuple(alternatives),
-                bound_limited=tuple(n for n in self.free if n in limited),
-            ),
-            cut,
+            self.reports_potential
+            and self.potential_coordinate
+            and self.level in self.free
+            and self.carrier_type is not None
+            and self.explicit is not None
+            and self.explicit.band_configuration == "vb_cb"
         )
 
-    def _physical(self, solution: Solution) -> Solution:
-        """`solution` with μ(300 K) on its physical side: the same curves."""
-        values = self.to_external(solution.values)
-        if values == dict(solution.values):
-            return solution
-        limits = self.bounds.get(self.level)
-        active = [n for n in solution.active if n != self.level]
-        if limits is not None:
-            u = unit_coordinate(limits, values[self.level])
-            if u <= AT_BOUND_UNIT or u >= 1.0 - AT_BOUND_UNIT:
-                active.append(self.level)
-        return replace(solution, values=values, active=tuple(active))
+    def unfolded(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        try:
+            return self.to_external(values)
+        except (ValueError, ArithmeticError):
+            return values
 
     def _at_fold(self, values: Mapping[str, float]) -> bool:
         """Whether μ(300 K) sits at the intrinsic level, where `_excess` folds."""
@@ -1056,25 +1032,28 @@ class _BandEngineFit(EngineFit):
         self, signs: tuple[float, float], starts: Mapping[int, tuple[float, float]]
     ) -> dict[int, tuple[float, float]]:
         """`lone_band_starts` with the band left out moved further out by as much as the slope
-        brings the bands together over the data, within the bounds."""
+        brings the bands together over the data; without those the bounds then leave out."""
         assert self.explicit is not None
         shift = self.explicit.band_offset_shift_k(self._temperatures())
 
-        def clamp(name: str, value: float) -> float:
+        def allowed(name: str, value: float) -> bool:
             limits = self.bounds.get(name) if name in self.free else None
-            return value if limits is None else min(max(value, limits.lower), limits.upper)
+            return limits is None or limits.lower <= value <= limits.upper
 
-        found = dict(starts)
-        if 1 in found:
-            level, edge = found[1]
+        moved = dict(starts)
+        if 1 in moved:
+            level, edge = moved[1]
             closer = max(0.0, float(np.max(-signs[1] * shift)))
-            found[1] = (level, clamp("band_offset_k", edge + signs[1] * closer))
-        if 2 in found:
-            level, edge = found[2]
+            moved[1] = (level, edge + signs[1] * closer)
+        if 2 in moved:
+            level, edge = moved[2]
             closer = max(0.0, float(np.max(signs[0] * shift)))
-            moved = clamp(self.level, level - signs[0] * closer)
-            found[2] = (moved, clamp("band_offset_k", edge + moved - level))
-        return found
+            moved[2] = (level - signs[0] * closer, edge - signs[0] * closer)
+        return {
+            k: (level, edge)
+            for k, (level, edge) in moved.items()
+            if allowed(self.level, level) and allowed("band_offset_k", edge)
+        }
 
     def issues(self, values: Mapping[str, float]) -> tuple[str, ...]:
         return active_issue_ids(

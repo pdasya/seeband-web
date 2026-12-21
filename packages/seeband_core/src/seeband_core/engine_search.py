@@ -61,6 +61,7 @@ AT_BOUND_UNIT = 1e-6
 _BOUND_STEP = 1e-7
 # Solver evaluations of one refinement, besides the finite-difference Jacobian's.
 _LOCAL_EVALUATIONS = 400
+_FOLD_REFINEMENTS = 3
 # The first pass only ranks basins for the second, which refines and certifies on every point.
 _COARSE_EVALUATIONS = 40
 _COARSE_TOLERANCE = 1e-6
@@ -148,7 +149,10 @@ class FitProblem:
     `predict(values, subset)` returns each quantity at its own measured temperatures, only at the
     indices in `subset` where that is given, or raises `OutsideDomain`. `canonical(values)`
     returns the same parameters in the model's canonical labelling, or `values` unchanged where
-    there is none.
+    there is none. `unfolded(values)`, for a model that folds a part of the box onto the rest,
+    returns the point off the fold with the same curves: every start is moved there, and a
+    refinement that ends on the fold is repeated from there, so that bounds, χ² and stationarity
+    are judged where the parameter means itself.
     """
 
     free: tuple[str, ...]
@@ -162,6 +166,7 @@ class FitProblem:
     ]
     hints: tuple[Mapping[str, float], ...] = ()
     canonical: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
+    unfolded: Callable[[Mapping[str, float]], Mapping[str, float]] | None = None
     # Interpolated data: the measured point count of a quantity, which it then counts as.
     measured: Mapping[Quantity, int] | None = None
     # The fine refinements' relative stop; the forward model must be accurate well below it.
@@ -524,7 +529,8 @@ def _screened_starts(
         sampled = [(f"lhs[{i}]", x) for i, x in enumerate(sampler.random(options.starts))]
     screened: list[Screened] = []
     outside = 0
-    for label, x in named + sampled:
+    for label, folded in named + sampled:
+        x = _off_the_fold(folded, problem, coordinates, full)
         try:
             r = coarse_whitened(full(x))
         except OutsideDomain:
@@ -569,7 +575,15 @@ def _coarse_pass(
         )
     if any(s.status == "budget_reached" for s in first_pass):
         found.budget_reached = True
-    first_pass = [_canonical(s, problem, coordinates, coarse_whitened) for s in first_pass]
+    first_pass = [
+        _canonical(
+            _solution_off_the_fold(s, problem, coordinates, full),
+            problem,
+            coordinates,
+            coarse_whitened,
+        )
+        for s in first_pass
+    ]
     distinct = _distinct(sorted(first_pass, key=lambda s: s.chi2), coordinates)
     # Each distinct coarse minimum once on every point, so the fine slots go by full χ².
     on_all: list[Solution] = []
@@ -621,7 +635,7 @@ def _fine_pass(
         except OutsideDomain:
             found.outside_fine += 1
             continue
-        solution = _refine(
+        solution = _refine_off_the_fold(
             label,
             x0,
             float(r0 @ r0),
@@ -629,7 +643,7 @@ def _fine_pass(
             full,
             coordinates,
             deadline,
-            tolerance=problem.fine_tolerance,
+            problem,
             on_step=reporter.stepper("all", label, full),
         )
         found.solutions.append(_canonical(solution, problem, coordinates, fine_whitened))
@@ -793,6 +807,64 @@ def _refine(
     )
 
 
+def _off_the_fold(
+    x: np.ndarray, problem: FitProblem, coordinates: _Coordinates, full: FullValues
+) -> np.ndarray:
+    """`x`, or where the model folds it the point with the same curves (`FitProblem.unfolded`)."""
+    if problem.unfolded is None:
+        return x
+    values = full(x)
+    moved = dict(problem.unfolded(values))
+    return x if moved == values else coordinates.to_unit(moved)
+
+
+def _solution_off_the_fold(
+    solution: Solution, problem: FitProblem, coordinates: _Coordinates, full: FullValues
+) -> Solution:
+    if problem.unfolded is None:
+        return solution
+    x = coordinates.to_unit(solution.values)
+    moved = _off_the_fold(x, problem, coordinates, full)
+    if moved is x:
+        return solution
+    return replace(solution, values=full(moved), active=_near_bounds(moved, coordinates))
+
+
+def _refine_off_the_fold(
+    label: str,
+    x0: np.ndarray,
+    cost0: float,
+    whitened: Whitened,
+    full: FullValues,
+    coordinates: _Coordinates,
+    deadline: float,
+    problem: FitProblem,
+    on_step: Callable[[float, np.ndarray], None] | None = None,
+) -> Solution:
+    """`_refine` on every point, repeated from off the fold while it ends on it. One that keeps
+    ending there on a bound is not certified: the bound was never tested from its own side."""
+    evaluations = 0
+    for _ in range(_FOLD_REFINEMENTS):
+        found = _refine(
+            label,
+            x0,
+            cost0,
+            whitened,
+            full,
+            coordinates,
+            deadline,
+            tolerance=problem.fine_tolerance,
+            on_step=on_step,
+        )
+        evaluations += found.evaluations
+        solution = _solution_off_the_fold(found, problem, coordinates, full)
+        if solution is found or solution.status == "budget_reached":
+            return replace(solution, evaluations=evaluations)
+        x0, cost0 = coordinates.to_unit(solution.values), solution.chi2
+    status = "stalled" if solution.active and solution.status == "converged" else solution.status
+    return replace(solution, status=status, evaluations=evaluations)
+
+
 def refine_held(
     free: Sequence[str],
     bounds: Mapping[str, Bounds],
@@ -937,7 +1009,7 @@ def _reweight(
         # Not certified under the σ it is now scored with.
         cut = replace(lead, status="budget_reached", stationarity=None)
         return [cut if s is lead else s for s in solutions], witnesses, True
-    again = _refine(
+    again = _refine_off_the_fold(
         lead.start,
         coordinates.to_unit(lead.values),
         lead.chi2,
@@ -945,7 +1017,7 @@ def _reweight(
         full,
         coordinates,
         deadline,
-        tolerance=problem.fine_tolerance,
+        problem,
         on_step=None if on_step is None else on_step(lead.start),
     )
     again = replace(
