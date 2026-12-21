@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Deploy: Caddy compresses the API's JSON answers (zstd or gzip), so the two
+  models' lists the fit screen loads first shrink from 188 KB to about 9 KB.
+  A fit's event stream stays uncompressed, so its events still arrive one by
+  one; CI checks both.
+
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
   and an item per kind with what `POST /api/calc` answers for it, so one kind
