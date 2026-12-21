@@ -240,10 +240,11 @@ const useLatest = <Result>(
 
 type DerivedRequests = Record<DerivedKind, Asked>;
 type DerivedAnswers = Record<DerivedKind, Answers<Schema<"CalcResponse">>>;
+type BatchItem = Schema<"CalcBatchResponse">["results"][number];
 
-/** The derived kinds of one set of values, asked for in one batch, and each kind's own request. */
+/** The derived kinds of one set of values, as one batch, and each kind's own request. */
 interface DerivedAsked {
-  batch: string | null;
+  batch: Schema<"CalcBatchRequest"> | null;
   kinds: DerivedRequests;
 }
 
@@ -264,15 +265,16 @@ const askedKinds = (batch: Schema<"CalcBatchRequest"> | null) =>
 
 export const derivedAsked = (
   batch: Schema<"CalcBatchRequest"> | null,
-): DerivedAsked => ({
-  batch: batch && JSON.stringify(batch),
-  kinds: askedKinds(batch),
-});
+): DerivedAsked => ({ batch, kinds: askedKinds(batch) });
 
-const kindsSent = (batch: string): [DerivedKind, Asked][] =>
-  Object.entries(
-    askedKinds(JSON.parse(batch) as Schema<"CalcBatchRequest">),
-  ).filter((entry): entry is [DerivedKind, Asked] => entry[1].body !== null);
+type KindsSent = ReadonlyMap<DerivedKind, Asked>;
+
+const kindsSent = (batch: string): KindsSent =>
+  new Map(
+    Object.entries(
+      askedKinds(JSON.parse(batch) as Schema<"CalcBatchRequest">),
+    ).filter((entry): entry is [DerivedKind, Asked] => entry[1].body !== null),
+  );
 
 // A kind already answered for these values keeps that answer: a request of its own would not
 // have been sent again, and its chart need not draw it again.
@@ -281,51 +283,111 @@ const answered = (
   body: string | null,
 ): boolean => answers.settled === body && answers.error === null;
 
-const itemError = (item: Omit<Schema<"CalcBatchItem">, "result">): ApiError =>
-  item.error
-    ? new ApiError(
-        item.status,
-        item.error.code,
-        item.error.message,
-        item.error.details,
-      )
-    : new ApiError(item.status, UNEXPECTED_RESPONSE, "No result or error");
+/** Whether the body last given to the sender already asks for this kind with these values. */
+const covers = (sent: KindsSent | null, kind: DerivedKind, own: Asked) =>
+  sent?.get(kind)?.body === own.body;
 
+/**
+ * What to ask for: the kinds not yet answered for these values, so that a tab added or removed
+ * calculates no answered kind again. While the body last given to the sender asks for all of them,
+ * it stays, so that a tab removed during its request sends nothing after its answer. A new body
+ * holds every kind not yet answered, including those the last one asks for: that one may still be
+ * waiting to be sent, and the sender then never sends it.
+ */
+export const batchToSend = (
+  { batch, kinds }: DerivedAsked,
+  answers: DerivedAnswers,
+  last: { body: string | null; kinds: KindsSent | null },
+): string | null => {
+  const unanswered = (batch?.kinds ?? [])
+    .filter(isDerived)
+    .filter((kind) => !answered(answers[kind], kinds[kind].body));
+
+  if (batch === null || unanswered.length === 0) {
+    return null;
+  }
+
+  return unanswered.every((kind) => covers(last.kinds, kind, kinds[kind]))
+    ? last.body
+    : JSON.stringify({ ...batch, kinds: unanswered });
+};
+
+const itemAnswer = (
+  item: BatchItem | undefined,
+): Schema<"CalcResponse"> | ApiError => {
+  if (item === undefined) {
+    return new ApiError(200, UNEXPECTED_RESPONSE, "No answer for this kind");
+  }
+
+  if (item.status === 200) {
+    return item.result;
+  }
+
+  return new ApiError(
+    item.status,
+    item.error.code,
+    item.error.message,
+    item.error.details,
+  );
+};
+
+/** The first item of each kind; an item of a kind not sent, or a repeat, is left out. */
+const itemsByKind = (
+  results: readonly BatchItem[],
+): ReadonlyMap<string, BatchItem> => {
+  const items = new Map<string, BatchItem>();
+  for (const item of results) {
+    if (!items.has(item.kind)) {
+      items.set(item.kind, item);
+    }
+  }
+
+  return items;
+};
+
+/** A malformed item, with neither its result nor its error, counts as no answer. */
+const wellFormed = (item: BatchItem | undefined): BatchItem | undefined =>
+  item !== undefined &&
+  ((item.status === 200 && typeof item.result === "object") ||
+    (item.status !== 200 && typeof item.error === "object"))
+    ? item
+    : undefined;
+
+/**
+ * Each kind sent gets the item of its kind, or an `unexpected_response` error if the answer has
+ * none, so that no kind waits for ever.
+ */
 export const withBatchAnswer = (
   previous: DerivedAnswers,
   response: Schema<"CalcBatchResponse">,
   settled: string,
   changedAtMs: number | null,
 ): DerivedAnswers => {
-  const sent = new Map(kindsSent(settled));
+  const items = itemsByKind(response.results);
   const next = { ...previous };
   let changed = false;
-  for (const { kind, result, ...item } of response.results) {
-    const own = isDerived(kind) ? sent.get(kind) : undefined;
-
-    if (
-      !isDerived(kind) ||
-      own === undefined ||
-      answered(previous[kind], own.body)
-    ) {
+  for (const [kind, own] of kindsSent(settled)) {
+    if (answered(previous[kind], own.body)) {
       continue;
     }
     changed = true;
-    next[kind] = result
-      ? {
-          result,
-          resultScope: own.scope,
-          error: null,
-          errorScope: null,
-          settled: own.body,
-          changedAtMs,
-        }
-      : {
-          ...previous[kind],
-          error: itemError({ kind, ...item }),
-          errorScope: own.scope,
-          settled: own.body,
-        };
+    const answer = itemAnswer(wellFormed(items.get(kind)));
+    next[kind] =
+      answer instanceof ApiError
+        ? {
+            ...previous[kind],
+            error: answer,
+            errorScope: own.scope,
+            settled: own.body,
+          }
+        : {
+            result: answer,
+            resultScope: own.scope,
+            error: null,
+            errorScope: null,
+            settled: own.body,
+            changedAtMs,
+          };
   }
 
   return changed ? next : previous;
@@ -375,18 +437,29 @@ const withoutUnasked = (
 };
 
 /**
- * One request at a time for all the derived kinds of the latest values, so that a slider step
- * takes one of the client's calculations, however many tabs show derived curves.
+ * One request at a time for the derived kinds of the latest values that have no answer yet, so
+ * that a slider step takes one of the client's calculations, however many tabs show derived
+ * curves.
  */
 const useDerivedAnswers = (
-  { batch, kinds }: DerivedAsked,
+  requests: DerivedAsked,
   timing: string,
 ): DerivedAnswers => {
   const [answers, setAnswers] = useState<DerivedAnswers>(NO_DERIVED);
-  const kept = withoutUnasked(answers, kinds);
+  const kept = withoutUnasked(answers, requests.kinds);
 
   if (kept !== answers) {
     setAnswers(kept);
+  }
+  const [last, setLast] = useState<string | null>(null);
+  const lastKinds = useMemo(
+    () => (last === null ? null : kindsSent(last)),
+    [last],
+  );
+  const body = batchToSend(requests, kept, { body: last, kinds: lastKinds });
+
+  if (body !== last) {
+    setLast(body);
   }
 
   const [sender] = useState(() =>
@@ -406,8 +479,8 @@ const useDerivedAnswers = (
     }),
   );
   useEffect(() => {
-    sender.change(batch, false);
-  }, [sender, batch]);
+    sender.change(body, false);
+  }, [sender, body]);
   useEffect(() => () => sender.dispose(), [sender]);
 
   return kept;
