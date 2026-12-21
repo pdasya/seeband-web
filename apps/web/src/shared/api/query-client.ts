@@ -33,6 +33,8 @@ export const modelsQuery = queryOptions({
         signal,
       }),
     ),
+  // Like the demo, the models change only with a release, so a new screen does not ask again.
+  staleTime: Infinity,
 });
 
 export const demoQuery = queryOptions({
@@ -51,6 +53,7 @@ export const compositionModelsQuery = queryOptions({
         signal,
       }),
     ),
+  staleTime: Infinity,
 });
 
 export const joinModels = (

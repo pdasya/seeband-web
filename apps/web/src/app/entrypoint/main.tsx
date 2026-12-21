@@ -4,7 +4,12 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { feedbackRecorder } from "@features/send-feedback";
-import { createQueryClient } from "@shared/api";
+import {
+  compositionModelsQuery,
+  createQueryClient,
+  modelsQuery,
+} from "@shared/api";
+import { loadPlotly } from "@shared/ui/transport-chart";
 
 import { ROUTES } from "../routes/routes";
 
@@ -18,10 +23,20 @@ const root = document.getElementById("root");
 if (root === null) {
   throw new Error("The page has no root element");
 }
+const queryClient = createQueryClient();
+// What the fit screen draws first starts now, beside the first render rather than after it: both
+// model lists, and Plotly, which only that screen needs at once.
+void queryClient.prefetchQuery(modelsQuery);
+void queryClient.prefetchQuery(compositionModelsQuery);
+
+if (/^\/(fit(\/|$)|$)/.test(window.location.pathname)) {
+  // A chart that cannot load says so itself, and tries again.
+  loadPlotly().catch(() => undefined);
+}
 const router = createBrowserRouter(ROUTES);
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
