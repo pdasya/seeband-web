@@ -904,7 +904,7 @@ class EngineFit:
         band offsets, the energies other than E_F."""
         return tuple(n for n in self.energies if n != "fermi_energy")
 
-    def _profile(
+    def _profile(  # noqa: C901, PLR0915 - one profile-likelihood loop; splitting it would reorder floating-point steps
         self,
         name: str,
         values: Mapping[str, float],

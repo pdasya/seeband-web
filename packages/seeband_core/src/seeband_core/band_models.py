@@ -44,6 +44,7 @@ from seeband_core.model_interface import (
     IterationCallback,
     Measurement,
     ModelDescription,
+    ParameterSpec,
     Quantity,
 )
 from seeband_core.parameter_status import parameter_statuses
@@ -246,6 +247,132 @@ def fitted_parameter_names(fit_mode: FitMode, scattering: str | None) -> frozens
     )
 
 
+def _check_fit_bounds(
+    request: FitRequest, specs: Mapping[str, ParameterSpec], fit_mode_id: str
+) -> None:
+    for name, bounds in request.bounds.items():
+        if name in ("C", "D") and grain_boundary.base_scattering(request.scattering) != "acPhDis":
+            continue  # Inert historical inputs for other mechanisms.
+        if name not in specs or specs[name].fit_bounds is None:
+            raise ValueError(f"Fit mode {fit_mode_id} does not fit a parameter {name}")
+        if not bounds.lower < bounds.upper:
+            raise ValueError(f"The lower bound of {name} must be below its upper bound")
+        if name in ("C", "D") and (
+            not math.isfinite(bounds.lower) or not math.isfinite(bounds.upper) or bounds.lower < 0
+        ):
+            raise ValueError(f"Mixed scattering bounds for {name} must be finite and nonnegative")
+
+
+def _check_mixed_start(request: FitRequest, specs: Mapping[str, ParameterSpec]) -> None:
+    if grain_boundary.base_scattering(request.scattering) == "acPhDis":
+        for name in ("C", "D"):
+            if name in specs and name not in request.start:
+                raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
+            if name in specs and request.start[name] < 0:
+                raise ValueError(f"Mixed scattering ratio {name} must be nonnegative")
+
+
+def _check_fitted(request: FitRequest, fit_mode: FitMode) -> None:
+    """Check what the request holds and bounds against the parameters the mode fits."""
+    fitted = fitted_parameter_names(fit_mode, request.scattering)
+    if request.explicit_bands is not None:
+        missing = fitted - request.held - request.bounds.keys()
+        if missing:
+            raise ValueError(f"Choose fit bounds for {sorted(missing)}")
+        if any(request.start.get(n, 0.0) <= 0 for n in ("m1", "mass_ratio")):
+            raise ValueError("The single-valley masses must be positive")
+    not_fitted = sorted(name for name in request.held if name not in fitted)
+    if not_fitted:
+        raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
+    if fitted and fitted <= frozenset(request.held):
+        raise ValueError("A fit needs at least one parameter that is not held")
+
+
+def _check_mixed_ratios(request: CurveRequest, fit_mode: FitMode, scattering: str | None) -> None:
+    if grain_boundary.base_scattering(scattering) == "acPhDis" and not fit_mode.id.endswith("_s"):
+        declared = {spec.name for spec in fit_mode.parameters}
+        for name in ("C", "D"):
+            if name not in declared:
+                continue  # SPB has C only.
+            if name not in request.parameters:
+                # Elsewhere a missing C or D reads as 0, which would be pure acoustic phonons.
+                raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
+            ratio = request.parameters[name]
+            if not math.isfinite(ratio) or ratio < 0:
+                raise ValueError(f"Mixed scattering ratio {name} must be finite and nonnegative")
+
+
+def _explicit_curve_result(
+    request: CurveRequest, bands: ExplicitBands, fit_mode: FitMode, scattering: str | None
+) -> CurveResult:
+    from seeband_core.explicit_transport import explicit_curves
+
+    temperatures = np.linspace(request.min_temperature_k, request.max_temperature_k, request.points)
+    curves = explicit_curves(
+        bands,
+        fit_mode.id,
+        request.parameters,
+        temperatures,
+        scattering,
+        request.band_1_degeneracy,
+        request.band_2_degeneracy,
+        request.kind,
+    )
+    issues = active_issue_ids(
+        fit_mode,
+        scattering,
+        request.parameters,
+        _degeneracy_ratio(request),
+        request.kind,
+        extrapolated=request.extrapolated,
+        explicit_bands=request.explicit_bands,
+    )
+    return CurveResult(temperatures, curves, issues)
+
+
+def _ionized_curve_result(
+    request: CurveRequest, fit_mode: FitMode, scattering: str | None
+) -> CurveResult:
+    from seeband_core.transport import ionized_transport
+
+    temperature_k = np.linspace(
+        request.min_temperature_k, request.max_temperature_k, request.points
+    )
+    ratio = _mode_degeneracy_ratio(request, fit_mode)
+    predictions = ionized_transport(
+        temperature_k,
+        request.parameters,
+        fit_mode.id,
+        ratio,
+        band_1_degeneracy=request.band_1_degeneracy,
+    )
+    keys: tuple[str, ...]
+    if request.kind == "measured":
+        keys = fit_mode.quantities
+        names = _MEASURED_CURVES[: len(keys)]
+    else:
+        names = CURVE_KIND_NAMES[request.kind]
+        keys = tuple(
+            name.removesuffix("_s_per_m")
+            .removesuffix("_v_per_k")
+            .removesuffix("_w_per_m_k")
+            .removesuffix("_k")
+            for name in names
+        )
+    return CurveResult(
+        temperature_k,
+        {name: predictions[key] for name, key in zip(names, keys, strict=True)},
+        active_issue_ids(
+            fit_mode,
+            scattering,
+            request.parameters,
+            ratio,
+            request.kind,
+            request.extrapolated,
+        ),
+    )
+
+
 class _BandModel:
     def __init__(self, description: ModelDescription) -> None:
         self._description = description
@@ -286,42 +413,9 @@ class _BandModel:
         for name, value in request.start.items():
             if not isinstance(value, Real) or not math.isfinite(value):
                 raise ValueError(f"Start value of {name} must be a finite number")
-        for name, bounds in request.bounds.items():
-            if (
-                name in ("C", "D")
-                and grain_boundary.base_scattering(request.scattering) != "acPhDis"
-            ):
-                continue  # Inert historical inputs for other mechanisms.
-            if name not in specs or specs[name].fit_bounds is None:
-                raise ValueError(f"Fit mode {fit_mode.id} does not fit a parameter {name}")
-            if not bounds.lower < bounds.upper:
-                raise ValueError(f"The lower bound of {name} must be below its upper bound")
-            if name in ("C", "D") and (
-                not math.isfinite(bounds.lower)
-                or not math.isfinite(bounds.upper)
-                or bounds.lower < 0
-            ):
-                raise ValueError(
-                    f"Mixed scattering bounds for {name} must be finite and nonnegative"
-                )
-        if grain_boundary.base_scattering(request.scattering) == "acPhDis":
-            for name in ("C", "D"):
-                if name in specs and name not in request.start:
-                    raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
-                if name in specs and request.start[name] < 0:
-                    raise ValueError(f"Mixed scattering ratio {name} must be nonnegative")
-        fitted = fitted_parameter_names(fit_mode, request.scattering)
-        if request.explicit_bands is not None:
-            missing = fitted - request.held - request.bounds.keys()
-            if missing:
-                raise ValueError(f"Choose fit bounds for {sorted(missing)}")
-            if any(request.start.get(n, 0.0) <= 0 for n in ("m1", "mass_ratio")):
-                raise ValueError("The single-valley masses must be positive")
-        not_fitted = sorted(name for name in request.held if name not in fitted)
-        if not_fitted:
-            raise ValueError(f"Fit mode {fit_mode.id} does not fit parameters {not_fitted}")
-        if fitted and fitted <= frozenset(request.held):
-            raise ValueError("A fit needs at least one parameter that is not held")
+        _check_fit_bounds(request, specs, fit_mode.id)
+        _check_mixed_start(request, specs)
+        _check_fitted(request, fit_mode)
         for quantity in fit_mode.quantities:
             if quantity in request.measurements:
                 request.measurements[quantity].check(quantity)
@@ -384,94 +478,19 @@ class _BandModel:
         fit_mode, scattering = self.mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
-        if grain_boundary.base_scattering(scattering) == "acPhDis" and not fit_mode.id.endswith(
-            "_s"
-        ):
-            declared = {spec.name for spec in fit_mode.parameters}
-            for name in ("C", "D"):
-                if name not in declared:
-                    continue  # SPB has C only.
-                if name not in request.parameters:
-                    # Elsewhere a missing C or D reads as 0, which would be pure acoustic phonons.
-                    raise ValueError(f"Mixed scattering needs its crossover ratio {name}")
-                ratio = request.parameters[name]
-                if not math.isfinite(ratio) or ratio < 0:
-                    raise ValueError(
-                        f"Mixed scattering ratio {name} must be finite and nonnegative"
-                    )
+        _check_mixed_ratios(request, fit_mode, scattering)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
         if grain_boundary.has_grain_boundary(scattering) and request.explicit_bands is None:
             return self._with_grain_boundary(request, str(scattering))
         if request.explicit_bands is not None:
-            from seeband_core.explicit_transport import explicit_curves
-
-            temperatures = np.linspace(
-                request.min_temperature_k, request.max_temperature_k, request.points
-            )
-            curves = explicit_curves(
-                request.explicit_bands,
-                fit_mode.id,
-                request.parameters,
-                temperatures,
-                scattering,
-                request.band_1_degeneracy,
-                request.band_2_degeneracy,
-                request.kind,
-            )
-            issues = active_issue_ids(
-                fit_mode,
-                scattering,
-                request.parameters,
-                _degeneracy_ratio(request),
-                request.kind,
-                extrapolated=request.extrapolated,
-                explicit_bands=request.explicit_bands,
-            )
-            return CurveResult(temperatures, curves, issues)
+            return _explicit_curve_result(request, request.explicit_bands, fit_mode, scattering)
         if request.kind == "lorenz_number":
             return self._lorenz_number(request, fit_mode, scattering)
         if request.kind == "thermal_conductivity" and scattering != "ionized":
             return self._thermal_conductivity(request, fit_mode, scattering)
         if scattering == "ionized" and request.kind != "carrier_concentration_by_band":
-            from seeband_core.transport import ionized_transport
-
-            temperature_k = np.linspace(
-                request.min_temperature_k, request.max_temperature_k, request.points
-            )
-            ratio = _mode_degeneracy_ratio(request, fit_mode)
-            predictions = ionized_transport(
-                temperature_k,
-                request.parameters,
-                fit_mode.id,
-                ratio,
-                band_1_degeneracy=request.band_1_degeneracy,
-            )
-            keys: tuple[str, ...]
-            if request.kind == "measured":
-                keys = fit_mode.quantities
-                names = _MEASURED_CURVES[: len(keys)]
-            else:
-                names = CURVE_KIND_NAMES[request.kind]
-                keys = tuple(
-                    name.removesuffix("_s_per_m")
-                    .removesuffix("_v_per_k")
-                    .removesuffix("_w_per_m_k")
-                    .removesuffix("_k")
-                    for name in names
-                )
-            return CurveResult(
-                temperature_k,
-                {name: predictions[key] for name, key in zip(names, keys, strict=True)},
-                active_issue_ids(
-                    fit_mode,
-                    scattering,
-                    request.parameters,
-                    ratio,
-                    request.kind,
-                    request.extrapolated,
-                ),
-            )
+            return _ionized_curve_result(request, fit_mode, scattering)
         function, arguments = self.curve_call(request, fit_mode, scattering)
         result = function(
             request.min_temperature_k, request.max_temperature_k, request.points, *arguments

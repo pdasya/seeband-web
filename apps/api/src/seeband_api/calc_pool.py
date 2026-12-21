@@ -292,6 +292,28 @@ class CalcPool:
             state.running -= 1
         self._dispatch()
 
+    def _submit[T](
+        self,
+        client: str,
+        executor: ProcessPoolExecutor,
+        function: Callable[..., T],
+        args: tuple[object, ...],
+        kwargs: dict[str, object],
+    ) -> Future[T]:
+        """Submits a job, freeing its slot if the executor refuses it."""
+        try:
+            return executor.submit(function, *args, **kwargs)
+        except BrokenExecutor as error:
+            # A worker died with no request watching, so this one finds the pool broken.
+            self._finish(client)
+            self._leave(client)
+            self._replace(executor)
+            raise _unavailable() from error
+        except BaseException:
+            self._finish(client)
+            self._leave(client)
+            raise
+
     async def _run_in_slot[T](
         self,
         client: str,
@@ -303,18 +325,7 @@ class CalcPool:
         loop = asyncio.get_running_loop()
         executor = self._executor
         started = time.monotonic()
-        try:
-            future: Future[T] = executor.submit(function, *args, **kwargs)
-        except BrokenExecutor as error:
-            # A worker died with no request watching, so this one finds the pool broken.
-            self._finish(client)
-            self._leave(client)
-            self._replace(executor)
-            raise _unavailable() from error
-        except BaseException:
-            self._finish(client)
-            self._leave(client)
-            raise
+        future = self._submit(client, executor, function, args, kwargs)
 
         freed = False
         timed_out = False

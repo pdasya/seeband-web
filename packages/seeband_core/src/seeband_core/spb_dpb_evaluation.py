@@ -79,7 +79,7 @@ class CheckedRootProvider:
         return mm.copy_potentials(self._roots[key])
 
 
-def evaluate_quantity(
+def evaluate_quantity(  # noqa: C901, PLR0912, PLR0915 - the transport kernel of every fit; splitting it would reorder floating-point steps
     q: Quantity,
     t: np.ndarray,
     p: Mapping[str, float],

@@ -64,17 +64,32 @@ def parameter_statuses(
             statuses[name] = "at_bound"
         elif name in unassessed:
             statuses[name] = "not_assessed"
-        elif name in undetermined or (name == "fermi_energy" and in_gap):
-            statuses[name] = "not_determined"
-        elif status != "converged":
-            statuses[name] = "not_assessed"
-        elif _did_not_move(parameters[name], start.get(name)):
-            statuses[name] = "did_not_move"
-        elif name in weak:
-            statuses[name] = "weakly_identified"
         else:
-            statuses[name] = "estimated"
+            statuses[name] = _assessed_status(
+                name, parameters[name], start.get(name), status, undetermined, in_gap, weak
+            )
     return statuses
+
+
+def _assessed_status(
+    name: str,
+    value: float,
+    start: float | None,
+    status: FitStatus,
+    undetermined: Collection[str],
+    in_gap: bool,
+    weak: Collection[str],
+) -> ParameterStatus:
+    """The status of a fitted parameter that its stage could assess."""
+    if name in undetermined or (name == "fermi_energy" and in_gap):
+        return "not_determined"
+    if status != "converged":
+        return "not_assessed"
+    if _did_not_move(value, start):
+        return "did_not_move"
+    if name in weak:
+        return "weakly_identified"
+    return "estimated"
 
 
 def _without_spare_points(

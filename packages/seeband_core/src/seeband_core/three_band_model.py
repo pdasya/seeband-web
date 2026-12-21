@@ -446,6 +446,17 @@ class ThreeBandModel(CompositionModel):
         )
 
 
+def _same_curves(
+    before: Mapping[Quantity, np.ndarray], after: Mapping[Quantity, np.ndarray]
+) -> bool:
+    """Whether every curve of `after` is within `_TWIN_RTOL` of its largest value in `before`."""
+    for q in before:
+        scale = float(np.max(np.abs(before[q]))) or 1.0
+        if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
+            return False
+    return True
+
+
 class _EngineFit(CompositionEngineFit):
     energies = _ENERGIES
     mode_keys = _MODE_KEYS
@@ -557,11 +568,7 @@ class _EngineFit(CompositionEngineFit):
             before, after = self.predict(values), self.predict(mapped)
         except OutsideDomain:
             return None
-        for q in before:
-            scale = float(np.max(np.abs(before[q]))) or 1.0
-            if not float(np.max(np.abs(after[q] - before[q]))) <= _TWIN_RTOL * scale:
-                return None
-        return mapped
+        return mapped if _same_curves(before, after) else None
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         composition = composition_from(self.structure, values)
