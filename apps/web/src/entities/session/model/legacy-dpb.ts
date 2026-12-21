@@ -37,9 +37,52 @@ export const legacyVector = (
   );
 };
 
+type ConvertedPoint = components["schemas"]["ConvertedDpbPoint"];
+
+const restoresStructuralB = (content: SessionContent, mode: string): boolean =>
+  mode === "dpb_s" &&
+  (content.selection.scattering === "ionized" ||
+    (content.ionizedBInputs !== true &&
+      content.selection.scattering !== "acPhDis"));
+
+const legacyHallSource = (
+  content: SessionContent,
+  point: ConvertedPoint,
+  [band1, band2]: readonly [number, number],
+  hallMassConvention: HallMassConvention | undefined,
+) =>
+  hallMassConvention && {
+    hallMassConvention,
+    sourceValleyCount:
+      content.fit?.request?.band_1_degeneracy ??
+      content.selection.band1Degeneracy,
+    singleValleyMass: point.parameters.m1,
+    band1Degeneracy: band1,
+    band2Degeneracy: band2,
+  };
+
+const convertedHeld = (
+  held: SessionContent["held"],
+): SessionContent["held"] => ({
+  ...withoutLegacyDpb(held),
+  ...Object.fromEntries(
+    Object.entries(held)
+      .filter(
+        ([mode, names]) =>
+          mode.startsWith("dpb_") &&
+          names.some((name) => archivedDpbControls.has(name)),
+      )
+      .map(([mode, names]) => [
+        mode,
+        names.filter((name) => archivedDpbControls.has(name)),
+      ]),
+  ),
+});
+
+/* eslint-disable max-params -- public signature, called positionally by the session opener and tests */
 export const convertedSession = (
   session: SessionFile,
-  point: components["schemas"]["ConvertedDpbPoint"],
+  point: ConvertedPoint,
   band1: number,
   band2: number,
   fermiEnergyK: number,
@@ -47,11 +90,7 @@ export const convertedSession = (
 ): SessionContent => {
   const content = session.content;
   const mode = content.selection.fitMode ?? "dpb_s_rho";
-  const restoreStructuralB =
-    mode === "dpb_s" &&
-    (content.selection.scattering === "ionized" ||
-      (content.ionizedBInputs !== true &&
-        content.selection.scattering !== "acPhDis"));
+  const restoreStructuralB = restoresStructuralB(content, mode);
   const controls = historicalIonizedControls(content, true);
   // These transport controls keep their units when the band representation changes.
   const parameters = legacyControls(controls.parameters);
@@ -71,15 +110,7 @@ export const convertedSession = (
       fitAbsoluteMass: undefined,
       legacySource: historicalSource(
         session,
-        hallMassConvention && {
-          hallMassConvention,
-          sourceValleyCount:
-            content.fit?.request?.band_1_degeneracy ??
-            content.selection.band1Degeneracy,
-          singleValleyMass: point.parameters.m1,
-          band1Degeneracy: band1,
-          band2Degeneracy: band2,
-        },
+        legacyHallSource(content, point, [band1, band2], hallMassConvention),
       ),
     },
     parameters: {
@@ -97,25 +128,12 @@ export const convertedSession = (
       ...withoutLegacyDpb(content.customBounds),
       ...legacyControls(controls.customBounds),
     },
-    held: {
-      ...withoutLegacyDpb(content.held),
-      ...Object.fromEntries(
-        Object.entries(content.held)
-          .filter(
-            ([mode, held]) =>
-              mode.startsWith("dpb_") &&
-              held.some((name) => archivedDpbControls.has(name)),
-          )
-          .map(([mode, held]) => [
-            mode,
-            held.filter((name) => archivedDpbControls.has(name)),
-          ]),
-      ),
-    },
+    held: convertedHeld(content.held),
     fit: null,
     fitStart: { values: null, net: null, numerical: false },
   };
 };
+/* eslint-enable max-params */
 
 const archivedControlsOf = <T>(values: Record<string, T>): Record<string, T> =>
   Object.fromEntries(

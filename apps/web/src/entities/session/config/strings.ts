@@ -279,6 +279,7 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
+      // eslint-disable-next-line max-params -- called positionally by the export header and tests
       bandsFromGrids: (
         points: number,
         searched: readonly [number, number],
@@ -1087,13 +1088,19 @@ export const SESSION_STRINGS = {
             : kept.length === 1
               ? `Other band ${String(kept[0])} layouts with a χ² as good are the ± range of its Δ and mass ratio.`
               : `Bands ${String(searched[0])} and ${String(searched[1])} are not needed, so no layout of them is reported.`,
-      searchText: (
-        refined: number,
-        requested: number,
-        elapsed: string,
-        budget: string,
-        seed: number,
-      ) =>
+      searchText: ({
+        refined,
+        requested,
+        elapsed,
+        budget,
+        seed,
+      }: {
+        refined: number;
+        requested: number;
+        elapsed: string;
+        budget: string;
+        seed: number;
+      }) =>
         `${String(refined)} of ${String(requested)} starts refined, ${elapsed} s of the ${budget} s budget, seed ${String(seed)}`,
       errors: "Errors per point",
       relativeErrors: (parts: readonly string[], fromModel: boolean) =>

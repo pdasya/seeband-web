@@ -130,6 +130,87 @@ export const sessionFile = async (
   return { ...file, checksum: await checksum(file.content) };
 };
 
+type FitResult = Extract<SessionState["fit"], { status: "done" }>["result"];
+
+const savedFitRequest = (
+  state: SessionState,
+  done: FitResult | null,
+  fitRequestOf: (state: SessionState) => Schema<"FitApiRequest"> | null,
+): Schema<"FitApiRequest"> | null => {
+  const kept =
+    done !== null && state.restored?.result === done
+      ? state.restored.request
+      : undefined;
+
+  if (kept !== undefined) return kept;
+
+  return done === null ||
+    state.fitStartValues === null ||
+    state.selection.fitMode === null
+    ? null
+    : fitRequestOf({
+        ...state,
+        parameters: {
+          ...state.parameters,
+          [state.selection.fitMode]: state.fitStartValues,
+        },
+      });
+};
+
+const savedContent = (
+  state: SessionState,
+  done: FitResult | null,
+  request: Schema<"FitApiRequest"> | null,
+): SessionContent => ({
+  // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
+  ...(state.selection.parameterization === undefined &&
+  !isComposition(state.selection)
+    ? {}
+    : { ionizedBInputs: true }),
+  sOnlyWeightInputs: true,
+  dataMode: state.dataMode,
+  data: state.data,
+  otherSource:
+    state.otherSource === null
+      ? null
+      : {
+          data: state.otherSource.data,
+          singleFile: savedSingleFile(state.otherSource.singleFile),
+        },
+  singleFile: savedSingleFile(state.singleFile),
+  selection: state.selection,
+  parameters: state.parameters,
+  guessedParameters: state.guessedParameters,
+  customBounds: state.customBounds,
+  held: state.held,
+  interpolation: { enabled: state.interpolation.enabled },
+  chartPanels: state.chartPanels,
+  savedModelSettings: state.savedModelSettings,
+  fitStart: {
+    values: state.fitStartValues,
+    net: state.fitStartNet,
+    numerical: state.fitStartNumerical,
+  },
+  fit: done === null ? null : { request, result: done },
+  ...(state.runs.length === 0
+    ? {}
+    : {
+        runs: state.runs.map((run) => ({
+          ...run,
+          interpolation: { ...run.interpolation, loading: false },
+        })),
+      }),
+});
+
+const savedVersion = (
+  selection: SessionState["selection"],
+): SessionFile["version"] =>
+  isComposition(selection)
+    ? 3
+    : selection.parameterization !== undefined
+      ? 4
+      : 1;
+
 /** Without the async checksum, as a page about to go must write the tab's copy at once. */
 export const uncheckedSessionFile = (
   state: SessionState,
@@ -137,77 +218,16 @@ export const uncheckedSessionFile = (
   fitRequestOf: (state: SessionState) => Schema<"FitApiRequest"> | null,
 ): SessionFile => {
   const done = state.fit.status === "done" ? state.fit.result : null;
-  const kept =
-    done !== null && state.restored?.result === done
-      ? state.restored.request
-      : undefined;
-  const request =
-    kept !== undefined
-      ? kept
-      : done === null ||
-          state.fitStartValues === null ||
-          state.selection.fitMode === null
-        ? null
-        : fitRequestOf({
-            ...state,
-            parameters: {
-              ...state.parameters,
-              [state.selection.fitMode]: state.fitStartValues,
-            },
-          });
-  const content: SessionContent = {
-    // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
-    ...(state.selection.parameterization === undefined &&
-    !isComposition(state.selection)
-      ? {}
-      : { ionizedBInputs: true }),
-    sOnlyWeightInputs: true,
-    dataMode: state.dataMode,
-    data: state.data,
-    otherSource:
-      state.otherSource === null
-        ? null
-        : {
-            data: state.otherSource.data,
-            singleFile: savedSingleFile(state.otherSource.singleFile),
-          },
-    singleFile: savedSingleFile(state.singleFile),
-    selection: state.selection,
-    parameters: state.parameters,
-    guessedParameters: state.guessedParameters,
-    customBounds: state.customBounds,
-    held: state.held,
-    interpolation: { enabled: state.interpolation.enabled },
-    chartPanels: state.chartPanels,
-    savedModelSettings: state.savedModelSettings,
-    fitStart: {
-      values: state.fitStartValues,
-      net: state.fitStartNet,
-      numerical: state.fitStartNumerical,
-    },
-    fit: done === null ? null : { request, result: done },
-    ...(state.runs.length === 0
-      ? {}
-      : {
-          runs: state.runs.map((run) => ({
-            ...run,
-            interpolation: { ...run.interpolation, loading: false },
-          })),
-        }),
-  };
+  const request = savedFitRequest(state, done, fitRequestOf);
 
   return {
     format: SESSION_FORMAT,
-    version: isComposition(state.selection)
-      ? 3
-      : state.selection.parameterization !== undefined
-        ? 4
-        : 1,
+    version: savedVersion(state.selection),
     saved: versions.saved,
     appVersion: versions.appVersion,
     apiVersion: versions.apiVersion,
     checksum: "",
-    content,
+    content: savedContent(state, done, request),
   };
 };
 
@@ -484,11 +504,14 @@ const isSessionFile = shape({
   content: isContent,
 });
 
-export const readSessionFile = async (
+interface ReadProblem {
+  problem: SessionFileProblem;
+}
+
+/** The file's frame: its size, JSON, format, version and the types of every field. */
+const parsedSessionFile = (
   text: string,
-  // The tab's own copy has no checksum: the app wrote it, and checks every field as for a file.
-  { verifyChecksum = true }: { verifyChecksum?: boolean } = {},
-): Promise<{ session: SessionFile } | { problem: SessionFileProblem }> => {
+): { session: SessionFile } | ReadProblem => {
   if (text.length > MAX_SESSION_BYTES) {
     return { problem: "too_large" };
   }
@@ -518,37 +541,62 @@ export const readSessionFile = async (
   if (!isSessionFile(file)) {
     return { problem: "invalid" };
   }
-  const session = file as unknown as SessionFile;
 
+  return { session: file as unknown as SessionFile };
+};
+
+/** Explicit DPB names its band configuration, its density when it fits one, and whole N. */
+const explicitSelectionValid = (selected: Selection): boolean =>
+  selected.bandConfiguration !== undefined &&
+  !(
+    selected.parameterization === "explicit_density_v1" &&
+    selected.netElectronDensityPerM3 === undefined
+  ) &&
+  selected.band1Degeneracy > 0 &&
+  selected.band2Degeneracy > 0 &&
+  Number.isInteger(selected.band1Degeneracy) &&
+  Number.isInteger(selected.band2Degeneracy);
+
+const explicitVersionAgrees = (
+  version: SessionFile["version"],
+  selected: Selection,
+): boolean => {
+  const explicit = selected.parameterization !== undefined;
+
+  return !(
+    (version === 1 && explicit) ||
+    ((version === 2 || version === 4) && selected.model === "dpb" && !explicit)
+  );
+};
+
+/** What each version may hold: ionized B inputs from 3 on, explicit DPB in 2 and 4 only. */
+const versionAgrees = (session: SessionFile): boolean => {
   if (
     (session.version === 3 || session.version === 4) !==
     (session.content.ionizedBInputs === true)
   )
-    return { problem: "invalid" };
+    return false;
   const selected = session.content.selection;
 
-  if (!threeBandsAgree(session)) return { problem: "invalid" };
+  if (!threeBandsAgree(session)) return false;
   const explicit = selected.parameterization !== undefined;
 
-  if (
-    (session.version === 1 && explicit) ||
-    ((session.version === 2 || session.version === 4) &&
-      selected.model === "dpb" &&
-      !explicit)
-  )
-    return { problem: "invalid" };
+  if (!explicitVersionAgrees(session.version, selected)) return false;
 
-  if (
-    explicit &&
-    (selected.bandConfiguration === undefined ||
-      (selected.parameterization === "explicit_density_v1" &&
-        selected.netElectronDensityPerM3 === undefined) ||
-      selected.band1Degeneracy <= 0 ||
-      selected.band2Degeneracy <= 0 ||
-      !Number.isInteger(selected.band1Degeneracy) ||
-      !Number.isInteger(selected.band2Degeneracy))
-  )
-    return { problem: "invalid" };
+  return !explicit || explicitSelectionValid(selected);
+};
+
+export const readSessionFile = async (
+  text: string,
+  // The tab's own copy has no checksum: the app wrote it, and checks every field as for a file.
+  { verifyChecksum = true }: { verifyChecksum?: boolean } = {},
+): Promise<{ session: SessionFile } | ReadProblem> => {
+  const read = parsedSessionFile(text);
+
+  if ("problem" in read) return read;
+  const { session } = read;
+
+  if (!versionAgrees(session)) return { problem: "invalid" };
 
   if (
     verifyChecksum &&
@@ -560,29 +608,26 @@ export const readSessionFile = async (
   return { session };
 };
 
-/** Only version 3 holds a band composition, with valid valley counts and a fit of those bands. */
-const threeBandsAgree = (session: SessionFile): boolean => {
-  const { selection, fit } = session.content;
-  // Older files name the method with the selection.
-  const { algorithm } = selection as { algorithm?: string };
-  const composition = isComposition(selection);
+type FitOfFile = SessionContent["fit"];
 
-  if ((session.version === 3) !== composition) return false;
+/** SPB, SKB and explicit DPB may also be fit by the shared engine; the joint method was TPB's only. */
+const twoBandMethodsAllowed = (
+  selection: Selection,
+  algorithm: string | undefined,
+  fit: FitOfFile,
+): boolean => {
+  const engine =
+    selection.model === "spb" ||
+    selection.model === "skb" ||
+    isExplicitDpb(selection);
+  const allowed = (method: string | null | undefined) =>
+    method !== "joint-least-squares-v1" &&
+    (engine || method !== "fit-engine-v1");
 
-  if (!composition) {
-    // SPB, SKB and explicit DPB may also be fit by the shared engine; the joint method was TPB's
-    // only.
-    const engine =
-      selection.model === "spb" ||
-      selection.model === "skb" ||
-      isExplicitDpb(selection);
-    const allowed = (method: string | null | undefined) =>
-      method !== "joint-least-squares-v1" &&
-      (engine || method !== "fit-engine-v1");
+  return allowed(algorithm) && allowed(fit?.result.algorithm);
+};
 
-    return allowed(algorithm) && allowed(fit?.result.algorithm);
-  }
-  const request = fit?.request;
+const compositionShapesValid = (selection: Selection): boolean => {
   const kane = isKaneParabolic(selection);
   const shapes = (selection.bands ?? []).map(
     (band) => band.shape ?? "parabolic",
@@ -592,8 +637,18 @@ const threeBandsAgree = (session: SessionFile): boolean => {
     selection.bands?.length === (kane ? 2 : 3) &&
     (kane
       ? shapes.filter((shape) => shape === "kane").length === 1
-      : shapes.every((shape) => shape === "parabolic")) &&
-    hasValidValleys(selection) &&
+      : shapes.every((shape) => shape === "parabolic"))
+  );
+};
+
+const compositionFitAgrees = (
+  selection: Selection,
+  algorithm: string | undefined,
+  fit: FitOfFile,
+): boolean => {
+  const request = fit?.request;
+
+  return (
     (algorithm == null || isThreeBandAlgorithm(algorithm)) &&
     (fit == null ||
       fit.result.algorithm == null ||
@@ -602,6 +657,24 @@ const threeBandsAgree = (session: SessionFile): boolean => {
       (request.model === selection.model &&
         request.parameterization === "band_composition_v1" &&
         JSON.stringify(request.bands) === JSON.stringify(selection.bands)))
+  );
+};
+
+/** Only version 3 holds a band composition, with valid valley counts and a fit of those bands. */
+const threeBandsAgree = (session: SessionFile): boolean => {
+  const { selection, fit } = session.content;
+  // Older files name the method with the selection.
+  const { algorithm } = selection as { algorithm?: string };
+  const composition = isComposition(selection);
+
+  if ((session.version === 3) !== composition) return false;
+
+  if (!composition) return twoBandMethodsAllowed(selection, algorithm, fit);
+
+  return (
+    compositionShapesValid(selection) &&
+    hasValidValleys(selection) &&
+    compositionFitAgrees(selection, algorithm, fit)
   );
 };
 
@@ -689,14 +762,36 @@ const historicalSOnlyWeights = (
     : { ...parameters, dpb_s: { ...saved, ...reset } };
 };
 
+const dpbScattering = (content: SessionContent): string | null | undefined =>
+  content.selection.model === "dpb"
+    ? content.selection.scattering
+    : content.savedModelSettings.dpb?.scattering;
+
+// Before v4 the B of every scattering had the bounds 0.9-1.1. Explicit DPB with ionized
+// impurities now offers 0-10000 by default, so an older explicit session keeps its old bounds
+// whatever its scattering is now, as it would get them if switched to ionized later.
+const oldWeightBounds = (
+  content: SessionContent,
+): SessionContent["customBounds"] => {
+  const customBounds = { ...content.customBounds };
+  for (const mode of ["dpb_s_rho", "dpb_s_rho_rh"]) {
+    customBounds[mode] = {
+      ...customBounds[mode],
+      B: customBounds[mode]?.B ??
+        (content.fit?.request?.fit_mode === mode
+          ? content.fit.request.bounds?.B
+          : undefined) ?? { lower: 0.9, upper: 1.1 },
+    };
+  }
+
+  return customBounds;
+};
+
 const historicalBandWeights = (
   content: SessionContent,
   explicitDpb: boolean,
 ) => {
-  const scattering =
-    content.selection.model === "dpb"
-      ? content.selection.scattering
-      : content.savedModelSettings.dpb?.scattering;
+  const scattering = dpbScattering(content);
 
   if (content.ionizedBInputs === true)
     return {
@@ -713,19 +808,6 @@ const historicalBandWeights = (
   // Signed-mass sessions keep their original request until explicitly converted.
   if (!ionized && !explicitDpb)
     return { parameters, customBounds: content.customBounds };
-  // Before v4 the B of every scattering had the bounds 0.9-1.1. Explicit DPB with ionized
-  // impurities now offers 0-10000 by default, so an older explicit session keeps its old bounds
-  // whatever its scattering is now, as it would get them if switched to ionized later.
-  const customBounds = { ...content.customBounds };
-  for (const mode of ["dpb_s_rho", "dpb_s_rho_rh"]) {
-    customBounds[mode] = {
-      ...customBounds[mode],
-      B: customBounds[mode]?.B ??
-        (content.fit?.request?.fit_mode === mode
-          ? content.fit.request.bounds?.B
-          : undefined) ?? { lower: 0.9, upper: 1.1 },
-    };
-  }
 
-  return { parameters, customBounds };
+  return { parameters, customBounds: oldWeightBounds(content) };
 };

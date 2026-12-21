@@ -417,13 +417,13 @@ export const searchFacts = (
                 shown(grid.elapsed_s),
                 searchedBand(grid),
               )
-          : text.searchText(
-              report.starts_refined,
-              report.starts_requested,
-              shown(report.elapsed_s),
-              formatNumber(report.budget_s),
-              report.seed,
-            ),
+          : text.searchText({
+              refined: report.starts_refined,
+              requested: report.starts_requested,
+              elapsed: shown(report.elapsed_s),
+              budget: formatNumber(report.budget_s),
+              seed: report.seed,
+            }),
     },
     { label: text.errors, value: errors },
     {
