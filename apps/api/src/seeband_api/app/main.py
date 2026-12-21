@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+from seeband_api.app.settings import Settings
 from seeband_api.band_diagram import router as band_diagram_router
 from seeband_api.calc import router as calc_router
 from seeband_api.demo import router as demo_router
@@ -22,7 +23,6 @@ from seeband_api.guess import router as guess_router
 from seeband_api.health import router as health_router
 from seeband_api.models import router as models_router
 from seeband_api.parse import router as parse_router
-from seeband_api.settings import Settings
 from seeband_api.shared.calc_pool import CalcPool
 from seeband_api.shared.errors import add_error_handlers
 from seeband_api.shared.processes import start_fork_server

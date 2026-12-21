@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_api.models import _registry_response, build_models_response
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (

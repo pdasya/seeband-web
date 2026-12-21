@@ -10,6 +10,8 @@ from urllib.error import HTTPError
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api import feedback_github
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
 from seeband_api.feedback import FeedbackGate
 from seeband_api.feedback_github import (
     FeedbackDeliveryError,
@@ -18,8 +20,6 @@ from seeband_api.feedback_github import (
     GitHubFeedbackSink,
     StoredFile,
 )
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
 
 
 class FakeSink:

@@ -12,6 +12,8 @@ from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from running_server import read_events
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
 from seeband_api.fit import (
     _STREAM_EXAMPLES,
     FitApiRequest,
@@ -20,8 +22,6 @@ from seeband_api.fit import (
     _last_event,
     _to_response,
 )
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
 from seeband_api.shared.errors import ErrorResponse
 from seeband_core.demo_dataset import load_demo_dataset
 from seeband_core.grain_boundary import has_grain_boundary

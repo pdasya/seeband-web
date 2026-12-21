@@ -1,10 +1,10 @@
-"""Writes the OpenAPI contract: `python -m seeband_api.export_openapi <file>`."""
+"""Writes the OpenAPI contract: `python -m seeband_api.app.export_openapi <file>`."""
 
 import argparse
 import json
 from pathlib import Path
 
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 
 
 def render_openapi() -> str:

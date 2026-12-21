@@ -5,8 +5,8 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# The most values a request's list of points can hold, whatever `max_points` says.
-MAX_LISTED_POINTS = 100_000
+from seeband_api.shared.request_checks import MAX_LISTED_POINTS
+
 # What a body of numbers needs for each point a setting allows: 3 quantities, 2 lists of a point,
 # and a value in up to 24 characters with its comma. A request's other fields fit in the margin.
 _BYTES_PER_POINT = 3 * 2 * 25

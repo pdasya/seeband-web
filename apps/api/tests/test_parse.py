@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api import parse_worker
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_api.parse import (
     MAX_TEXT_CHARACTERS,
     PARSE_EXAMPLE_REQUESTS,

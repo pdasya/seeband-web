@@ -23,12 +23,14 @@ from seeband_core.model_interface import (
     Quantity,
 )
 
-from seeband_api.settings import MAX_LISTED_POINTS
 from seeband_api.shared.errors import ApiError, ErrorDetail
 
 # Strict, so that `true` or "1.5" are refused here as the contract and the mock refuse them.
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False, strict=True)]
 PositiveFloat = Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
+
+# The most values a request's list of points can hold, whatever `max_points` says.
+MAX_LISTED_POINTS = 100_000
 
 # Hard bounds on what a request can list, whatever the settings, so that a large invalid body costs
 # little: `MAX_LISTED_POINTS` is 50 times the default `max_points`, which no setting can pass.

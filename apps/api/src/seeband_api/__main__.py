@@ -4,7 +4,7 @@ import uvicorn
 
 # First, as importing it keeps numpy's linear algebra to one thread, before anything loads numpy.
 import seeband_api.shared.processes  # noqa: F401
-from seeband_api.settings import Settings
+from seeband_api.app.settings import Settings
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -12,7 +12,7 @@ GRACEFUL_SHUTDOWN_S = 5
 def main() -> None:
     settings = Settings()
     uvicorn.run(
-        "seeband_api.main:create_app",
+        "seeband_api.app.main:create_app",
         factory=True,
         host=settings.host,
         port=settings.port,
