@@ -1,50 +1,28 @@
-import { AlertCircleIcon, LoaderCircleIcon } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { AlertCircleIcon } from "lucide-react";
+import { useId, useMemo, useRef } from "react";
 
-import {
-  carrierValidationMessage,
-  compositionBands,
-  fitModeOf,
-  isComposition,
-} from "@entities/fit-model";
+import { fitModeOf } from "@entities/fit-model";
 import { sampleName } from "@entities/measurement";
 import {
-  bandGapForTab,
-  CHART_TABS,
-  type ChartTab,
-  chartTabView,
-  compositionEdgesForTab,
   derivedKind,
-  drawsMeasuredCurves,
   ENERGY_IN_K,
-  isQuantityTab,
   type LiveCalc,
   type LiveCurves,
-  PAIRED_POINT_TABS,
   SESSION_STRINGS,
   SWEEP_TABS,
   useModels,
   useSessionStore,
 } from "@entities/session";
-import { type ApiError, NETWORK_ERROR } from "@shared/api";
-import { retriesByItself } from "@shared/lib/latest-only";
-import { formatNumber, parseNumber } from "@shared/lib/numbers";
+import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
-import { cn } from "@shared/lib/utils";
 import { Alert, AlertDescription } from "@shared/ui/alert";
-import { Input } from "@shared/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@shared/ui/select";
-import {
-  type ChartFitRange,
-  SaveImageButton,
-  TransportChart,
-} from "@shared/ui/transport-chart";
+import { type ChartFitRange, TransportChart } from "@shared/ui/transport-chart";
+
+import { panelStatus } from "../lib/panel-status";
+import { useChartView } from "../model/use-chart-view";
+import { ChartPanelHead } from "./chart-panel-head";
+
+export { failureText } from "../lib/failure-text";
 
 const { chart: text } = SESSION_STRINGS;
 
@@ -63,102 +41,50 @@ export const beyondFitRange = (
         ),
       };
 
-export const failureText = (error: ApiError): string => {
-  switch (error.code) {
-    case "validation_error":
-      return carrierValidationMessage(error.details) ?? text.calcFailed;
-    case "calculation_failed": {
-      const messages: Record<string, string> = text.calculationDetails;
-      const detail = error.details.find(({ code }) =>
-        Object.hasOwn(messages, code),
-      );
+/** A chart over temperature shows the fit range; one with its own axis does not. */
+const xAxisProps = (
+  axis: ReturnType<typeof useChartView>["xAxis"],
+  fitRange: ChartFitRange | null,
+) =>
+  axis === undefined
+    ? {
+        fitRange,
+        xAxisTitle: text.temperatureAxis,
+        xAxisScale: true,
+        xAxisSpan: null,
+        xAxisLog: false,
+      }
+    : {
+        fitRange: null,
+        xAxisTitle: axis.title,
+        xAxisScale: axis.scale,
+        xAxisSpan: axis.span,
+        xAxisLog: axis.log ?? false,
+      };
 
-      return messages[detail?.code ?? ""] ?? text.noResult;
-    }
-    case "rate_limited":
-      return retriesByItself(error) ? text.rateLimited : text.rateLimitedWait;
-    // The server is busy, with the calculations of others or of this page, and says when to retry.
-    case "calculation_busy":
-    case "server_busy":
-    case "client_calc_limit":
-      return retriesByItself(error) ? text.busy : text.serverUnavailable;
-    case NETWORK_ERROR:
-      return text.networkError;
-    default:
-      return error.status >= 500 ? text.serverUnavailable : text.calcFailed;
-  }
-};
+const Failures = ({ failures }: { failures: readonly string[] }) =>
+  failures.map((failure) => (
+    <Alert key={failure} variant="destructive">
+      <AlertCircleIcon aria-hidden="true" />
+      <AlertDescription>
+        <Subscripted text={failure} />
+      </AlertDescription>
+    </Alert>
+  ));
 
-/** The highest temperature the doping sweep takes, as the server limits it. */
-const SWEEP_MAX_K = 5000;
-
-/** Keyed by the temperature, so that a new one from elsewhere starts a new draft. */
-export const SweepTemperatureField = ({
-  temperatureK,
-}: {
-  temperatureK: number;
-}) => {
-  const setTemperature = useSessionStore((state) => state.setSweepTemperature);
-  const [draft, setDraft] = useState(formatNumber(temperatureK));
-  const [invalid, setInvalid] = useState(false);
-  const errorId = useId();
-  const commit = () => {
-    const value = parseNumber(draft);
-
-    if (value === null || value <= 0 || value > SWEEP_MAX_K) {
-      setInvalid(true);
-
-      return;
-    }
-    setInvalid(false);
-
-    if (value !== temperatureK) setTemperature(value);
-  };
-
-  return (
-    <label className="flex flex-none items-center gap-1 text-xs text-muted-foreground">
-      <span aria-hidden="true">{text.sweepTemperature}</span>
-      <Input
-        className="h-7 w-16 px-2 text-[13px]"
-        inputMode="decimal"
-        autoComplete="off"
-        aria-label={text.sweepTemperatureLabel}
-        aria-invalid={invalid}
-        aria-describedby={errorId}
-        title={invalid ? text.sweepTemperatureInvalid : undefined}
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setInvalid(false);
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-
-          if (event.key === "Escape") {
-            setDraft(formatNumber(temperatureK));
-            setInvalid(false);
-          }
-        }}
-      />
-      <span aria-hidden="true">{text.sweepTemperatureUnit}</span>
-      {/* Always there, so that a screen reader hears the reason when it comes; the chart keeps
-          its temperature meanwhile. */}
-      <span id={errorId} role="status" className="sr-only">
-        {invalid ? text.sweepTemperatureInvalid : ""}
-      </span>
-    </label>
+const ChartNote = ({ note }: { note: string | null }) =>
+  note !== null && (
+    <p className="m-0 text-xs text-muted-foreground">
+      <Subscripted text={note} />
+    </p>
   );
-};
 
 const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
-  const { measured, diagram } = live;
   const labelId = useId();
   const { data: models } = useModels();
   const energy = models?.energy_display ?? ENERGY_IN_K;
   const tab = useSessionStore((state) => state.chartPanels[index] ?? "seebeck");
   const plotRef = useRef<HTMLDivElement>(null);
-  const setPanel = useSessionStore((state) => state.setChartPanel);
   const data = useSessionStore((state) => state.data);
   const sample = sampleName(data)?.name ?? null;
   const interpolation = useSessionStore((state) => state.interpolation);
@@ -166,8 +92,7 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
   const selection = useSessionStore((state) => state.selection);
   const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
   const sweepTab = SWEEP_TABS.includes(tab);
-  const minK = selection.minTemperatureK;
-  const maxK = selection.maxTemperatureK;
+  const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
 
   const mode = fitModeOf(
     models?.models.find(({ id }) => id === selection.model),
@@ -175,132 +100,27 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
   );
   const kind = derivedKind(tab, mode);
   const derived = kind === null ? NOTHING : live.derived[kind];
-  const bandGapK = bandGapForTab(tab, mode, parameters);
-  // Only the measured quantities and the total of S draw the measured curves, so an answer for
-  // them does not redraw the others.
-  const measuredCurves =
-    isQuantityTab(tab) ||
-    tab === "bands" ||
-    tab === "conductivity" ||
-    PAIRED_POINT_TABS.includes(tab)
-      ? measured.result
-      : null;
-  const diagramResult = tab === "band_diagram" ? diagram.result : null;
-  const sweepResult = sweepTab ? live.sweep.result : null;
-  const threeBand = isComposition(selection);
-  const compositionList = useMemo(
-    () =>
-      compositionBands({
-        model: selection.model,
-        ...(selection.bands === undefined ? {} : { bands: selection.bands }),
-      }),
-    [selection.model, selection.bands],
-  );
-  const bandEdgesK = useMemo(
-    () =>
-      threeBand ? compositionEdgesForTab(tab, mode, parameters) : undefined,
-    [threeBand, tab, mode, parameters],
-  );
-  const view = useMemo(
-    () =>
-      chartTabView(
-        tab,
-        mode,
-        {
-          data,
-          interpolation,
-          bandGapK,
-          energy,
-          temperatureRangeSet:
-            selection.minTemperatureK !== null &&
-            selection.maxTemperatureK !== null,
-          fitRange:
-            selection.minTemperatureK === null ||
-            selection.maxTemperatureK === null
-              ? null
-              : {
-                  minK: selection.minTemperatureK,
-                  maxK: selection.maxTemperatureK,
-                },
-          scattering: selection.scattering,
-          sweepTemperatureK,
-          ...(threeBand
-            ? {
-                parameterization: "band_composition_v1" as const,
-                bands: compositionList,
-                ...(bandEdgesK !== undefined ? { bandEdgesK } : {}),
-              }
-            : {}),
-          ...(selection.parameterization !== undefined &&
-          selection.model === "dpb"
-            ? {
-                bandConfiguration: selection.bandConfiguration,
-                parameterization: selection.parameterization,
-              }
-            : {}),
-        },
-        measuredCurves,
-        derived.result,
-        diagramResult,
-        sweepResult,
-      ),
-    [
-      tab,
-      mode,
-      data,
-      interpolation,
-      bandGapK,
-      energy,
-      selection.minTemperatureK,
-      selection.maxTemperatureK,
-      measuredCurves,
-      derived.result,
-      diagramResult,
-      sweepResult,
-      selection.scattering,
-      sweepTemperatureK,
-      selection.parameterization,
-      selection.model,
-      selection.bandConfiguration,
-      threeBand,
-      compositionList,
-      bandEdgesK,
-    ],
-  );
+  const view = useChartView({
+    tab,
+    mode,
+    energy,
+    state: { data, interpolation, parameters, selection, sweepTemperatureK },
+    live,
+    derived,
+    sweepTab,
+  });
   const fitRange = useMemo((): ChartFitRange | null => {
     return minK === null || maxK === null ? null : { minK, maxK };
   }, [minK, maxK]);
-
-  // Only what this chart draws. An RMSE has its own note, and other curves end with their chart.
-  const usesMeasured =
-    drawsMeasuredCurves(tab, mode, data) ||
-    (isQuantityTab(tab) && view.curves.length > 0);
-  const onTab =
-    tab === "band_diagram" ? diagram : sweepTab ? live.sweep : derived;
-  // Each request the chart draws from says when it fails, so one failure hides no other.
-  const failures = [
-    ...new Set(
-      [...(usesMeasured ? [measured] : []), onTab].flatMap(
-        ({ error, result }) =>
-          error === null
-            ? []
-            : [
-                result === null
-                  ? failureText(error)
-                  : `${failureText(error)} ${text.lastCurveStays}`,
-              ],
-      ),
-    ),
-  ];
-  const busy = (usesMeasured && measured.busy) || onTab.busy;
-  // The chart shows the latest values once every curve it draws answers them: the earliest of
-  // their times, or none while one still answers values already left.
-  const drawnFrom = [...(usesMeasured ? [measured] : []), onTab].filter(
-    ({ result }) => result !== null,
-  );
-  const changedAtMs = drawnFrom.some(({ changedAtMs }) => changedAtMs == null)
-    ? null
-    : Math.min(...drawnFrom.map(({ changedAtMs }) => changedAtMs ?? 0));
+  const { failures, busy, changedAtMs } = panelStatus({
+    tab,
+    mode,
+    data,
+    view,
+    live,
+    derived,
+    sweepTab,
+  });
 
   return (
     <section
@@ -310,88 +130,15 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
       <h2 id={labelId} className="sr-only">
         {text.panelLabel(index + 1)}
       </h2>
-      {/* One line, whatever it says, so the chart below never moves. Only a chart too narrow
-          for its temperature field takes a second line for its right end. */}
-      <div
-        className={cn(
-          "flex min-w-0 items-center gap-2",
-          sweepTab && "flex-wrap",
-        )}
-      >
-        <Select
-          value={tab}
-          onValueChange={(value) => {
-            setPanel(index, value as ChartTab);
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            className="flex-none font-semibold"
-            aria-label={text.panelSelect(index + 1)}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CHART_TABS.map((option) => (
-              <SelectItem key={option} value={option}>
-                <Subscripted text={text.tabs[option]} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div
-          className={cn(
-            "ml-auto flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground",
-            sweepTab ? "flex-none" : "min-w-0",
-          )}
-        >
-          {/* In the head, so a chart keeps its height while it waits. It keeps the room of its
-              word while empty, so that its coming and going moves nothing beside it. */}
-          {sweepTab ? (
-            // Beside a temperature field, a mark the size of an icon, so that the head fits on
-            // one line; the word is for a screen reader.
-            <span role="status" className="inline-flex size-4 flex-none">
-              {busy && (
-                <>
-                  <LoaderCircleIcon
-                    aria-hidden="true"
-                    className="size-4 animate-spin"
-                  />
-                  <span className="sr-only">{text.updating}</span>
-                </>
-              )}
-            </span>
-          ) : (
-            <span
-              role="status"
-              className="inline-block min-w-[4.25rem] flex-none text-right"
-            >
-              {busy ? text.updating : ""}
-            </span>
-          )}
-          {sweepTab && (
-            <SweepTemperatureField
-              key={sweepTemperatureK}
-              temperatureK={sweepTemperatureK}
-            />
-          )}
-          {view.empty === null && (
-            <SaveImageButton
-              plotRef={plotRef}
-              name={text.tabs[tab]}
-              sample={sample}
-            />
-          )}
-        </div>
-      </div>
-      {failures.map((failure) => (
-        <Alert key={failure} variant="destructive">
-          <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>
-            <Subscripted text={failure} />
-          </AlertDescription>
-        </Alert>
-      ))}
+      <ChartPanelHead
+        index={index}
+        tab={tab}
+        sweepTab={sweepTab}
+        busy={busy}
+        sweepTemperatureK={sweepTemperatureK}
+        saveImage={view.empty === null ? { plotRef, sample } : null}
+      />
+      <Failures failures={failures} />
       <TransportChart
         plotRef={plotRef}
         empty={view.empty}
@@ -399,11 +146,7 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
         measurements={view.measurements}
         interpolated={view.interpolated}
         referenceLines={view.referenceLines}
-        fitRange={view.xAxis === undefined ? fitRange : null}
-        xAxisTitle={view.xAxis?.title ?? text.temperatureAxis}
-        xAxisScale={view.xAxis?.scale ?? true}
-        xAxisSpan={view.xAxis?.span ?? null}
-        xAxisLog={view.xAxis?.log ?? false}
+        {...xAxisProps(view.xAxis, fitRange)}
         yAxisTitle={view.yAxisTitle}
         yLimit={view.yLimit ?? null}
         yAxisLog={view.yAxisLog}
@@ -411,13 +154,9 @@ const ChartPanel = ({ index, live }: { index: number; live: LiveCurves }) => {
         failedText={text.failed}
         beyondFitRange={beyondFitRange(fitRange)}
         timing={`chart:${tab}`}
-        changedAtMs={drawnFrom.length === 0 ? null : changedAtMs}
+        changedAtMs={changedAtMs}
       />
-      {view.note !== null && (
-        <p className="m-0 text-xs text-muted-foreground">
-          <Subscripted text={view.note} />
-        </p>
-      )}
+      <ChartNote note={view.note} />
     </section>
   );
 };

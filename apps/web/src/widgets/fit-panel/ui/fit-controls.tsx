@@ -31,6 +31,24 @@ const { fit: text } = SESSION_STRINGS;
 
 type Control = ReturnType<typeof useFitControl>;
 
+const FitTrend = ({ fit }: { fit: Control["fit"] }) =>
+  (fit.status === "running" || fit.status === "stopped") && (
+    <IterationTrend
+      trace={traceOf(fit)}
+      line={fit.status === "running"}
+      shown={fit.status === "stopped" ? fit.kept : undefined}
+    />
+  );
+
+const statusText = (
+  badge: ReturnType<typeof guessBadge> | ReturnType<typeof fitBadge>,
+): string =>
+  badge === null
+    ? ""
+    : badge.status === "running" || badge.detail === undefined
+      ? SHARED_STRINGS.status[badge.status]
+      : `${SHARED_STRINGS.status[badge.status]} ${badge.detail}`;
+
 export const FitStatusBadge = ({
   control,
   guess,
@@ -54,16 +72,7 @@ export const FitStatusBadge = ({
       )}
       {/* Only while a fit runs or after a stop: after a result the badge says how it ended, and
           the Result panel keeps the log. */}
-      {(control.fit.status === "running" ||
-        control.fit.status === "stopped") && (
-        <IterationTrend
-          trace={traceOf(control.fit)}
-          line={control.fit.status === "running"}
-          shown={
-            control.fit.status === "stopped" ? control.fit.kept : undefined
-          }
-        />
-      )}
+      <FitTrend fit={control.fit} />
       {missing !== null && (
         <Badge variant="warning">
           <Subscripted text={missing} />
@@ -71,11 +80,7 @@ export const FitStatusBadge = ({
       )}
       <span role="status" className="sr-only">
         {/* The detail of an ended fit, as its stop rule, but no running count, read at each step. */}
-        {badge === null
-          ? ""
-          : badge.status === "running" || badge.detail === undefined
-            ? SHARED_STRINGS.status[badge.status]
-            : `${SHARED_STRINGS.status[badge.status]} ${badge.detail}`}
+        {statusText(badge)}
       </span>
     </>
   );

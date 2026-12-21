@@ -29,35 +29,41 @@ interface Kept {
   restoredFitStands: boolean;
 }
 
+type ModelList = ReturnType<typeof useModels>["data"];
+
 const isString = (value: unknown): value is string => typeof value === "string";
 const orNullString = (value: unknown) => value === null || isString(value);
+
+const isKeptOrigin = (origin: Record<string, unknown> | null): boolean =>
+  origin === null ||
+  (typeof origin === "object" &&
+    isString(origin.saved) &&
+    isString(origin.appVersion) &&
+    orNullString(origin.fitCoreVersion) &&
+    orNullString(origin.serverCoreVersion) &&
+    typeof origin.stale === "boolean" &&
+    (origin.request === null || typeof origin.request === "object"));
+
+const keptOrNull = (value: unknown): Kept | null => {
+  if (typeof value !== "object" || value === null) return null;
+  const { file, restored, restoredFitStands } = value as Record<
+    string,
+    unknown
+  >;
+  const originOk = isKeptOrigin(restored as Record<string, unknown> | null);
+
+  return isString(file) && originOk && typeof restoredFitStands === "boolean"
+    ? (value as Kept)
+    : null;
+};
 
 const read = (): Kept | null => {
   try {
     const text = sessionStorage.getItem(TAB_SESSION_KEY);
 
     if (text === null) return null;
-    const value: unknown = JSON.parse(text);
 
-    if (typeof value !== "object" || value === null) return null;
-    const { file, restored, restoredFitStands } = value as Record<
-      string,
-      unknown
-    >;
-    const origin = restored as Record<string, unknown> | null;
-    const originOk =
-      origin === null ||
-      (typeof origin === "object" &&
-        isString(origin.saved) &&
-        isString(origin.appVersion) &&
-        orNullString(origin.fitCoreVersion) &&
-        orNullString(origin.serverCoreVersion) &&
-        typeof origin.stale === "boolean" &&
-        (origin.request === null || typeof origin.request === "object"));
-
-    return isString(file) && originOk && typeof restoredFitStands === "boolean"
-      ? (value as Kept)
-      : null;
+    return keptOrNull(JSON.parse(text));
   } catch {
     return null;
   }
@@ -83,24 +89,56 @@ const forget = (): void => {
   }
 };
 
-/**
- * Saves after each change and at once when the page goes. Returns false while the tab cannot keep
- * the session, which the leave warning reads.
- */
-export const useTabSession = (): boolean => {
-  const { data: models } = useModels();
-  // What to restore, read once: nothing for a link with a demo, which asks for the demo instead,
-  // or for a session already holding data, which wins.
-  const [saved] = useState(() => {
-    const stored = read();
-    const demo = new URLSearchParams(window.location.search).has("demo");
+// What to restore, read once: nothing for a link with a demo, which asks for the demo instead,
+// or for a session already holding data, which wins.
+const savedToRestore = (): Kept | null => {
+  const stored = read();
+  const demo = new URLSearchParams(window.location.search).has("demo");
 
-    return stored === null || demo || holdsFiles(useSessionStore.getState())
-      ? null
-      : stored;
+  return stored === null || demo || holdsFiles(useSessionStore.getState())
+    ? null
+    : stored;
+};
+
+const restoreSaved = async (saved: Kept): Promise<void> => {
+  const opened = await readSessionFile(saved.file, {
+    verifyChecksum: false,
   });
-  const [ready, setReady] = useState(saved === null);
-  const [kept, setKept] = useState(true);
+
+  if (!("session" in opened)) {
+    forget();
+
+    return;
+  }
+
+  // A file loaded in the moment the copy was read wins over it.
+  if (holdsFiles(useSessionStore.getState())) return;
+  const { session } = opened;
+  useSessionStore.getState().restoreSession(restoredSession(session.content), {
+    saved: session.saved,
+    appVersion: session.appVersion,
+    fitCoreVersion: session.content.fit?.result.core_version ?? null,
+    serverCoreVersion: null,
+  });
+  const state = useSessionStore.getState();
+  useSessionStore.setState({
+    restored:
+      saved.restored === null
+        ? null
+        : {
+            ...saved.restored,
+            result:
+              saved.restoredFitStands && state.fit.status === "done"
+                ? state.fit.result
+                : null,
+          },
+  });
+};
+
+const useRestore = (
+  saved: Kept | null,
+  setReady: (ready: boolean) => void,
+): void => {
   const started = useRef(false);
 
   useEffect(() => {
@@ -108,100 +146,79 @@ export const useTabSession = (): boolean => {
     started.current = true;
     void (async () => {
       try {
-        const opened = await readSessionFile(saved.file, {
-          verifyChecksum: false,
-        });
-
-        if (!("session" in opened)) {
-          forget();
-
-          return;
-        }
-
-        // A file loaded in the moment the copy was read wins over it.
-        if (holdsFiles(useSessionStore.getState())) return;
-        const { session } = opened;
-        useSessionStore
-          .getState()
-          .restoreSession(restoredSession(session.content), {
-            saved: session.saved,
-            appVersion: session.appVersion,
-            fitCoreVersion: session.content.fit?.result.core_version ?? null,
-            serverCoreVersion: null,
-          });
-        const state = useSessionStore.getState();
-        useSessionStore.setState({
-          restored:
-            saved.restored === null
-              ? null
-              : {
-                  ...saved.restored,
-                  result:
-                    saved.restoredFitStands && state.fit.status === "done"
-                      ? state.fit.result
-                      : null,
-                },
-        });
+        await restoreSaved(saved);
       } catch {
         forget();
       } finally {
         setReady(true);
       }
     })();
-  }, [saved]);
+  }, [saved, setReady]);
+};
 
+const keptOrigin = (restored: Restored | null): KeptOrigin | null =>
+  restored === null
+    ? null
+    : {
+        saved: restored.saved,
+        appVersion: restored.appVersion,
+        fitCoreVersion: restored.fitCoreVersion,
+        serverCoreVersion: restored.serverCoreVersion,
+        request: restored.request,
+        stale: restored.stale,
+      };
+
+// Writes happen at once, so a later one always lands after an earlier one.
+const save = (models: ModelList): boolean => {
+  const state = useSessionStore.getState();
+  const list = models?.models;
+  const file = uncheckedSessionFile(
+    state,
+    {
+      appVersion: APP_VERSION,
+      apiVersion: null,
+      saved: new Date().toISOString(),
+    },
+    (inputs) => {
+      const built = fitRequest(inputs, list);
+
+      return "request" in built ? built.request : null;
+    },
+  );
+  const { restored, fit } = state;
+  const copy: Kept = {
+    file: JSON.stringify(file),
+    restored: keptOrigin(restored),
+    restoredFitStands:
+      restored !== null &&
+      fit.status === "done" &&
+      fit.result === restored.result,
+  };
+
+  return write(JSON.stringify(copy));
+};
+
+const useSaveRef = (models: ModelList) => {
   // The latest models, for the request of a fit, read when a save runs.
   const latestModels = useRef(models);
   useEffect(() => {
     latestModels.current = models;
   }, [models]);
 
-  // Writes happen at once, so a later one always lands after an earlier one.
-  const save = (): boolean => {
-    const state = useSessionStore.getState();
-    const list = latestModels.current?.models;
-    const file = uncheckedSessionFile(
-      state,
-      {
-        appVersion: APP_VERSION,
-        apiVersion: null,
-        saved: new Date().toISOString(),
-      },
-      (inputs) => {
-        const built = fitRequest(inputs, list);
-
-        return "request" in built ? built.request : null;
-      },
-    );
-    const { restored, fit } = state;
-    const copy: Kept = {
-      file: JSON.stringify(file),
-      restored:
-        restored === null
-          ? null
-          : {
-              saved: restored.saved,
-              appVersion: restored.appVersion,
-              fitCoreVersion: restored.fitCoreVersion,
-              serverCoreVersion: restored.serverCoreVersion,
-              request: restored.request,
-              stale: restored.stale,
-            },
-      restoredFitStands:
-        restored !== null &&
-        fit.status === "done" &&
-        fit.result === restored.result,
-    };
-
-    return write(JSON.stringify(copy));
-  };
-  const saveRef = useRef(save);
+  const saveLatest = (): boolean => save(latestModels.current);
+  const saveRef = useRef(saveLatest);
   useEffect(() => {
-    saveRef.current = save;
+    saveRef.current = saveLatest;
   });
 
-  // Not before the descriptions are in, as a fit's request is built from them.
-  const canSave = ready && models !== undefined;
+  return saveRef;
+};
+
+const useSaveLoop = (
+  canSave: boolean,
+  saveRef: { readonly current: () => boolean },
+  setKept: (kept: boolean) => void,
+): void => {
   useEffect(() => {
     if (!canSave) return undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -229,7 +246,23 @@ export const useTabSession = (): boolean => {
 
       if (timer !== null) clearTimeout(timer);
     };
-  }, [canSave]);
+  }, [canSave, saveRef, setKept]);
+};
+
+/**
+ * Saves after each change and at once when the page goes. Returns false while the tab cannot keep
+ * the session, which the leave warning reads.
+ */
+export const useTabSession = (): boolean => {
+  const { data: models } = useModels();
+  const [saved] = useState(savedToRestore);
+  const [ready, setReady] = useState(saved === null);
+  const [kept, setKept] = useState(true);
+  useRestore(saved, setReady);
+  const saveRef = useSaveRef(models);
+
+  // Not before the descriptions are in, as a fit's request is built from them.
+  useSaveLoop(ready && models !== undefined, saveRef, setKept);
 
   return kept;
 };

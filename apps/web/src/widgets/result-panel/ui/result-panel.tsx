@@ -1,29 +1,11 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { fitModeOf } from "@entities/fit-model";
 import {
-  FIT_MODEL_STRINGS,
-  fitModeOf,
-  heldOf,
-  modelLabel,
-} from "@entities/fit-model";
-import { limitedRanges } from "@entities/measurement";
-import {
-  countsIterations,
-  fitEndNote,
   fitIterations,
-  isWarning,
   IterationLog,
   type LiveCurves,
-  parameterRows,
-  ParameterStatusBadge,
-  quantityMark,
-  type ResultIssue,
-  resultIssues,
   rmseGaps,
-  rmseIssueText,
-  rmseSymbol,
-  rmseText,
   SESSION_STRINGS,
   traceOf,
   useModels,
@@ -31,72 +13,48 @@ import {
 } from "@entities/session";
 import { ClearResults } from "@features/clear-results";
 import { ExportButtons, useExport } from "@features/export";
-import { QUANTITIES, type Quantity } from "@shared/api";
-import { SHARED_STRINGS } from "@shared/config";
-import { formatNumber } from "@shared/lib/numbers";
-import { Subscripted } from "@shared/lib/subscripts";
-import { Badge } from "@shared/ui/badge";
 import { Button } from "@shared/ui/button";
 import { Panel } from "@shared/ui/layout";
+
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@shared/ui/table";
+  fitProgress,
+  panelIssues,
+  parameterTable,
+  resultSubtitle,
+  rmseRows,
+} from "../lib/result-summary";
+import {
+  Issues,
+  Metrics,
+  NoRmseNotes,
+  Note,
+  ParameterTable,
+  RmseNotes,
+} from "./result-parts";
 
 const { fit } = SESSION_STRINGS;
-const { data: dataText } = SHARED_STRINGS;
 
-const symbols = (quantities: readonly Quantity[]): string =>
-  quantities.map((quantity) => dataText.quantities[quantity].symbol).join(", ");
-
-const Note = ({ children }: { children: string }) => (
-  <p className="mt-3 mb-0 text-xs text-muted-foreground">
-    <Subscripted text={children} />
-  </p>
-);
-
-const Metric = ({
-  label,
-  mark,
-  detail,
-  children,
+const ResultActions = ({
+  exporter,
 }: {
-  label: string;
-  mark?: ReactNode;
-  detail?: string;
-  children: ReactNode;
+  exporter: ReturnType<typeof useExport>;
 }) => (
-  <div className="min-w-0 rounded-lg border px-3 py-2.5">
-    <dt className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      <Subscripted text={label} />
-      {mark}
-    </dt>
-    <dd className="m-0 text-base font-semibold tabular-nums">{children}</dd>
-    {detail !== undefined && (
-      <dd className="m-0 text-[11px] text-muted-foreground">
-        <Subscripted text={detail} />
-      </dd>
+  <>
+    <div className="mt-4 flex flex-wrap gap-2">
+      <Button variant="outline" asChild>
+        <Link to="/results">{fit.openResults}</Link>
+      </Button>
+      <ExportButtons exporter={exporter} />
+    </div>
+    {exporter.failed && (
+      <p role="alert" className="mt-2 mb-0 text-xs text-destructive">
+        {SESSION_STRINGS.export.failed}
+      </p>
     )}
-  </div>
+  </>
 );
 
-const Issues = ({ issues }: { issues: readonly ResultIssue[] }) =>
-  issues.map(({ id, severity, text }) => (
-    <Note key={id}>{`${fit.issueSeverity[severity]}: ${text}`}</Note>
-  ));
-
-const scatteringName = (id: string): string => {
-  const known: Record<string, string> = FIT_MODEL_STRINGS.model.scatteringNames;
-
-  return known[id] ?? id;
-};
-
-export const ResultPanel = ({ live }: { live: LiveCurves }) => {
-  const { result, error } = live.measured;
+const useResultState = () => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
@@ -106,64 +64,38 @@ export const ResultPanel = ({ live }: { live: LiveCurves }) => {
   const customBounds = useSessionStore((state) => state.customBounds);
   const held = useSessionStore((state) => state.held);
   const exporter = useExport();
-  const gaps = rmseGaps(
-    { selection, parameters, data, interpolation },
-    models?.models,
-  );
   const model = models?.models.find(({ id }) => id === selection.model);
-  const mode = fitModeOf(model, selection.fitMode);
 
-  const rows = QUANTITIES.flatMap((quantity) => {
-    // The hook keeps only the RMSE of the measurements the current request sends.
-    const rmse = result?.rmse?.[quantity];
+  return {
+    models,
+    model,
+    mode: fitModeOf(model, selection.fitMode),
+    state: {
+      selection,
+      parameters,
+      data,
+      interpolation,
+      fit: fitState,
+      customBounds,
+      held,
+    },
+    exporter,
+  };
+};
 
-    return rmse === undefined ? [] : [{ quantity, rmse }];
+export const ResultPanel = ({ live }: { live: LiveCurves }) => {
+  const { models, model, mode, state, exporter } = useResultState();
+  const { selection, fit: fitState } = state;
+  const gaps = rmseGaps(state, models?.models);
+  const rows = rmseRows(live.measured.result);
+  const issues = panelIssues({ mode, fitState, live });
+  const { iterative, endNote } = fitProgress({ mode, fitState, selection });
+  const subtitle = resultSubtitle({
+    model,
+    mode,
+    selection,
+    interpolation: state.interpolation,
   });
-  const issues = resultIssues(mode, {
-    fit: fitState.status === "done" ? fitState.result.known_issues : [],
-    measured: result?.known_issues ?? [],
-    derived: Object.values(live.derived).flatMap(
-      ({ result: curves }) => curves?.known_issues ?? [],
-    ),
-  });
-  const explained =
-    gaps.noPointsInRange.length > 0 || gaps.notInterpolated.length > 0;
-  const iterative =
-    mode?.iterative === true && countsIterations(fitState, selection);
-  const iterations = fitIterations(fitState);
-  const endNote = fitEndNote(fitState, mode?.max_iterations ?? null);
-  const table =
-    mode === undefined
-      ? []
-      : parameterRows({
-          mode,
-          scattering: selection.scattering,
-          saved: parameters[mode.id],
-          fit: fitState,
-          custom: customBounds[mode.id],
-          held: heldOf(held, mode),
-          selection,
-        });
-  const { minTemperatureK: minK, maxTemperatureK: maxK } = selection;
-  const subtitle = [
-    model === undefined ? undefined : modelLabel(model.id, selection.bands),
-    selection.scattering === null ? null : scatteringName(selection.scattering),
-    minK === null || maxK === null
-      ? null
-      : fit.rangeSummary(formatNumber(minK), formatNumber(maxK)),
-    ...(mode === undefined
-      ? []
-      : limitedRanges(interpolation, mode.quantities)
-    ).map(({ quantity, minK: low, maxK: high }) =>
-      fit.limitedRangeSummary(
-        dataText.quantities[quantity].symbol,
-        formatNumber(low),
-        formatNumber(high),
-      ),
-    ),
-  ]
-    .filter((part) => part !== null && part !== undefined)
-    .join(" · ");
 
   return (
     <Panel
@@ -171,125 +103,30 @@ export const ResultPanel = ({ live }: { live: LiveCurves }) => {
       {...(subtitle === "" ? {} : { subtitle })}
       action={<ClearResults />}
     >
-      {rows.length === 0 && !gaps.hasData && <Note>{fit.noRmse}</Note>}
-      {rows.length === 0 && gaps.hasData && !explained && error !== null && (
-        <Note>{fit.rmseFailed}</Note>
-      )}
+      <NoRmseNotes
+        rows={rows}
+        gaps={gaps}
+        failed={live.measured.error !== null}
+      />
       {(rows.length > 0 || iterative) && (
-        <dl className="mt-3 mb-0 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
-          {rows.map(({ quantity, rmse }) => {
-            const mark = quantityMark(issues, quantity);
-
-            return (
-              <Metric
-                key={quantity}
-                label={`${fit.rmse}, ${rmseSymbol(quantity, data)}`}
-                mark={
-                  mark !== null && (
-                    <Badge variant="outline">{fit.issueMark[mark]}</Badge>
-                  )
-                }
-              >
-                {rmseText(rmse)}
-              </Metric>
-            );
-          })}
-          {iterative && (
-            <Metric
-              label={fit.iterations}
-              {...(mode?.max_iterations === undefined ||
-              mode.max_iterations === null
-                ? {}
-                : { detail: fit.iterationLimit(mode.max_iterations) })}
-            >
-              {iterations ?? fit.noIterations}
-            </Metric>
-          )}
-        </dl>
+        <Metrics
+          rows={rows}
+          issues={issues}
+          data={state.data}
+          iterations={
+            iterative
+              ? { mode, iterations: fitIterations(fitState) }
+              : undefined
+          }
+        />
       )}
-      {QUANTITIES.map((quantity) => {
-        const issue = rmseIssueText(result, quantity);
-
-        return issue === null ? null : (
-          <Note key={`rmse:${quantity}`}>{issue}</Note>
-        );
-      })}
-      {/* Only an RMSE shown can be outdated; with no data there is none. */}
-      {rows.length > 0 && live.measured.stale === true && (
-        <Note>{fit.rmseOutdated}</Note>
-      )}
-      {gaps.noPointsInRange.length > 0 && (
-        <Note>{`${symbols(gaps.noPointsInRange)}: ${fit.noPointsInRange}`}</Note>
-      )}
-      {gaps.notInterpolated.length > 0 && (
-        <Note>{`${symbols(gaps.notInterpolated)}: ${fit.notInterpolated}`}</Note>
-      )}
-      {gaps.zerosLeftOut.length > 0 && (
-        <Note>{`${symbols(gaps.zerosLeftOut)}: ${fit.zerosLeftOut}`}</Note>
-      )}
+      <RmseNotes measured={live.measured} rows={rows} gaps={gaps} />
       <Issues issues={issues.filter(({ place }) => place === "curves")} />
       {endNote !== null && <Note>{endNote}</Note>}
-      {table.length > 0 && (
-        <div className="mt-3">
-          <Table aria-label={fit.parameterTable}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{fit.columns.parameter}</TableHead>
-                <TableHead className="text-right">
-                  {fit.columns.value}
-                </TableHead>
-                <TableHead className="text-right">
-                  {fit.columns.bounds}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.map((row) => (
-                <TableRow key={row.name}>
-                  <TableCell>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <Subscripted text={row.symbol} />
-                      {/* Only what says something is wrong with a value, as the panel is narrow. A
-                          bound is marked from the result's bounds too, for a server that sends no
-                          statuses. */}
-                      {isWarning(row.status) ? (
-                        <ParameterStatusBadge status={row.status} />
-                      ) : (
-                        row.atBound && (
-                          <Badge variant="outline">{fit.atBound}</Badge>
-                        )
-                      )}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {row.value}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">
-                    {row.bounds}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      {table.some(({ atBound }) => atBound) && <Note>{fit.atBoundNote}</Note>}
-      {table.some(({ status }) => status.kind === "found") && (
-        <Note>{SESSION_STRINGS.results.uncertaintyNote}</Note>
-      )}
+      <ParameterTable table={parameterTable({ mode, state })} />
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" asChild>
-          <Link to="/results">{fit.openResults}</Link>
-        </Button>
-        <ExportButtons exporter={exporter} />
-      </div>
-      {exporter.failed && (
-        <p role="alert" className="mt-2 mb-0 text-xs text-destructive">
-          {SESSION_STRINGS.export.failed}
-        </p>
-      )}
+      <ResultActions exporter={exporter} />
     </Panel>
   );
 };
