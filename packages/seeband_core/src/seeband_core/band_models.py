@@ -13,6 +13,7 @@ import numpy as np
 from seeband_core import derived_curves, diagram_window, fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
 from seeband_core.derived_curves import DERIVED_KINDS
+from seeband_core.explicit_transport import reuse_explicit_potentials
 from seeband_core.known_issues import (
     active_issue_ids,
     band_diagram_issue_ids,
@@ -192,6 +193,20 @@ def _reusing_chemical_potential[**P, R](method: Callable[P, R]) -> Callable[P, R
     @functools.wraps(method)
     def within_scope(*args: P.args, **kwargs: P.kwargs) -> R:
         with reuse_chemical_potential():
+            return method(*args, **kwargs)
+
+    return within_scope
+
+
+def _reusing_potentials[**P, R](method: Callable[P, R]) -> Callable[P, R]:
+    """Solves each μ(T), legacy or explicit, once for one curve, and drops the roots when it ends.
+
+    κ takes σ and L from the same μ(T) as its own curve, as a derived curve takes its parts.
+    """
+
+    @functools.wraps(method)
+    def within_scope(*args: P.args, **kwargs: P.kwargs) -> R:
+        with reuse_chemical_potential(), reuse_explicit_potentials():
             return method(*args, **kwargs)
 
     return within_scope
@@ -424,7 +439,7 @@ class _BandModel:
         if fit_mode.degeneracy is not None:
             _degeneracy_ratio(request)
 
-    @_reusing_chemical_potential
+    @_reusing_potentials
     def calculate(self, request: CurveRequest) -> CurveResult:
         """The model's curves with the reference curves of L and κ_e and, for two bands, the
         bipolar κ_bip = L_bip σT that κ_e leaves out. L_bip itself stays in the core."""
