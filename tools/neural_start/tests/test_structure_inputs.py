@@ -265,3 +265,30 @@ def test_noise_is_reproducible_from_the_generator() -> None:
     # R_H is rescaled after the noise to median |R_H| = 1, as measured data are.
     h = torch.sinh(a[:, 2, :, 1].double()).abs()
     assert torch.allclose(h.quantile(0.5, dim=1), torch.ones(64, dtype=torch.float64), atol=1e-5)
+
+
+def test_batches_read_rows_without_copying_the_split(tmp_path) -> None:
+    # Dataset plan 21.12: 3M structures do not fit if the split is copied before training.
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("zuko")
+    from neural_start import train as tr
+
+    ex, _ = _base(np.random.default_rng(3))
+    index = np.array([4, 1, 3])
+    mean, std = tr.standardization(ex, index)
+    rows = tr.Rows(ex, index, mean, std)
+    whole = tr.tensors(ex, index, mean, std)
+    got = [
+        torch.cat(parts)
+        for parts in zip(*tr._batches(rows, 2, False, torch.device("cpu")), strict=True)
+    ]
+    assert all(torch.equal(a, b) for a, b in zip(sorted_rows(got), sorted_rows(whole), strict=True))
+    summary = tr.train(
+        ex, index, np.array([0, 2]), tr.TrainConfig(variant="flow", batch=2, max_epochs=1), tmp_path
+    )
+    assert summary["epochs"] == 1 and (tmp_path / "net.pt").exists()
+
+
+def sorted_rows(data):
+    order = data[0].reshape(len(data[0]), -1).sum(1).argsort()
+    return [x[order] for x in data]

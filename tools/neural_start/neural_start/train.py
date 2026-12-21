@@ -43,26 +43,44 @@ def standardization(
     return mean, np.where(std > 1e-9, std, 1.0)
 
 
+@dataclass
+class Rows:
+    """Rows of `examples` read batch by batch: no copy of the whole split is made, so the
+    training set can be as large as the one points array in memory (dataset plan 21.12, 3M)."""
+
+    examples: Examples
+    index: np.ndarray
+    mean: np.ndarray
+    std: np.ndarray
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def take(self, rows: np.ndarray) -> list[torch.Tensor]:
+        e, k = self.examples, np.sort(self.index[rows])
+        branches = np.stack([e.zero_density[k], e.zero_gap[k]], axis=1)
+        return [
+            torch.from_numpy(np.ascontiguousarray(e.points[k])),
+            torch.from_numpy(np.ascontiguousarray(e.globals_[k])),
+            torch.from_numpy(np.ascontiguousarray(e.conditions[k])),
+            torch.from_numpy(((e.targets[k] - self.mean) / self.std).astype(np.float32)),
+            torch.from_numpy(e.target_mask[k].astype(np.float32)),
+            torch.from_numpy(branches.astype(np.int64)),
+        ]
+
+
 def tensors(
     examples: Examples, index: np.ndarray, mean: np.ndarray, std: np.ndarray
 ) -> list[torch.Tensor]:
-    branches = np.stack([examples.zero_density[index], examples.zero_gap[index]], axis=1)
-    return [
-        torch.from_numpy(examples.points[index]),
-        torch.from_numpy(examples.globals_[index]),
-        torch.from_numpy(examples.conditions[index]),
-        torch.from_numpy(((examples.targets[index] - mean) / std).astype(np.float32)),
-        torch.from_numpy(examples.target_mask[index].astype(np.float32)),
-        torch.from_numpy(branches.astype(np.int64)),
-    ]
+    """The whole split at once (small sets and tests)."""
+    return Rows(examples, np.sort(index), mean, std).take(np.arange(len(index)))
 
 
-def _batches(data: list[torch.Tensor], size: int, shuffle: bool, dev: torch.device):
-    n = data[0].shape[0]
-    order = torch.randperm(n) if shuffle else torch.arange(n)
+def _batches(data: Rows, size: int, shuffle: bool, dev: torch.device):
+    n = len(data)
+    order = torch.randperm(n).numpy() if shuffle else np.arange(n)
     for lo in range(0, n, size):
-        idx = order[lo : lo + size]
-        yield [x[idx].to(dev, non_blocking=True) for x in data]
+        yield [x.to(dev, non_blocking=True) for x in data.take(order[lo : lo + size])]
 
 
 def train(
@@ -76,8 +94,8 @@ def train(
     np.random.seed(config.seed)
     dev = device()
     mean, std = standardization(examples, train_index)
-    train_data = tensors(examples, train_index, mean, std)
-    val_data = tensors(examples, val_index, mean, std)
+    train_data = Rows(examples, np.asarray(train_index), mean, std)
+    val_data = Rows(examples, np.asarray(val_index), mean, std)
     net = StartNet(config.variant).to(dev)
     optimizer = torch.optim.AdamW(net.parameters(), lr=config.learning_rate, weight_decay=1e-5)
     # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
