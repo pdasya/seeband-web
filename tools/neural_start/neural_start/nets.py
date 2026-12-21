@@ -268,6 +268,15 @@ def add_noise(
     h = torch.sinh(points[:, 2, :, 1].double().clamp(-700, 700)) * factor[:, 2].double()
     rel = u(0.03, 0.15, b, 1)
     h = h * (1.0 + rel * n(b, p)).double() + 0.02 * n(b, p).double()
+    # Rescale to median |R_H| = 1 after the noise, as measured_inputs does with measured data
+    # (review 21.12: the order differed). log_hall_scale keeps the clean scale; the shift is the
+    # log of a median near 1 (≈ 0.01 decade), far below the scale's own spread.
+    has_h = points[:, 2, :, 2] > 0
+    med = torch.where(has_h, h.abs(), torch.full_like(h, torch.nan)).nanquantile(
+        0.5, dim=1, keepdim=True
+    )
+    med = torch.nan_to_num(med, nan=1.0).clamp(min=1e-12)
+    h = h / med
     out[:, 0, :, 1] = s * points[:, 0, :, 2]
     out[:, 1, :, 1] = r
     out[:, 2, :, 1] = torch.asinh(h).float() * points[:, 2, :, 2]
@@ -275,6 +284,7 @@ def add_noise(
     hit = (u(0, 1, b) < 0.1).nonzero().flatten()
     if hit.numel():
         valid = points[hit, 0, :, 2]
-        pick = torch.multinomial(valid + 1e-9, 1).flatten()
+        # The generator too: without it the same seed gave other outliers (review 21.12, §5).
+        pick = torch.multinomial(valid + 1e-9, 1, generator=generator).flatten()
         out[hit, 0, pick, 1] *= 1.0 + u(-0.3, 0.3, hit.numel())
     return out

@@ -243,3 +243,25 @@ def test_flow_a_does_see_rho() -> None:
     changed = _rho_changes(ex)
     assert not torch.equal(context(ex), context(changed["scale"]))
     assert not torch.equal(context(ex), context(changed["above_threshold"]))
+
+
+def test_noise_is_reproducible_from_the_generator() -> None:
+    # Review 21.12: the outlier pick ignored the generator, so one seed gave other S values.
+    torch = pytest.importorskip("torch")
+    from neural_start.nets import add_noise
+
+    g = torch.Generator().manual_seed(0)
+    points = torch.zeros(64, 3, 20, 3)
+    points[:, :, :, 0] = torch.linspace(2.0, 2.8, 20)
+    points[:, :, :, 2] = 1.0
+    points[:, 0, :, 1] = torch.rand(64, 20, generator=g) * 3
+    points[:, 2, :, 1] = torch.rand(64, 20, generator=g) - 0.5
+    glob = torch.zeros(64, 6)
+    torch.manual_seed(1)
+    a = add_noise(points, glob, torch.Generator().manual_seed(7))
+    torch.manual_seed(2)
+    b = add_noise(points, glob, torch.Generator().manual_seed(7))
+    assert torch.equal(a, b)
+    # R_H is rescaled after the noise to median |R_H| = 1, as measured data are.
+    h = torch.sinh(a[:, 2, :, 1].double()).abs()
+    assert torch.allclose(h.quantile(0.5, dim=1), torch.ones(64, dtype=torch.float64), atol=1e-5)

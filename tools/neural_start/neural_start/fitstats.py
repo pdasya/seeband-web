@@ -26,13 +26,49 @@ BOOTSTRAP = 2000
 SEED = 20261218
 
 
+def failed(a: dict) -> bool:
+    """A fit with no result: the core returns its start on `failed`, so its score is the start's
+    and must not count as a found minimum (review 21.12)."""
+    status = str(a.get("status"))
+    return bool(a.get("failed")) or status == "failed" or status.startswith("error")
+
+
+def _q(a: dict, metric: str, key: str = "score") -> float:
+    return float(a.get(key, {}).get("metrics", {}).get(metric, math.inf))
+
+
 def _best(method: dict, metric: str) -> float:
-    vals = [
-        float(a.get("score", {}).get("metrics", {}).get(metric, math.inf))
-        for a in method.get("attempts", [])
-    ]
+    vals = [_q(a, metric) for a in method.get("attempts", []) if not failed(a)]
     vals = [v for v in vals if math.isfinite(v)]
     return min(vals) if vals else math.inf
+
+
+def structural(f: dict) -> str:
+    """The metric that picks a method's one answer: S + R_H where R_H is fitted, else S."""
+    return "s_hall" if f["mode"] == "dpb_s_rho_rh" else "s"
+
+
+def final(method: dict, metric: str, keep_start: bool = False) -> dict | None:
+    """The one vector a method returns: its non-failed attempt lowest by `metric`. With
+    `keep_start`, a Refine that ended above its own start returns the start instead (what the
+    core should do, plan §16); the result is a dict with `score`, `status` and `label`."""
+    best = None
+    for a in method.get("attempts", []):
+        options = [] if failed(a) else [(_q(a, metric), a.get("score"), a.get("status"))]
+        if keep_start:
+            options.append((_q(a, metric, "start_score"), a.get("start_score"), "kept_start"))
+        for v, sc, status in options:
+            if math.isfinite(v) and (best is None or v < best[0]):
+                best = (v, {"score": sc, "status": str(status), "label": a.get("label")})
+    return best[1] if best else None
+
+
+def group_of(f: dict) -> str:
+    """The mode, with S-only windows split by whether R_H was measured (the core has no S + R_H
+    mode, so such windows fit S alone; review 21.12)."""
+    if f["mode"] == "dpb_s" and f.get("points", {}).get("hall", 0) > 0:
+        return "dpb_s (R_H measured, not fitted)"
+    return f["mode"]
 
 
 def methods_of(f: dict) -> list[str]:
@@ -131,8 +167,11 @@ def section(fits: list[dict]) -> list[str]:
             "|---|---|---|---|---|---|",
         ]
         for m in methods:
-            for g in ["all", *sorted({r["f"]["mode"] for r in rows})]:
-                sel = [r for r in rows if g == "all" or r["f"]["mode"] == g]
+            groups = sorted(
+                {group_of(r["f"]) for r in rows} | {r["f"]["configuration"] for r in rows}
+            )
+            for g in ["all", *groups]:
+                sel = [r for r in rows if g in ("all", group_of(r["f"]), r["f"]["configuration"])]
                 if not sel:
                     continue
                 k = sum(r["ok"].get(m, False) for r in sel)
@@ -153,6 +192,7 @@ def section(fits: list[dict]) -> list[str]:
                         f"only net {p['only_a']}, only app {p['only_b']}; "
                         f"{p['n']} windows, {p['structures']} structures"
                     )
+    lines += _single_vector(ok, methods)
     lines += ["", "### Time (seconds per window: median | p95 | max)", ""]
     lines += [
         "| method | total median | p95 | max | parallel median | p95 | max |",
@@ -210,4 +250,62 @@ def section(fits: list[dict]) -> list[str]:
             stage["found after Refine"] += r["ok"].get(m, False)
             stage["good start lost by Refine"] += good_start and not r["ok"].get(m, False)
         lines.append(f"- {m}: " + ", ".join(f"{k} {v}/{n}" for k, v in stage.items()))
+    return lines
+
+
+def _single_vector(fits: list[dict], methods: list[str]) -> list[str]:
+    """Each method's one answer (picked by the structural metric), scored on every metric; also
+    with the start kept where Refine made it worse, and the answers' statuses."""
+    lines = [
+        "",
+        "### One answer per method (picked by S + R_H where fitted, else S)",
+        "",
+        "The tables above take each method's best attempt per metric, so different metrics can "
+        "use different vectors. Here each method gives one vector and every metric scores it. "
+        "Failed fits (the core returns the start) never count. `keep start` returns the start "
+        "of an attempt when Refine ended above it.",
+        "",
+        "| method | variant | metric | n | success | 95 % CI |",
+        "|---|---|---|---|---|---|",
+    ]
+    nonpositive = sum(1 for f in fits if f.get("nu", {}).get(f"{structural(f)}_raw", 1) <= 0)
+    for metric in METRICS:
+        rows = outcomes(fits, metric)["rows"]
+        if not rows:
+            continue
+        for m in methods:
+            for keep in (False, True):
+                if keep and not m.startswith("net:"):
+                    continue
+                k = 0
+                for r in rows:
+                    a = final(r["f"][m], structural(r["f"]), keep)
+                    v = _q(a, metric) if a else math.inf
+                    k += math.isfinite(v) and v <= r["ref"] + r["win"]
+                lo, hi = _wilson(k, len(rows))
+                lines.append(
+                    f"| {m} | {'keep start' if keep else 'as fitted'} | {metric} | {len(rows)} | "
+                    f"{k / len(rows):.3f} | {lo:.3f}–{hi:.3f} |"
+                )
+    lines += ["", "Status of each method's answer:", ""]
+    for m in methods:
+        counts: dict[str, int] = defaultdict(int)
+        for f in fits:
+            a = final(f[m], structural(f)) if m in f else None
+            counts[a["status"] if a else "no result"] += 1
+        lines.append(f"- {m}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    violations: dict[str, int] = defaultdict(int)
+    for f in fits:
+        for m in methods:
+            for a in f.get(m, {}).get("attempts", []):
+                for v in a.get("bound_violations", []):
+                    violations[f"{m} {v['parameter']}"] += 1
+    lines += [
+        "",
+        f"Windows with ν ≤ 0 on the structural metric (more parameters than points): "
+        f"{nonpositive}.",
+        "Start outside bounds inside the core (parameter: count): "
+        + (", ".join(f"{k} {v}" for k, v in sorted(violations.items())) or "none logged")
+        + ".",
+    ]
     return lines

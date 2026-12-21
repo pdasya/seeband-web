@@ -125,8 +125,51 @@ def _screen(w: Window, values: dict[str, float]) -> float:
     return v if math.isfinite(v) else math.inf
 
 
+_VIOLATIONS: list[dict[str, object]] = []
+
+
+def _trace_bounds() -> None:
+    """Record which engine start broke its bounds before the core's "Start values outside
+    bounds" (verified_fit), with the parameter, value, bounds and stage (review 21.12: 224 such
+    errors ended as `failed` with no detail). The engine itself is unchanged."""
+    from seeband_core import verified_fit
+
+    engine = verified_fit._Engine
+    if getattr(engine.__init__, "_neural_start_trace", False):
+        return
+    original = engine.__init__
+
+    def traced(self, *args, **kwargs):
+        try:
+            original(self, *args, **kwargs)
+        except ValueError as error:
+            if str(error) == "Start values outside bounds":
+                for name in self.fitted:
+                    b = self.bound(name)
+                    value = float(self.values[name])
+                    if not b.lower <= value <= b.upper:
+                        _VIOLATIONS.append(
+                            {
+                                "parameter": name,
+                                "value": value,
+                                "lower": float(b.lower),
+                                "upper": float(b.upper),
+                                "held": sorted(self.request.held),
+                                "fitted": list(self.fitted),
+                                "quantities": list(self.mode.quantities),
+                            }
+                        )
+            raise
+
+    traced._neural_start_trace = True
+    engine.__init__ = traced
+
+
 def _fit(w: Window, start: dict[str, float], how: str, starts: int | None) -> dict[str, object]:
-    """One fit by the core, logged: start, end values, status, counts, time."""
+    """One fit by the core, logged: start, end values, status, counts, time. A `failed` fit
+    returns its start; `failed` marks it so that the scores never count it as a result."""
+    _trace_bounds()
+    _VIOLATIONS.clear()
     t0 = time.perf_counter()
     record: dict[str, object] = {"start": dict(start), "how": how, "starts": starts}
     try:
@@ -143,6 +186,9 @@ def _fit(w: Window, start: dict[str, float], how: str, starts: int | None) -> di
     except Exception as error:  # noqa: BLE001 - recorded as a failed fit
         record["values"] = None
         record["status"] = f"error: {type(error).__name__}"
+    record["failed"] = record["status"] == "failed" or str(record["status"]).startswith("error")
+    if _VIOLATIONS:
+        record["bound_violations"] = list(_VIOLATIONS)
     record["seconds"] = time.perf_counter() - t0
     return record
 
@@ -178,7 +224,14 @@ def _project(w: Window, values: dict[str, float], name: str, quantity: str) -> d
         y2 = _curve_at_unit_scale(w, values | {name: 2.0}, quantity)
     except Exception:  # noqa: BLE001 - the candidate keeps its scale
         return values
-    ok = (y1 * data > 0) & (y2 * y1 > 0) & np.isfinite(y1) & np.isfinite(y2)
+    # Signs compared, not products: products of large curves overflowed (review 21.12).
+    ok = (
+        np.isfinite(y1)
+        & np.isfinite(y2)
+        & (np.sign(y1) == np.sign(data))
+        & (np.sign(y2) == np.sign(y1))
+        & (y1 != 0)
+    )
     if ok.sum() < 1:
         return values
     k = float(np.median(np.log(y2[ok] / y1[ok]) / math.log(2.0)))

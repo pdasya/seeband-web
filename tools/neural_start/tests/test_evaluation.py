@@ -69,3 +69,15 @@ def test_starts_differing_only_in_shape_are_distinct() -> None:
     assert not _distinct(a, dict(a))
     assert _distinct(a, a | {"B": 3.0})
     assert not _distinct(a, a | {"B": 1.1})
+
+
+def test_start_outside_bounds_is_logged_with_its_parameter() -> None:
+    # Review 21.12: the core's "Start values outside bounds" ended as a bare failure.
+    from neural_start import fitcheck
+
+    w = _window()
+    start = fitcheck.truth_start(w) | {"mass_ratio": 1.0e-6}
+    record = fitcheck._fit(w, start, "joint", 0)
+    assert record["failed"]
+    names = [v["parameter"] for v in record["bound_violations"]]
+    assert "mass_ratio" in names

@@ -79,8 +79,10 @@ def channel_chi2(w, values: dict[str, float], sig: dict[str, np.ndarray]) -> dic
         except Exception:  # noqa: BLE001 - recorded as an infinite χ²
             out[q] = math.inf
             continue
-        r = (model - np.asarray(v, dtype=float)) / sig[q]
-        out[q] = float(np.sum(r * r)) if np.all(np.isfinite(r)) else math.inf
+        with np.errstate(over="ignore", invalid="ignore"):
+            r = (model - np.asarray(v, dtype=float)) / sig[q]
+            total = float(np.sum(r * r)) if np.all(np.isfinite(r)) else math.inf
+        out[q] = total if math.isfinite(total) else math.inf
     return out
 
 
