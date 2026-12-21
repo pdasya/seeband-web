@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Core, experimental: explicit DPB takes a held temperature slope of its band
+  offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,
+  0 by default, never fitted), with a status (unknown, zero or from a source) that
+  the fit result repeats. It needs a new way to give the filling, the chemical
+  potential at 300 K (`uses_chemical_potential`, parameter `mu_300_k`), or a fixed
+  n − p, because E_F(0) needs the edges at 0 K, where a linear law does not hold.
+  A fit in `mu_300_k` reports the physical μ and its n − p. The app and the API do
+  not offer either, and every result without them is unchanged.
+
+- API: `POST /api/calc/batch` answers several curve kinds of the same inputs
+  in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
+  and an item per kind with what `POST /api/calc` answers for it, so one kind
+  that fails, crashes or has no time left to start leaves the others; an item
+  is told apart by its `status`. It counts as one calculation of the client and
+  runs as one job, whose kinds solve μ(T) once between them, and holds its
+  worker at most about twice as long as one request. Every number is
+  that of a separate `POST /api/calc`, to the bit; `POST /api/calc` is
+  unchanged. The fit screen asks for all its derived charts in one batch, so a
+  slider step with several derived tabs no longer meets the limit of 4
+  calculations per client and its second's wait, and Results opens with three
+  requests instead of about 12. No calculated number changes.
+
 - API: `POST /api/fit/stability` (profiles and fit-range refits around a
   converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
   manual DPB control) are removed, with the core code only they used

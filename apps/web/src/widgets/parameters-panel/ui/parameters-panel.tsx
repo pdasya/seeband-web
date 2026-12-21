@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import {
   defaultHeld,
@@ -132,7 +132,7 @@ const ParameterList = ({
   );
 };
 
-export const ParametersPanel = () => {
+const ParametersPanelView = () => {
   const { data } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
@@ -171,3 +171,5 @@ export const ParametersPanel = () => {
     </Panel>
   );
 };
+
+export const ParametersPanel = memo(ParametersPanelView);

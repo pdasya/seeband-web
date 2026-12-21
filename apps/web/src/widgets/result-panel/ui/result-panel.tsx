@@ -1,14 +1,15 @@
+import { memo } from "react";
 import { Link } from "react-router";
 
 import { fitModeOf } from "@entities/fit-model";
 import {
   fitIterations,
   IterationLog,
-  type LiveCurves,
   rmseGaps,
   SESSION_STRINGS,
   traceOf,
   useModels,
+  useProvidedLiveCurves,
   useSessionStore,
 } from "@entities/session";
 import { ClearResults } from "@features/clear-results";
@@ -83,7 +84,9 @@ const useResultState = () => {
   };
 };
 
-export const ResultPanel = ({ live }: { live: LiveCurves }) => {
+/** The computed answers, not the gliding curves the charts draw. */
+const ResultPanelView = () => {
+  const live = useProvidedLiveCurves();
   const { models, model, mode, state, exporter } = useResultState();
   const { selection, fit: fitState } = state;
   const gaps = rmseGaps(state, models?.models);
@@ -130,3 +133,5 @@ export const ResultPanel = ({ live }: { live: LiveCurves }) => {
     </Panel>
   );
 };
+
+export const ResultPanel = memo(ResultPanelView);

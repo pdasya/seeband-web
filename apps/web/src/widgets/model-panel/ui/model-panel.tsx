@@ -1,5 +1,5 @@
 import { AlertCircleIcon } from "lucide-react";
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 
 import {
   firstModel,
@@ -49,7 +49,7 @@ const ModelBadge = ({
 };
 
 /** Which fit can run comes from the API's model descriptions alone. */
-export const ModelPanel = () => {
+const ModelPanelView = () => {
   const { data, isPending, isError } = useModels();
   const models = data?.models;
   const selected = useSessionStore((state) => state.selection.model);
@@ -104,3 +104,5 @@ export const ModelPanel = () => {
     </Panel>
   );
 };
+
+export const ModelPanel = memo(ModelPanelView);

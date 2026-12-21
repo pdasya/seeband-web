@@ -1,13 +1,16 @@
 """Recover independent forward values after a numerical exception, without changing formulas."""
 
-from collections.abc import Callable, Iterable, Mapping
+import contextlib
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
 from seeband_core import derived_curves, grain_boundary, spb_dpb_evaluation
+from seeband_core.band_composition import reuse_composition_potentials
 from seeband_core.derived_curves import DERIVED_KINDS
+from seeband_core.explicit_transport import reuse_explicit_potentials
 from seeband_core.fit_quality import CURVE_NAMES, Rmse, curve_rmse
 from seeband_core.math_module import (
     NoCarriersError,
@@ -105,6 +108,19 @@ def _each_temperature(
     return CurveResult(temperatures, values, tuple(issues))
 
 
+@contextlib.contextmanager
+def reusing_potentials() -> Iterator[None]:
+    """One μ(T) solve for each temperature array and band inputs within one calculation.
+
+    The parts of a derived curve, κ or an RMSE ask for the same roots. Each scope keys them on
+    everything its solve reads and gives the roots of a fresh solve to the last bit, and all are
+    dropped as the calculation ends, so nothing passes between requests. A caller that runs several
+    curves of the same inputs can open it around all of them, and each scope inside uses this one.
+    """
+    with reuse_chemical_potential(), reuse_explicit_potentials(), reuse_composition_potentials():
+        yield
+
+
 def partial_curve(
     model: Model, request: CurveRequest
 ) -> tuple[CurveResult, tuple[CalculationIssue, ...]]:
@@ -113,6 +129,13 @@ def partial_curve(
     No finite point is dropped from a successful vector result. Retries evaluate the same
     kernels on singleton grids; measured observables can additionally run independently.
     """
+    with reusing_potentials():
+        return _partial_curve(model, request)
+
+
+def _partial_curve(
+    model: Model, request: CurveRequest
+) -> tuple[CurveResult, tuple[CalculationIssue, ...]]:
     from seeband_core.band_models import DpbModel, SpbModel
 
     mode = _checked_mode(model, request)
@@ -121,26 +144,25 @@ def partial_curve(
         found: list[CalculationIssue] = []
 
         def partial(part: CurveRequest) -> CurveResult:
-            curve, issues = partial_curve(model, part)
+            curve, issues = _partial_curve(model, part)
             found.extend(issues)
             return curve
 
         return derived_curves.calculate(model, request, partial), tuple(dict.fromkeys(found))
-    with reuse_chemical_potential():
-        curve, first_error = _attempt(model, request)
-        failed: dict[str, list[float]] = {}
-        # Temperatures where a kernel reported that the carrier density underflows.
-        no_carriers: set[float] = set()
-        if curve is None and not isinstance(model, SpbModel | DpbModel):
-            assert first_error is not None
-            curve = _each_temperature(model, request, first_error, failed, no_carriers)
-        if curve is None:
-            # Only SPB and DPB reach here: they have kernels for each quantity.
-            assert isinstance(model, SpbModel | DpbModel)
-            assert first_error is not None
-            curve = _each_temperature_by_quantity(
-                model, request, mode, first_error, failed, no_carriers
-            )
+    curve, first_error = _attempt(model, request)
+    failed: dict[str, list[float]] = {}
+    # Temperatures where a kernel reported that the carrier density underflows.
+    no_carriers: set[float] = set()
+    if curve is None and not isinstance(model, SpbModel | DpbModel):
+        assert first_error is not None
+        curve = _each_temperature(model, request, first_error, failed, no_carriers)
+    if curve is None:
+        # Only SPB and DPB reach here: they have kernels for each quantity.
+        assert isinstance(model, SpbModel | DpbModel)
+        assert first_error is not None
+        curve = _each_temperature_by_quantity(
+            model, request, mode, first_error, failed, no_carriers
+        )
     return curve, _curve_issues(curve, request, failed, no_carriers)
 
 
@@ -151,9 +173,9 @@ def _checked_mode(model: Model, request: CurveRequest) -> FitMode:
     if explicit is not None:
         if model.describe().id != "dpb":
             raise ValueError("Explicit band types require DPB")
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
-        mode = explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(request.fit_mode)
+        mode = explicit_mode_description(explicit).fit_mode(request.fit_mode)
     else:
         mode = model.describe().fit_mode(request.fit_mode)
     # Invalid controls, unavailable curves and missing parameters are never partial results.
@@ -404,13 +426,14 @@ def partial_rmse(
             band_structure=request.band_structure,
         )
 
-    try:
-        results = compare(measurements)
-    except (ArithmeticError, ValueError):
-        results = {}
-    issues = []
-    for quantity, measurement in measurements.items():
-        issues.extend(_rmse_issues(compare, quantity, measurement, results))
+    with reusing_potentials():
+        try:
+            results = compare(measurements)
+        except (ArithmeticError, ValueError):
+            results = {}
+        issues = []
+        for quantity, measurement in measurements.items():
+            issues.extend(_rmse_issues(compare, quantity, measurement, results))
     return results, tuple(issues)
 
 

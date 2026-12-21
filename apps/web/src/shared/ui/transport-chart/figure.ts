@@ -107,6 +107,25 @@ export const readChartTheme = (root: Element): ChartTheme => {
   };
 };
 
+const themes = new WeakMap<Element, { rootClass: string; theme: ChartTheme }>();
+
+/**
+ * Read once per chart, as reading computed styles on every drawing forces a style pass. The tokens
+ * change only with the root element's class, as with `.dark`.
+ */
+export const chartThemeOf = (root: Element): ChartTheme => {
+  const rootClass = root.ownerDocument.documentElement.className;
+  const known = themes.get(root);
+
+  if (known?.rootClass === rootClass) {
+    return known.theme;
+  }
+  const theme = readChartTheme(root);
+  themes.set(root, { rootClass, theme });
+
+  return theme;
+};
+
 export const curveColor = (curve: ChartCurve, index: number): CurveColor =>
   curve.color ?? CURVE_COLORS[index % CURVE_COLORS.length] ?? "blue";
 

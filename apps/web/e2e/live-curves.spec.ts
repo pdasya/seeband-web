@@ -1,7 +1,8 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { chart } from "./support/fit-screen";
 import { CALC, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 interface CalcBody {
   model: string;

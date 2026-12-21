@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calc/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Calc Batch */
+        post: operations["post_calc_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/doping-sweep": {
         parameters: {
             query?: never;
@@ -403,6 +420,225 @@ export interface components {
             upper: number;
         };
         /**
+         * CalcBatchErrorItem
+         * @description A kind with no curves: the status and body that `POST /api/calc` would answer for it.
+         *
+         *     422 for a kind refused or whose calculation has no result, 500 `internal_error` for a bug, and
+         *     504 `calculation_timeout` for a kind that the batch had no time left to start.
+         */
+        CalcBatchErrorItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
+            /**
+             * Status
+             * @enum {integer}
+             */
+            status: 422 | 500 | 504;
+            error: components["schemas"]["ErrorResponse"];
+        };
+        /**
+         * CalcBatchRequest
+         * @description Several kinds of curve for the same inputs, in one calculation: as many `POST /api/calc`
+         *     requests that differ only in `kind`.
+         *
+         *     Each kind is asked for once. The batch takes one of the client's calculations, and its kinds
+         *     share the solve of the chemical potential, as the parts of one curve do. `measurements` give an
+         *     RMSE to the `measured` kind, and any other kind is refused with them, as `POST /api/calc` would.
+         * @example {
+         *       "fit_mode": "dpb_s_rho",
+         *       "kinds": [
+         *         "measured",
+         *         "power_factor"
+         *       ],
+         *       "max_temperature_k": 500,
+         *       "measurements": {
+         *         "seebeck": {
+         *           "temperature_k": [
+         *             100,
+         *             300,
+         *             500
+         *           ],
+         *           "values": [
+         *             0.0002,
+         *             0.00009,
+         *             0.00002
+         *           ]
+         *         }
+         *       },
+         *       "min_temperature_k": 100,
+         *       "model": "dpb",
+         *       "parameters": {
+         *         "A": 40000,
+         *         "B": 1,
+         *         "F": 1000,
+         *         "G": 1,
+         *         "band_gap": 1000,
+         *         "fermi_energy": -100,
+         *         "m_eff": 1.01
+         *       },
+         *       "points": 5,
+         *       "scattering": "acPh"
+         *     }
+         */
+        CalcBatchRequest: {
+            /** Model */
+            model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
+            /** Fit Mode */
+            fit_mode: string;
+            /** Scattering */
+            scattering?: string | null;
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
+            /** Min Temperature K */
+            min_temperature_k: number;
+            /** Max Temperature K */
+            max_temperature_k: number;
+            /** Points */
+            points?: number | null;
+            /**
+             * Band 1 Degeneracy
+             * @default 1
+             */
+            band_1_degeneracy?: number;
+            /**
+             * Band 2 Degeneracy
+             * @default 1
+             */
+            band_2_degeneracy?: number;
+            /**
+             * Extrapolated
+             * @default false
+             */
+            extrapolated?: boolean;
+            /** Measurements */
+            measurements?: {
+                [key: string]: components["schemas"]["MeasurementInput"];
+            };
+            /**
+             * Rmse Points
+             * @default 50
+             */
+            rmse_points?: number;
+            /** Kinds */
+            kinds: ("measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility")[];
+        };
+        /**
+         * CalcBatchResponse
+         * @description An answer for each kind, in the order asked for.
+         * @example {
+         *       "results": [
+         *         {
+         *           "kind": "measured",
+         *           "result": {
+         *             "core_version": "0.4.2",
+         *             "curves": {
+         *               "resistivity_ohm_m": [
+         *                 0.000036627,
+         *                 0.000084229,
+         *                 0.000067638,
+         *                 0.000049129,
+         *                 0.000039895
+         *               ],
+         *               "seebeck_v_per_k": [
+         *                 0.00020573,
+         *                 0.00022818,
+         *                 0.000088928,
+         *                 0.000037589,
+         *                 0.000020745
+         *               ]
+         *             },
+         *             "known_issues": [],
+         *             "measured_points": {
+         *               "electrical_conductivity_s_per_m": {
+         *                 "temperature_k": [
+         *                   150,
+         *                   300
+         *                 ],
+         *                 "values": [
+         *                   100000,
+         *                   25000
+         *                 ]
+         *               }
+         *             },
+         *             "rmse": {
+         *               "seebeck": {
+         *                 "unit": "%",
+         *                 "value": 2.799
+         *               }
+         *             },
+         *             "temperature_k": [
+         *               100,
+         *               200,
+         *               300,
+         *               400,
+         *               500
+         *             ]
+         *           },
+         *           "status": 200
+         *         },
+         *         {
+         *           "error": {
+         *             "code": "invalid_calculation",
+         *             "details": [
+         *               {
+         *                 "code": "measurements_need_measured_kind",
+         *                 "location": [
+         *                   "body",
+         *                   "kinds",
+         *                   1
+         *                 ],
+         *                 "message": "RMSE compares the measured curves"
+         *               }
+         *             ],
+         *             "message": "Invalid calculation"
+         *           },
+         *           "kind": "power_factor",
+         *           "status": 422
+         *         }
+         *       ]
+         *     }
+         */
+        CalcBatchResponse: {
+            /** Results */
+            results: (components["schemas"]["CalcBatchResultItem"] | components["schemas"]["CalcBatchErrorItem"])[];
+        };
+        /**
+         * CalcBatchResultItem
+         * @description A kind with curves: what `POST /api/calc` answers for it with 200, in `result`.
+         */
+        CalcBatchResultItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
+            /**
+             * Status
+             * @constant
+             */
+            status: 200;
+            result: components["schemas"]["CalcResponse"];
+        };
+        /**
          * CalcRequest
          * @description What to calculate.
          *
@@ -476,12 +712,6 @@ export interface components {
             min_temperature_k: number;
             /** Max Temperature K */
             max_temperature_k: number;
-            /**
-             * Kind
-             * @default measured
-             * @enum {string}
-             */
-            kind?: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
             /** Points */
             points?: number | null;
             /**
@@ -508,6 +738,12 @@ export interface components {
              * @default 50
              */
             rmse_points?: number;
+            /**
+             * Kind
+             * @default measured
+             * @enum {string}
+             */
+            kind?: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
         };
         /**
          * CalcResponse
@@ -2899,6 +3135,70 @@ export interface operations {
                 };
             };
             /** @description Invalid request or calculation has no result */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server is busy; try again after Retry-After */
+            503: {
+                headers: {
+                    /** @example 2 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_calc_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalcBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalcBatchResponse"];
+                };
+            };
+            /** @description Invalid request as a whole, such as an unknown parameter or a repeated kind. A kind that is refused, fails, crashes or runs out of time answers in its own item, and the batch with 200 even when every item is an error, so a client reads each item's status. */
             422: {
                 headers: {
                     [name: string]: unknown;

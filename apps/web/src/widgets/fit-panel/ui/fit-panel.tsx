@@ -1,19 +1,15 @@
 import { ActivityIcon } from "lucide-react";
-import { useId } from "react";
+import { memo, useId } from "react";
 
 import { SESSION_STRINGS } from "@entities/session";
-import type { useFitControl, useGuess } from "@features/fit";
+import { useFitControl, useGuess } from "@features/fit";
 
 import { FitActions, FitMessages, FitStatusBadge } from "./fit-controls";
 
-export const FitPanel = ({
-  control,
-  guess,
-}: {
-  control: ReturnType<typeof useFitControl>;
-  guess: ReturnType<typeof useGuess>;
-}) => {
+const FitPanelView = () => {
   const titleId = useId();
+  const control = useFitControl();
+  const guess = useGuess();
 
   return (
     <section
@@ -42,3 +38,5 @@ export const FitPanel = ({
     </section>
   );
 };
+
+export const FitPanel = memo(FitPanelView);
