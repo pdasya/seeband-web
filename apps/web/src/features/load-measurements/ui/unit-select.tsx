@@ -21,6 +21,48 @@ import {
 
 const { data: text } = MEASUREMENT_STRINGS;
 
+/** The name replaces the shown unit for a screen reader, so it names the unit too. */
+const unitName = ({
+  label,
+  ariaLabel,
+  assumed,
+  value,
+}: {
+  label: string;
+  ariaLabel: string | undefined;
+  assumed: boolean;
+  value: Unit;
+}): string => {
+  const unit = SHARED_STRINGS.data.units[value];
+
+  if (ariaLabel === undefined) {
+    return assumed ? text.unitAssumedOf(label, unit) : text.unitOf(label);
+  }
+
+  return assumed ? text.unitAssumedNamed(ariaLabel, unit) : ariaLabel;
+};
+
+const UnitItems = ({ role }: { role: Role }) =>
+  role === "resistivity"
+    ? // Grouped by length unit, so a prefix is not mistaken across m and cm.
+      (["metre", "centimetre"] as const).map((group) => (
+        <SelectGroup key={group}>
+          <SelectLabel>{text.unitGroups[group]}</SelectLabel>
+          {UNITS_OF[role]
+            .filter((unit) => unit.endsWith("cm") === (group === "centimetre"))
+            .map((unit) => (
+              <SelectItem key={unit} value={unit} className="font-mono">
+                {SHARED_STRINGS.data.units[unit]}
+              </SelectItem>
+            ))}
+        </SelectGroup>
+      ))
+    : UNITS_OF[role].map((unit) => (
+        <SelectItem key={unit} value={unit} className="font-mono">
+          {SHARED_STRINGS.data.units[unit]}
+        </SelectItem>
+      ));
+
 /** An `assumed` unit shows none selected, so even choosing the same unit is the user's choice. */
 export const UnitSelect = ({
   role,
@@ -64,39 +106,13 @@ export const UnitSelect = ({
       )}
       // The name replaces the shown unit for a screen reader, so it names the unit too.
       aria-label={plainSubscripts(
-        ariaLabel === undefined
-          ? assumed
-            ? text.unitAssumedOf(label, SHARED_STRINGS.data.units[value])
-            : text.unitOf(label)
-          : assumed
-            ? text.unitAssumedNamed(ariaLabel, SHARED_STRINGS.data.units[value])
-            : ariaLabel,
+        unitName({ label, ariaLabel, assumed, value }),
       )}
     >
       <SelectValue placeholder={SHARED_STRINGS.data.units[value]} />
     </SelectTrigger>
     <SelectContent>
-      {role === "resistivity"
-        ? // Grouped by length unit, so a prefix is not mistaken across m and cm.
-          (["metre", "centimetre"] as const).map((group) => (
-            <SelectGroup key={group}>
-              <SelectLabel>{text.unitGroups[group]}</SelectLabel>
-              {UNITS_OF[role]
-                .filter(
-                  (unit) => unit.endsWith("cm") === (group === "centimetre"),
-                )
-                .map((unit) => (
-                  <SelectItem key={unit} value={unit} className="font-mono">
-                    {SHARED_STRINGS.data.units[unit]}
-                  </SelectItem>
-                ))}
-            </SelectGroup>
-          ))
-        : UNITS_OF[role].map((unit) => (
-            <SelectItem key={unit} value={unit} className="font-mono">
-              {SHARED_STRINGS.data.units[unit]}
-            </SelectItem>
-          ))}
+      <UnitItems role={role} />
     </SelectContent>
   </Select>
 );

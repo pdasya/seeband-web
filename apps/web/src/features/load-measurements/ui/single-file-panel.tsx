@@ -5,6 +5,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import {
   errorsAreAboutTheMapping,
@@ -20,8 +21,13 @@ import {
   UNITS_OF,
   writtenRow,
 } from "@entities/measurement";
-import { useSessionStore } from "@entities/session";
-import { LOADED_QUANTITIES, QUANTITIES, type Schema } from "@shared/api";
+import { type SessionState, useSessionStore } from "@entities/session";
+import {
+  LOADED_QUANTITIES,
+  QUANTITIES,
+  type Quantity,
+  type Schema,
+} from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { cn } from "@shared/lib/utils";
@@ -333,6 +339,242 @@ const Problems = ({
   );
 };
 
+type SingleFile = NonNullable<SessionState["singleFile"]>;
+type Data = SessionState["data"];
+type DropTarget = ReturnType<typeof useFileDrop>["dropTarget"];
+
+const loadedTitles = (data: Data): string =>
+  QUANTITIES.filter((q) => data[q] !== undefined)
+    .map((q) => SHARED_STRINGS.data.quantities[loadedAs(q, data[q])].title)
+    .join(", ");
+
+const panelAnnouncement = (file: SingleFile | null, loaded: string): string => {
+  if (file?.loading === true) return `${file.name}: ${text.reading}`;
+
+  return file !== null && loaded !== "" ? `${file.name}: ${loaded}` : "";
+};
+
+const TableFailure = ({ file }: { file: SingleFile }) => (
+  <Alert variant="destructive">
+    <AlertCircleIcon aria-hidden="true" />
+    <AlertDescription>
+      {file.name !== "" && (
+        <div className="font-mono break-all">{file.name}</div>
+      )}
+      {file.failure}
+    </AlertDescription>
+  </Alert>
+);
+
+const TableReading = ({
+  name,
+  dropTarget,
+}: {
+  name: string;
+  dropTarget: DropTarget;
+}) => (
+  <div
+    data-file-slot="table"
+    className="flex items-center gap-3 rounded-lg border px-3 py-2.5"
+    {...dropTarget}
+  >
+    <FileIcon />
+    <div className="min-w-0 flex-auto">
+      <div className="truncate font-mono text-[13px] font-medium">{name}</div>
+      <div className="text-xs text-muted-foreground">{text.reading}</div>
+    </div>
+    <LoaderCircleIcon
+      className="size-4 flex-none animate-spin text-muted-foreground"
+      aria-hidden="true"
+    />
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={text.cancel}
+      onClick={removeSingleFile}
+    >
+      <XIcon aria-hidden="true" />
+    </Button>
+  </div>
+);
+
+const TableFileHead = ({
+  file,
+  table,
+  dragging,
+  dropTarget,
+}: {
+  file: SingleFile;
+  table: Schema<"ParseResponse">;
+  dragging: boolean;
+  dropTarget: DropTarget;
+}) => (
+  <div
+    data-file-slot="table"
+    className={cn(
+      "flex items-center gap-3 rounded-lg border px-3 py-2.5",
+      dragging && "border-ring bg-muted",
+    )}
+    {...dropTarget}
+  >
+    <FileIcon />
+    <div className="min-w-0 flex-auto">
+      <div
+        className="truncate font-mono text-[13px] font-medium"
+        title={file.name}
+      >
+        {file.name}
+      </div>
+      <div className="text-xs text-muted-foreground">
+        {`${String(table.row_count)} ${text.single.rows} · ${String(table.column_count)} ${text.single.columns}`}
+      </div>
+    </div>
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={text.remove}
+      onClick={removeSingleFile}
+    >
+      <XIcon aria-hidden="true" />
+    </Button>
+  </div>
+);
+
+const TableUnitDoubts = ({
+  warnings,
+  mapping,
+  doubted,
+  data,
+  onConfirm,
+}: {
+  warnings: Schema<"ParseResponse">["warnings"];
+  mapping: readonly Schema<"ColumnRead">[];
+  doubted: readonly Quantity[];
+  data: Data;
+  onConfirm: () => void;
+}) => (
+  <Alert>
+    <TriangleAlertIcon aria-hidden="true" />
+    <AlertTitle>{text.checkUnitTitle}</AlertTitle>
+    <AlertDescription>
+      <ul className="m-0 list-none p-0">
+        {warnings.map((warning, index) => (
+          <li key={index}>
+            <Subscripted text={unitWarningMessage(warning, mapping)} />
+          </li>
+        ))}
+      </ul>
+      {/* A size can be right, as ρ above 1 Ω·m in a lightly doped sample. */}
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-2"
+        aria-label={plainSubscripts(
+          text.confirmUnitOf(
+            doubted
+              .map(
+                (q) =>
+                  SHARED_STRINGS.data.quantities[loadedAs(q, data[q])].symbol,
+              )
+              .join(", "),
+          ),
+        )}
+        onClick={onConfirm}
+      >
+        {text.confirmUnit}
+      </Button>
+    </AlertDescription>
+  </Alert>
+);
+
+const EmptyTable = ({
+  file,
+  status,
+  failure,
+  dropTarget,
+  handlers,
+}: {
+  file: SingleFile | null;
+  status: ReactNode;
+  failure: ReactNode;
+  dropTarget: DropTarget;
+  handlers: { onFile: (file: File) => void; onSeveralFiles: () => void };
+}) => (
+  <div className="flex flex-col gap-2.5">
+    {status}
+    {file?.loading === true ? (
+      <TableReading name={file.name} dropTarget={dropTarget} />
+    ) : (
+      <DropArea
+        slotId="table"
+        icon={<FileIcon />}
+        title={text.single.dropTitle}
+        {...handlers}
+      />
+    )}
+    {failure}
+  </div>
+);
+
+/** The notes under a read table, once the read is settled and gave a quantity. */
+const TableNotes = ({
+  table,
+  file,
+  data,
+  doubted,
+  onConfirm,
+}: {
+  table: Schema<"ParseResponse">;
+  file: SingleFile;
+  data: Data;
+  doubted: readonly Quantity[];
+  onConfirm: () => void;
+}) => {
+  // Doubts about a unit show as an alert, as a fit from such values is wrong by a factor.
+  const unitWarnings = table.warnings.filter(({ code }) => isUnitDoubt(code));
+  const otherWarnings = table.warnings.filter(({ code }) => !isUnitDoubt(code));
+  const shown = isSettled(file) && isUsable(table);
+
+  return (
+    <>
+      {shown && unitWarnings.length > 0 && doubted.length > 0 && (
+        <TableUnitDoubts
+          warnings={unitWarnings}
+          mapping={file.mapping}
+          doubted={doubted}
+          data={data}
+          onConfirm={onConfirm}
+        />
+      )}
+      {/* Always there, so that a screen reader reads the confirmation when it comes. */}
+      <p
+        role="status"
+        className="m-0 text-xs text-muted-foreground empty:hidden"
+      >
+        {shown && QUANTITIES.some((q) => data[q]?.unitConfirmed)
+          ? text.unitConfirmed
+          : ""}
+      </p>
+      {shown && otherWarnings.length > 0 && (
+        <ul className="m-0 list-none p-0 text-xs text-muted-foreground">
+          {otherWarnings.map((warning, index) => (
+            <li key={index}>
+              <Subscripted text={issueMessage(warning)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+};
+
+const isUsable = (table: Schema<"ParseResponse">): boolean =>
+  QUANTITIES.some((quantity) => table.measurements[quantity] !== undefined);
+
+/** A failed read says so itself, and the last answer no longer applies. */
+const isSettled = (file: SingleFile): boolean =>
+  !file.loading && file.failure === null;
+
 export const SingleFilePanel = () => {
   const file = useSessionStore((state) => state.singleFile);
   const handlers = {
@@ -351,187 +593,54 @@ export const SingleFilePanel = () => {
   const doubted = QUANTITIES.filter((quantity) =>
     hasOpenUnitDoubt(data[quantity]),
   );
-  const loaded = QUANTITIES.filter((q) => data[q] !== undefined)
-    .map((q) => SHARED_STRINGS.data.quantities[loadedAs(q, data[q])].title)
-    .join(", ");
-  let announcement = "";
-
-  if (file?.loading === true) {
-    announcement = `${file.name}: ${text.reading}`;
-  } else if (file !== null && loaded !== "") {
-    announcement = `${file.name}: ${loaded}`;
-  }
   const status = (
     <div role="status" className="sr-only">
-      {announcement}
+      {panelAnnouncement(file, loadedTitles(data))}
     </div>
   );
-  const failure = file?.failure != null && (
-    <Alert variant="destructive">
-      <AlertCircleIcon aria-hidden="true" />
-      <AlertDescription>
-        {file.name !== "" && (
-          <div className="font-mono break-all">{file.name}</div>
-        )}
-        {file.failure}
-      </AlertDescription>
-    </Alert>
-  );
+  const failure = file?.failure != null && <TableFailure file={file} />;
 
   if (table === null || file === null) {
     return (
-      <div className="flex flex-col gap-2.5">
-        {status}
-        {file?.loading === true ? (
-          <div
-            data-file-slot="table"
-            className="flex items-center gap-3 rounded-lg border px-3 py-2.5"
-            {...dropTarget}
-          >
-            <FileIcon />
-            <div className="min-w-0 flex-auto">
-              <div className="truncate font-mono text-[13px] font-medium">
-                {file.name}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {text.reading}
-              </div>
-            </div>
-            <LoaderCircleIcon
-              className="size-4 flex-none animate-spin text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={text.cancel}
-              onClick={removeSingleFile}
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          </div>
-        ) : (
-          <DropArea
-            slotId="table"
-            icon={<FileIcon />}
-            title={text.single.dropTitle}
-            {...handlers}
-          />
-        )}
-        {failure}
-      </div>
+      <EmptyTable
+        file={file}
+        status={status}
+        failure={failure}
+        dropTarget={dropTarget}
+        handlers={handlers}
+      />
     );
   }
-
-  const usable = QUANTITIES.some(
-    (quantity) => table.measurements[quantity] !== undefined,
-  );
-  // A failed read says so itself, and the last answer no longer applies.
-  const settled = !file.loading && file.failure === null;
-  // Doubts about a unit show as an alert, as a fit from such values is wrong by a factor.
-  const unitWarnings = table.warnings.filter(({ code }) => isUnitDoubt(code));
-  const otherWarnings = table.warnings.filter(({ code }) => !isUnitDoubt(code));
 
   return (
     <div className="flex flex-col gap-2.5">
       {status}
-      <div
-        data-file-slot="table"
-        className={cn(
-          "flex items-center gap-3 rounded-lg border px-3 py-2.5",
-          dragging && "border-ring bg-muted",
-        )}
-        {...dropTarget}
-      >
-        <FileIcon />
-        <div className="min-w-0 flex-auto">
-          <div
-            className="truncate font-mono text-[13px] font-medium"
-            title={file.name}
-          >
-            {file.name}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {`${String(table.row_count)} ${text.single.rows} · ${String(table.column_count)} ${text.single.columns}`}
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={text.remove}
-          onClick={removeSingleFile}
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      </div>
+      <TableFileHead
+        file={file}
+        table={table}
+        dragging={dragging}
+        dropTarget={dropTarget}
+      />
       {table.column_count > 0 && (
         <ColumnMapping table={table} mapping={file.mapping} />
       )}
       {failure}
-      {settled && <Problems table={table} usable={usable} />}
+      {isSettled(file) && <Problems table={table} usable={isUsable(table)} />}
       <ParsedChips />
       {table.preview.length > 0 && (
         <Preview table={table} mapping={file.mapping} />
       )}
-      {settled && usable && unitWarnings.length > 0 && doubted.length > 0 && (
-        <Alert>
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>{text.checkUnitTitle}</AlertTitle>
-          <AlertDescription>
-            <ul className="m-0 list-none p-0">
-              {unitWarnings.map((warning, index) => (
-                <li key={index}>
-                  <Subscripted
-                    text={unitWarningMessage(warning, file.mapping)}
-                  />
-                </li>
-              ))}
-            </ul>
-            {/* A size can be right, as ρ above 1 Ω·m in a lightly doped sample. */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              aria-label={plainSubscripts(
-                text.confirmUnitOf(
-                  doubted
-                    .map(
-                      (q) =>
-                        SHARED_STRINGS.data.quantities[loadedAs(q, data[q])]
-                          .symbol,
-                    )
-                    .join(", "),
-                ),
-              )}
-              onClick={() => {
-                for (const quantity of doubted) {
-                  confirmUnit(quantity);
-                }
-              }}
-            >
-              {text.confirmUnit}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {/* Always there, so that a screen reader reads the confirmation when it comes. */}
-      <p
-        role="status"
-        className="m-0 text-xs text-muted-foreground empty:hidden"
-      >
-        {settled && usable && QUANTITIES.some((q) => data[q]?.unitConfirmed)
-          ? text.unitConfirmed
-          : ""}
-      </p>
-      {settled && usable && otherWarnings.length > 0 && (
-        <ul className="m-0 list-none p-0 text-xs text-muted-foreground">
-          {otherWarnings.map((warning, index) => (
-            <li key={index}>
-              <Subscripted text={issueMessage(warning)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <TableNotes
+        table={table}
+        file={file}
+        data={data}
+        doubted={doubted}
+        onConfirm={() => {
+          for (const quantity of doubted) {
+            confirmUnit(quantity);
+          }
+        }}
+      />
     </div>
   );
 };

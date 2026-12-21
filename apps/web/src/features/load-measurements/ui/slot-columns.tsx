@@ -31,6 +31,113 @@ const ROLES: readonly Role[] = ["temperature", ...LOADED_QUANTITIES];
 const roleSymbol = (role: Role): string =>
   role === "temperature" ? "T" : SHARED_STRINGS.data.quantities[role].symbol;
 
+const ColumnRow = ({
+  choice,
+  column,
+  selectRef,
+  onRole,
+  onUnit,
+}: {
+  choice: ColumnChoice;
+  column: number;
+  selectRef: Ref<HTMLButtonElement> | undefined;
+  onRole: (column: number, role: Role | null) => void;
+  onUnit: (column: number, unit: Unit) => void;
+}) => {
+  const role = choice.roles[column] ?? null;
+  const name = `${text.single.column} ${String(column + 1)}`;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <span className="flex-none font-mono text-[13px] font-medium">
+          {name}
+        </span>
+        <span className="truncate font-mono text-xs text-muted-foreground">
+          {choice.firstRow[column] ?? ""}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Select
+          disabled={choice.applying}
+          value={role ?? IGNORE}
+          onValueChange={(value) => {
+            onRole(column, value === IGNORE ? null : (value as Role));
+          }}
+        >
+          <SelectTrigger
+            ref={selectRef}
+            size="sm"
+            className="w-full"
+            aria-label={`${text.single.columnRole} ${name}`}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ROLES.map((option) => (
+              <SelectItem key={option} value={option}>
+                <Subscripted text={roleSymbol(option)} />
+              </SelectItem>
+            ))}
+            <SelectItem value={IGNORE}>{text.single.ignore}</SelectItem>
+          </SelectContent>
+        </Select>
+        {/* A quantity's unit is chosen on the loaded file, as choosing it loads the file. */}
+        {role !== "temperature" ? (
+          <span />
+        ) : (
+          <UnitSelect
+            role={role}
+            value={choice.units[column] ?? UNITS_OF[role][0]}
+            label={name}
+            // A file with no header names no unit, so SI is assumed until one is chosen.
+            assumed={choice.units[column] == null}
+            disabled={choice.applying}
+            onChange={(unit) => {
+              onUnit(column, unit);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ColumnProblems = ({
+  choice,
+  retry,
+  onRetry,
+}: {
+  choice: ColumnChoice;
+  retry: boolean;
+  onRetry: () => void;
+}) => (
+  <Alert variant="destructive">
+    <AlertCircleIcon aria-hidden="true" />
+    <AlertDescription>
+      <ul className="m-0 list-none p-0">
+        {choice.problems.map((problem, index) => (
+          <li key={index}>
+            <Subscripted text={problem} />
+          </li>
+        ))}
+      </ul>
+      {/* A full slot emptied, or a lost connection back, leaves nothing to choose anew. */}
+      {retry && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          disabled={choice.applying}
+          onClick={onRetry}
+        >
+          {text.tryAgain}
+        </Button>
+      )}
+    </AlertDescription>
+  </Alert>
+);
+
 export const SlotColumns = ({
   expected,
   choice,
@@ -71,90 +178,22 @@ export const SlotColumns = ({
           {text.nameSuggests(named.title)}
         </p>
       )}
-      {Array.from({ length: choice.columns }, (_, column) => {
-        const role = choice.roles[column] ?? null;
-        const name = `${text.single.column} ${String(column + 1)}`;
-
-        return (
-          <div key={column} className="flex flex-col gap-1">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="flex-none font-mono text-[13px] font-medium">
-                {name}
-              </span>
-              <span className="truncate font-mono text-xs text-muted-foreground">
-                {choice.firstRow[column] ?? ""}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Select
-                disabled={choice.applying}
-                value={role ?? IGNORE}
-                onValueChange={(value) => {
-                  onRole(column, value === IGNORE ? null : (value as Role));
-                }}
-              >
-                <SelectTrigger
-                  ref={column === focusColumn ? firstSelect : undefined}
-                  size="sm"
-                  className="w-full"
-                  aria-label={`${text.single.columnRole} ${name}`}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      <Subscripted text={roleSymbol(option)} />
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={IGNORE}>{text.single.ignore}</SelectItem>
-                </SelectContent>
-              </Select>
-              {/* A quantity's unit is chosen on the loaded file, as choosing it loads the file. */}
-              {role !== "temperature" ? (
-                <span />
-              ) : (
-                <UnitSelect
-                  role={role}
-                  value={choice.units[column] ?? UNITS_OF[role][0]}
-                  label={name}
-                  // A file with no header names no unit, so SI is assumed until one is chosen.
-                  assumed={choice.units[column] == null}
-                  disabled={choice.applying}
-                  onChange={(unit) => {
-                    onUnit(column, unit);
-                  }}
-                />
-              )}
-            </div>
-          </div>
-        );
-      })}
+      {Array.from({ length: choice.columns }, (_, column) => (
+        <ColumnRow
+          key={column}
+          choice={choice}
+          column={column}
+          selectRef={column === focusColumn ? firstSelect : undefined}
+          onRole={onRole}
+          onUnit={onUnit}
+        />
+      ))}
       {choice.problems.length > 0 && (
-        <Alert variant="destructive">
-          <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>
-            <ul className="m-0 list-none p-0">
-              {choice.problems.map((problem, index) => (
-                <li key={index}>
-                  <Subscripted text={problem} />
-                </li>
-              ))}
-            </ul>
-            {/* A full slot emptied, or a lost connection back, leaves nothing to choose anew. */}
-            {target !== null && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                disabled={choice.applying}
-                onClick={onRetry}
-              >
-                {text.tryAgain}
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
+        <ColumnProblems
+          choice={choice}
+          retry={target !== null}
+          onRetry={onRetry}
+        />
       )}
       {target === null && (
         <p className="m-0 text-xs text-muted-foreground">
