@@ -183,7 +183,7 @@ def _fit(w: Window, start: dict[str, float], how: str, starts: int | None) -> di
         diagnostics = result.diagnostics
         record["evaluations"] = getattr(diagnostics, "evaluations", None)
         record["at_bounds"] = list(result.at_bounds)
-    except Exception as error:  # noqa: BLE001 - recorded as a failed fit
+    except Exception as error:
         record["values"] = None
         record["status"] = f"error: {type(error).__name__}"
     record["failed"] = record["status"] == "failed" or str(record["status"]).startswith("error")
@@ -222,7 +222,7 @@ def _project(w: Window, values: dict[str, float], name: str, quantity: str) -> d
     try:
         y1 = _curve_at_unit_scale(w, values | {name: 1.0}, quantity)
         y2 = _curve_at_unit_scale(w, values | {name: 2.0}, quantity)
-    except Exception:  # noqa: BLE001 - the candidate keeps its scale
+    except Exception:
         return values
     # Signs compared, not products: products of large curves overflowed (review 21.12).
     ok = (
@@ -268,7 +268,7 @@ def physical_values(
         if cfg != "vb_cb" and density == 0.0:
             return None
         fermi = fermi_energy_at_density(cfg, p, density, n1, n2)
-    except Exception:  # noqa: BLE001 - a sample outside the core's domain is dropped
+    except Exception:
         return None
     values = default_start(w.mode, w.scattering) | {
         "mass_ratio": ratio,
@@ -320,7 +320,7 @@ def one_band(w: Window, values: dict[str, float]) -> dict[str, float] | None:
         fermi = fermi_energy_at_density(
             w.configuration, p | {"band_offset_k": offset}, d, w.n1, w.n2
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
     return _clip(w, values | {"band_offset_k": offset, "fermi_energy": fermi})
 
@@ -342,7 +342,7 @@ def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict
             try:
                 fermi = fermi_energy_at_density("vb_cb", p, 0.0, w.n1, w.n2)
                 extra.append(("zero_density", _clip(w, pool[0] | {"fermi_energy": fermi})))
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
     extra += [(f"app_start_{i}", _clip(w, s)) for i, s in enumerate(app_starts)]
     labelled = [(f"net_{i}", c) for i, c in enumerate(pool)] + extra
@@ -437,7 +437,7 @@ def run_window(w: Window) -> dict[str, object]:
     placed = app_start(w)
     try:
         smart = dict(smart_start(MODEL, request(w, placed, "joint")).values)
-    except Exception:  # noqa: BLE001 - the app then fits from its placed defaults
+    except Exception:
         smart = None
     out["smart_start_seconds"] = time.perf_counter() - t0
     out["truth"] = truth_method(w)

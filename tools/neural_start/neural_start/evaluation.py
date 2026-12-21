@@ -19,8 +19,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from seeband_core.engine_search import error_model
 from seeband_core.explicit_transport import density_settings, explicit_curves
-from seeband_core.fit_engine import error_model
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_interface import ExplicitBands
 
@@ -59,7 +59,7 @@ def channel_chi2(w, values: dict[str, float], sig: dict[str, np.ndarray]) -> dic
         settings = density_settings(
             ExplicitBands(w.configuration, carrier_type=None), values, float(w.n1), float(w.n2)
         )
-    except Exception:  # noqa: BLE001 - no curves for this vector
+    except Exception:
         return {q: math.inf for q in w.measurements}
     for q, (t, v) in w.measurements.items():
         if q not in MODE_CHANNELS[w.mode]:
@@ -76,7 +76,7 @@ def channel_chi2(w, values: dict[str, float], sig: dict[str, np.ndarray]) -> dic
                 kind="measured",
             )
             model = np.asarray(curves[CURVE_NAMES[q]], dtype=float)
-        except Exception:  # noqa: BLE001 - recorded as an infinite χ²
+        except Exception:
             out[q] = math.inf
             continue
         with np.errstate(over="ignore", invalid="ignore"):

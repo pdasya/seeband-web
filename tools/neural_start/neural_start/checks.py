@@ -76,7 +76,7 @@ def check_fast_model(count: int = 60) -> CheckResult:
                         float(s.n2),
                         kind=kind,
                     )
-                except Exception:  # noqa: BLE001 - counted as a mismatch below
+                except Exception:
                     worst[q] = math.inf
                     continue
                 error = _relative(r.value[ok], np.asarray(fast[CURVE_NAMES[q]]))
@@ -122,7 +122,7 @@ def check_fermi_route(count: int = 40) -> CheckResult:
                 float(s.n2),
                 kind="seebeck",
             )
-        except Exception:  # noqa: BLE001 - points the generator masks are skipped here too
+        except Exception:
             skipped += 1
             continue
         key = CURVE_NAMES["seebeck"]
@@ -255,7 +255,7 @@ def check_labels(count: int = 200) -> CheckResult:
     for s in _structures(count, CHECK_SEED + 3):
         try:
             worst = max(worst, compute_labels(s).roundtrip_relative)
-        except Exception:  # noqa: BLE001 - counted
+        except Exception:
             failures += 1
     passed = worst <= ROUNDTRIP_BOUND and failures == 0
     return CheckResult(
@@ -286,7 +286,7 @@ def check_float32(count: int = 200) -> CheckResult:
                 float(s.n2),
                 resolve_compensation=True,
             )
-        except Exception:  # noqa: BLE001 - information only
+        except Exception:
             continue
         tested += 1
         flips += int(np.sign(back) != np.sign(s.density))
@@ -326,7 +326,7 @@ def run_all(verbose: bool = True) -> list[CheckResult]:
     for check in CHECKS:
         try:
             result = check()
-        except Exception as error:  # noqa: BLE001 - a crashing check is a failed check
+        except Exception as error:
             result = CheckResult(check.__name__.removeprefix("check_"), False, repr(error))
         results.append(result)
         if verbose:

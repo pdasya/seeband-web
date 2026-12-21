@@ -373,7 +373,7 @@ def _run_window_safe(w):
 
     try:
         return run_window(w)
-    except Exception as error:  # noqa: BLE001 - counted in the report
+    except Exception as error:
         return {"key": w.key, "error": f"{type(error).__name__}: {error}"}
 
 

@@ -113,7 +113,7 @@ def generate_one(seed: int, index: int) -> Generated:
         if not bounds.lower <= labels.fermi_energy_k <= bounds.upper:
             row["status"] = STATUS.index("outside_bounds")
             out.error = "E_F(0) outside the fit bounds"
-    except Exception as error:  # noqa: BLE001 - recorded with its reason, counted in the report
+    except Exception as error:
         row["status"] = STATUS.index("label_error")
         out.error = f"{type(error).__name__}: {error}"
     if row["status"] == 0:
@@ -136,7 +136,7 @@ def generate_one(seed: int, index: int) -> Generated:
             out.error = str(error)
             out.windows.clear()
             out.points.clear()
-        except Exception as error:  # noqa: BLE001 - a bug to fix, counted and reported
+        except Exception as error:
             row["status"] = STATUS.index("unexpected")
             out.error = f"{type(error).__name__}: {error}"
             out.windows.clear()
