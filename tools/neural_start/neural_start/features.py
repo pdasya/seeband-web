@@ -290,6 +290,19 @@ def split_by_structure(structure: np.ndarray, fraction: float, seed: int) -> np.
     return np.array([s in chosen for s in structure.tolist()])
 
 
+def held_out(structure: np.ndarray, fraction: float, seed: int) -> np.ndarray:
+    """Boolean mask of the examples whose structure is held out, by a fixed hash of
+    (seed, structure index): the choice of one structure does not depend on how many were
+    generated, so every prefix of a larger set holds out the same structures (dataset plan
+    21.12; `split_by_structure` permuted the whole set instead)."""
+    x = structure.astype(np.uint64) + np.uint64(seed) * np.uint64(0x9E3779B97F4A7C15)
+    with np.errstate(over="ignore"):
+        x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        x = (x ^ (x >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        x = x ^ (x >> np.uint64(31))
+    return (x >> np.uint64(11)).astype(np.float64) / float(1 << 53) < fraction
+
+
 def measured_structure_inputs(
     measurements: dict[str, tuple[list[float], list[float]]],
     configuration: str,

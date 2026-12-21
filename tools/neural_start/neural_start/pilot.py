@@ -22,10 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
+from neural_start import GENERATOR_VERSION
 from neural_start.features import (
     Examples,
     build_examples,
-    split_by_structure,
+    held_out,
     structure_examples,
 )
 from neural_start.generate import OFFSET_CLASSES, generate, load
@@ -34,6 +35,10 @@ from neural_start.priors import CONFIGURATIONS, MODES, SCATTERING
 TEST_SEED = 2
 TRAIN_SEED = 1
 VAL_FRACTION = 0.05
+# Checkpoints are chosen on the held-out structures among the first VAL_BLOCK, the same set for
+# every size from VAL_BLOCK up; the other held-out structures stay unused (dataset plan 21.12).
+VAL_BLOCK = 300_000
+SPLIT_VERSION = "hash-v1"
 FIT_CANDIDATES = 32
 BRANCH_SAMPLES = 8
 
@@ -46,7 +51,34 @@ def _dataset(path: Path, count: int, seed: int, processes: int) -> dict[str, np.
     if not (path / "index.json").exists():
         _say(f"Generating {count} structures (seed {seed}) on {processes} processes")
         generate(path, count, seed, processes)
+    index = json.loads((path / "index.json").read_text())
+    found = (index["count"], index["seed"], index["generator_version"])
+    if found != (count, seed, GENERATOR_VERSION):
+        raise SystemExit(
+            f"{path} holds (count, seed, generator) {found}; this run asks for "
+            f"{(count, seed, GENERATOR_VERSION)}. Use another folder."
+        )
     return load(path)
+
+
+def _manifest(out: Path, settings: dict[str, object]) -> None:
+    """Refuse to continue a folder made with other settings: its cached examples and nets would
+    be silently reused (review 21.12)."""
+    path = out / "manifest.json"
+    if path.exists():
+        old = json.loads(path.read_text())
+        changed = {k: (old.get(k), v) for k, v in settings.items() if old.get(k) != v}
+        if changed:
+            raise SystemExit(f"{out} was made with other settings {changed}. Use another folder.")
+    else:
+        path.write_text(json.dumps(settings, indent=2))
+
+
+def _split(structure: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
+    """Train and validation masks for the first `size` structures."""
+    pool = structure < size
+    held = held_out(structure, VAL_FRACTION, TRAIN_SEED)
+    return pool & ~held, held & (structure < min(size, VAL_BLOCK))
 
 
 def _examples(data: dict[str, np.ndarray], variant: str, cache: Path) -> Examples:
@@ -93,6 +125,51 @@ def _runs(
         }
     )
     return runs
+
+
+def _a_fit_nets(largest: int, variant_size: int) -> dict[str, str]:
+    # flow_a at the largest size; flow_a at the variant size too when the ladder goes beyond
+    # it (does more data help the fits?); flow_b at the variant size (filling a vs b)
+    fit_nets = {"flow_a": f"flow_a_{largest // 1000}k"}
+    if variant_size != largest:
+        fit_nets[f"flow_a_{variant_size // 1000}k"] = f"flow_a_{variant_size // 1000}k"
+    fit_nets["flow_b"] = f"flow_b_{variant_size // 1000}k"
+    # flow_c with the shape not given (the stand frees B where ρ is fitted, as the app does).
+    fit_nets["flow_c"] = f"flow_c_{largest // 1000}k"
+    return fit_nets
+
+
+def _c_runs(sizes: list[int], budgets: dict[int, float], big_budget: float) -> list[dict]:
+    """flow_c over the sizes (the dataset-size run, plan 21.12)."""
+    return [
+        {
+            "name": f"flow_c_{s // 1000}k",
+            "variant": "flow_c",
+            "filling": "a",
+            "size": s,
+            "budget": budgets.get(s, big_budget),
+        }
+        for s in sorted(sizes)
+    ]
+
+
+def _placed_nets(out: Path) -> list[dict]:
+    """Nets copied into nets/<name>_old before the run: evaluated and fitted, never trained."""
+    found = []
+    for d in sorted((out / "nets").glob("*_old")):
+        if (d / "net.pt").exists() and (d / "train.json").exists():
+            cfg = json.loads((d / "train.json").read_text())["config"]
+            found.append(
+                {
+                    "name": d.name,
+                    "variant": cfg["variant"],
+                    "filling": cfg["filling"],
+                    "size": 0,
+                    "budget": 0.0,
+                    "placed": True,
+                }
+            )
+    return found
 
 
 def _windows_for_fits(
@@ -183,8 +260,26 @@ def run(
     fit_windows: int,
     processes: int,
     variant_size: int | None = None,
+    ladder: str = "a",
 ) -> None:
+    """`ladder` "a": flow_a over the sizes plus the other heads (pilots 1-2); "c": flow_c only,
+    over the sizes, for the dataset-size run (plan 21.12). Nets placed in nets/<name>_old with a
+    train.json before the run (an earlier flow_c as the control) are evaluated and fitted too."""
     out.mkdir(parents=True, exist_ok=True)
+    _manifest(
+        out,
+        {
+            "train_count": train_count,
+            "test_count": test_count,
+            "train_seed": TRAIN_SEED,
+            "test_seed": TEST_SEED,
+            "generator_version": GENERATOR_VERSION,
+            "split": SPLIT_VERSION,
+            "val_fraction": VAL_FRACTION,
+            "val_block": VAL_BLOCK,
+            "ladder": ladder,
+        },
+    )
     started = time.time()
     # torch is loaded only after the data exist: worker processes forked from a parent that
     # had loaded torch ran at the speed of one process on the Linux box (pilot 17.12).
@@ -202,23 +297,27 @@ def run(
         + (f" ({torch.cuda.get_device_name(0)})" if torch.cuda.is_available() else "")
     )
     _say("Building examples")
-    ex = {v: _examples(train_data, v, out / f"examples_train_{v}.npz") for v in ("a", "b")}
-    tex = {v: _examples(test_data, v, out / f"examples_test_{v}.npz") for v in ("a", "b")}
+    # Ladder c needs only filling a (flow_c shares its points): one copy of the largest array.
+    fillings = ("a", "b") if ladder == "a" else ("a",)
+    ex = {v: _examples(train_data, v, out / f"examples_train_{v}.npz") for v in fillings}
+    tex = {v: _examples(test_data, v, out / f"examples_test_{v}.npz") for v in fillings}
     _say(f"{len(ex['a'].structure)} training windows, {len(tex['a'].structure)} test windows")
     # flow_c reads its own inputs (no ρ); the points array is shared, not copied.
     ex["c"] = structure_examples(ex["a"], train_data)
     tex["c"] = structure_examples(tex["a"], test_data)
 
     variant_size = min(variant_size or max(sizes), max(sizes))
-    runs = _runs(sizes, budgets, big_budget, variant_size)
+    runs = (
+        _runs(sizes, budgets, big_budget, variant_size)
+        if ladder == "a"
+        else _c_runs(sizes, budgets, big_budget) + _placed_nets(out)
+    )
     summaries = {}
     for spec in runs:
         net_dir = out / "nets" / str(spec["name"])
         e = ex["c" if spec["variant"] == "flow_c" else str(spec["filling"])]
         if not (net_dir / "train.json").exists():
-            pool = e.structure < int(spec["size"])
-            val = split_by_structure(e.structure, VAL_FRACTION, 0) & pool
-            tr = pool & ~val
+            tr, val = _split(e.structure, int(spec["size"]))
             _say(f"Training {spec['name']}: {int(tr.sum())} windows, budget {spec['budget']} min")
             train(
                 e,
@@ -258,14 +357,13 @@ def run(
     pick = np.sort(rng.choice(test_index, size=min(fit_windows, test_index.size), replace=False))
     windows = _windows_for_fits(test_data, tex["a"], pick, noisy[pick].numpy())
     largest = max(sizes)
-    # flow_a at the largest size; flow_a at the variant size too when the ladder goes beyond
-    # it (does more data help the fits?); flow_b at the variant size (filling a vs b)
-    fit_nets = {"flow_a": f"flow_a_{largest // 1000}k"}
-    if variant_size != largest:
-        fit_nets[f"flow_a_{variant_size // 1000}k"] = f"flow_a_{variant_size // 1000}k"
-    fit_nets["flow_b"] = f"flow_b_{variant_size // 1000}k"
-    # flow_c with the shape not given (the stand frees B where ρ is fitted, as the app does).
-    fit_nets["flow_c"] = f"flow_c_{largest // 1000}k"
+    if ladder == "c":
+        fit_nets = {
+            ("flow_c" if s == largest else f"flow_c_{s // 1000}k"): f"flow_c_{s // 1000}k"
+            for s in sorted(sizes)[-2:]
+        } | {str(r["name"]): str(r["name"]) for r in runs if r.get("placed")}
+    else:
+        fit_nets = _a_fit_nets(largest, variant_size)
     for w, e in zip(windows, pick, strict=True):
         for label, name in fit_nets.items():
             samples, probs = predictions[name]
@@ -428,10 +526,10 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
             f"{np.nanmean(m['brier'][:, 1]):.3f} |"
         )
     lines += summary_rows
+    big = max(int(s["size"]) for s in runs)
     main = next(
-        n
-        for n in names
-        if n.startswith("flow_a_") and n == f"flow_a_{max(int(s['size']) for s in runs) // 1000}k"
+        (n for n in names if n == f"flow_a_{big // 1000}k"),
+        next((n for n in names if n == f"flow_c_{big // 1000}k"), names[0]),
     )
     m = recovery[main]
     values = {

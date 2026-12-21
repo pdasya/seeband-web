@@ -87,6 +87,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--variant-size", type=int, default=0, help="size for the other heads; 0: largest"
     )
+    parser.add_argument(
+        "--ladder",
+        choices=("a", "c"),
+        default="a",
+        help="a: flow_a ladder and other heads; c: flow_c only over the sizes",
+    )
     args = parser.parse_args(argv)
 
     out = args.out or Path("results") / time.strftime("run_%Y%m%d_%H%M%S")
@@ -127,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             args.fit_windows,
             processes,
             args.variant_size or None,
+            args.ladder,
         )
         return 0
 

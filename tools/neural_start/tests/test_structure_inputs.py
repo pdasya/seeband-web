@@ -292,3 +292,31 @@ def test_batches_read_rows_without_copying_the_split(tmp_path) -> None:
 def sorted_rows(data):
     order = data[0].reshape(len(data[0]), -1).sum(1).argsort()
     return [x[order] for x in data]
+
+
+def test_held_out_structures_do_not_depend_on_the_set_size(tmp_path) -> None:
+    # Dataset plan 21.12: every size of the ladder validates on the same structures.
+    from neural_start import pilot
+    from neural_start.features import held_out
+
+    small, big = np.arange(1000), np.arange(5000)
+    assert np.array_equal(held_out(small, 0.05, 1), held_out(big, 0.05, 1)[:1000])
+    share = held_out(np.arange(200_000), 0.05, 1).mean()
+    assert 0.045 < share < 0.055
+    structure = np.repeat(np.arange(4000), 3)
+    tr, val = pilot._split(structure, 2000)
+    assert not (tr & val).any()
+    assert structure[tr].max() < 2000
+    _, val_big = pilot._split(structure, 4000)
+    old_block = pilot.VAL_BLOCK
+    try:
+        pilot.VAL_BLOCK = 2000
+        _, v1 = pilot._split(structure, 2000)
+        _, v2 = pilot._split(structure, 4000)
+        assert np.array_equal(v1, v2)
+    finally:
+        pilot.VAL_BLOCK = old_block
+    pilot._manifest(tmp_path, {"train_count": 10})
+    pilot._manifest(tmp_path, {"train_count": 10})
+    with pytest.raises(SystemExit):
+        pilot._manifest(tmp_path, {"train_count": 20})
