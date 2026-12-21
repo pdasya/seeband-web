@@ -88,6 +88,75 @@ const readLimited = async (
 
 const INSTALLED = Symbol.for("seeband.feedbackRecorder");
 
+type FetchInput = Parameters<typeof fetch>[0];
+type FetchInit = Parameters<typeof fetch>[1];
+
+const isRequest = (input: FetchInput): input is Request =>
+  typeof input === "object" && "method" in input;
+
+const requestHref = (input: FetchInput): string => {
+  if (typeof input === "string") return input;
+
+  return isRequest(input) ? input.url : input.href;
+};
+
+const isRecorded = (url: URL, origin: string): boolean =>
+  url.origin === origin &&
+  url.pathname.startsWith("/api/") &&
+  !IGNORED_PATHS.includes(url.pathname);
+
+const requestEntry = (
+  input: FetchInput,
+  init: FetchInit,
+  url: URL,
+): NetworkEntry => {
+  const body = typeof init?.body === "string" ? init.body : null;
+
+  return {
+    startedAt: new Date().toISOString(),
+    method: init?.method ?? (isRequest(input) ? input.method : "GET"),
+    url: url.pathname + url.search,
+    status: null,
+    statusText: "",
+    durationMs: null,
+    requestBody: body === null ? null : truncated(body, MAX_BODY_CHARACTERS),
+    requestType: new Headers(init?.headers).get("content-type"),
+    responseBody: null,
+    responseType: null,
+    error: null,
+  };
+};
+
+/** A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers are left out. */
+const readsBody = (responseType: string | null, length: number): boolean =>
+  !responseType?.includes("text/event-stream") &&
+  TEXT_TYPE.test(responseType ?? "") &&
+  length <= MAX_READ_BYTES;
+
+const recordResponse = (
+  entry: NetworkEntry,
+  response: Response,
+  started: number,
+): void => {
+  entry.durationMs = Math.round(performance.now() - started);
+  entry.status = response.status;
+  entry.statusText = response.statusText;
+  entry.responseType = response.headers.get("content-type");
+  const length = Number(response.headers.get("content-length") ?? "0");
+
+  if (readsBody(entry.responseType, length)) {
+    readLimited(response.clone(), MAX_BODY_CHARACTERS)
+      .then((text) => {
+        // Read no further than the limit, so only the cut is known, not the full length.
+        entry.responseBody =
+          text.length > MAX_BODY_CHARACTERS
+            ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
+            : text;
+      })
+      .catch(() => undefined);
+  }
+};
+
 export class FeedbackRecorder {
   readonly network: NetworkEntry[] = [];
   readonly console: ConsoleEntry[] = [];
@@ -121,60 +190,17 @@ export class FeedbackRecorder {
 
   wrapFetch(original: typeof fetch, origin: string): typeof fetch {
     return async (input, init) => {
-      const isRequest = typeof input === "object" && "method" in input;
-      const href =
-        typeof input === "string" ? input : isRequest ? input.url : input.href;
-      const url = new URL(href, origin);
+      const url = new URL(requestHref(input), origin);
 
-      if (
-        url.origin !== origin ||
-        !url.pathname.startsWith("/api/") ||
-        IGNORED_PATHS.includes(url.pathname)
-      ) {
+      if (!isRecorded(url, origin)) {
         return original(input, init);
       }
-      const body = typeof init?.body === "string" ? init.body : null;
-      const entry: NetworkEntry = {
-        startedAt: new Date().toISOString(),
-        method: init?.method ?? (isRequest ? input.method : "GET"),
-        url: url.pathname + url.search,
-        status: null,
-        statusText: "",
-        durationMs: null,
-        requestBody:
-          body === null ? null : truncated(body, MAX_BODY_CHARACTERS),
-        requestType: new Headers(init?.headers).get("content-type"),
-        responseBody: null,
-        responseType: null,
-        error: null,
-      };
+      const entry = requestEntry(input, init, url);
       this.addNetwork(entry);
       const started = performance.now();
       try {
         const response = await original(input, init);
-        entry.durationMs = Math.round(performance.now() - started);
-        entry.status = response.status;
-        entry.statusText = response.statusText;
-        entry.responseType = response.headers.get("content-type");
-        // A fit's stream lasts as long as the fit, and its reader owns it. Large or binary answers
-        // are left out.
-        const length = Number(response.headers.get("content-length") ?? "0");
-
-        if (
-          !entry.responseType?.includes("text/event-stream") &&
-          TEXT_TYPE.test(entry.responseType ?? "") &&
-          length <= MAX_READ_BYTES
-        ) {
-          readLimited(response.clone(), MAX_BODY_CHARACTERS)
-            .then((text) => {
-              // Read no further than the limit, so only the cut is known, not the full length.
-              entry.responseBody =
-                text.length > MAX_BODY_CHARACTERS
-                  ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
-                  : text;
-            })
-            .catch(() => undefined);
-        }
+        recordResponse(entry, response, started);
 
         return response;
       } catch (error) {
@@ -216,6 +242,44 @@ export class FeedbackRecorder {
 
 export const feedbackRecorder = new FeedbackRecorder();
 
+const harRequest = (entry: NetworkEntry, bodies: boolean, origin: string) => ({
+  method: entry.method,
+  url: origin + entry.url,
+  httpVersion: "HTTP/1.1",
+  headers: [],
+  queryString: [],
+  cookies: [],
+  headersSize: -1,
+  bodySize: entry.requestBody?.length ?? 0,
+  ...(entry.requestBody === null
+    ? {}
+    : {
+        postData: {
+          mimeType: entry.requestType ?? "",
+          text: bodies ? entry.requestBody : "",
+        },
+      }),
+});
+
+const harResponse = (entry: NetworkEntry, bodies: boolean) => ({
+  status: entry.status ?? 0,
+  statusText: entry.statusText,
+  httpVersion: "HTTP/1.1",
+  headers: [],
+  cookies: [],
+  content: {
+    size: entry.responseBody?.length ?? 0,
+    mimeType: entry.responseType ?? "",
+    ...(bodies && entry.responseBody !== null
+      ? { text: entry.responseBody }
+      : {}),
+  },
+  redirectURL: "",
+  headersSize: -1,
+  bodySize: entry.responseBody?.length ?? -1,
+  ...(entry.error === null ? {} : { _error: entry.error }),
+});
+
 /** The recorded calls as a HAR 1.2 log. Without `bodies`, it says only how long each body was. */
 export const toHar = (
   entries: readonly NetworkEntry[],
@@ -232,42 +296,8 @@ export const toHar = (
     entries: entries.map((entry) => ({
       startedDateTime: entry.startedAt,
       time: entry.durationMs ?? 0,
-      request: {
-        method: entry.method,
-        url: origin + entry.url,
-        httpVersion: "HTTP/1.1",
-        headers: [],
-        queryString: [],
-        cookies: [],
-        headersSize: -1,
-        bodySize: entry.requestBody?.length ?? 0,
-        ...(entry.requestBody === null
-          ? {}
-          : {
-              postData: {
-                mimeType: entry.requestType ?? "",
-                text: bodies ? entry.requestBody : "",
-              },
-            }),
-      },
-      response: {
-        status: entry.status ?? 0,
-        statusText: entry.statusText,
-        httpVersion: "HTTP/1.1",
-        headers: [],
-        cookies: [],
-        content: {
-          size: entry.responseBody?.length ?? 0,
-          mimeType: entry.responseType ?? "",
-          ...(bodies && entry.responseBody !== null
-            ? { text: entry.responseBody }
-            : {}),
-        },
-        redirectURL: "",
-        headersSize: -1,
-        bodySize: entry.responseBody?.length ?? -1,
-        ...(entry.error === null ? {} : { _error: entry.error }),
-      },
+      request: harRequest(entry, bodies, origin),
+      response: harResponse(entry, bodies),
       cache: {},
       timings: { send: 0, wait: entry.durationMs ?? 0, receive: 0 },
     })),
