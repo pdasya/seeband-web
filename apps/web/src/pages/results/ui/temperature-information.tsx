@@ -58,6 +58,136 @@ const UNSET: readonly FoundStatus[] = ["not_determined"];
 const FLAGGED: readonly FoundStatus[] = ["not_determined", "weakly_identified"];
 const OUT: readonly FoundStatus[] = ["fixed", "held"];
 
+// A parameter at a bound, or taken out by the rank test, holds still in every growth here.
+const missingParameters = (
+  statuses: Record<string, FoundStatus | undefined>,
+  names: readonly string[],
+): readonly string[] =>
+  Object.entries(statuses).flatMap(([name, status]) =>
+    status === undefined || OUT.includes(status) || names.includes(name)
+      ? []
+      : [`${parameterSymbol(name)} (${foundText(status)})`],
+  );
+
+const GrowthCell = ({
+  growth,
+  unset,
+}: {
+  growth: number | null;
+  unset: boolean;
+}) => {
+  const shade = unset ? 0 : growthShade(growth);
+
+  return (
+    <TableCell
+      className={`text-right font-mono tabular-nums ${unset ? "text-muted-foreground" : ""}`}
+      style={
+        shade === 0
+          ? undefined
+          : {
+              // Dark text on at most 60 % of the blue stays readable.
+              backgroundColor: `color-mix(in srgb, var(--info-foreground) ${String(Math.round(10 + shade * 50))}%, transparent)`,
+            }
+      }
+    >
+      {growthText(growth)}
+    </TableCell>
+  );
+};
+
+const GrowthRow = ({
+  name,
+  status,
+  ranges,
+}: {
+  name: string;
+  status: FoundStatus | undefined;
+  ranges: readonly TemperatureRange[];
+}) => {
+  const unset = status !== undefined && UNSET.includes(status);
+
+  return (
+    <TableRow>
+      <TableHead
+        scope="row"
+        className="sticky left-0 bg-card font-normal text-foreground"
+      >
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <Subscripted text={parameterSymbol(name)} />
+          {status !== undefined && FLAGGED.includes(status) && (
+            <ParameterStatusBadge status={{ kind: "found", status }} />
+          )}
+        </span>
+      </TableHead>
+      {ranges.map((range) => (
+        <GrowthCell
+          key={range.lower_k}
+          growth={range.error_growth[name] ?? null}
+          unset={unset}
+        />
+      ))}
+    </TableRow>
+  );
+};
+
+const ShareRow = ({ ranges }: { ranges: readonly TemperatureRange[] }) => (
+  <TableRow>
+    <TableHead
+      scope="row"
+      className="sticky left-0 bg-card font-normal text-muted-foreground"
+    >
+      {text.share}
+    </TableHead>
+    {ranges.map((range) => (
+      <TableCell
+        key={range.lower_k}
+        className="text-right font-mono text-muted-foreground tabular-nums"
+      >
+        {text.percent(Math.round(range.information_share * 100))}
+      </TableCell>
+    ))}
+  </TableRow>
+);
+
+const RangeTable = ({
+  ranges,
+  names,
+  statuses,
+}: {
+  ranges: readonly TemperatureRange[];
+  names: readonly string[];
+  statuses: Record<string, FoundStatus | undefined>;
+}) => (
+  <Table>
+    <TableHeader>
+      <TableRow>
+        <TableHead className="sticky left-0 bg-card">
+          {text.parameter}
+        </TableHead>
+        {ranges.map((range) => (
+          <TableHead key={range.lower_k} className="text-right">
+            {rangeText(range)}
+            <span className="block font-normal text-muted-foreground">
+              {text.points(range.points)}
+            </span>
+          </TableHead>
+        ))}
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {names.map((name) => (
+        <GrowthRow
+          key={name}
+          name={name}
+          status={statuses[name]}
+          ranges={ranges}
+        />
+      ))}
+      <ShareRow ranges={ranges} />
+    </TableBody>
+  </Table>
+);
+
 /** How much each standard error grows without one range's points; folded, and left off paper. */
 export const TemperatureInformation = ({ fit }: { fit: FitState }) => {
   const ranges = temperatureRanges(fit);
@@ -69,12 +199,7 @@ export const TemperatureInformation = ({ fit }: { fit: FitState }) => {
   const statuses: Record<string, FoundStatus | undefined> =
     fit.result.parameter_status ?? {};
   const names = Object.keys(first.error_growth);
-  // A parameter at a bound, or taken out by the rank test, holds still in every growth here.
-  const missing = Object.entries(statuses).flatMap(([name, status]) =>
-    status === undefined || OUT.includes(status) || names.includes(name)
-      ? []
-      : [`${parameterSymbol(name)} (${foundText(status)})`],
-  );
+  const missing = missingParameters(statuses, names);
 
   return (
     <details
@@ -91,84 +216,7 @@ export const TemperatureInformation = ({ fit }: { fit: FitState }) => {
         role="region"
         aria-label={text.title}
       >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="sticky left-0 bg-card">
-                {text.parameter}
-              </TableHead>
-              {ranges.map((range) => (
-                <TableHead key={range.lower_k} className="text-right">
-                  {rangeText(range)}
-                  <span className="block font-normal text-muted-foreground">
-                    {text.points(range.points)}
-                  </span>
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {names.map((name) => {
-              const status = statuses[name];
-              const unset = status !== undefined && UNSET.includes(status);
-
-              return (
-                <TableRow key={name}>
-                  <TableHead
-                    scope="row"
-                    className="sticky left-0 bg-card font-normal text-foreground"
-                  >
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <Subscripted text={parameterSymbol(name)} />
-                      {status !== undefined && FLAGGED.includes(status) && (
-                        <ParameterStatusBadge
-                          status={{ kind: "found", status }}
-                        />
-                      )}
-                    </span>
-                  </TableHead>
-                  {ranges.map((range) => {
-                    const growth = range.error_growth[name] ?? null;
-                    const shade = unset ? 0 : growthShade(growth);
-
-                    return (
-                      <TableCell
-                        key={range.lower_k}
-                        className={`text-right font-mono tabular-nums ${unset ? "text-muted-foreground" : ""}`}
-                        style={
-                          shade === 0
-                            ? undefined
-                            : {
-                                // Dark text on at most 60 % of the blue stays readable.
-                                backgroundColor: `color-mix(in srgb, var(--info-foreground) ${String(Math.round(10 + shade * 50))}%, transparent)`,
-                              }
-                        }
-                      >
-                        {growthText(growth)}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              );
-            })}
-            <TableRow>
-              <TableHead
-                scope="row"
-                className="sticky left-0 bg-card font-normal text-muted-foreground"
-              >
-                {text.share}
-              </TableHead>
-              {ranges.map((range) => (
-                <TableCell
-                  key={range.lower_k}
-                  className="text-right font-mono text-muted-foreground tabular-nums"
-                >
-                  {text.percent(Math.round(range.information_share * 100))}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableBody>
-        </Table>
+        <RangeTable ranges={ranges} names={names} statuses={statuses} />
       </div>
       {missing.length > 0 && (
         <p className="mt-2 mb-0 text-muted-foreground">

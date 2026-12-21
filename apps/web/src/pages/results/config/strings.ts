@@ -50,13 +50,19 @@ export const RESULTS_STRINGS = {
         : `Made ${date} with SeeBand Web ${app}, API ${api}`,
     data: "Data",
     run: "How the run was made",
-    file: (
-      symbol: string,
-      name: string,
-      points: number,
-      minK: number,
-      maxK: number,
-    ) =>
+    file: ({
+      symbol,
+      name,
+      points,
+      minK,
+      maxK,
+    }: {
+      symbol: string;
+      name: string;
+      points: number;
+      minK: number;
+      maxK: number;
+    }) =>
       `${symbol}: ${name}, ${String(points)} points, ${String(minK)}–${String(maxK)} K`,
     charts: "Charts",
     chartAlt: (title: string) => `Chart: ${title}`,
