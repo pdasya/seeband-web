@@ -1,31 +1,20 @@
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  TriangleAlertIcon,
-  UploadIcon,
-} from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model";
+import { hasOpenUnitDoubt, MEASUREMENT_STRINGS } from "@entities/measurement";
 import {
-  hasOpenUnitDoubt,
-  loadedAs,
-  MEASUREMENT_STRINGS,
-  sampleName,
-  sessionMismatches,
-  slotCheck,
-} from "@entities/measurement";
-import { readsFiles, useModels, useSessionStore } from "@entities/session";
-import { DemoTry } from "@features/load-demo";
+  readsFiles,
+  type SessionState,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
 import { SessionOpen } from "@features/open-session";
 import { QUANTITIES } from "@shared/api";
-import { SHARED_STRINGS } from "@shared/config";
-import { Subscripted } from "@shared/lib/subscripts";
-import { cn } from "@shared/lib/utils";
 import { Button } from "@shared/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import { DataPanel } from "./data-panel";
+import { FoldedBar } from "./folded-bar";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
@@ -52,7 +41,28 @@ const storeOpen = (open: boolean) => {
   }
 };
 
-export const DataBar = () => {
+/**
+ * Tables and unconfirmed units hold it open, as a user must check them; °C-like T ranges are only
+ * a hint.
+ */
+const dataComplete = ({
+  dataMode,
+  mode,
+  reading,
+  data,
+}: {
+  dataMode: SessionState["dataMode"];
+  mode: ReturnType<typeof fitModeOf>;
+  reading: boolean;
+  data: SessionState["data"];
+}): boolean =>
+  dataMode === "separate" &&
+  mode !== undefined &&
+  !reading &&
+  mode.quantities.every((quantity) => data[quantity] !== undefined) &&
+  !QUANTITIES.some((quantity) => hasOpenUnitDoubt(data[quantity]));
+
+const useComplete = () => {
   const { data: models } = useModels();
   const data = useSessionStore((state) => state.data);
   const selection = useSessionStore((state) => state.selection);
@@ -62,15 +72,11 @@ export const DataBar = () => {
     models?.models.find(({ id }) => id === selection.model),
     selection.fitMode,
   );
-  // Tables and unconfirmed units hold it open, as a user must check them; °C-like T ranges are only
-  // a hint.
-  const complete =
-    dataMode === "separate" &&
-    mode !== undefined &&
-    !reading &&
-    mode.quantities.every((quantity) => data[quantity] !== undefined) &&
-    !QUANTITIES.some((quantity) => hasOpenUnitDoubt(data[quantity]));
 
+  return { data, complete: dataComplete({ dataMode, mode, reading, data }) };
+};
+
+const useOpen = (complete: boolean) => {
   const [open, setOpen] = useState(() => storedOpen() ?? !complete);
   const choose = (next: boolean) => {
     setOpen(next);
@@ -99,31 +105,51 @@ export const DataBar = () => {
     }
   }, [open]);
 
-  const toggle = (ref: RefObject<HTMLButtonElement | null>) => (
-    <Button
-      ref={ref}
-      variant="secondary"
-      size="sm"
-      aria-expanded={open}
-      onClick={() => {
-        pressed.current = true;
-        choose(!open);
-      }}
-    >
-      {open ? text.bar.hide : text.bar.details}
-      <ChevronDownIcon
-        aria-hidden="true"
-        className={open ? "rotate-180" : undefined}
-      />
-    </Button>
-  );
+  // As Hide does, so focus lands on Show in the folded row.
+  const press = (next: boolean) => {
+    pressed.current = true;
+    choose(next);
+  };
 
-  const doubted = (quantity: (typeof QUANTITIES)[number]) =>
-    hasOpenUnitDoubt(data[quantity]) ||
-    slotCheck(quantity, data[quantity])?.unusual === true;
-  const temperatureHint = sessionMismatches(data).length > 0;
-  const anyLoaded = QUANTITIES.some((quantity) => data[quantity] !== undefined);
-  const sample = sampleName(data);
+  return { open, press, panelToggle, barToggle };
+};
+
+const OpenToggle = ({
+  buttonRef,
+  open,
+  onPress,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  onPress: () => void;
+}) => (
+  <Button
+    ref={buttonRef}
+    variant="secondary"
+    size="sm"
+    aria-expanded={open}
+    onClick={onPress}
+  >
+    {open ? text.bar.hide : text.bar.details}
+    <ChevronDownIcon
+      aria-hidden="true"
+      className={open ? "rotate-180" : undefined}
+    />
+  </Button>
+);
+
+export const DataBar = () => {
+  const { data, complete } = useComplete();
+  const { open, press, panelToggle, barToggle } = useOpen(complete);
+  const toggle = (ref: RefObject<HTMLButtonElement | null>) => (
+    <OpenToggle
+      buttonRef={ref}
+      open={open}
+      onPress={() => {
+        press(!open);
+      }}
+    />
+  );
 
   return (
     <SessionOpen>
@@ -134,108 +160,16 @@ export const DataBar = () => {
               openSession={openSession}
               action={toggle(panelToggle)}
               onFinish={() => {
-                // As Hide does, so focus lands on Show in the folded row.
-                pressed.current = true;
-                choose(false);
+                press(false);
               }}
             />
           </div>
           {!open && (
-            <section
-              aria-label={text.title}
-              className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-card"
-            >
-              <span
-                className={cn(
-                  "flex size-8 flex-none items-center justify-center rounded-md",
-                  anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
-                )}
-              >
-                {anyLoaded ? (
-                  <CheckIcon className="size-4" aria-hidden="true" />
-                ) : (
-                  <UploadIcon className="size-4" aria-hidden="true" />
-                )}
-              </span>
-              <span className="text-[13px] font-semibold">{text.title}</span>
-              {/*
-                The sample and the chips share the room left by the buttons. The sample's box starts
-                at no width, so it never pushes the bar onto a second row: it takes what is free,
-                up to its own width and 240 px, cut with "…", and shows in full on hover or focus.
-              */}
-              <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-2 md:flex-[1_1_0%]">
-                {sample !== null && (
-                  <span className="flex min-w-12 max-w-max flex-[1_1_100%] md:flex-[1_1_0%]">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span
-                          tabIndex={0}
-                          className="block min-w-0 max-w-[240px] truncate rounded-md border bg-muted px-2 py-px text-xs font-medium text-foreground/80"
-                        >
-                          <span className="sr-only">{text.bar.sample}</span>
-                          {sample.name}
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent className="whitespace-pre-line">
-                        {sample.full}
-                      </TooltipContent>
-                    </Tooltip>
-                  </span>
-                )}
-                <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                  {QUANTITIES.map((quantity) => {
-                    const points = data[quantity]?.measurement.points;
-                    const symbol =
-                      SHARED_STRINGS.data.quantities[
-                        loadedAs(quantity, data[quantity])
-                      ].symbol;
-                    const doubt = points !== undefined && doubted(quantity);
-
-                    return (
-                      <li
-                        key={quantity}
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-px text-xs font-medium",
-                          points === undefined
-                            ? "text-muted-foreground"
-                            : doubt
-                              ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-                              : "border-green-200 bg-green-50 text-green-800",
-                        )}
-                      >
-                        {doubt && (
-                          <TriangleAlertIcon
-                            className="size-3"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <Subscripted
-                          text={
-                            points === undefined
-                              ? text.bar.notLoaded(symbol)
-                              : doubt
-                                ? text.bar.checkUnit(symbol)
-                                : text.bar.points(symbol, points)
-                          }
-                        />
-                      </li>
-                    );
-                  })}
-                  {temperatureHint && (
-                    <li className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-background px-2.5 py-px text-xs font-medium text-warning-badge-foreground">
-                      <TriangleAlertIcon
-                        className="size-3"
-                        aria-hidden="true"
-                      />
-                      {text.bar.checkTemperature}
-                    </li>
-                  )}
-                </ul>
-              </div>
-              <DemoTry />
-              {openSession}
-              {toggle(barToggle)}
-            </section>
+            <FoldedBar
+              data={data}
+              openSession={openSession}
+              toggle={toggle(barToggle)}
+            />
           )}
           {/* In one place, open or folded, so its notes are not built again when it folds. */}
           {sessionDetails}

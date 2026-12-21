@@ -266,6 +266,44 @@ export const createFeedbackRecorder = (): FeedbackRecorder => {
 
 export const feedbackRecorder = createFeedbackRecorder();
 
+const harRequest = (entry: NetworkEntry, bodies: boolean, origin: string) => ({
+  method: entry.method,
+  url: origin + entry.url,
+  httpVersion: "HTTP/1.1",
+  headers: [],
+  queryString: [],
+  cookies: [],
+  headersSize: -1,
+  bodySize: entry.requestBody?.length ?? 0,
+  ...(entry.requestBody === null
+    ? {}
+    : {
+        postData: {
+          mimeType: entry.requestType ?? "",
+          text: bodies ? entry.requestBody : "",
+        },
+      }),
+});
+
+const harResponse = (entry: NetworkEntry, bodies: boolean) => ({
+  status: entry.status ?? 0,
+  statusText: entry.statusText,
+  httpVersion: "HTTP/1.1",
+  headers: [],
+  cookies: [],
+  content: {
+    size: entry.responseBody?.length ?? 0,
+    mimeType: entry.responseType ?? "",
+    ...(bodies && entry.responseBody !== null
+      ? { text: entry.responseBody }
+      : {}),
+  },
+  redirectURL: "",
+  headersSize: -1,
+  bodySize: entry.responseBody?.length ?? -1,
+  ...(entry.error === null ? {} : { _error: entry.error }),
+});
+
 /** The recorded calls as a HAR 1.2 log. Without `bodies`, it says only how long each body was. */
 export const toHar = (
   entries: readonly NetworkEntry[],
@@ -282,42 +320,8 @@ export const toHar = (
     entries: entries.map((entry) => ({
       startedDateTime: entry.startedAt,
       time: entry.durationMs ?? 0,
-      request: {
-        method: entry.method,
-        url: origin + entry.url,
-        httpVersion: "HTTP/1.1",
-        headers: [],
-        queryString: [],
-        cookies: [],
-        headersSize: -1,
-        bodySize: entry.requestBody?.length ?? 0,
-        ...(entry.requestBody === null
-          ? {}
-          : {
-              postData: {
-                mimeType: entry.requestType ?? "",
-                text: bodies ? entry.requestBody : "",
-              },
-            }),
-      },
-      response: {
-        status: entry.status ?? 0,
-        statusText: entry.statusText,
-        httpVersion: "HTTP/1.1",
-        headers: [],
-        cookies: [],
-        content: {
-          size: entry.responseBody?.length ?? 0,
-          mimeType: entry.responseType ?? "",
-          ...(bodies && entry.responseBody !== null
-            ? { text: entry.responseBody }
-            : {}),
-        },
-        redirectURL: "",
-        headersSize: -1,
-        bodySize: entry.responseBody?.length ?? -1,
-        ...(entry.error === null ? {} : { _error: entry.error }),
-      },
+      request: harRequest(entry, bodies, origin),
+      response: harResponse(entry, bodies),
       cache: {},
       timings: { send: 0, wait: entry.durationMs ?? 0, receive: 0 },
     })),

@@ -93,14 +93,21 @@ export const fittedHar = (
 };
 
 /** Built at send time, so they hold everything until then; the HAR file gets the room left. */
-export const generatedFiles = (
-  state: object,
-  network: readonly NetworkEntry[],
-  consoleEntries: readonly ConsoleEntry[],
-  origin: string,
-  version: string,
+export const generatedFiles = ({
+  state,
+  network,
+  consoleEntries,
+  origin,
+  version,
   userBytes = 0,
-): ReportFile[] => {
+}: {
+  state: object;
+  network: readonly NetworkEntry[];
+  consoleEntries: readonly ConsoleEntry[];
+  origin: string;
+  version: string;
+  userBytes?: number;
+}): ReportFile[] => {
   const stateFile = { name: "app-state.json", bytes: json(state) };
   const consoleFile = {
     name: "console.log",

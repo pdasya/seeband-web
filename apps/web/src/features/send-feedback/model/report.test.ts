@@ -32,9 +32,9 @@ describe("a report", () => {
   });
 
   test("every report holds the state, the requests with bodies and the console", () => {
-    const files = generatedFiles(
+    const files = generatedFiles({
       state,
-      [
+      network: [
         {
           startedAt: "t",
           method: "POST",
@@ -49,10 +49,10 @@ describe("a report", () => {
           error: null,
         },
       ],
-      [{ time: "t", level: "error", message: "boom" }],
-      "https://seeband.test",
-      "1.2.3",
-    );
+      consoleEntries: [{ time: "t", level: "error", message: "boom" }],
+      origin: "https://seeband.test",
+      version: "1.2.3",
+    });
 
     expect(files.map((file) => file.name)).toEqual([
       "app-state.json",
@@ -138,14 +138,14 @@ describe("a report", () => {
       responseType: "application/json",
       error: null,
     }));
-    const files = generatedFiles(
+    const files = generatedFiles({
       state,
       network,
-      [],
-      "https://s.test",
-      "1",
-      5_000_000,
-    );
+      consoleEntries: [],
+      origin: "https://s.test",
+      version: "1",
+      userBytes: 5_000_000,
+    });
     const total = files.reduce((sum, file) => sum + file.bytes.length, 0);
 
     expect(total + 5_000_000).toBeLessThanOrEqual(6_000_000);

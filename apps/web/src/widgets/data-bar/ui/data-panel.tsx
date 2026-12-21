@@ -13,6 +13,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import { TemperatureRangeWarning } from "./temperature-range-warning";
 
+const { data } = MEASUREMENT_STRINGS;
+
 /** A file dropped just beside a slot would otherwise open in the tab, and lose the session.
  * Text is left alone, as a drop into a field is useful. */
 const useNoDropOutsideSlots = () => {
@@ -32,6 +34,77 @@ const useNoDropOutsideSlots = () => {
   }, []);
 };
 
+const DataPanelHead = ({
+  action,
+  openSession,
+}: {
+  action: ReactNode;
+  openSession: ReactNode;
+}) => (
+  <div className="flex flex-wrap items-center gap-2">
+    <h2
+      id="data-title"
+      className="m-0 text-base font-semibold tracking-[-0.01em]"
+    >
+      {data.title}
+    </h2>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={data.unitsHint}
+          className="-ml-1 inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <InfoIcon className="size-3.5" aria-hidden="true" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{data.unitsHint}</TooltipContent>
+    </Tooltip>
+    <TabsList className="h-8" aria-label={data.source.label}>
+      <TabsTrigger value="separate" className="px-2.5 text-xs">
+        {data.source.separate}
+      </TabsTrigger>
+      <TabsTrigger value="single" className="px-2.5 text-xs">
+        {data.source.single}
+      </TabsTrigger>
+    </TabsList>
+    <div className="ml-auto flex flex-wrap items-center gap-1.5">
+      <DemoTry />
+      {openSession}
+      {action}
+    </div>
+  </div>
+);
+
+const FinishTrail = ({
+  anyLoaded,
+  hintId,
+  onFinish,
+}: {
+  anyLoaded: boolean;
+  hintId: string;
+  onFinish: () => void;
+}) => (
+  <div className="ml-auto flex items-center gap-2">
+    {!anyLoaded && (
+      <span id={hintId} className="text-xs text-muted-foreground">
+        {data.finishNeedsData}
+      </span>
+    )}
+    {/* Unit warnings do not stop it: they stay on the slots and the folded row. */}
+    <Button
+      size="sm"
+      className="h-8 text-[13px]"
+      disabled={!anyLoaded}
+      aria-describedby={anyLoaded ? undefined : hintId}
+      onClick={onFinish}
+    >
+      <CheckIcon aria-hidden="true" />
+      {data.finish}
+    </Button>
+  </div>
+);
+
 export const DataPanel = ({
   action,
   onFinish,
@@ -42,7 +115,6 @@ export const DataPanel = ({
   onFinish?: () => void;
 }) => {
   useNoDropOutsideSlots();
-  const { data } = MEASUREMENT_STRINGS;
   const mode = useSessionStore((state) => state.dataMode);
   const setMode = useSessionStore((state) => state.setDataMode);
   const anyLoaded = useSessionStore((state) =>
@@ -63,41 +135,7 @@ export const DataPanel = ({
           }}
           className="gap-3"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="data-title"
-              className="m-0 text-base font-semibold tracking-[-0.01em]"
-            >
-              {data.title}
-            </h2>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={data.unitsHint}
-                  className="-ml-1 inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <InfoIcon className="size-3.5" aria-hidden="true" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64">
-                {data.unitsHint}
-              </TooltipContent>
-            </Tooltip>
-            <TabsList className="h-8" aria-label={data.source.label}>
-              <TabsTrigger value="separate" className="px-2.5 text-xs">
-                {data.source.separate}
-              </TabsTrigger>
-              <TabsTrigger value="single" className="px-2.5 text-xs">
-                {data.source.single}
-              </TabsTrigger>
-            </TabsList>
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <DemoTry />
-              {openSession}
-              {action}
-            </div>
-          </div>
+          <DataPanelHead action={action} openSession={openSession} />
           <TabsContent
             value="separate"
             className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-3"
@@ -115,24 +153,11 @@ export const DataPanel = ({
         <InterpolationSwitch
           trail={
             onFinish !== undefined && (
-              <div className="ml-auto flex items-center gap-2">
-                {!anyLoaded && (
-                  <span id={hintId} className="text-xs text-muted-foreground">
-                    {data.finishNeedsData}
-                  </span>
-                )}
-                {/* Unit warnings do not stop it: they stay on the slots and the folded row. */}
-                <Button
-                  size="sm"
-                  className="h-8 text-[13px]"
-                  disabled={!anyLoaded}
-                  aria-describedby={anyLoaded ? undefined : hintId}
-                  onClick={onFinish}
-                >
-                  <CheckIcon aria-hidden="true" />
-                  {data.finish}
-                </Button>
-              </div>
+              <FinishTrail
+                anyLoaded={anyLoaded}
+                hintId={hintId}
+                onFinish={onFinish}
+              />
             )
           }
         />

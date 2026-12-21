@@ -51,6 +51,152 @@ export const demoEntries = (
         ];
   });
 
+interface ConvertedSource {
+  configuration: Schema<"ConvertedDpbPoint">["band_configuration"];
+  mass: number;
+  fermiEnergy: number;
+  band1: number;
+  band2: number;
+}
+
+const sourceValues = (
+  mode: Schema<"FitModeResponse">,
+  demo: Schema<"DemoResponse">,
+) => {
+  const values = {
+    ...parameterValues(mode, undefined),
+    ...demo.true_parameters,
+  };
+  const mass = values.m1;
+
+  if (mass === undefined || mass <= 0) {
+    throw new Error("Synthetic source mass unavailable");
+  }
+  const fermiEnergy = values.fermi_energy;
+
+  if (fermiEnergy === undefined) {
+    throw new Error("Synthetic source Fermi energy unavailable");
+  }
+
+  return { values, mass, fermiEnergy };
+};
+
+/** This project-owned synthetic source supplies its absolute scale; measurements never do. */
+const convertedSource = async (
+  demo: Schema<"DemoResponse">,
+  signal: AbortSignal | undefined,
+): Promise<ConvertedSource> => {
+  const legacy = await unwrap(
+    apiClient.GET("/api/models", { signal: signal ?? null }),
+  );
+  const mode = legacy.models
+    .find(({ id }) => id === demo.model)
+    ?.fit_modes.find(({ id }) => id === demo.fit_mode);
+
+  if (!mode) {
+    throw new Error("Synthetic source mode unavailable");
+  }
+  const { values, mass, fermiEnergy } = sourceValues(mode, demo);
+  const band1 = mode.degeneracy?.band_1_default ?? 1;
+  const band2 = mode.degeneracy?.band_2_default ?? 1;
+  const point = await unwrap(
+    apiClient.POST("/api/dpb/migrate", {
+      body: {
+        parameters: values,
+        m1: mass,
+        band_1_degeneracy: band1,
+        band_2_degeneracy: band2,
+      },
+      signal: signal ?? null,
+    }),
+  );
+
+  if (point.parameters.m1 === undefined) {
+    throw new Error("Converted synthetic source mass unavailable");
+  }
+
+  return {
+    configuration: point.band_configuration,
+    mass: point.parameters.m1,
+    fermiEnergy,
+    band1,
+    band2,
+  };
+};
+
+type SessionState = ReturnType<typeof useSessionStore.getState>;
+
+/** Anything the user did while the source was converted wins over the demo. */
+const changedMeanwhile = (
+  before: SessionState,
+  current: SessionState,
+): boolean =>
+  holdsFiles(current) ||
+  readsFiles(current) ||
+  current.data !== before.data ||
+  current.selection !== before.selection ||
+  current.parameters !== before.parameters ||
+  current.customBounds !== before.customBounds ||
+  current.held !== before.held ||
+  current.interpolation !== before.interpolation;
+
+const explicitSelection = (converted: ConvertedSource | null) =>
+  converted
+    ? {
+        parameterization: "explicit_fermi_v1" as const,
+        bandConfiguration: converted.configuration,
+        netElectronDensityPerM3: undefined,
+        carrierType: undefined,
+        legacySource: undefined,
+        band1Degeneracy: converted.band1,
+        band2Degeneracy: converted.band2,
+        fitAbsoluteMass: undefined,
+      }
+    : {};
+
+const setConvertedParameters = (
+  state: SessionState,
+  model: Schema<"ModelResponse">,
+  { mass, fermiEnergy }: ConvertedSource,
+): void => {
+  for (const mode of model.fit_modes) {
+    state.setParameters(mode.id, {
+      ...Object.fromEntries(
+        Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
+          mode.parameters.some((parameter) => parameter.name === name),
+        ),
+      ),
+      m1: mass,
+      fermi_energy: fermiEnergy,
+    });
+  }
+};
+
+const selectDemoModel = ({
+  state,
+  demo,
+  model,
+  converted,
+}: {
+  state: SessionState;
+  demo: Schema<"DemoResponse">;
+  model: Schema<"ModelResponse">;
+  converted: ConvertedSource | null;
+}): void => {
+  state.setSelection({
+    model: model.id,
+    ...settingsFor(model, {
+      fitMode: demo.fit_mode,
+      scattering: demo.scattering,
+    }),
+    ...explicitSelection(converted),
+  });
+
+  if (converted) {
+    setConvertedParameters(state, model, converted);
+  }
+};
+
 /** Files of the user's are never replaced, or mixed with the demo. */
 export const applyDemo = async (
   demo: Schema<"DemoResponse">,
@@ -63,116 +209,19 @@ export const applyDemo = async (
     return;
   }
   const model = models.find(({ id }) => id === demo.model);
-  let converted: {
-    configuration: Schema<"ConvertedDpbPoint">["band_configuration"];
-    mass: number;
-    fermiEnergy: number;
-  } | null = null;
-  let band1 = 1;
-  let band2 = 1;
+  const converted =
+    model && offersExplicitDpb(model)
+      ? await convertedSource(demo, signal)
+      : null;
 
-  if (model && offersExplicitDpb(model)) {
-    // This project-owned synthetic source supplies its absolute scale; measurements never do.
-    const legacy = await unwrap(
-      apiClient.GET("/api/models", { signal: signal ?? null }),
-    );
-    const mode = legacy.models
-      .find(({ id }) => id === demo.model)
-      ?.fit_modes.find(({ id }) => id === demo.fit_mode);
-
-    if (!mode) {
-      throw new Error("Synthetic source mode unavailable");
-    }
-    const values = {
-      ...parameterValues(mode, undefined),
-      ...demo.true_parameters,
-    };
-    const mass = values.m1;
-
-    if (mass === undefined || mass <= 0) {
-      throw new Error("Synthetic source mass unavailable");
-    }
-    const fermiEnergy = values.fermi_energy;
-
-    if (fermiEnergy === undefined) {
-      throw new Error("Synthetic source Fermi energy unavailable");
-    }
-    band1 = mode.degeneracy?.band_1_default ?? 1;
-    band2 = mode.degeneracy?.band_2_default ?? 1;
-    const point = await unwrap(
-      apiClient.POST("/api/dpb/migrate", {
-        body: {
-          parameters: values,
-          m1: mass,
-          band_1_degeneracy: band1,
-          band_2_degeneracy: band2,
-        },
-        signal: signal ?? null,
-      }),
-    );
-
-    if (point.parameters.m1 === undefined) {
-      throw new Error("Converted synthetic source mass unavailable");
-    }
-    converted = {
-      configuration: point.band_configuration,
-      mass: point.parameters.m1,
-      fermiEnergy,
-    };
-  }
-  const current = useSessionStore.getState();
-
-  if (
-    signal?.aborted ||
-    holdsFiles(current) ||
-    readsFiles(current) ||
-    current.data !== state.data ||
-    current.selection !== state.selection ||
-    current.parameters !== state.parameters ||
-    current.customBounds !== state.customBounds ||
-    current.held !== state.held ||
-    current.interpolation !== state.interpolation
-  ) {
+  if (signal?.aborted || changedMeanwhile(state, useSessionStore.getState())) {
     return;
   }
   // Interpolating a table needs its text, so the demo's slots must be the ones on screen.
   state.setDataMode("separate");
 
   if (model !== undefined) {
-    state.setSelection({
-      model: model.id,
-      ...settingsFor(model, {
-        fitMode: demo.fit_mode,
-        scattering: demo.scattering,
-      }),
-      ...(converted
-        ? {
-            parameterization: "explicit_fermi_v1" as const,
-            bandConfiguration: converted.configuration,
-            netElectronDensityPerM3: undefined,
-            carrierType: undefined,
-            legacySource: undefined,
-            band1Degeneracy: band1,
-            band2Degeneracy: band2,
-            fitAbsoluteMass: undefined,
-          }
-        : {}),
-    });
-
-    if (converted) {
-      const { mass, fermiEnergy } = converted;
-      for (const mode of model.fit_modes) {
-        state.setParameters(mode.id, {
-          ...Object.fromEntries(
-            Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
-              mode.parameters.some((parameter) => parameter.name === name),
-            ),
-          ),
-          m1: mass,
-          fermi_energy: fermiEnergy,
-        });
-      }
-    }
+    selectDemoModel({ state, demo, model, converted });
   }
   for (const [quantity, data] of demoEntries(demo)) {
     state.setData(quantity, data);

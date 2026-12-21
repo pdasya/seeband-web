@@ -1,25 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { FIT_MODEL_STRINGS, fitModeOf } from "@entities/fit-model";
+import { fitModeOf } from "@entities/fit-model";
 import {
   calcRequest,
-  fitBadge,
   type FitRun,
   modeLabel,
   type ParameterRow,
   parameterRows,
   ParameterStatusBadge,
   quantityChart,
-  rmseSymbol,
-  rmseText,
   SESSION_STRINGS,
   useModels,
   useSessionStore,
 } from "@entities/session";
 import { apiClient, type Quantity, type Schema, unwrap } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
-import { formatNumber } from "@shared/lib/numbers";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Panel } from "@shared/ui/layout";
 import {
@@ -40,19 +36,10 @@ import {
 import { TransportChart } from "@shared/ui/transport-chart";
 
 import { RESULTS_STRINGS } from "../config/strings";
+import { type RunFact, runFacts, scatteringName } from "../lib/run-facts";
 
 const text = RESULTS_STRINGS.runs;
 const { data: dataText } = SHARED_STRINGS;
-const { model: modelText } = FIT_MODEL_STRINGS;
-
-const scatteringName = (id: string | null): string => {
-  if (id === null) {
-    return text.noScattering;
-  }
-  const known: Record<string, string> = modelText.scatteringNames;
-
-  return known[id] ?? id;
-};
 
 /** Its end time and number, as numbering starts again with a restored session. */
 const runKey = (run: FitRun): string =>
@@ -120,31 +107,6 @@ const useRunCurve = (
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
   });
-
-const statusText = (
-  run: FitRun,
-  mode: Schema<"FitModeResponse"> | undefined,
-) => {
-  const badge = fitBadge(
-    { status: "done", result: run.result },
-    mode?.iterative === true,
-  );
-
-  if (badge === null) {
-    return text.none;
-  }
-  const words = SHARED_STRINGS.status[badge.status];
-
-  return badge.detail === undefined ? words : `${words} ${badge.detail}`;
-};
-
-const rangeText = (run: FitRun): string => {
-  const { minTemperatureK: low, maxTemperatureK: high } = run.selection;
-
-  return low === null || high === null
-    ? text.none
-    : text.rangeValue(formatNumber(low), formatNumber(high));
-};
 
 const samePoints = (
   a: Schema<"CalcRequest"> | null,
@@ -293,17 +255,207 @@ const QuantityChart = ({
   );
 };
 
+type Models = readonly Schema<"ModelResponse">[] | undefined;
+type Curve = Schema<"CalcResponse"> | null | undefined;
+
+const ComparisonTable = ({
+  nameA,
+  nameB,
+  facts,
+  rowsA,
+  rowsB,
+}: {
+  nameA: string;
+  nameB: string;
+  facts: readonly RunFact[];
+  rowsA: readonly ParameterRow[];
+  rowsB: readonly ParameterRow[];
+}) => {
+  const parameterNames = [
+    ...new Set([...rowsA, ...rowsB].map(({ name }) => name)),
+  ];
+  const symbolOf = (name: string) =>
+    [...rowsA, ...rowsB].find((row) => row.name === name)?.symbol ?? name;
+
+  return (
+    <div className="mt-3">
+      <Table aria-label={text.table}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{text.what}</TableHead>
+            <TableHead>{nameA}</TableHead>
+            <TableHead>{nameB}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {facts.map((fact) => (
+            <TableRow key={fact.label}>
+              <TableCell className="font-medium">
+                <Subscripted text={fact.label} />
+              </TableCell>
+              <TableCell>
+                <Subscripted text={fact.a} />
+              </TableCell>
+              <TableCell>
+                <Subscripted text={fact.b} />
+              </TableCell>
+            </TableRow>
+          ))}
+          {parameterNames.map((name) => (
+            <TableRow key={name}>
+              <TableCell className="font-medium">{symbolOf(name)}</TableCell>
+              <Cell row={rowsA.find((row) => row.name === name)} />
+              <Cell row={rowsB.find((row) => row.name === name)} />
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="m-0 mt-2 text-xs text-muted-foreground">{text.dashNote}</p>
+    </div>
+  );
+};
+
+const PointsNote = ({
+  same,
+  otherPoints,
+}: {
+  same: boolean;
+  otherPoints: boolean;
+}) => (
+  <>
+    {same && (
+      <p className="m-0 mt-2 text-sm text-muted-foreground">{text.sameRun}</p>
+    )}
+    {!same && otherPoints && (
+      <p role="note" className="m-0 mt-2 text-sm text-warning-badge-foreground">
+        {text.otherPoints}
+      </p>
+    )}
+  </>
+);
+
+interface Compared {
+  runs: readonly FitRun[];
+  names: ReadonlyMap<FitRun, string>;
+  a: FitRun;
+  b: FitRun;
+  setA: (run: string) => void;
+  setB: (run: string) => void;
+  models: Models;
+  requestA: Schema<"CalcRequest"> | null;
+  requestB: Schema<"CalcRequest"> | null;
+  curveA: { data: Curve; isError: boolean };
+  curveB: { data: Curve; isError: boolean };
+}
+
+const Comparison = ({
+  runs,
+  names,
+  a,
+  b,
+  setA,
+  setB,
+  models,
+  requestA,
+  requestB,
+  curveA,
+  curveB,
+}: Compared) => {
+  const nameA = names.get(a) ?? "";
+  const nameB = names.get(b) ?? "";
+  const modeA = modeOf(a, models);
+  const modeB = modeOf(b, models);
+  const quantities = (modeA?.quantities ?? []).filter((quantity) =>
+    modeB?.quantities.includes(quantity),
+  );
+  const facts = runFacts({
+    a,
+    b,
+    modeA,
+    modeB,
+    quantities,
+    curveA: curveA.data,
+    curveB: curveB.data,
+  });
+
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <RunSelect
+          label={text.runA}
+          runs={runs}
+          names={names}
+          value={runKey(a)}
+          onChange={setA}
+        />
+        <RunSelect
+          label={text.runB}
+          runs={runs}
+          names={names}
+          value={runKey(b)}
+          onChange={setB}
+        />
+      </div>
+      <PointsNote
+        same={a === b}
+        otherPoints={!samePoints(requestA, requestB)}
+      />
+      <ComparisonTable
+        nameA={nameA}
+        nameB={nameB}
+        facts={facts}
+        rowsA={rowsOf(a, modeA)}
+        rowsB={rowsOf(b, modeB)}
+      />
+      {(curveA.isError || curveB.isError) && (
+        <p className="m-0 mt-2 text-xs text-muted-foreground">
+          {text.curveFailed}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {quantities.map((quantity) => (
+          <QuantityChart
+            key={quantity}
+            quantity={quantity}
+            nameA={nameA}
+            nameB={nameB}
+            requestA={requestA}
+            requestB={requestB}
+            curveA={curveA.data}
+            curveB={curveB.data}
+          />
+        ))}
+      </div>
+    </>
+  );
+};
+
+/** The run chosen by its key, or the one this far from the end before any is chosen. */
+const chosenRun = (
+  runs: readonly FitRun[],
+  chosen: string | null,
+  fromEnd: number,
+): FitRun | undefined =>
+  runs.find((run) => runKey(run) === chosen) ?? runs.at(fromEnd);
+
+const runNames = (
+  runs: readonly FitRun[],
+  models: Models,
+  current: Schema<"FitResponse"> | null,
+): Map<FitRun, string> =>
+  new Map(runs.map((run) => [run, runName(run, modeOf(run, models), current)]));
+
 /** The other runs are earlier fits, never the result of the current values. Not printed. */
 export const RunComparison = () => {
   const runs = useSessionStore((state) => state.runs);
   const fit = useSessionStore((state) => state.fit);
-  const { data: models } = useModels();
+  const models = useModels().data?.models;
   const [chosenA, setA] = useState<string | null>(null);
   const [chosenB, setB] = useState<string | null>(null);
-  const a = runs.find((run) => runKey(run) === chosenA) ?? runs.at(-2);
-  const b = runs.find((run) => runKey(run) === chosenB) ?? runs.at(-1);
-  const requestA = requestOf(a, models?.models);
-  const requestB = requestOf(b, models?.models);
+  const a = chosenRun(runs, chosenA, -2);
+  const b = chosenRun(runs, chosenB, -1);
+  const requestA = requestOf(a, models);
+  const requestB = requestOf(b, models);
   const curveA = useRunCurve(requestA, a);
   const curveB = useRunCurve(requestB, b);
 
@@ -311,172 +463,29 @@ export const RunComparison = () => {
     return null;
   }
   const current = fit.status === "done" ? fit.result : null;
-  const names = new Map(
-    runs.map((run) => [
-      run,
-      runName(run, modeOf(run, models?.models), current),
-    ]),
-  );
+  const names = runNames(runs, models, current);
   const subtitle = runs.length < 2 ? text.oneRun : text.subtitle(runs.length);
-
-  if (a === undefined || b === undefined || runs.length < 2) {
-    return (
-      <div className="print:hidden">
-        <Panel title={text.title} subtitle={subtitle}>
-          <p className="m-0 mt-2 text-sm text-muted-foreground">{text.note}</p>
-        </Panel>
-      </div>
-    );
-  }
-
-  const nameA = names.get(a) ?? "";
-  const nameB = names.get(b) ?? "";
-  const modeA = modeOf(a, models?.models);
-  const modeB = modeOf(b, models?.models);
-  const rowsA = rowsOf(a, modeA);
-  const rowsB = rowsOf(b, modeB);
-  const parameterNames = [
-    ...new Set([...rowsA, ...rowsB].map(({ name }) => name)),
-  ];
-  const symbolOf = (name: string) =>
-    [...rowsA, ...rowsB].find((row) => row.name === name)?.symbol ?? name;
-  const quantities = (modeA?.quantities ?? []).filter((quantity) =>
-    modeB?.quantities.includes(quantity),
-  );
-  const rmseOf = (
-    answer: Schema<"CalcResponse"> | null | undefined,
-    quantity: Quantity,
-  ) => {
-    const rmse = answer?.rmse[quantity];
-
-    return rmse === undefined ? text.none : rmseText(rmse);
-  };
-  const facts: { label: string; a: string; b: string }[] = [
-    {
-      label: text.mode,
-      a: modeA === undefined ? text.notOffered : modeLabel(modeA),
-      b: modeB === undefined ? text.notOffered : modeLabel(modeB),
-    },
-    {
-      label: text.scattering,
-      a: scatteringName(a.selection.scattering),
-      b: scatteringName(b.selection.scattering),
-    },
-    { label: text.range, a: rangeText(a), b: rangeText(b) },
-    {
-      label: text.interpolation,
-      a: a.interpolation.enabled ? text.on : text.off,
-      b: b.interpolation.enabled ? text.on : text.off,
-    },
-    {
-      label: text.coreVersion,
-      a: a.result.core_version ?? text.none,
-      b: b.result.core_version ?? text.none,
-    },
-    { label: text.status, a: statusText(a, modeA), b: statusText(b, modeB) },
-    {
-      label: text.iterations,
-      a: a.result.iterations == null ? text.none : String(a.result.iterations),
-      b: b.result.iterations == null ? text.none : String(b.result.iterations),
-    },
-    ...quantities.map((quantity) => ({
-      label: text.rmse(rmseSymbol(quantity, a.data)),
-      a: rmseOf(curveA.data, quantity),
-      b: rmseOf(curveB.data, quantity),
-    })),
-  ];
-  const otherPoints = !samePoints(requestA, requestB);
+  const compared = a !== undefined && b !== undefined && runs.length >= 2;
 
   return (
     <div className="print:hidden">
       <Panel title={text.title} subtitle={subtitle}>
         <p className="m-0 mt-2 text-sm text-muted-foreground">{text.note}</p>
-        <div className="mt-3 flex flex-wrap gap-3">
-          <RunSelect
-            label={text.runA}
+        {compared && (
+          <Comparison
             runs={runs}
             names={names}
-            value={runKey(a)}
-            onChange={setA}
+            a={a}
+            b={b}
+            setA={setA}
+            setB={setB}
+            models={models}
+            requestA={requestA}
+            requestB={requestB}
+            curveA={curveA}
+            curveB={curveB}
           />
-          <RunSelect
-            label={text.runB}
-            runs={runs}
-            names={names}
-            value={runKey(b)}
-            onChange={setB}
-          />
-        </div>
-        {a === b && (
-          <p className="m-0 mt-2 text-sm text-muted-foreground">
-            {text.sameRun}
-          </p>
         )}
-        {a !== b && otherPoints && (
-          <p
-            role="note"
-            className="m-0 mt-2 text-sm text-warning-badge-foreground"
-          >
-            {text.otherPoints}
-          </p>
-        )}
-        <div className="mt-3">
-          <Table aria-label={text.table}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{text.what}</TableHead>
-                <TableHead>{nameA}</TableHead>
-                <TableHead>{nameB}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {facts.map((fact) => (
-                <TableRow key={fact.label}>
-                  <TableCell className="font-medium">
-                    <Subscripted text={fact.label} />
-                  </TableCell>
-                  <TableCell>
-                    <Subscripted text={fact.a} />
-                  </TableCell>
-                  <TableCell>
-                    <Subscripted text={fact.b} />
-                  </TableCell>
-                </TableRow>
-              ))}
-              {parameterNames.map((name) => (
-                <TableRow key={name}>
-                  <TableCell className="font-medium">
-                    {symbolOf(name)}
-                  </TableCell>
-                  <Cell row={rowsA.find((row) => row.name === name)} />
-                  <Cell row={rowsB.find((row) => row.name === name)} />
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="m-0 mt-2 text-xs text-muted-foreground">
-            {text.dashNote}
-          </p>
-        </div>
-        {(curveA.isError || curveB.isError) && (
-          <p className="m-0 mt-2 text-xs text-muted-foreground">
-            {text.curveFailed}
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-3">
-          {quantities.map((quantity) => (
-            <QuantityChart
-              key={quantity}
-              quantity={quantity}
-              nameA={nameA}
-              nameB={nameB}
-              requestA={requestA}
-              requestB={requestB}
-              curveA={curveA.data}
-              curveB={curveB.data}
-            />
-          ))}
-        </div>
       </Panel>
     </div>
   );
