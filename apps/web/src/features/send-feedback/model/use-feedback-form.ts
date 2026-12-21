@@ -40,7 +40,7 @@ export const errorText = (error: unknown): string => {
   return text.errors.fallback;
 };
 
-export const problemText = (problem: LimitProblem | null): string | null => {
+const problemText = (problem: LimitProblem | null): string | null => {
   if (problem === null) {
     return null;
   }

@@ -39,7 +39,7 @@ export interface Graph {
   result: Schema<"CalcResponse">;
 }
 
-export const retried = async <T>(ask: () => Promise<T>): Promise<T> => {
+const retried = async <T>(ask: () => Promise<T>): Promise<T> => {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await ask();
