@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import {
   type LiveCalc,
@@ -17,15 +23,35 @@ import {
   type Values,
   valuesNear,
 } from "../api/glide";
+import { createFrameClock } from "../lib/frame-clock";
 
+// About 30 frames a second: each redraws every chart, which a faster rate would only queue.
 const FRAME_MS = 33;
+const clock = createFrameClock(FRAME_MS);
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-const motionQuery = (): MediaQueryList | null =>
-  typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia(REDUCED_MOTION)
-    : null;
+// Made once, not on each render; again only if `matchMedia` itself is replaced, as by a test.
+const motion: {
+  matchMedia: Window["matchMedia"] | null;
+  query: MediaQueryList | null;
+} = { matchMedia: null, query: null };
+
+const motionQuery = (): MediaQueryList | null => {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
+    return null;
+  }
+
+  if (motion.matchMedia !== window.matchMedia) {
+    motion.matchMedia = window.matchMedia;
+    motion.query = window.matchMedia(REDUCED_MOTION);
+  }
+
+  return motion.query;
+};
 
 const subscribeMotion = (onChange: () => void): (() => void) => {
   const query = motionQuery();
@@ -85,6 +111,11 @@ const useGlide = <T>(
   reached: (shown: T, to: T) => boolean,
 ): T => {
   const [shown, setShown] = useState(target);
+
+  // At rest, what is shown follows the target, for a glide to start from.
+  if (!moving && shown !== target) {
+    setShown(target);
+  }
   const current = useRef(target);
   // Kept across targets: iterations can come faster than frames, and each must not start the
   // frame clock again, or nothing would move until they stop.
@@ -93,20 +124,12 @@ const useGlide = <T>(
     if (!moving) {
       current.current = target;
       lastFrame.current = null;
-      setShown(target);
 
       return undefined;
     }
     const began = performance.now();
-    let frame = requestAnimationFrame(function step(now: number) {
+    const stop = clock.subscribe((now) => {
       const last = lastFrame.current ?? now - FRAME_MS;
-
-      // About 30 frames a second: each redraws every chart, which a faster rate would only queue.
-      if (now - last < FRAME_MS && now - began < SETTLE_MS) {
-        frame = requestAnimationFrame(step);
-
-        return;
-      }
       lastFrame.current = now;
       const next = mix(current.current, target, glideFraction(now - last));
       const done =
@@ -116,17 +139,12 @@ const useGlide = <T>(
       if (done) {
         // A later target, after a rest, starts with a frame of its own length.
         lastFrame.current = null;
+        stop();
       }
       setShown(current.current);
-
-      if (!done) {
-        frame = requestAnimationFrame(step);
-      }
     });
 
-    return () => {
-      cancelAnimationFrame(frame);
-    };
+    return stop;
   }, [target, moving, mix, reached]);
 
   return moving ? shown : target;
@@ -144,7 +162,10 @@ const useGlidingCalc = (live: LiveCalc, moving: boolean): LiveCalc => {
     calcNear,
   );
 
-  return result === live.result ? live : { ...live, result };
+  return useMemo(
+    () => (result === live.result ? live : { ...live, result }),
+    [live, result],
+  );
 };
 
 /** Only the curves glide; the RMSE and issues are those of the latest answer. */
@@ -166,11 +187,8 @@ export const useGlidingCurves = (
   const powerFactor = useGlidingCalc(derived.power_factor, moving);
   const hallMobility = useGlidingCalc(derived.hall_mobility, moving);
   const weightedMobility = useGlidingCalc(derived.weighted_mobility, moving);
-
-  return {
-    ...live,
-    measured,
-    derived: {
+  const glidingDerived = useMemo(
+    () => ({
       chemical_potential: chemical,
       seebeck_by_band: bands,
       electrical_conductivity: electrical,
@@ -180,6 +198,22 @@ export const useGlidingCurves = (
       power_factor: powerFactor,
       hall_mobility: hallMobility,
       weighted_mobility: weightedMobility,
-    },
-  };
+    }),
+    [
+      chemical,
+      bands,
+      electrical,
+      thermal,
+      lorenz,
+      carriers,
+      powerFactor,
+      hallMobility,
+      weightedMobility,
+    ],
+  );
+
+  return useMemo(
+    () => ({ ...live, measured, derived: glidingDerived }),
+    [live, measured, glidingDerived],
+  );
 };
