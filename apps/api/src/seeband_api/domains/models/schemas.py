@@ -9,17 +9,14 @@ from seeband_core.model_interface import (
     Quantity,
 )
 
+from seeband_api.shared.schemas import BoundsResponse
+
 
 class ValueRangeResponse(BaseModel):
     minimum: float
     maximum: float
     step: float
     default: float
-
-
-class BoundsResponse(BaseModel):
-    lower: float
-    upper: float
 
 
 class ParameterResponse(BaseModel):

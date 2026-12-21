@@ -19,7 +19,6 @@ from seeband_api.domains.fit.runner import (
     FIT_PROCESS_DIED_MESSAGE,
     FIT_TIMEOUT_MESSAGE,
 )
-from seeband_api.domains.models.schemas import BoundsResponse
 from seeband_api.shared.errors import ErrorResponse
 from seeband_api.shared.request_checks import (
     MAX_PARAMETERS,
@@ -31,6 +30,7 @@ from seeband_api.shared.request_checks import (
     PositiveFloat,
     bounded,
 )
+from seeband_api.shared.schemas import BoundsResponse
 
 # More names than any mode has parameters.
 MAX_HELD = 20

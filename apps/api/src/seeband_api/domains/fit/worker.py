@@ -7,7 +7,7 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitRequest, FitResult, IterationUpdate, Measurement
 from seeband_core.smart_start import SmartStart, smart_start
 
-from seeband_api.domains.calc.worker import initialise_worker
+from seeband_api.shared.worker_process import initialise_worker
 
 
 def run_fit(

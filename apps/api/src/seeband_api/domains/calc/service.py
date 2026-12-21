@@ -13,7 +13,7 @@ from seeband_api.domains.calc.schemas import (
     MeasuredPointsResponse,
     RmseResponse,
 )
-from seeband_api.domains.calc.worker import CalcOutcome, CalculationFailed, calculate
+from seeband_api.domains.calc.worker import CalcOutcome, calculate
 from seeband_api.shared.calc_pool import ClientPool
 from seeband_api.shared.errors import CHEMICAL_POTENTIAL_ERROR_MESSAGES, ApiError, ErrorDetail
 from seeband_api.shared.json_values import finite_or_none
@@ -27,6 +27,7 @@ from seeband_api.shared.request_checks import (
     to_measurements,
 )
 from seeband_api.shared.request_logging import log_calculation_failure
+from seeband_api.shared.worker_process import CalculationFailed
 
 
 def _measured_points(body: CalcRequest) -> dict[str, MeasuredPointsResponse]:

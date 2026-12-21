@@ -15,7 +15,7 @@ from seeband_core.neural_nets import (
     temperatures_are_sorted,
 )
 
-from seeband_api.domains.calc.worker import CalculationFailed
+from seeband_api.shared.worker_process import CalculationFailed
 
 
 @dataclass(frozen=True, eq=False)

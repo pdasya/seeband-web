@@ -6,7 +6,6 @@ import numpy as np
 from seeband_core.model_catalog import registry
 from seeband_core.neural_nets import NET_RANGES_K, NoNeuralNet
 
-from seeband_api.domains.calc.worker import CalculationFailed
 from seeband_api.domains.guess.schemas import (
     GuessFound,
     GuessNoNet,
@@ -23,6 +22,7 @@ from seeband_api.shared.calc_pool import ClientPool
 from seeband_api.shared.errors import ApiError, ErrorDetail
 from seeband_api.shared.request_checks import too_many_points
 from seeband_api.shared.request_logging import log_calculation_failure
+from seeband_api.shared.worker_process import CalculationFailed
 
 
 def _check_model(model_id: str) -> None:

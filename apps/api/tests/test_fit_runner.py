@@ -208,7 +208,7 @@ def test_cancelling_a_call_ends_its_process(tmp_path: Path) -> None:
 
 
 def test_a_fit_starts_with_the_core_loaded() -> None:
-    """Under `spawn`, importing `fit_worker` loads all of these but `seeband_core.verified_fit`,
+    """Under `spawn`, importing `fit.worker` loads all of these but `seeband_core.verified_fit`,
     which the core imports lazily, so that one is what tells a fork server from a fresh start."""
     runner = FitRunner(1, 0, 30.0)
 

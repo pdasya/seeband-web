@@ -45,7 +45,6 @@ from seeband_api.domains.fit.schemas import (
     StartResponse,
 )
 from seeband_api.domains.fit.worker import run_fit, run_start
-from seeband_api.domains.models.schemas import BoundsResponse
 from seeband_api.shared.errors import (
     INTERNAL_ERROR_CODE,
     ApiError,
@@ -69,6 +68,7 @@ from seeband_api.shared.request_checks import (
 )
 from seeband_api.shared.request_limits import client_key
 from seeband_api.shared.request_logging import log_unhandled_exception
+from seeband_api.shared.schemas import BoundsResponse
 
 _THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
 

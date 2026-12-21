@@ -26,7 +26,6 @@ from seeband_core.model_scales import (
 )
 
 from seeband_api.domains.models.schemas import (
-    BoundsResponse,
     CurveAvailabilityResponse,
     DegeneracyResponse,
     EnergyDisplayResponse,
@@ -39,6 +38,7 @@ from seeband_api.domains.models.schemas import (
     ValueRangeResponse,
 )
 from seeband_api.shared.request_checks import COMPOSITION_BANDS, Parameterization
+from seeband_api.shared.schemas import BoundsResponse
 
 
 def _value_range(limits: ValueRange) -> ValueRangeResponse:

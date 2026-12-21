@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
-from seeband_api.domains.calc.worker import CalculationFailed
 from seeband_api.domains.guess import worker as guess_worker
 from seeband_api.domains.guess.schemas import REQUEST_EXAMPLE, RESPONSE_EXAMPLES
+from seeband_api.shared.worker_process import CalculationFailed
 from seeband_core import data_processing, neural_nets
 from seeband_core.model_catalog import registry
 from seeband_core.model_scales import control_value, core_range, default_start

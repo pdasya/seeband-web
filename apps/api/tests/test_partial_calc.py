@@ -231,7 +231,7 @@ def test_temperature_local_root_failure_retains_other_curve_points(monkeypatch):
 def test_failed_calculation_preserves_code_across_process_transport():
     import pickle
 
-    from seeband_api.domains.calc.worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     failure = pickle.loads(
         pickle.dumps(
@@ -357,7 +357,7 @@ def test_a_single_scattering_request_needs_no_mixed_ratios():
 def test_a_negative_hall_mass_is_refused_only_where_it_enters(kind, refused):
     from dataclasses import replace
 
-    from seeband_api.domains.calc.worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     negative = replace(request(), parameters=request().parameters | {"m1": -0.5}, kind=kind)
     if refused:
@@ -369,7 +369,7 @@ def test_a_negative_hall_mass_is_refused_only_where_it_enters(kind, refused):
 
 
 def test_invalid_measurements_refuse_the_request_rather_than_its_rmse():
-    from seeband_api.domains.calc.worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     data = {"seebeck": Measurement(np.array([0.0, 200.0]), np.array([1e-4, 1e-4]))}
     with pytest.raises(CalculationFailed):
@@ -377,7 +377,7 @@ def test_invalid_measurements_refuse_the_request_rather_than_its_rmse():
 
 
 def test_required_parameters_are_those_the_api_requires():
-    from seeband_api.domains.calc.worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
     from seeband_core.model_descriptions import explicit_dpb_description
     from seeband_core.model_interface import ExplicitBands
 
