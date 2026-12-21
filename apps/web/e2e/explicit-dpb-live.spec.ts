@@ -12,13 +12,16 @@ test.skip(
 );
 
 const canonical = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).join(",")}]`;
+  }
 
-  if (typeof value === "object" && value !== null)
+  if (typeof value === "object" && value !== null) {
     return `{${Object.entries(value)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
       .join(",")}}`;
+  }
 
   return JSON.stringify(value);
 };
@@ -59,7 +62,9 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await energy.fill("0.02");
   await energy.press("Enter");
   const calculated = page.waitForResponse((response) => {
-    if (!response.url().endsWith("/api/calc")) return false;
+    if (!response.url().endsWith("/api/calc")) {
+      return false;
+    }
     const body = response
       .request()
       .postDataJSON() as components["schemas"]["CalcRequest"];
@@ -405,7 +410,9 @@ test("mixed transport drafts and locks survive S-only and session export", async
   await lockC.click();
   await lockD.click();
   const prediction = page.waitForResponse((response) => {
-    if (!response.url().endsWith("/api/calc")) return false;
+    if (!response.url().endsWith("/api/calc")) {
+      return false;
+    }
     const body = response.request().postDataJSON();
 
     return (
@@ -426,10 +433,11 @@ test("mixed transport drafts and locks survive S-only and session export", async
     });
   expect((await prediction).ok()).toBe(true);
   await page.getByRole("radio", { name: "S", exact: true }).click();
-  for (const name of ["A", "B", "C", "D"])
+  for (const name of ["A", "B", "C", "D"]) {
     await expect(page.getByRole("textbox", { name, exact: true })).toHaveCount(
       0,
     );
+  }
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
   ).toContainText("Acoustic phonons + alloy disorder");

@@ -177,8 +177,9 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
 }) => {
   const sent: { model?: string; bands?: unknown }[] = [];
   page.on("request", (request) => {
-    if (request.url().endsWith("/api/calc"))
+    if (request.url().endsWith("/api/calc")) {
       sent.push(request.postDataJSON() as { model?: string; bands?: unknown });
+    }
   });
   await page.goto("/fit");
   await bands(page, 2);
@@ -224,19 +225,21 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
   await expectCurves(page);
 
   // Two CB bands: E_F moves into band 1, so the curves stay.
-  for (const band of ["Band 1 type", "Band 2 type"])
+  for (const band of ["Band 1 type", "Band 2 type"]) {
     await page
       .getByRole("radiogroup", { name: band })
       .getByRole("radio", { name: "CB", exact: true })
       .click();
+  }
   await expectCurves(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   // Three bands are parabolic only: Kane is there on each card, and cannot be chosen.
   await bands(page, 3);
   await expect(label("TPB")).toBeVisible();
-  for (const band of [1, 2, 3])
+  for (const band of [1, 2, 3]) {
     await expect(shape(page, band, "Kane")).toBeDisabled();
+  }
   await bands(page, 2);
   await expect(label("DPB")).toBeVisible();
 

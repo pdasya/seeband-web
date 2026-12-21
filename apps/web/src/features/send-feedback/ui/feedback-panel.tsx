@@ -220,7 +220,9 @@ export const FeedbackPanel = ({
                   variant="outline"
                   value={kind}
                   onValueChange={(value) => {
-                    if (value !== "") setKind(value as Kind);
+                    if (value !== "") {
+                      setKind(value as Kind);
+                    }
                   }}
                   aria-labelledby={`${id}-kind`}
                 >

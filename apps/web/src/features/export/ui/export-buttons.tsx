@@ -96,7 +96,9 @@ const FormatDialog = ({
                 aria-disabled={forced}
                 className={forced ? "cursor-not-allowed opacity-50" : undefined}
                 onCheckedChange={(on) => {
-                  if (!forced) setFull(on);
+                  if (!forced) {
+                    setFull(on);
+                  }
                 }}
                 aria-describedby={`${id}-full-hint`}
               />

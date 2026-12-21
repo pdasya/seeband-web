@@ -55,8 +55,9 @@ const bandNames = (
   index: number,
   scattering: string | null,
 ): string[] => {
-  if (model === "dpb")
+  if (model === "dpb") {
     return ["mass_ratio", "band_offset_k", dpbWeight(scattering), "D"];
+  }
 
   if (model === "tpb" || model === "kpb") {
     const prefix = `b${String(index + 1)}.`;
@@ -173,9 +174,13 @@ const readBands = (
 export const modelOfBands = (bands: readonly Band[]): string => {
   const kane = bands.some(({ shape }) => shape === "kane");
 
-  if (bands.length >= 3) return "tpb";
+  if (bands.length >= 3) {
+    return "tpb";
+  }
 
-  if (bands.length === 2) return kane ? "kpb" : "dpb";
+  if (bands.length === 2) {
+    return kane ? "kpb" : "dpb";
+  }
 
   return kane ? "skb" : "spb";
 };
@@ -191,7 +196,9 @@ const times = (a: number | undefined, b: number | undefined) =>
 const rebased = (reading: Reading, reference: number): Reading => {
   const base = reading.bands[reference];
 
-  if (base === undefined) return reading;
+  if (base === undefined) {
+    return reading;
+  }
 
   return {
     ...reading,
@@ -231,7 +238,9 @@ const writeOneBand = (model: string, reading: Reading, set: Setter): void => {
   );
   set("C", first?.crossover);
 
-  if (model === "skb") set("kane_gap_ev", reading.kaneGapEv);
+  if (model === "skb") {
+    set("kane_gap_ev", reading.kaneGapEv);
+  }
 };
 
 const writeDpb = (
@@ -254,13 +263,17 @@ const writeManyBands = (model: string, reading: Reading, set: Setter): void => {
     const prefix = `b${String(at + 1)}.`;
     set(`${prefix}crossover_ratio`, band.crossover);
 
-    if (at === 0) return;
+    if (at === 0) {
+      return;
+    }
     set(`${prefix}edge_offset_k`, band.edgeK);
     set(`${prefix}mass_ratio`, band.massRatio);
     set(`${prefix}weight`, band.weight);
   });
 
-  if (model === "kpb") set("kane_gap_ev", reading.kaneGapEv);
+  if (model === "kpb") {
+    set("kane_gap_ev", reading.kaneGapEv);
+  }
 };
 
 const write = (
@@ -270,14 +283,20 @@ const write = (
 ): Record<string, number> => {
   const values: Record<string, number> = {};
   const set: Setter = (name, value) => {
-    if (value !== undefined && Number.isFinite(value)) values[name] = value;
+    if (value !== undefined && Number.isFinite(value)) {
+      values[name] = value;
+    }
   };
   set("fermi_energy", reading.fermiK);
   set(amplitudeName(scattering), reading.amplitude);
 
-  if (model === "spb" || model === "skb") writeOneBand(model, reading, set);
-  else if (model === "dpb") writeDpb(reading, scattering, set);
-  else writeManyBands(model, reading, set);
+  if (model === "spb" || model === "skb") {
+    writeOneBand(model, reading, set);
+  } else if (model === "dpb") {
+    writeDpb(reading, scattering, set);
+  } else {
+    writeManyBands(model, reading, set);
+  }
 
   return values;
 };
@@ -288,7 +307,9 @@ const ordered =
   (bands) => {
     const order = Array.from({ length: count }, (_, at) => at);
 
-    if (model !== "dpb") return order;
+    if (model !== "dpb") {
+      return order;
+    }
     const [first, second] = bands;
 
     return first?.type === "cb" && second?.type === "vb" ? [1, 0] : order;
@@ -332,7 +353,9 @@ export const removeBand = ({
   scattering: string | null;
   index: number;
 }): BandEdit | null => {
-  if (bands.length <= 1 || index < 0 || index >= bands.length) return null;
+  if (bands.length <= 1 || index < 0 || index >= bands.length) {
+    return null;
+  }
   const reading = read(model, bands, values, scattering);
   const kept = reading.bands.filter((_, at) => at !== index);
   const formerNumbers = bands
@@ -349,7 +372,9 @@ export const addBand = (
   values: Readonly<Record<string, number>>,
   scattering: string | null,
 ): BandEdit | null => {
-  if (bands.length >= MAX_BANDS || bands.length === 0) return null;
+  if (bands.length >= MAX_BANDS || bands.length === 0) {
+    return null;
+  }
   const reading = read(model, bands, values, scattering);
   const last = bands[bands.length - 1];
   const opposite: BandType = last?.type === "vb" ? "cb" : "vb";

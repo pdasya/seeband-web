@@ -517,10 +517,11 @@ test("mixed scattering and ionized impurities are separate choices in both model
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
     ).toContainText("Acoustic phonons + alloy disorder");
-    for (const name of ["A", "B", "C", "D"])
+    for (const name of ["A", "B", "C", "D"]) {
       await expect(
         page.getByRole("textbox", { name, exact: true }),
       ).toHaveCount(0);
+    }
     await page.getByRole("combobox", { name: "Scattering" }).click();
     await page.getByRole("option", { name: "Ionized impurities" }).click();
     await expect(

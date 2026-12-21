@@ -152,7 +152,9 @@ const useSessionOpen = () => {
     band2: number,
     convention?: HallMassConvention,
   ) => {
-    if (pending === null) return;
+    if (pending === null) {
+      return;
+    }
     setBusy(true);
     try {
       const content = pending.content;
@@ -161,11 +163,15 @@ const useSessionOpen = () => {
         .find((model) => model.id === "dpb")
         ?.fit_modes.find((mode) => mode.id === content.selection.fitMode);
 
-      if (!description) throw new Error("Legacy mode unavailable");
+      if (!description) {
+        throw new Error("Legacy mode unavailable");
+      }
       const vector = legacyVector(content, description);
       const fermiEnergyK = vector.fermi_energy;
 
-      if (fermiEnergyK === undefined) throw new Error("Legacy EF unavailable");
+      if (fermiEnergyK === undefined) {
+        throw new Error("Legacy EF unavailable");
+      }
       const converted = await unwrap(
         apiClient.POST("/api/dpb/migrate", {
           body: {
@@ -400,7 +406,9 @@ export const SessionOpen = ({
     </div>
   );
 
-  if (children !== undefined) return <>{children(button, details)}</>;
+  if (children !== undefined) {
+    return <>{children(button, details)}</>;
+  }
 
   return (
     <div className="mt-3 flex flex-col gap-1.5">
@@ -478,7 +486,9 @@ const LegacyMigration = ({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onCancel();
+        if (!open && !busy) {
+          onCancel();
+        }
       }}
     >
       <DialogContent closeLabel={text.cancel}>
@@ -552,13 +562,14 @@ const LegacyMigration = ({
         <Button
           disabled={busy || !valid}
           onClick={() => {
-            if (valid)
+            if (valid) {
               void onConvert(
                 massValue,
                 band1Value,
                 band2Value,
                 hasHallMass ? convention || undefined : undefined,
               );
+            }
           }}
         >
           {text.confirm}

@@ -43,7 +43,7 @@ const verifyModelControls = (w) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const equal = (actual, expected, message) => {
-    if (JSON.stringify(actual) !== JSON.stringify(expected))
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error(
         message +
           ": expected " +
@@ -51,6 +51,7 @@ const verifyModelControls = (w) => {
           ", received " +
           JSON.stringify(actual),
       );
+    }
   };
   const set = (input, value) => {
     input.value = value;
@@ -106,12 +107,13 @@ const verifyModelControls = (w) => {
           ["ac", "dis", "mix", "ion"],
           "all parabolic scattering choices remain available",
         );
-        for (let i = 0; i < n; i++)
+        for (let i = 0; i < n; i++) {
           equal(
             choice(i, "Kane").disabled,
             n === 3 || mechanism !== "ac",
             "Kane requires global acoustic scattering",
           );
+        }
       }
       set(one("#sb-scatter"), "ac");
 
@@ -148,16 +150,19 @@ const verifyModelControls = (w) => {
         true,
         "Kane locks global scattering in every mode",
       );
-      for (let i = 0; i < n - 1; i++)
+      for (let i = 0; i < n - 1; i++) {
         equal(
           choice(i, "Kane").disabled,
           true,
           "a second Kane band cannot be selected",
         );
+      }
       choice(n - 1, "Parabolic").click();
     }
 
-    if (n > 1) one("#sb-remove").click();
+    if (n > 1) {
+      one("#sb-remove").click();
+    }
   }
   equal(one("#sb-remove").hidden, true, "one-band lower limit");
   set(one("#sb-valleys input"), "6");
@@ -196,7 +201,9 @@ const states = (n, k, mech, m) => {
     c = dictionary.common,
     p = dictionary.all_parabolic;
   const add = (s, a) => {
-    if (a[m] !== "hidden") result[s] = a[m];
+    if (a[m] !== "hidden") {
+      result[s] = a[m];
+    }
   };
   add("ef", c.fermi);
   add("mass", c.mass_1);
@@ -207,33 +214,38 @@ const states = (n, k, mech, m) => {
 
   if (k >= 0) {
     add("alpha" + k, c.kane_alpha_if_present);
-    for (let i = 1; i < n; i++)
+    for (let i = 1; i < n; i++) {
       add("weight" + i, dictionary.kane_present.relative_prefactor_i_gt_1);
-    for (let i = 0; i < n; i++)
+    }
+    for (let i = 0; i < n; i++) {
       add(
         "amplitude" + i,
         dictionary.kane_present.per_band_absolute_prefactor[
           n === 1 ? "single_band" : "multiple_bands"
         ],
       );
+    }
   } else {
     add("scale", p.absolute_scale);
-    for (let i = 1; i < n; i++)
+    for (let i = 1; i < n; i++) {
       add(
         "ratio" + i,
         p.relative_weight_for_each_i_gt_1[
           { ac: "acPh", dis: "dis", ion: "ionized", mix: "acPhDis" }[mech]
         ],
       );
+    }
 
-    if (mech === "mix")
-      for (let i = 0; i < n; i++)
+    if (mech === "mix") {
+      for (let i = 0; i < n; i++) {
         add(
           "mix" + i,
           p.mixed_ratio_for_each_band[
             n === 1 ? "single_band" : "multiple_bands"
           ],
         );
+      }
+    }
   }
 
   return result;
@@ -241,11 +253,11 @@ const states = (n, k, mech, m) => {
 const restore = (s, p = {}) =>
   w.fitGuide.restore({ modelContent: s, privateContent: p });
 let checks = 0;
-for (const n of [1, 2, 3])
-  for (let mask = 0; mask < 2 ** n; mask++)
+for (const n of [1, 2, 3]) {
+  for (let mask = 0; mask < 2 ** n; mask++) {
     for (let k = -1; k < (n === 3 ? 0 : n); k++) {
       const types = [0, 1, 2].map((i) => ((mask >> i) & 1) + (i === k ? 2 : 0));
-      for (const mechanism of k < 0 ? ["ac", "dis", "ion", "mix"] : ["ac"])
+      for (const mechanism of k < 0 ? ["ac", "dis", "ion", "mix"] : ["ac"]) {
         for (let selectedMode = 0; selectedMode < 3; selectedMode++) {
           restore({ n, types, mechanism, selectedMode });
           const actual = {};
@@ -263,7 +275,10 @@ for (const n of [1, 2, 3])
           assert.equal(one("[data-field=ef] label").textContent, "EF");
           checks++;
         }
+      }
     }
+  }
+}
 
 restore({ n: 2, types: [0, 1, 0], mechanism: "mix", selectedMode: 2 });
 const field = (id, s) => one("[data-field=" + id + "] " + s);
@@ -356,9 +371,11 @@ for (const t of [
   assert.equal(field("gap1", ".limits label:first-child input").value, "-0,2");
   field("gap1", ".lock").click();
   // Return to parabolic dispersion before extending this pair to three bands.
-  for (let i = 0; i < 2; i++)
-    if (t[i] >= 2)
+  for (let i = 0; i < 2; i++) {
+    if (t[i] >= 2) {
       one('[data-band="' + i + '"] [data-choice=Parabolic]').click();
+    }
+  }
   one("#sb-add").click();
   assert.equal(
     Number(field("gap1", "input").value.replace(",", ".")),
@@ -385,7 +402,7 @@ assert.ok(!all(".field label").some((l) => l.textContent === "Eg"));
 for (const shape of [
   [1, 0, 1],
   [0, 1, 0],
-])
+]) {
   for (const m of [0, 1, 2]) {
     restore({ n: 3, types: shape, mechanism: "ac", selectedMode: m });
     const v = shape[0] % 2 === 1 ? -1 : 1;
@@ -408,6 +425,7 @@ for (const shape of [
     set(field("gap2", "input"), "");
     assert.equal(one("#sb-gap-value").textContent, "—");
   }
+}
 for (const t of [0, 1]) {
   restore({ n: 3, types: [t, t, t], mechanism: "ac", selectedMode: 0 });
   assert.equal(one("#sb-gap-value").textContent, "Undetermined");
@@ -431,7 +449,7 @@ const verifyBandTransitions = (w) => {
     input.dispatchEvent(new w.Event("change"));
   };
   const equal = (actual, expected, message = "DOM state matches") => {
-    if (JSON.stringify(actual) !== JSON.stringify(expected))
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error(
         message +
           ": expected " +
@@ -439,6 +457,7 @@ const verifyBandTransitions = (w) => {
           ", received " +
           JSON.stringify(actual),
       );
+    }
   };
   const ok = (actual, message) => equal(Boolean(actual), true, message);
   const restore = (modelContent, privateContent = {}) =>
@@ -456,8 +475,12 @@ const verifyBandTransitions = (w) => {
     set(pair[1], String(high));
     set(field(id, "input"), String(value));
 
-    if ((field(id, ".lock").getAttribute("aria-pressed") === "true") !== locked)
+    if (
+      (field(id, ".lock").getAttribute("aria-pressed") === "true") !==
+      locked
+    ) {
       field(id, ".lock").click();
+    }
   };
   const expectField = (id, value, low, high, locked = true, forced = false) => {
     ok(field(id, "input"), id + " is visible");
@@ -636,7 +659,7 @@ const verifyIdentifiability = (w, copy) => {
   const d = w.document;
   const one = (selector) => d.querySelector(selector);
   const equal = (actual, expected, message) => {
-    if (JSON.stringify(actual) !== JSON.stringify(expected))
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error(
         message +
           ": expected " +
@@ -644,6 +667,7 @@ const verifyIdentifiability = (w, copy) => {
           ", received " +
           JSON.stringify(actual),
       );
+    }
   };
   const visible = (element) =>
     Boolean(
@@ -670,10 +694,10 @@ const verifyIdentifiability = (w, copy) => {
   const cautionText =
     "Seebeck data alone can leave several band parameters undetermined. Use independent measurements or hold parameters you know.";
   let count = 0;
-  for (const n of [1, 2, 3])
-    for (let mask = 0; mask < 2 ** n; mask++)
-      for (let k = -1; k < (n === 3 ? 0 : n); k++)
-        for (const mechanism of k < 0 ? ["ac", "dis", "ion", "mix"] : ["ac"])
+  for (const n of [1, 2, 3]) {
+    for (let mask = 0; mask < 2 ** n; mask++) {
+      for (let k = -1; k < (n === 3 ? 0 : n); k++) {
+        for (const mechanism of k < 0 ? ["ac", "dis", "ion", "mix"] : ["ac"]) {
           for (let selectedMode = 0; selectedMode < 3; selectedMode++) {
             const types = [0, 1, 2].map(
               (i) => ((mask >> i) & 1) + (i === k ? 2 : 0),
@@ -719,6 +743,10 @@ const verifyIdentifiability = (w, copy) => {
             );
             count++;
           }
+        }
+      }
+    }
+  }
   equal(count, 198, "All allowed configurations checked");
   restore({ n: 3, types: [0, 1, 0], mechanism: "ac", selectedMode: 0 });
   set(field("ef"), "0,011");
@@ -854,8 +882,9 @@ const verifyIdentifiability = (w, copy) => {
   const cue = (expected, message) => {
     equal(visible(one("#sb-in-gap-note")), expected, message);
 
-    if (expected)
+    if (expected) {
       equal(text(one("#sb-in-gap-note")), cueText, "Conditional in-gap copy");
+    }
   };
   restore({ n: 3, types: [0, 1, 0], mechanism: "ac", selectedMode: 0 });
   set(field("ef"), "0,01");
@@ -899,10 +928,11 @@ const verifyMassConvention = (w) => {
   const text = (selector) =>
     one(selector)?.textContent.replace(/\s+/g, " ").trim();
   const equal = (actual, expected, message) => {
-    if (actual !== expected)
+    if (actual !== expected) {
       throw new Error(
         message + ": expected " + expected + ", received " + actual,
       );
+    }
   };
   const contains = (selector, expected) =>
     equal(
@@ -1027,15 +1057,17 @@ const verifyMassConvention = (w) => {
 const verifyFitReplay = (w) => {
   const assert = {
     equal: (actual, expected) => {
-      if (actual !== expected)
+      if (actual !== expected) {
         throw new Error(JSON.stringify({ actual, expected }));
+      }
     },
     deepEqual(actual, expected) {
       this.equal(JSON.stringify(actual), JSON.stringify(expected));
     },
     match: (actual, expected) => {
-      if (!expected.test(actual))
+      if (!expected.test(actual)) {
         throw new Error(actual + " does not match " + expected);
+      }
     },
   };
   const d = w.document;
@@ -1206,8 +1238,9 @@ const verifyParameterNotation = (w) => {
   const one = (s) => d.querySelector(s);
   const field = (id, s) => one('[data-field="' + id + '"] ' + s);
   const equal = (a, b, message) => {
-    if (a !== b)
+    if (a !== b) {
       throw new Error(message + ": expected " + b + ", received " + a);
+    }
   };
   const restore = (modelContent, privateContent = {}) =>
     w.fitGuide.restore({ modelContent, privateContent });
@@ -1229,7 +1262,7 @@ const verifyParameterNotation = (w) => {
     ["ion", "ii", "S/m"],
     ["mix", "acPh", "scale: S/m"],
   ]) {
-    for (const n of [1, 2, 3])
+    for (const n of [1, 2, 3]) {
       for (const selectedMode of [0, 1, 2]) {
         restore({ n, types: [0, 1, 0], mechanism, selectedMode });
 
@@ -1250,20 +1283,22 @@ const verifyParameterNotation = (w) => {
             "coefficient SI units",
           );
 
-          if (n > 1)
+          if (n > 1) {
             equal(
               field("ratio" + (n - 1), "label").textContent,
               "τ" + kind + "," + n + " / τ" + kind + ",1",
               "relative band indices",
             );
+          }
         }
 
-        if (mechanism === "mix" && (n > 1 || selectedMode))
+        if (mechanism === "mix" && (n > 1 || selectedMode)) {
           equal(
             field("mix" + (n - 1), "label").textContent,
             "τacPh," + n + " / τdis," + n,
             "mixed ratio",
           );
+        }
         for (const input of d.querySelectorAll("#sb-valleys input")) {
           set(input, "1,5");
           equal(
@@ -1281,6 +1316,7 @@ const verifyParameterNotation = (w) => {
           equal(input.checkValidity(), true, "valid integer recovers");
         }
       }
+    }
   }
   restore({ n: 2, types: [0, 1, 0], mechanism: "ion", selectedMode: 2 });
   field("scale", ".lock").click();
@@ -1388,10 +1424,11 @@ const verifyDecimalInputs = (w) => {
   const one = (s) => d.querySelector(s);
   const field = (id) => one('[data-field="' + id + '"] input[data-number]');
   const equal = (actual, expected, message) => {
-    if (actual !== expected)
+    if (actual !== expected) {
       throw new Error(
         message + ": expected " + expected + ", received " + actual,
       );
+    }
   };
   const edit = (input, value) => {
     input.dispatchEvent(
@@ -1467,12 +1504,13 @@ const verifyDecimalInputs = (w) => {
     );
     equal(String(value).includes(","), false, "snapshot has no decimal comma");
 
-    if (value !== "")
+    if (value !== "") {
       equal(
         Number.isFinite(Number(value)),
         true,
         "snapshot scalar remains numeric",
       );
+    }
   };
   Object.values(w.fitGuide.snapshot().privateContent.values).forEach(canonical);
   Object.values(w.fitGuide.snapshot().privateContent.limits)
@@ -1494,7 +1532,9 @@ const verifyDecimalInputs = (w) => {
   );
   one("#sb-replay-next").click();
   equal(one("#sb-gap-value").textContent, "0,07 eV", "live gap uses comma");
-  for (let i = 0; i < 3; i++) one("#sb-replay-next").click();
+  for (let i = 0; i < 3; i++) {
+    one("#sb-replay-next").click();
+  }
   equal(one("#sb-replay-status").textContent, "Complete", "replay completes");
   equal(one("#sb-gap-value").textContent, "0,075 eV", "final gap uses comma");
   equal(
@@ -1605,7 +1645,7 @@ const verifyDecimalInputs = (w) => {
     one("#sb-replay-cancel").click();
   }
   // Every band must reject invalid imported counts, including inactive DOS bands.
-  for (const band of [0, 1, 2])
+  for (const band of [0, 1, 2]) {
     for (const invalid of ["1.1", "1,1", 1.1, "9007199254740993"]) {
       restore({ values: { N0: "1", N1: "1", N2: "1", ["N" + band]: invalid } });
       const input = d.querySelectorAll("#sb-valleys input")[band];
@@ -1665,6 +1705,7 @@ const verifyDecimalInputs = (w) => {
       );
       one("#sb-replay-cancel").click();
     }
+  }
 };
 
 // Item 14: standalone persistence and parameter meaning through real controls.
@@ -1674,7 +1715,7 @@ const verifyStandaloneParameters = (w) => {
   const field = (id, s = "input[data-number]") =>
     one('[data-field="' + id + '"] ' + s);
   const equal = (a, b, message) => {
-    if (JSON.stringify(a) !== JSON.stringify(b))
+    if (JSON.stringify(a) !== JSON.stringify(b)) {
       throw new Error(
         message +
           ": expected " +
@@ -1682,6 +1723,7 @@ const verifyStandaloneParameters = (w) => {
           ", received " +
           JSON.stringify(a),
       );
+    }
   };
   const set = (input, value) => {
     input.dispatchEvent(
@@ -1735,7 +1777,7 @@ const verifyStandaloneParameters = (w) => {
     set(one("#sb-scatter"), "ac");
     equal(numbers("scale"), mixed, "disorder coefficient stays independent");
   }
-  for (const n of [1, 2])
+  for (const n of [1, 2]) {
     for (let kane = 0; kane < n; kane++) {
       const types = [0, 1, 0];
       types[kane] += 2;
@@ -1819,13 +1861,15 @@ const verifyStandaloneParameters = (w) => {
         "rho hides S-only weights",
       );
       mode(0);
-      for (let i = 1; i < n; i++)
+      for (let i = 1; i < n; i++) {
         equal(
           field("weight" + i).value,
           String(i + 0.5).replace(".", ","),
           "manual S-only strength survives mode round trip",
         );
+      }
     }
+  }
   restore(3, [0, 1, 0]);
   one("#sb-fit-replay").open = true;
   set(field("gap1"), "0,1");
@@ -2118,10 +2162,11 @@ if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
         }),
       );
 
-      if (screenshot)
+      if (screenshot) {
         await page
           .locator("#sb-desktop-parameters")
           .screenshot({ path: screenshot });
+      }
       await page.getByRole("button", { name: "Guide", exact: true }).click();
       assert.equal(await page.getByRole("table").count(), 1);
       await page.getByRole("button", { name: "Fit", exact: true }).click();
@@ -2158,8 +2203,9 @@ if (pinnedBrowser || screenshot || process.env.FIT_GUIDE_CHROME === "1") {
       await page.locator("#sb-p-gap2").press("Tab");
       const replaySummary = page.locator("#sb-fit-replay > summary");
 
-      if (await page.locator("#sb-fit-replay").evaluate((el) => el.open))
+      if (await page.locator("#sb-fit-replay").evaluate((el) => el.open)) {
         await replaySummary.press("Enter");
+      }
       await replaySummary.focus();
       await replaySummary.press("Enter");
       await replaySummary.press("Tab");

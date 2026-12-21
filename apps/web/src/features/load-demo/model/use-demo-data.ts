@@ -80,19 +80,23 @@ export const applyDemo = async (
       .find(({ id }) => id === demo.model)
       ?.fit_modes.find(({ id }) => id === demo.fit_mode);
 
-    if (!mode) throw new Error("Synthetic source mode unavailable");
+    if (!mode) {
+      throw new Error("Synthetic source mode unavailable");
+    }
     const values = {
       ...parameterValues(mode, undefined),
       ...demo.true_parameters,
     };
     const mass = values.m1;
 
-    if (mass === undefined || mass <= 0)
+    if (mass === undefined || mass <= 0) {
       throw new Error("Synthetic source mass unavailable");
+    }
     const fermiEnergy = values.fermi_energy;
 
-    if (fermiEnergy === undefined)
+    if (fermiEnergy === undefined) {
       throw new Error("Synthetic source Fermi energy unavailable");
+    }
     band1 = mode.degeneracy?.band_1_default ?? 1;
     band2 = mode.degeneracy?.band_2_default ?? 1;
     const point = await unwrap(
@@ -107,8 +111,9 @@ export const applyDemo = async (
       }),
     );
 
-    if (point.parameters.m1 === undefined)
+    if (point.parameters.m1 === undefined) {
       throw new Error("Converted synthetic source mass unavailable");
+    }
     converted = {
       configuration: point.band_configuration,
       mass: point.parameters.m1,
@@ -127,8 +132,9 @@ export const applyDemo = async (
     current.customBounds !== state.customBounds ||
     current.held !== state.held ||
     current.interpolation !== state.interpolation
-  )
+  ) {
     return;
+  }
   // Interpolating a table needs its text, so the demo's slots must be the ones on screen.
   state.setDataMode("separate");
 
@@ -155,7 +161,7 @@ export const applyDemo = async (
 
     if (converted) {
       const { mass, fermiEnergy } = converted;
-      for (const mode of model.fit_modes)
+      for (const mode of model.fit_modes) {
         state.setParameters(mode.id, {
           ...Object.fromEntries(
             Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
@@ -165,6 +171,7 @@ export const applyDemo = async (
           m1: mass,
           fermi_energy: fermiEnergy,
         });
+      }
     }
   }
   for (const [quantity, data] of demoEntries(demo)) {
@@ -199,7 +206,9 @@ export const useDemoData = () => {
       const controller = new AbortController();
       void applyDemo(demo, descriptions, controller.signal)
         .then(() => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) {
+            return;
+          }
           setParams(
             (current) => {
               const next = new URLSearchParams(current);
@@ -211,7 +220,9 @@ export const useDemoData = () => {
           );
         })
         .catch(() => {
-          if (!controller.signal.aborted) setInitializationFailed(true);
+          if (!controller.signal.aborted) {
+            setInitializationFailed(true);
+          }
         });
 
       return () => controller.abort();

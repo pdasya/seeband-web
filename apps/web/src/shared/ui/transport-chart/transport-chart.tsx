@@ -56,7 +56,9 @@ export const fitToWidth = (
   widthPx: number,
   measure: (text: string) => number,
 ): string => {
-  if (measure(text) <= widthPx) return text;
+  if (measure(text) <= widthPx) {
+    return text;
+  }
   const characters = [...text];
   let low = 0;
   let high = characters.length;
@@ -80,7 +82,9 @@ const textMeasure = (font: string): ((text: string) => number) => {
   const context = document.createElement("canvas").getContext("2d");
 
   // Without a canvas, as in a test, an average width per character stands in.
-  if (context === null) return (text) => text.length * 8;
+  if (context === null) {
+    return (text) => text.length * 8;
+  }
   context.font = font;
 
   return (text) => context.measureText(text).width;
@@ -165,7 +169,9 @@ const saveImage = async (
 ): Promise<boolean> => {
   const drawn = element as DrawnChart | null;
 
-  if (drawn?.data === undefined || drawn.layout === undefined) return false;
+  if (drawn?.data === undefined || drawn.layout === undefined) {
+    return false;
+  }
   const plotly = await loadPlotly();
   const width = drawn.clientWidth;
   const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
@@ -174,7 +180,9 @@ const saveImage = async (
   const family = theme.fontFamily || "sans-serif";
 
   // The web font must be in before text is measured with it.
-  if (sample !== null) await (document.fonts as FontFaceSet | undefined)?.ready;
+  if (sample !== null) {
+    await (document.fonts as FontFaceSet | undefined)?.ready;
+  }
   const sampleText =
     sample === null
       ? null

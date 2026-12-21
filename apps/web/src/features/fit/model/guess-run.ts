@@ -23,7 +23,9 @@ export const guessModel = (
   selected = "dpb",
   selection?: SessionState["selection"],
 ): Schema<"ModelResponse"> | undefined => {
-  if (selection !== undefined && isLegacyDpb(selection)) return undefined;
+  if (selection !== undefined && isLegacyDpb(selection)) {
+    return undefined;
+  }
 
   return models?.find(({ id }) => id === selected);
 };
@@ -64,7 +66,9 @@ export const startRequest = (
 ): Schema<"FitApiRequest"> | null => {
   const model = models.find(({ id }) => id === state.selection.model);
 
-  if (model === undefined) return null;
+  if (model === undefined) {
+    return null;
+  }
   const order = [
     ...model.fit_modes.filter(({ id }) => id === state.selection.fitMode),
     ...model.fit_modes
@@ -107,11 +111,14 @@ export const startRequest = (
     if (
       !("request" in built) ||
       built.request.measurements.seebeck === undefined
-    )
+    ) {
       continue;
+    }
     const request = built.request;
 
-    if (intent === "requested") return request;
+    if (intent === "requested") {
+      return request;
+    }
     const edited = new Set([
       ...typedIn(state, mode.id),
       ...Object.keys(carried),
@@ -126,7 +133,9 @@ export const startRequest = (
       ]),
     ].sort();
 
-    if (fitted.every((name) => held.includes(name))) return null;
+    if (fitted.every((name) => held.includes(name))) {
+      return null;
+    }
     const bounds = Object.fromEntries(
       Object.entries(request.bounds ?? {}).filter(
         ([name]) => !held.includes(name),
@@ -153,10 +162,14 @@ export const runGuess = async (
   measurement: Schema<"MeasurementResponse">,
   intent: "automatic" | "requested" = "requested",
 ): Promise<void> => {
-  if (isLegacyDpb(store().selection)) return;
+  if (isLegacyDpb(store().selection)) {
+    return;
+  }
   const request = startRequest(store(), models, intent);
 
-  if (request === null) return;
+  if (request === null) {
+    return;
+  }
   controller?.abort();
   const own = new AbortController();
   controller = own;
@@ -225,8 +238,9 @@ export const runGuess = async (
               (role === "fixed" && name !== "band_mass") ||
               store().held[id]?.includes(name) ||
               (intent === "automatic" && edited.has(name))
-            )
+            ) {
               return [];
+            }
 
             if (role === "fixed") {
               const previous = store().parameters[id]?.[name];
@@ -294,7 +308,9 @@ export const runGuess = async (
     }
   } finally {
     // An estimate that never came leaves its loads new, so the next look at them tries again.
-    if (own.signal.aborted) forgetLoads(model.id);
+    if (own.signal.aborted) {
+      forgetLoads(model.id);
+    }
 
     if (controller === own) {
       controller = null;
@@ -317,7 +333,9 @@ const lastByModel = new Map<string, Schema<"MeasurementResponse">>();
 const forgetLoads = (model: string): void => {
   for (const map of [seenByModel, lastByModel]) {
     for (const key of [...map.keys()]) {
-      if (key === model || key.startsWith(`${model}:`)) map.delete(key);
+      if (key === model || key.startsWith(`${model}:`)) {
+        map.delete(key);
+      }
     }
   }
 };

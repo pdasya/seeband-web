@@ -193,7 +193,9 @@ const resultHolds = (
   state: RunState,
   result: DoneResult,
 ): readonly string[] | undefined => {
-  if (result.held !== undefined) return result.held;
+  if (result.held !== undefined) {
+    return result.held;
+  }
 
   if (
     state.restored?.result === result &&
@@ -335,7 +337,9 @@ export const runLines = (
 const doubtOf = (
   entry: NonNullable<SessionState["data"][Quantity]>,
 ): "confirmed" | "open" | null => {
-  if ((entry.unitDoubts ?? []).length === 0) return null;
+  if ((entry.unitDoubts ?? []).length === 0) {
+    return null;
+  }
 
   return entry.unitConfirmed === true ? "confirmed" : "open";
 };

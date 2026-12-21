@@ -1119,12 +1119,16 @@ test("ionized S-only manual B and rho held B survive mode switches independently
   const descriptions = MODELS.models as Schema<"ModelResponse">[];
   const dpb = descriptions.find((model) => model.id === "dpb");
 
-  if (!dpb) throw new Error("Missing DPB fixture");
+  if (!dpb) {
+    throw new Error("Missing DPB fixture");
+  }
   const s = dpb.fit_modes.find((mode) => mode.id === "dpb_s");
   const rho = dpb.fit_modes.find((mode) => mode.id === "dpb_s_rho");
   const b = rho?.parameters.find((parameter) => parameter.name === "B");
 
-  if (!s || !rho || !b) throw new Error("Missing DPB mode fixture");
+  if (!s || !rho || !b) {
+    throw new Error("Missing DPB mode fixture");
+  }
   const structural = {
     ...s,
     parameter_overrides: {
@@ -1171,7 +1175,9 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");
 
-  if (!s || !rho) throw new Error("Missing DPB modes");
+  if (!s || !rho) {
+    throw new Error("Missing DPB modes");
+  }
   state().setSelection({
     model: "dpb",
     parameterization: "explicit_fermi_v1",

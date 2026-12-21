@@ -141,8 +141,9 @@ describe("held by default (SKB's Kane gap)", () => {
   });
 
   test("other models start with nothing held", () => {
-    for (const mode of [...spb.fit_modes, ...dpb.fit_modes])
+    for (const mode of [...spb.fit_modes, ...dpb.fit_modes]) {
       expect(defaultHeld(mode)).toEqual([]);
+    }
   });
 });
 

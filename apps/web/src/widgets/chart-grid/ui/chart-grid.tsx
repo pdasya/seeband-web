@@ -112,7 +112,9 @@ export const SweepTemperatureField = ({
     }
     setInvalid(false);
 
-    if (value !== temperatureK) setTemperature(value);
+    if (value !== temperatureK) {
+      setTemperature(value);
+    }
   };
 
   return (
@@ -133,7 +135,9 @@ export const SweepTemperatureField = ({
         }}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
+          if (event.key === "Enter") {
+            commit();
+          }
 
           if (event.key === "Escape") {
             setDraft(formatNumber(temperatureK));

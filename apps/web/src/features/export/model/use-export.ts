@@ -287,13 +287,18 @@ export const useExport = () => {
     for (const kind of kinds) {
       const request = derivedRequest(state, models?.models, kind);
 
-      if (request === null) continue;
+      if (request === null) {
+        continue;
+      }
 
       if (CHART_ONLY_KINDS.includes(kind)) {
         const result = await exportCalc(request).catch(() => null);
 
-        if (result === null) failedKinds.push(kind);
-        else graphs.push({ kind, result });
+        if (result === null) {
+          failedKinds.push(kind);
+        } else {
+          graphs.push({ kind, result });
+        }
       } else {
         graphs.push({ kind, result: await exportCalc(request) });
       }

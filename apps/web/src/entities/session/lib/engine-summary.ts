@@ -137,7 +137,9 @@ const gridUncertainty = (
 ): Uncertainty | null => {
   const window = grid[parameter.name]?.map((v) => coreToDisplay(parameter, v));
 
-  if (window?.length !== 2 || window[0] === window[1]) return null;
+  if (window?.length !== 2 || window[0] === window[1]) {
+    return null;
+  }
   const [low, high] = window as [number, number];
   const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
 
@@ -191,7 +193,9 @@ const uncertaintyOf = (
 ): Uncertainty | null => {
   const fromGrid = gridUncertainty(parameter, sources);
 
-  if (fromGrid !== null) return fromGrid;
+  if (fromGrid !== null) {
+    return fromGrid;
+  }
   const range = profileText(sources.profiles[parameter.name], (v) =>
     coreToDisplay(parameter, v),
   );
@@ -230,7 +234,9 @@ export const uncertainties = (
   for (const parameter of visibleParameters(mode, scattering)) {
     const entry = uncertaintyOf(parameter, sources);
 
-    if (entry !== null) found.set(parameter.name, entry);
+    if (entry !== null) {
+      found.set(parameter.name, entry);
+    }
   }
 
   return found;
@@ -518,8 +524,9 @@ export const twoStepNote = ({
   if (
     engine.band_parameters_from !== "seebeck" &&
     engine.band_parameters_from !== "nested"
-  )
+  ) {
     return null;
+  }
   const fromS = new Set(engine.conditional_on ?? []);
 
   // A nested fit chose the band offsets and the mass ratios on its grids, not from S alone.

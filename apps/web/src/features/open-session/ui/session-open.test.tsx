@@ -186,8 +186,9 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       },
     };
 
-    if (variant === "bounds-only" || variant === "settings-only")
+    if (variant === "bounds-only" || variant === "settings-only") {
       state.parameters = { spb_s: { fermi_energy: 30 } };
+    }
 
     if (variant === "settings-only") {
       state.held = {};
@@ -211,7 +212,9 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       state.savedModelSettings = {};
     }
 
-    if (spb) state.fit = { status: "done", result };
+    if (spb) {
+      state.fit = { status: "done", result };
+    }
     let saved = await sessionFile(
       state,
       { appVersion: "legacy", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
@@ -290,7 +293,9 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
     if (spb) {
       const archive = useSessionStore.getState().selection.legacySource;
 
-      if (!dormant) expect(archive).toBeUndefined();
+      if (!dormant) {
+        expect(archive).toBeUndefined();
+      }
       for (let n = 0; n < 3; n++) {
         const version = String(n);
         saved = await sessionFile(

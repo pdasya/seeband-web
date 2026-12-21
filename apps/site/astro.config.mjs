@@ -15,7 +15,9 @@ const site = siteAddress(process.env.SEEBAND_SITE_URL);
  * that is not an address.
  */
 function siteAddress(value) {
-  if (value === undefined || value === "") return undefined;
+  if (value === undefined || value === "") {
+    return undefined;
+  }
   let url;
   try {
     url = new URL(value);

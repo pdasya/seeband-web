@@ -238,7 +238,9 @@ export const dopingSweepRequest = (
 ): Schema<"DopingSweepRequest"> | null => {
   const request = calcRequest(state, models);
 
-  if (request === null) return null;
+  if (request === null) {
+    return null;
+  }
   const measurements: NonNullable<
     Schema<"DopingSweepRequest">["measurements"]
   > = {};
@@ -310,7 +312,9 @@ const rmseGapOf = (
   }
   const inRange = pointsInRange(data, minK, maxK);
 
-  if (inRange.length === 0) return "noPointsInRange";
+  if (inRange.length === 0) {
+    return "noPointsInRange";
+  }
 
   return usablePoints(data, minK, maxK).length < inRange.length
     ? "zerosLeftOut"
@@ -357,7 +361,7 @@ const explicitDpbInputsFromRequest = (
     | Schema<"BandDiagramRequest">
     | Schema<"DopingSweepRequest">,
 ) => {
-  if (request.parameterization === "explicit_fermi_v1")
+  if (request.parameterization === "explicit_fermi_v1") {
     return {
       parameterization: request.parameterization,
       band_configuration: request.band_configuration,
@@ -367,14 +371,18 @@ const explicitDpbInputsFromRequest = (
       band_1_degeneracy: request.band_1_degeneracy,
       band_2_degeneracy: request.band_2_degeneracy,
     };
+  }
 
-  if (request.parameterization === "band_composition_v1")
+  if (request.parameterization === "band_composition_v1") {
     return {
       parameterization: request.parameterization,
       bands: JSON.stringify(request.bands ?? []),
     };
+  }
 
-  if (request.parameterization !== "explicit_density_v1") return {};
+  if (request.parameterization !== "explicit_density_v1") {
+    return {};
+  }
 
   return {
     parameterization: request.parameterization,

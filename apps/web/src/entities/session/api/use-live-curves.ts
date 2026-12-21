@@ -264,7 +264,9 @@ export const withSentRmse = (
   result: Schema<"CalcResponse"> | null,
   sent: ReadonlySet<string>,
 ): Schema<"CalcResponse"> | null => {
-  if (result === null) return null;
+  if (result === null) {
+    return null;
+  }
   const rmse = Object.fromEntries(
     Object.entries(result.rmse ?? {}).filter(([quantity]) =>
       sent.has(quantity),
