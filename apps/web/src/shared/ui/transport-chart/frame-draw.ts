@@ -1,3 +1,5 @@
+import { rethrowLater } from "../../lib/rethrow-later";
+
 /** One frame at 60 Hz. */
 export const FRAME_MS = 1000 / 60;
 
@@ -36,7 +38,12 @@ export const createDrawLoop = (): DrawLoop => {
     // In the order asked, as a newer drawing keeps its chart's place: each chart has its turn.
     for (const [key, draw] of state.draws) {
       state.draws.delete(key);
-      draw();
+      // One failing chart must not stop the others, nor the next frame.
+      try {
+        draw();
+      } catch (error) {
+        rethrowLater(error);
+      }
 
       if (performance.now() - startedAtMs > FRAME_MS) {
         break;

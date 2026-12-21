@@ -93,3 +93,23 @@ test("a cancelled drawing never comes, and another chart's still does", () => {
   expect(drawA).not.toHaveBeenCalled();
   expect(drawB).toHaveBeenCalledTimes(1);
 });
+
+test("a chart whose draw throws stops neither the others nor later frames", () => {
+  const reported = vi
+    .spyOn(globalThis, "queueMicrotask")
+    .mockImplementation(() => undefined);
+  const loop = createDrawLoop();
+  const broken = loop.chart();
+  const working = loop.chart();
+  const drawn: string[] = [];
+  broken.request(() => {
+    throw new Error("broken chart");
+  });
+  working.request(() => drawn.push("w1"));
+  frame();
+  working.request(() => drawn.push("w2"));
+  frame();
+
+  expect(drawn).toEqual(["w1", "w2"]);
+  expect(reported).toHaveBeenCalledTimes(1);
+});

@@ -1,3 +1,5 @@
+import { rethrowLater } from "@shared/lib/rethrow-later";
+
 export type Tick = (now: number) => void;
 
 export interface FrameClock {
@@ -24,8 +26,13 @@ export const createFrameClock = (frameMs: number): FrameClock => {
 
     if (!early) {
       state.lastTick = now;
+      // One failing glide must not stop the others, nor the next frame.
       for (const tick of [...state.ticks]) {
-        tick(now);
+        try {
+          tick(now);
+        } catch (error) {
+          rethrowLater(error);
+        }
       }
     }
 

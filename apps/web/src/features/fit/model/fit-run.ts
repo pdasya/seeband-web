@@ -16,6 +16,19 @@ let currentEvents: FrameBatch<FitEvent> | null = null;
 
 const store = () => useSessionStore.getState();
 
+const failureOf = (error: unknown) => {
+  const failure =
+    error instanceof ApiError
+      ? error
+      : new ApiError(0, NETWORK_ERROR, "The request failed");
+
+  return {
+    code: failure.code,
+    message: failure.message,
+    details: failure.details,
+  };
+};
+
 export const stopFit = (): void => {
   controller?.abort();
   controller = null;
@@ -33,10 +46,18 @@ export const runFit = async (
   controller = own;
   const run = store().fitRequested(request.fit_mode, request.start);
   currentRun = run;
-  // Events that come in one frame render once, together.
+  // Events that come in one frame render once, together. An event that fails to apply ends the fit
+  // as a failure, as it did when events were applied in the stream loop, so it cannot hang running.
   const events = createFrameBatch<FitEvent>((batch) => {
     for (const event of batch) {
-      store().fitEvent(run, event);
+      try {
+        store().fitEvent(run, event);
+      } catch (error) {
+        own.abort();
+        store().fitFailed(run, failureOf(error));
+
+        return;
+      }
     }
   });
   currentEvents = events;
@@ -47,16 +68,8 @@ export const runFit = async (
     events.flush();
   } catch (error) {
     events.flush();
-    // After a Stop or a newer run, the store no longer takes this one's failure.
-    const failure =
-      error instanceof ApiError
-        ? error
-        : new ApiError(0, NETWORK_ERROR, "The request failed");
-    store().fitFailed(run, {
-      code: failure.code,
-      message: failure.message,
-      details: failure.details,
-    });
+    // After a Stop, a newer run or a failed event, the store no longer takes this one's failure.
+    store().fitFailed(run, failureOf(error));
   } finally {
     if (controller === own) {
       controller = null;

@@ -54,3 +54,24 @@ test("a glide that ends in its tick stops only itself", () => {
 
   expect(other.mock.calls.length).toBeGreaterThan(1);
 });
+
+test("a glide that throws stops neither the others nor the next frames", () => {
+  const reported = vi
+    .spyOn(globalThis, "queueMicrotask")
+    .mockImplementation(() => undefined);
+  const clock = createFrameClock(33);
+  const broken = vi.fn(() => {
+    throw new Error("broken glide");
+  });
+  const working = vi.fn();
+  const stopBroken = clock.subscribe(broken);
+  const stopWorking = clock.subscribe(working);
+  vi.advanceTimersByTime(100);
+  stopBroken();
+  stopWorking();
+
+  expect(working.mock.calls.length).toBeGreaterThan(1);
+  expect(working).toHaveBeenCalledTimes(broken.mock.calls.length);
+  expect(reported).toHaveBeenCalledTimes(broken.mock.calls.length);
+  reported.mockRestore();
+});
