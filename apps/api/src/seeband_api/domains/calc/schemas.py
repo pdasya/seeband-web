@@ -232,9 +232,9 @@ class CalcBatchErrorItem(BaseModel):
     error: ErrorResponse
 
 
-# One kind's answer. A client tells them apart by `status`, so a kind that fails leaves the others
-# standing.
-CalcBatchItem = Annotated[CalcBatchResultItem | CalcBatchErrorItem, Field(discriminator="status")]
+# One kind's answer, told apart by `status`, so a kind that fails leaves the others standing. Not an
+# OpenAPI discriminator: openapi-typescript would type the statuses of its mapping as strings.
+CalcBatchItem = CalcBatchResultItem | CalcBatchErrorItem
 
 
 class CalcBatchResponse(BaseModel):

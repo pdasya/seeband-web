@@ -420,20 +420,24 @@ export interface components {
             upper: number;
         };
         /**
-         * CalcBatchItem
-         * @description One kind's answer: what `POST /api/calc` answers for it. `result` holds its body for status
-         *     200, and `error` its body otherwise, so a kind that fails leaves the others standing.
+         * CalcBatchErrorItem
+         * @description A kind with no curves: the status and body that `POST /api/calc` would answer for it.
+         *
+         *     422 for a kind refused or whose calculation has no result, 500 `internal_error` for a bug, and
+         *     504 `calculation_timeout` for a kind that the batch had no time left to start.
          */
-        CalcBatchItem: {
+        CalcBatchErrorItem: {
             /**
              * Kind
              * @enum {string}
              */
             kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
-            /** Status */
-            status: number;
-            result?: components["schemas"]["CalcResponse"] | null;
-            error?: components["schemas"]["ErrorResponse"] | null;
+            /**
+             * Status
+             * @enum {integer}
+             */
+            status: 422 | 500 | 504;
+            error: components["schemas"]["ErrorResponse"];
         };
         /**
          * CalcBatchRequest
@@ -615,7 +619,24 @@ export interface components {
          */
         CalcBatchResponse: {
             /** Results */
-            results: components["schemas"]["CalcBatchItem"][];
+            results: (components["schemas"]["CalcBatchResultItem"] | components["schemas"]["CalcBatchErrorItem"])[];
+        };
+        /**
+         * CalcBatchResultItem
+         * @description A kind with curves: what `POST /api/calc` answers for it with 200, in `result`.
+         */
+        CalcBatchResultItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "seebeck" | "seebeck_by_band" | "chemical_potential" | "electrical_conductivity" | "electrical_conductivity_by_band" | "thermal_conductivity" | "carrier_concentration_by_band" | "lorenz_number" | "power_factor" | "hall_mobility" | "weighted_mobility";
+            /**
+             * Status
+             * @constant
+             */
+            status: 200;
+            result: components["schemas"]["CalcResponse"];
         };
         /**
          * CalcRequest
@@ -3177,7 +3198,7 @@ export interface operations {
                     "application/json": components["schemas"]["CalcBatchResponse"];
                 };
             };
-            /** @description Invalid request for every kind. A kind that is refused or has no result answers in its own item, and the batch with 200. */
+            /** @description Invalid request as a whole, such as an unknown parameter or a repeated kind. A kind that is refused, fails, crashes or runs out of time answers in its own item, and the batch with 200 even when every item is an error, so a client reads each item's status. */
             422: {
                 headers: {
                     [name: string]: unknown;
