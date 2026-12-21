@@ -29,6 +29,8 @@ from seeband_core.model_interface import (
     FitResult,
     FitStatus,
     IterationUpdate,
+    Measurement,
+    ParameterSpec,
     ParameterStatus,
     Quantity,
 )
@@ -426,32 +428,11 @@ def refuse(details: list[ErrorDetail]) -> ApiError:
 def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     # check_scattering has passed, so these are the parameters of the chosen scattering.
     specs = {spec.name: spec for spec in fit_mode.parameters_for(body.scattering)}
-    details = []
-    for name in body.bounds:
-        spec = specs.get(name)
-        if spec is None or spec.fit_bounds is None:
-            details.append(
-                invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
-            )
-        elif (
-            body.scattering in ("acPhDis", "acPhDisGB")
-            and name in ("C", "D")
-            and body.bounds[name].lower < 0
-        ):
-            details.append(
-                invalid(
-                    "negative_bound",
-                    "Use a nonnegative scattering ratio",
-                    ["bounds", name, "lower"],
-                )
-            )
-        elif not spec.bounds_editable and (
-            body.bounds[name].lower != spec.fit_bounds.lower
-            or body.bounds[name].upper != spec.fit_bounds.upper
-        ):
-            details.append(
-                invalid("bounds_not_editable", "These bounds are fixed", ["bounds", name])
-            )
+    details = [
+        detail
+        for name in body.bounds
+        if (detail := _bound_detail(body, name, specs.get(name))) is not None
+    ]
     # A fit runs only on bounds a researcher accepted, so the server supplies none of its own.
     for spec in fit_mode.parameters_for(body.scattering):
         if (
@@ -467,6 +448,33 @@ def _check_bounds(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
                     ["bounds", spec.name],
                 )
             )
+    return details + _magnitude_details(body)
+
+
+def _bound_detail(body: FitApiRequest, name: str, spec: ParameterSpec | None) -> ErrorDetail | None:
+    if spec is None or spec.fit_bounds is None:
+        return invalid("parameter_not_fitted", "This fit does not fit it", ["bounds", name])
+    if (
+        body.scattering in ("acPhDis", "acPhDisGB")
+        and name in ("C", "D")
+        and body.bounds[name].lower < 0
+    ):
+        return invalid(
+            "negative_bound",
+            "Use a nonnegative scattering ratio",
+            ["bounds", name, "lower"],
+        )
+    if not spec.bounds_editable and (
+        body.bounds[name].lower != spec.fit_bounds.lower
+        or body.bounds[name].upper != spec.fit_bounds.upper
+    ):
+        return invalid("bounds_not_editable", "These bounds are fixed", ["bounds", name])
+    return None
+
+
+def _magnitude_details(body: FitApiRequest) -> list[ErrorDetail]:
+    """Refuse a magnitude's bound below 0, and below or at 0 where the model has no result there."""
+    details = []
     # An amplitude is never negative, in any model; SPB A and F take bounds since #261.
     magnitudes: tuple[str, ...] = ("A", "F")
     if body.explicit_settings() is not None:
@@ -627,63 +635,50 @@ def _to_response(
     )
 
 
-def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
-    description, fit_mode = find_mode(
-        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
-    )
-    scattering_details = check_scattering(body.scattering, fit_mode)
-    details = [
-        *scattering_details,
-        *_check_degeneracy(body, fit_mode),
-        *check_parameter_names(list(body.start), "start", fit_mode, body.scattering),
-        *_check_measurements(body, fit_mode),
-        *check_point_counts(body.measurements, max_points),
-    ]
+def _algorithm_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     if body.algorithm == "joint-least-squares-v1":
-        details.append(
+        return [
             invalid(
                 "unsupported_algorithm",
                 "joint-least-squares-v1 is retired: three bands use fit-engine-v1",
                 ["algorithm"],
             )
-        )
-    elif body.model == THREE_BAND_MODEL and body.algorithm != "fit-engine-v1":
-        details.append(
-            invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])
-        )
-    elif body.model == KANE_PARABOLIC_MODEL and body.algorithm != "fit-engine-v1":
-        details.append(
+        ]
+    if body.model == THREE_BAND_MODEL and body.algorithm != "fit-engine-v1":
+        return [invalid("unsupported_algorithm", "Three bands use fit-engine-v1", ["algorithm"])]
+    if body.model == KANE_PARABOLIC_MODEL and body.algorithm != "fit-engine-v1":
+        return [
             invalid(
                 "unsupported_algorithm",
                 "Kane + parabolic bands use fit-engine-v1",
                 ["algorithm"],
             )
-        )
-    elif body.model == KANE_MODEL and body.algorithm != "fit-engine-v1":
-        details.append(
+        ]
+    if body.model == KANE_MODEL and body.algorithm != "fit-engine-v1":
+        return [
             invalid(
                 "unsupported_algorithm", "The single Kane band uses fit-engine-v1", ["algorithm"]
             )
-        )
-    elif body.algorithm != "fit-engine-v1" and has_grain_boundary(body.scattering):
+        ]
+    if body.algorithm != "fit-engine-v1" and has_grain_boundary(body.scattering):
         # The staged algorithm's stages hold no grain-boundary parameter: it would leave them.
-        details.append(
+        return [
             invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
-        )
-    elif (
+        ]
+    if (
         body.algorithm == "fit-engine-v1"
         and body.model == "dpb"
         and body.explicit_settings() is None
     ):
-        details.append(
+        return [
             invalid(
                 "unsupported_algorithm",
                 "fit-engine-v1 fits DPB in the explicit parameterization only",
                 ["algorithm"],
             )
-        )
-    elif body.algorithm != "fit-engine-v1":
-        details += [
+        ]
+    if body.algorithm != "fit-engine-v1":
+        return [
             invalid(
                 "error_scales_not_in_algorithm"
                 if name == "error_scales"
@@ -700,25 +695,33 @@ def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitReque
             )
             if getattr(body, name) is not None
         ]
-    else:
-        if body.error_scales is not None and body.relative_errors is not None:
-            details.append(
-                invalid(
-                    "error_model_conflict",
-                    "Give relative or absolute errors, not both",
-                    ["error_scales"],
-                )
+    return _error_model_details(body, fit_mode)
+
+
+def _error_model_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
+    if body.error_scales is not None and body.relative_errors is not None:
+        return [
+            invalid(
+                "error_model_conflict",
+                "Give relative or absolute errors, not both",
+                ["error_scales"],
             )
-        elif body.error_scales is not None:
-            details += [
-                invalid(
-                    "missing_error_scale",
-                    "Absolute errors need every quantity",
-                    ["error_scales", q],
-                )
-                for q in fit_mode.quantities
-                if q not in body.error_scales
-            ]
+        ]
+    if body.error_scales is not None:
+        return [
+            invalid(
+                "missing_error_scale",
+                "Absolute errors need every quantity",
+                ["error_scales", q],
+            )
+            for q in fit_mode.quantities
+            if q not in body.error_scales
+        ]
+    return []
+
+
+def _band_parameters_from_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
+    details = []
     if body.band_parameters_from == "seebeck" and not (
         body.algorithm == "fit-engine-v1"
         and (body.model != "dpb" or body.explicit_settings() is not None)
@@ -748,13 +751,10 @@ def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitReque
                 ["band_parameters_from"],
             )
         )
-    # The bounds depend on the scattering type, so this needs a valid one.
-    if not scattering_details:
-        details += _check_bounds(body, fit_mode)
-        details += _check_held(body, fit_mode)
-    if details:
-        raise refuse(details)
+    return details
 
+
+def _measurements_in_range(body: FitApiRequest) -> dict[Quantity, Measurement]:
     measurements = {}
     for quantity, measurement in to_measurements(body.measurements).items():
         inside = in_fit_range(measurement, body.min_temperature_k, body.max_temperature_k)
@@ -769,6 +769,31 @@ def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitReque
                 ]
             )
         measurements[quantity] = inside
+    return measurements
+
+
+def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
+    description, fit_mode = find_mode(
+        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
+    )
+    scattering_details = check_scattering(body.scattering, fit_mode)
+    details = [
+        *scattering_details,
+        *_check_degeneracy(body, fit_mode),
+        *check_parameter_names(list(body.start), "start", fit_mode, body.scattering),
+        *_check_measurements(body, fit_mode),
+        *check_point_counts(body.measurements, max_points),
+    ]
+    details += _algorithm_details(body, fit_mode)
+    details += _band_parameters_from_details(body, fit_mode)
+    # The bounds depend on the scattering type, so this needs a valid one.
+    if not scattering_details:
+        details += _check_bounds(body, fit_mode)
+        details += _check_held(body, fit_mode)
+    if details:
+        raise refuse(details)
+
+    measurements = _measurements_in_range(body)
 
     band_1, band_2 = _degeneracies(body, fit_mode)
     return description.id, FitRequest(
