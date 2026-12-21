@@ -306,13 +306,19 @@ export const useExport = () => {
         "text/csv;charset=utf-8",
       ),
     session: () => run(() => downloadSession(models)),
-    graph: (
-      name: string,
-      temperatureK: readonly number[],
-      curves: readonly { name: string; values: readonly (number | null)[] }[],
-      issues: readonly string[],
-      coreVersion?: string,
-    ) =>
+    graph: ({
+      name,
+      temperatureK,
+      curves,
+      issues,
+      coreVersion,
+    }: {
+      name: string;
+      temperatureK: readonly number[];
+      curves: readonly { name: string; values: readonly (number | null)[] }[];
+      issues: readonly string[];
+      coreVersion?: string | undefined;
+    }) =>
       run(async () => {
         const header = await graphHeader(models, issues, coreVersion);
 

@@ -195,13 +195,13 @@ const graphExport = ({
         source?.core_version,
       );
     } else if (answer !== null && exported !== null) {
-      void onExport(
-        tab,
-        answer.temperature_k,
-        exported,
-        ids,
-        answer.core_version,
-      );
+      void onExport({
+        name: tab,
+        temperatureK: answer.temperature_k,
+        curves: exported,
+        issues: ids,
+        coreVersion: answer.core_version,
+      });
     }
   };
   const disabled = asDrawn
