@@ -28,6 +28,84 @@ interface Format {
   alwaysFull?: boolean;
 }
 
+const FormatChoices = ({
+  id,
+  formats,
+  chosen,
+  onChoose,
+}: {
+  id: string;
+  formats: readonly Format[];
+  chosen: string;
+  onChoose: (id: string) => void;
+}) => (
+  <RadioGroup aria-label={text.format} value={chosen} onValueChange={onChoose}>
+    {formats.map((format) => (
+      <div key={format.id} className="flex items-start gap-3">
+        <RadioGroupItem
+          id={`${id}-${format.id}`}
+          value={format.id}
+          aria-describedby={`${id}-${format.id}-text`}
+          className="mt-0.5"
+        />
+        <label htmlFor={`${id}-${format.id}`} className="flex flex-col">
+          <span className="text-sm font-medium">{format.label}</span>
+          <span
+            id={`${id}-${format.id}-text`}
+            className="text-xs text-muted-foreground"
+          >
+            {format.text}
+          </span>
+        </label>
+      </div>
+    ))}
+  </RadioGroup>
+);
+
+const FullSwitch = ({
+  id,
+  forced,
+  full,
+  fullHint,
+  onFull,
+}: {
+  id: string;
+  forced: boolean;
+  full: boolean;
+  fullHint: string;
+  onFull: (full: boolean) => void;
+}) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <div className="flex w-fit items-center gap-2">
+        <Switch
+          id={`${id}-full`}
+          checked={forced || full}
+          // Still focusable, so that its hint says why a ZIP is always full.
+          aria-disabled={forced}
+          className={forced ? "cursor-not-allowed opacity-50" : undefined}
+          onCheckedChange={(on) => {
+            if (!forced) onFull(on);
+          }}
+          aria-describedby={`${id}-full-hint`}
+        />
+        <label
+          htmlFor={`${id}-full`}
+          className={`text-sm${forced ? " text-muted-foreground" : ""}`}
+        >
+          {text.full}
+        </label>
+        <span id={`${id}-full-hint`} className="sr-only">
+          {fullHint}
+        </span>
+      </div>
+    </TooltipTrigger>
+    <TooltipContent side="right" className="max-w-xs">
+      {fullHint}
+    </TooltipContent>
+  </Tooltip>
+);
+
 const FormatDialog = ({
   title,
   description,
@@ -61,60 +139,19 @@ const FormatDialog = ({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <RadioGroup
-          aria-label={text.format}
-          value={chosen}
-          onValueChange={setChosen}
-        >
-          {formats.map((format) => (
-            <div key={format.id} className="flex items-start gap-3">
-              <RadioGroupItem
-                id={`${id}-${format.id}`}
-                value={format.id}
-                aria-describedby={`${id}-${format.id}-text`}
-                className="mt-0.5"
-              />
-              <label htmlFor={`${id}-${format.id}`} className="flex flex-col">
-                <span className="text-sm font-medium">{format.label}</span>
-                <span
-                  id={`${id}-${format.id}-text`}
-                  className="text-xs text-muted-foreground"
-                >
-                  {format.text}
-                </span>
-              </label>
-            </div>
-          ))}
-        </RadioGroup>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="flex w-fit items-center gap-2">
-              <Switch
-                id={`${id}-full`}
-                checked={forced || full}
-                // Still focusable, so that its hint says why a ZIP is always full.
-                aria-disabled={forced}
-                className={forced ? "cursor-not-allowed opacity-50" : undefined}
-                onCheckedChange={(on) => {
-                  if (!forced) setFull(on);
-                }}
-                aria-describedby={`${id}-full-hint`}
-              />
-              <label
-                htmlFor={`${id}-full`}
-                className={`text-sm${forced ? " text-muted-foreground" : ""}`}
-              >
-                {text.full}
-              </label>
-              <span id={`${id}-full-hint`} className="sr-only">
-                {fullHint}
-              </span>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="max-w-xs">
-            {fullHint}
-          </TooltipContent>
-        </Tooltip>
+        <FormatChoices
+          id={id}
+          formats={formats}
+          chosen={chosen}
+          onChoose={setChosen}
+        />
+        <FullSwitch
+          id={id}
+          forced={forced}
+          full={full}
+          fullHint={fullHint}
+          onFull={setFull}
+        />
         <DialogFooter>
           <Button
             disabled={busy}
