@@ -7,6 +7,12 @@
   A fit's event stream stays uncompressed, so its events still arrive one by
   one; CI checks both.
 
+- Model fit opens sooner and stays still while it loads: the model lists and
+  the charts' library start loading with the app, the charts' library holds
+  only the scatter trace they draw, the results page and the ZIP code leave
+  the first download, and the panels keep their height until the models
+  arrive, so nothing moves. Nothing the app shows or calculates changes.
+
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
   and an item per kind with what `POST /api/calc` answers for it, so one kind

@@ -11,7 +11,7 @@ import {
 } from "@shared/api";
 import { loadPlotly } from "@shared/ui/transport-chart";
 
-import { ROUTES } from "../routes/routes";
+import { preloadPages, ROUTES } from "../routes/routes";
 
 import "../styles/index.css";
 
@@ -41,3 +41,4 @@ createRoot(root).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+preloadPages();

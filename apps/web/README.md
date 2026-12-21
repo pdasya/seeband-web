@@ -68,6 +68,7 @@ The app always calls `/api` on its own origin, so there is no base URL to set, a
 - **Name a schema with `Schema<"CalcResponse">`,** from `@shared/api`, rather than an alias of it.
 - **Show `ApiError.code` through i18n.** `message` is English text for developers. The client adds `network_error`, `unexpected_response` and `stream_ended`, a stream with no last event.
 - **The model lists load once.** `main.tsx` asks for both, `explicit_fermi_v1` and `band_composition_v1`, as the app starts, before the first screen asks; the band cards need the second to offer a third band or a Kane band. They change only with a release, so they never go stale (`staleTime: Infinity`, as the demo); a list that failed is asked again by the next screen that needs it.
+- **The results page is not in the entry chunk** (`React.lazy` in `app/routes/routes.tsx`). `main.tsx` loads it beside the first screen, so a move there draws at once, as before; a move while it still loads keeps the fit screen until it is in. `fflate` loads with the first ZIP.
 - **Retries** are one, and only for a network failure or a 503. A 429 gives `retryAfterS`, for the screen to act on. A mutation never repeats by itself.
 - **Each fit is a run.** `fitRequested` returns its id, which goes with each call after it, so that late events of an old fit cannot reach a new one.
 - **Stop a fit by aborting** the signal of `streamFit`, then call `fitStopped`, which keeps the last values received. An abort throws an `AbortError`, so do not report it as a failure.
