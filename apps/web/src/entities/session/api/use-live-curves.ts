@@ -624,6 +624,36 @@ const derivedRequests = (
   );
 };
 
+/**
+ * Past this many points of one quantity, the RMSE waits until the values rest: with 3 × 2000
+ * points each step of a drag sent 187 KB and the server took 355 ms over them, against 12 ms for
+ * the curves alone. The curves follow the drag, and the RMSE says it is not current meanwhile.
+ */
+export const RMSE_AT_REST_POINTS = 500;
+// After the last change, before the debounce of the request itself.
+const RMSE_REST_MS = 300;
+
+const mostPoints = (request: Schema<"CalcRequest"> | null): number =>
+  Math.max(
+    0,
+    ...Object.values(request?.measurements ?? {}).map(
+      (points) => points?.temperature_k.length ?? 0,
+    ),
+  );
+
+/** The same curves with no measurements, so with no RMSE to calculate. */
+const curvesOnly = (
+  request: Schema<"CalcRequest"> | null,
+): Schema<"CalcRequest"> | null => {
+  if (request === null || mostPoints(request) <= RMSE_AT_REST_POINTS) {
+    return null;
+  }
+
+  return Object.fromEntries(
+    Object.entries(request).filter(([key]) => key !== "measurements"),
+  ) as Schema<"CalcRequest">;
+};
+
 // The S, ρ and R_H curves preview without data, but are asked for only while a chart draws
 // them or data need their RMSE, so that hidden tabs send nothing.
 const measuredRequest = (
@@ -652,8 +682,27 @@ const liveRequests = (
     panels: Panels;
     sweepTemperatureK: SessionState["sweepTemperatureK"];
   },
+) => {
+  const measured = measuredRequest(state, models, panels);
+
+  return {
+    measured: asked(measured, requestScope),
+    curvesOnly: asked(curvesOnly(measured), requestScope),
+    ...otherRequests(state, models, { panels, sweepTemperatureK }),
+  };
+};
+
+const otherRequests = (
+  state: RequestState,
+  models: Models,
+  {
+    panels,
+    sweepTemperatureK,
+  }: {
+    panels: Panels;
+    sweepTemperatureK: SessionState["sweepTemperatureK"];
+  },
 ) => ({
-  measured: asked(measuredRequest(state, models, panels), requestScope),
   derived: derivedRequests(state, models, panels),
   diagram: asked(
     panels.includes("band_diagram") ? bandDiagramRequest(state, models) : null,
@@ -667,6 +716,81 @@ const liveRequests = (
   ),
 });
 
+/** True once `body` has stayed the same for `ms`. */
+const useRested = (body: string | null, ms: number): boolean => {
+  const [rested, setRested] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setRested(body);
+    }, ms);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [body, ms]);
+
+  return rested === body;
+};
+
+/** The curves of one answer with the RMSE, and the points made from the data, of another. */
+export const withRmseOf = (curves: LiveCalc, rmse: LiveCalc): LiveCalc => {
+  const result =
+    curves.result === null
+      ? null
+      : {
+          ...curves.result,
+          rmse: rmse.result?.rmse ?? {},
+          ...(rmse.result?.measured_points === undefined
+            ? {}
+            : { measured_points: rmse.result.measured_points }),
+          issues: [
+            ...(curves.result.issues ?? []).filter(
+              (issue) => issue.scope !== "rmse",
+            ),
+            ...(rmse.result?.issues ?? []).filter(
+              (issue) => issue.scope === "rmse",
+            ),
+          ],
+        };
+
+  return {
+    ...curves,
+    result,
+    stale:
+      curves.stale === true ||
+      (result !== null && (rmse.busy || rmse.stale === true)),
+    error: curves.error ?? rmse.error,
+  };
+};
+
+/**
+ * With many points, the curves alone follow each change, and the request with the data, for the
+ * RMSE and the points made from them, goes once the values rest.
+ */
+const useMeasuredCurves = (
+  measured: Asked,
+  light: Asked,
+  waiting: boolean,
+): LiveCalc => {
+  const dense = light.body !== null;
+  const rested = useRested(measured.body, RMSE_REST_MS);
+  const full = useSentRmse(
+    useLatest(CALC, {
+      ...measured,
+      waiting: waiting || (dense && !rested),
+      timing: dense ? "measured_rmse" : "measured",
+    }),
+    measured.body,
+  );
+  const curves = useLatest(CALC, { ...light, waiting, timing: "measured" });
+
+  return useMemo(
+    () => (dense ? withRmseOf(curves, full) : full),
+    [dense, curves, full],
+  );
+};
+
 export const useLiveCurves = (): LiveCurves => {
   const { data: models } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -675,7 +799,13 @@ export const useLiveCurves = (): LiveCurves => {
   const interpolation = useSessionStore((state) => state.interpolation);
   const panels = useSessionStore((state) => state.chartPanels);
   const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
-  const { measured, derived, diagram, sweep } = useMemo(
+  const {
+    measured,
+    curvesOnly: light,
+    derived,
+    diagram,
+    sweep,
+  } = useMemo(
     () =>
       liveRequests(
         { selection, parameters, data, interpolation },
@@ -693,10 +823,7 @@ export const useLiveCurves = (): LiveCurves => {
     ],
   );
   const waiting = interpolation.enabled && interpolation.loading;
-  const measuredCurves = useSentRmse(
-    useLatest(CALC, { ...measured, waiting, timing: "measured" }),
-    measured.body,
-  );
+  const measuredCurves = useMeasuredCurves(measured, light, waiting);
   const derivedCurves = useDerivedCurves(derived);
   const diagramCurves = useLatest(BAND_DIAGRAM, {
     ...diagram,

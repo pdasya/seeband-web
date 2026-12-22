@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fit screen: with more than 500 points of a loaded quantity, a moving slider
+  asks for the curves alone, and the RMSE once the values rest, marked as not
+  current meanwhile, so the curves follow the slider sooner. Fewer points
+  behave as before. No calculated number changes.
+
 - Results: Earlier runs asks for the second run's curve once the first has
   its answer, so with the page's own curves it stays within the four
   calculations a client may have at once, and it no longer repeats a refused
