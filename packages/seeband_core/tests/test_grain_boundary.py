@@ -11,12 +11,14 @@ from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     BandStructure,
+    Bounds,
     CurveRequest,
     ExplicitBands,
     FitRequest,
     Measurement,
 )
 from seeband_core.model_scales import default_start
+from seeband_core.parameter_status import parameter_statuses
 from seeband_core.three_band_model import ThreeBandModel
 from seeband_core.two_step_fit import equal_weights
 
@@ -461,3 +463,123 @@ def test_the_two_step_fit_releases_the_boundary_after_the_seebeck_step():
     # G left the S step's 0 and the ρ step reproduced the curves.
     assert result.parameters["gb_ratio"] > 1e-3
     assert result.parameters["gb_barrier_k"] == pytest.approx(600.0, rel=0.05)
+
+
+KPB_BANDS = BandStructure(("vb", "vb"), (1, 4), ("kane", "parabolic"))
+KPB = {
+    "fermi_energy": -1200.0,
+    "b2.edge_offset_k": -1500.0,
+    "b1.mass_me": 0.25,
+    "b2.mass_ratio": 4.0,
+    "b2.weight": 0.8,
+    "kane_gap_ev": 0.3,
+    "A": 5e4,
+}
+FITS = {
+    "tpb": (ThreeBandModel, MIXED, TPB | {"F": 200.0}),
+    "kpb": (KaneParabolicModel, KPB_BANDS, KPB),
+}
+BOUNDARY = {"gb_ratio": 1.0, "gb_barrier_k": 500.0}
+FREE_BOUNDS = {
+    "fermi_energy": Bounds(-3000.0, 3000.0),
+    "b2.edge_offset_k": Bounds(-3000.0, 3000.0),
+    "A": Bounds(1e3, 1e6),
+    "F": Bounds(1.0, 1e5),
+    "gb_ratio": Bounds(0.01, 100.0),
+    "gb_barrier_k": Bounds(0.0, 3000.0),
+}
+
+
+def _boundary_fit(model_id, mode_id, law, band_parameters_from, **extra_start):
+    """A fit of the model's own curves with the filling, one offset, the scale and the boundary
+    free, each started 15 % off."""
+    model_type, structure, values = FITS[model_id]
+    model = model_type()
+    mode = model.describe().fit_mode(mode_id)
+    truth = values | BOUNDARY
+    curves = model.calculate(
+        CurveRequest(
+            mode_id, truth, T_LOW, T_HIGH, POINTS, law, "measured", band_structure=structure
+        )
+    ).curves
+    names = {
+        "seebeck": "seebeck_v_per_k",
+        "resistivity": "resistivity_ohm_m",
+        "hall": "hall_m3_per_c",
+    }
+    fitted = {spec.name for spec in mode.parameters_for(law) if spec.role == "fitted"}
+    free = fitted & set(FREE_BOUNDS)
+    request = FitRequest(
+        mode_id,
+        {q: Measurement(T, curves[names[q]]) for q in mode.quantities},
+        truth | {name: 1.15 * truth[name] for name in free} | extra_start,
+        {name: FREE_BOUNDS[name] for name in free},
+        law,
+        band_structure=structure,
+        algorithm="fit-engine-v1",
+        held=frozenset(fitted - free),
+        band_parameters_from=band_parameters_from,
+        starts=0,
+        seed=1,
+    )
+    return model.fit(request), truth, free
+
+
+BOUNDARY_FITS = [
+    (model_id, f"{model_id}_{suffix}", law)
+    for model_id, laws in (("tpb", ("acPhGB", "disGB", "acPhDisGB")), ("kpb", ("acPhGB",)))
+    for suffix in ("s_rho", "s_rho_rh")
+    for law in laws
+]
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize(("model_id", "mode_id", "law"), BOUNDARY_FITS)
+def test_a_joint_fit_of_a_band_composition_recovers_the_boundary(model_id, mode_id, law):
+    result, truth, free = _boundary_fit(model_id, mode_id, law, "joint")
+    assert result.status in ("converged", "not_determined"), result.message
+    for name in free:
+        assert result.parameters[name] == pytest.approx(truth[name], rel=1e-3), name
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize(
+    ("model_id", "mode_id", "law", "band_parameters_from"),
+    [(*fit, "seebeck") for fit in BOUNDARY_FITS]
+    + [(*fit, "nested") for fit in BOUNDARY_FITS if fit[1].endswith("_rh")],
+)
+def test_the_fits_of_the_app_run_with_a_boundary(model_id, mode_id, law, band_parameters_from):
+    result, _, _ = _boundary_fit(model_id, mode_id, law, band_parameters_from)
+    assert result.status != "failed", result.message
+    assert result.diagnostics.engine.band_parameters_from == band_parameters_from
+    for name in BOUNDARY:
+        assert result.parameter_status[name] not in ("fixed", "held"), name
+
+
+def test_a_name_the_law_does_not_bring_is_still_refused():
+    with pytest.raises(ValueError, match="has no parameters"):
+        _boundary_fit("kpb", "kpb_s_rho", "acPhGB", "joint", gb_barier_k=1.0)
+
+
+def test_the_boundary_counts_among_the_parameters_the_points_must_exceed():
+    mode = KaneParabolicModel().describe().fit_mode("kpb_s_rho")
+    values = KPB | BOUNDARY
+    fitted = {spec.name for spec in mode.parameters_for("acPhGB") if spec.role == "fitted"}
+
+    def statuses(points):
+        return parameter_statuses(
+            mode,
+            "acPhGB",
+            values,
+            values | {"gb_ratio": 0.9},
+            status="converged",
+            held=(),
+            at_bounds=(),
+            undetermined=(),
+            reached=None,
+            points={"seebeck": points, "resistivity": 1},
+        )
+
+    # As many points as fitted parameters pass through every one of them; one more is spare.
+    assert statuses(len(fitted) - 1)["gb_ratio"] == "not_assessed"
+    assert statuses(len(fitted))["gb_ratio"] != "not_assessed"
