@@ -1,6 +1,8 @@
 # Builds the images of each merge to main for amd64 and arm64, pushes them to GHCR, and deploys
-# them over SSH. A run by hand deploys a tag the registry already holds, which is also how to roll
-# back. A pull request that changes the deployment builds both architectures and pushes nothing.
+# them over SSH, once CI has passed on that commit and only if it is still main's newest, as a
+# deploy ends the fits running on the host. A run by hand deploys a tag the registry already
+# holds, which is also how to roll back. A pull request that changes the deployment builds both
+# architectures and pushes nothing.
 #
 # Deploying needs, in the "production" environment of the repository's settings, limited to main:
 #   secrets  DEPLOY_SSH_KEY     a private key used only for deploying
@@ -18,7 +20,9 @@
 name: Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   pull_request:
     paths:
@@ -35,17 +39,53 @@ permissions:
   contents: read
 
 # One deploy at a time, and never cancelled halfway; a pull request's build only within its own.
+# A run after a CI run that will not deploy, failed or not a push, gets a group of its own: in the
+# deploy group it would replace a deploy waiting there, and then skip itself.
 concurrency:
-  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: >-
+    deploy-${{ github.event_name == 'pull_request' && github.ref
+    || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success'
+    || github.event.workflow_run.event != 'push')) && format('skip-{0}', github.run_id)
+    || 'main' }}
   cancel-in-progress: false
 
 env:
   IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/seeband
+  # The commit CI passed, for a run after CI; otherwise the commit the run is on.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
+  # After CI, only a push to main that passed and is still main's newest commit: CI of an older
+  # commit can end after a newer one's, and its deploy would then go back. A scheduled or pull
+  # request run of CI deploys nothing.
+  newest:
+    name: Newest passed commit
+    if: >-
+      ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      newest: ${{ steps.check.outputs.newest }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ $main == "$SHA" ]]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+            echo "main has moved on to $main, whose CI deploys it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   images:
     name: Images
-    if: inputs.tag == ''
+    needs: newest
+    if: >-
+      ${{ !cancelled() && inputs.tag == '' && (github.event_name != 'workflow_run'
+      || needs.newest.outputs.newest == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -55,8 +95,10 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
       - id: tag
-        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=sha-${SHA::12}" >> "$GITHUB_OUTPUT"
       # arm64 for Ampere machines such as Oracle Cloud's free ones, amd64 for the planned host.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
@@ -72,7 +114,7 @@ jobs:
         env:
           SEEBAND_IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
           SEEBAND_TAG: ${{ steps.tag.outputs.tag }}
-          SEEBAND_COMMIT: ${{ github.sha }}
+          SEEBAND_COMMIT: ${{ env.SHA }}
           SEEBAND_SITE_URL: ${{ vars.SEEBAND_SITE_URL }}
           PUSH: ${{ github.event_name != 'pull_request' && '--push' || '' }}
         # The build context of both images is the repository, `..` of deploy/, which bake reads
@@ -86,12 +128,13 @@ jobs:
     name: Deploy
     needs: images
     # After the images, or alone for a tag given by hand; only from main, once a host is configured.
+    # After CI, `github.ref` is always main; the `newest` job is what admits a commit.
     if: >-
       ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       && (needs.images.result == 'success' || (needs.images.result == 'skipped' && inputs.tag != ''))
       && vars.DEPLOY_HOST != '' }}
     runs-on: ubuntu-latest
-    # A failing deploy pulls and waits twice, once for the new tag and once for the rollback.
+    # A failing deploy waits twice, once for the new tag and once for the rollback.
     timeout-minutes: 30
     environment:
       name: production
@@ -108,6 +151,8 @@ jobs:
       ACTOR: ${{ github.actor }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
       - name: Settings of the expected form
         run: |
           fail() { echo "$1" >&2; exit 1; }
@@ -134,7 +179,7 @@ jobs:
             echo "  BatchMode yes"
           } > ~/.ssh/config
       - name: Copy the Compose file and the deploy script
-        # The new Compose file arrives beside the running one; deploy.sh keeps the old for a rollback.
+        # The new Compose file arrives beside the running one; deploy.sh keeps each tag's own.
         run: |
           scp deploy/compose.yaml "seeband:$DEPLOY_PATH/compose.yaml.new"
           scp deploy/deploy.sh "seeband:$DEPLOY_PATH/deploy.sh"

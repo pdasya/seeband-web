@@ -115,6 +115,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
       parameterization: "explicit_density_v1",
       band_configuration: "vb_cb",
       net_electron_density_per_m3: -2e24,
+      mu_300_k: -61,
       parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1.7 },
     },
     band1: 2,
@@ -190,6 +191,7 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
     parameterization: "explicit_density_v1" as const,
     band_configuration: "vb_cb" as const,
     net_electron_density_per_m3: 1e24,
+    mu_300_k: -61,
     parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 1.04 },
   };
   file.content.selection.fitAbsoluteMass = false;
@@ -271,6 +273,7 @@ test.each(["ionized", "acPh"])(
         parameterization: "explicit_density_v1",
         band_configuration: "vb_cb",
         net_electron_density_per_m3: 1e24,
+        mu_300_k: -61,
         parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 1.02 },
       },
       band1: 1,
@@ -376,6 +379,7 @@ test.each(["acPh", "dis", "ionized", "acPhDis"])(
         parameterization: "explicit_density_v1",
         band_configuration: "vb_cb",
         net_electron_density_per_m3: 1e24,
+        mu_300_k: -61,
         parameters: { mass_ratio: 2, band_offset_k: 600, m1: 1, B: 7 },
       },
       band1: 1,
