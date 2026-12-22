@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from seeband_core.model_interface import CarrierType
+from seeband_core.model_interface import CarrierType, FitRequest
 
 
 def carrier_type_from_seebeck(
@@ -43,3 +43,15 @@ def carrier_type_from_seebeck(
                     return None
             start = end
     return None
+
+
+def carrier_type_from_measurements(request: FitRequest) -> CarrierType | None:
+    """The type the sign of the measured S gives; None without S or where its points are
+    interpolated, as those carry no noise of their own to judge a lobe by."""
+    seebeck = request.measurements.get("seebeck")
+    if seebeck is None:
+        return None
+    counted = (request.measured_points or {}).get("seebeck")
+    if counted is not None and counted < len(seebeck.values):
+        return None
+    return carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)

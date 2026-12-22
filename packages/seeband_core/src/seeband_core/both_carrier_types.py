@@ -1,0 +1,222 @@
+"""An explicit DPB fit for both carrier types, where the sign of S may name the wrong one.
+
+With VB + CB and no carrier type chosen, a fit in μ(300 K) takes the type from the sign of S in its
+coolest lobe. A gap that opens with temperature (α > 0) can be closed or overlapped there, and in
+overlapping bands the lighter carriers can set the sign of S against the net doping: in 150
+synthetic samples whose edges cross within 100–800 K the sign named the wrong type in 19, with
+α < 0 in none of 300. So with α > 0 the fit runs for the type S names and then for the other, and
+the χ² that fit chooses its bands by decides. Within the engine's χ² window the data do not tell
+the types apart: the type S names is kept, and what differs is not determined.
+"""
+
+import math
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+
+from seeband_core.carrier_type import carrier_type_from_measurements
+from seeband_core.engine_search import ALTERNATIVE_DELTA_CHI2, DEFAULT_BUDGET_S
+from seeband_core.math_module import NoFiniteChemicalPotentialError
+from seeband_core.model_interface import (
+    CarrierType,
+    FitAlternative,
+    FitRequest,
+    FitResult,
+    FitStatus,
+    IterationCallback,
+    IterationUpdate,
+    ParameterStatus,
+)
+from seeband_core.nested_grid import grid_score
+
+_FINISHED: tuple[FitStatus, ...] = ("converged", "not_determined")
+
+
+def sign_may_mislead(request: FitRequest) -> bool:
+    """Whether the fit would read the type from S in bands that may overlap where S is read."""
+    bands = request.explicit_bands
+    return (
+        bands is not None
+        and bands.band_configuration == "vb_cb"
+        and bands.uses_chemical_potential
+        and bands.carrier_type is None
+        and bands.band_offset_slope_ev_per_k > 0
+        and request.algorithm == "fit-engine-v1"
+        and "mu_300_k" not in request.held
+    )
+
+
+def fit_both_types(
+    request: FitRequest,
+    fit: Callable[[FitRequest, IterationCallback | None], FitResult],
+    on_iteration: IterationCallback | None,
+) -> FitResult:
+    """The better of the fit as asked, whose type S names, and the fit for the other type."""
+    feed = _Feed(on_iteration)
+    result = _better(request, fit, feed)
+    feed.result(result)
+    return result
+
+
+def _better(
+    request: FitRequest,
+    fit: Callable[[FitRequest, IterationCallback | None], FitResult],
+    feed: "_Feed",
+) -> FitResult:
+    first = fit(request, feed.step())
+    named = carrier_type_from_measurements(request)
+    if named is None:
+        # No type was read from S, so the first fit left both open.
+        return first
+    other: CarrierType = "p" if named == "n" else "n"
+    density = first.net_electron_density_per_m3
+    if density is not None and density * (1.0 if other == "n" else -1.0) > 0:
+        # The fit dropped the type S names, and searched both.
+        return first
+    # As where S names a type in vain: what is left of the budget, and at least a quarter of it.
+    budget = DEFAULT_BUDGET_S if request.budget_s is None else request.budget_s
+    assert request.explicit_bands is not None
+    asked = replace(
+        request,
+        explicit_bands=replace(request.explicit_bands, carrier_type=other),
+        budget_s=max(budget - feed.elapsed(), 0.25 * budget),
+    )
+    try:
+        second = fit(asked, feed.step())
+    except NoFiniteChemicalPotentialError:
+        # Bounds that leave the other type out are no fault of the request.
+        return _noted(first, f"carrier type {other} is outside the bounds")
+    return _chosen(request, first, second, other)
+
+
+def _chosen(
+    request: FitRequest, first: FitResult, second: FitResult, other: CarrierType
+) -> FitResult:
+    if second.status == "failed":
+        return _noted(first, f"the fit for carrier type {other} had no result")
+    if first.status == "failed":
+        return _noted(second, f"carrier type {other}: the fit for the one S names had no result")
+    scores = _score(request, first), _score(request, second)
+    window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(scores) / max(_dof(first), 1))
+    if abs(scores[0] - scores[1]) > window:
+        chosen = first if scores[0] < scores[1] else second
+        kept = "worse" if chosen is first else "better, against the sign of S"
+        return _noted(chosen, f"carrier type {other} fitted too: {kept}")
+    if (first.status in _FINISHED) != (second.status in _FINISHED):
+        # As good as each other, and only one is a minimum.
+        return first if first.status in _FINISHED else second
+    return _undecided(first, second, scores[1], other)
+
+
+def _score(request: FitRequest, result: FitResult) -> float:
+    """The χ² the fit chooses its bands by: of S (+ R_H) with the bands from S, else of all data."""
+    if request.band_parameters_from != "joint":
+        return grid_score(result)
+    engine = None if result.diagnostics is None else result.diagnostics.engine
+    return math.inf if engine is None else engine.chi2
+
+
+def _dof(result: FitResult) -> int:
+    engine = None if result.diagnostics is None else result.diagnostics.engine
+    return 1 if engine is None else engine.dof
+
+
+def _undecided(
+    first: FitResult, second: FitResult, second_chi2: float, other: CarrierType
+) -> FitResult:
+    """`first` with the parameters that differ in `second` not determined, and `second` kept as an
+    alternative."""
+    varies = tuple(
+        name
+        for name in first.parameters
+        if name == "mu_300_k" or _differs(name, first, second) and name not in first.held
+    )
+    statuses: dict[str, ParameterStatus] = dict(first.parameter_status)
+    statuses.update({name: "not_determined" for name in varies})
+    errors = {n: e for n, e in first.parameter_errors.items() if n not in varies}
+    diagnostics = first.diagnostics
+    if diagnostics is not None and diagnostics.engine is not None:
+        engine = diagnostics.engine
+        spans = dict(engine.span_between_minima)
+        for name in varies:
+            ends = (first.parameters[name], second.parameters[name], *spans.get(name, ()))
+            spans[name] = (min(ends), max(ends))
+        engine = replace(
+            engine,
+            alternatives=(
+                *engine.alternatives,
+                FitAlternative(second.parameters, second_chi2, second.status, f"type {other}"),
+            ),
+            varies_between_minima=tuple(dict.fromkeys((*engine.varies_between_minima, *varies))),
+            span_between_minima=spans,
+        )
+        diagnostics = replace(diagnostics, engine=engine)
+    note = f"The data do not tell the carrier types apart: type {other} fits as well"
+    return replace(
+        first,
+        status="not_determined" if first.status in _FINISHED else first.status,
+        message=f"{first.message}. {note}" if first.message else note,
+        parameter_errors=errors,
+        parameter_status=statuses,
+        diagnostics=diagnostics,
+    )
+
+
+def _differs(name: str, first: FitResult, second: FitResult) -> bool:
+    """By more than twice the standard error, or by more than 10 % where none is known."""
+    a, b = first.parameters[name], second.parameters[name]
+    error = first.parameter_errors.get(name)
+    return abs(a - b) > (0.1 * max(abs(a), abs(b)) if error is None else 2.0 * error)
+
+
+def _noted(result: FitResult, note: str) -> FitResult:
+    if result.diagnostics is None:
+        return result
+    termination = f"{result.diagnostics.termination}; {note}"
+    return replace(result, diagnostics=replace(result.diagnostics, termination=termination))
+
+
+class _Feed:
+    """The updates of both fits as one run: iterations count on, and one result ends it."""
+
+    def __init__(self, callback: IterationCallback | None) -> None:
+        self.callback = callback
+        self.began = time.monotonic()
+        self.iteration = 0
+
+    def step(self) -> IterationCallback | None:
+        if self.callback is None:
+            return None
+        callback, offset = self.callback, self.iteration
+
+        def forward(update: IterationUpdate) -> None:
+            if update.stage == "result":
+                return
+            self.iteration = offset + update.iteration
+            callback(
+                replace(
+                    update,
+                    iteration=self.iteration,
+                    elapsed_s=None if update.elapsed_s is None else self.elapsed(),
+                )
+            )
+
+        return forward
+
+    def result(self, result: FitResult) -> None:
+        if self.callback is None or result.status == "failed":
+            return
+        engine = None if result.diagnostics is None else result.diagnostics.engine
+        parameters: Mapping[str, float] = result.parameters
+        self.callback(
+            IterationUpdate(
+                self.iteration,
+                dict(parameters),
+                chi2=None if engine is None else engine.chi2,
+                stage="result",
+                elapsed_s=self.elapsed(),
+            )
+        )
+
+    def elapsed(self) -> float:
+        return time.monotonic() - self.began

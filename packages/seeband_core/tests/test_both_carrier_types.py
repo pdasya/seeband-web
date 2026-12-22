@@ -1,0 +1,234 @@
+"""VB + CB fits that try the other carrier type where the gap opens with temperature."""
+
+import dataclasses
+
+import numpy as np
+import pytest
+from seeband_core.band_models import DpbModel
+from seeband_core.both_carrier_types import fit_both_types, sign_may_mislead
+from seeband_core.carrier_type import carrier_type_from_measurements
+from seeband_core.math_module import NoFiniteChemicalPotentialError
+from seeband_core.model_descriptions import explicit_mode_description
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    FitResult,
+    IterationUpdate,
+    Measurement,
+)
+
+K_PER_EV = 11604.518
+MODE = "dpb_s_rho_rh"
+CURVES = {
+    "seebeck": "seebeck_v_per_k",
+    "resistivity": "resistivity_ohm_m",
+    "hall": "hall_m3_per_c",
+}
+BANDS = ExplicitBands("vb_cb", uses_chemical_potential=True, band_offset_slope_ev_per_k=3.089e-4)
+# Net electrons, yet S > 0 throughout: the edges cross near 173 K and the holes are lighter.
+TRUTH = {
+    "m1": 1.4417,
+    "mass_ratio": 2.7042,
+    "A": 1e5,
+    "B": 0.9231,
+    "F": 1.0,
+    "G": 1.0,
+    "band_offset_k": 0.0392 * K_PER_EV,
+    "mu_300_k": -0.003 * K_PER_EV,
+}
+
+
+@pytest.fixture(scope="module")
+def request_with_misleading_sign() -> FitRequest:
+    curves = (
+        DpbModel()
+        .calculate(
+            CurveRequest(
+                MODE,
+                TRUTH,
+                100.0,
+                800.0,
+                15,
+                "acPh",
+                explicit_bands=BANDS,
+                band_1_degeneracy=4,
+                band_2_degeneracy=12,
+            )
+        )
+        .curves
+    )
+    t = np.linspace(100.0, 800.0, 15)
+    rng = np.random.default_rng(2)
+    data = {q: curves[name] * (1 + 0.01 * rng.normal(size=t.size)) for q, name in CURVES.items()}
+    specs = explicit_mode_description(BANDS).fit_mode(MODE).parameters_for("acPh")
+    return FitRequest(
+        MODE,
+        {q: Measurement(t, values) for q, values in data.items()},
+        TRUTH
+        | {"m1": 1.0, "mass_ratio": 1.0, "A": 5e4, "B": 1.0}
+        | {"band_offset_k": 0.1 * K_PER_EV, "mu_300_k": 0.01 * K_PER_EV},
+        {s.name: s.fit_bounds for s in specs if s.fit_bounds},
+        "acPh",
+        algorithm="fit-engine-v1",
+        explicit_bands=BANDS,
+        starts=0,
+        seed=1,
+        band_1_degeneracy=4,
+        band_2_degeneracy=12,
+        relative_errors={"seebeck": 0.01, "resistivity": 0.01, "hall": 0.01},
+    )
+
+
+def test_the_type_the_sign_of_s_hides_is_found(request_with_misleading_sign: FitRequest) -> None:
+    request = request_with_misleading_sign
+    assert carrier_type_from_measurements(request) == "p"
+    alone = DpbModel().fit_one_type(request)
+    assert alone.status == "converged" and (alone.net_electron_density_per_m3 or 0.0) < 0
+    updates: list[IterationUpdate] = []
+    result = DpbModel().fit(request, updates.append)
+    density = result.net_electron_density_per_m3
+    assert density is not None and density > 0
+    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], abs=60.0)
+    assert result.parameters["mu_300_k"] == pytest.approx(TRUTH["mu_300_k"], abs=60.0)
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    assert alone.diagnostics is not None and alone.diagnostics.engine is not None
+    assert result.diagnostics.engine.chi2 < 0.1 * alone.diagnostics.engine.chi2
+    assert "against the sign of S" in result.diagnostics.termination
+    # One feed: iterations count on over both fits, and one result ends it.
+    counts = [u.iteration for u in updates]
+    assert counts == sorted(counts)
+    assert [u.stage for u in updates].count("result") == 1 and updates[-1].stage == "result"
+    assert dict(updates[-1].parameters) == dict(result.parameters)
+
+
+def _changed(request: FitRequest, **bands: object) -> FitRequest:
+    return dataclasses.replace(
+        request,
+        explicit_bands=dataclasses.replace(BANDS, **bands),  # type: ignore[arg-type]
+    )
+
+
+def test_only_a_type_read_from_s_with_an_opening_gap_is_checked(
+    request_with_misleading_sign: FitRequest,
+) -> None:
+    request = request_with_misleading_sign
+    assert sign_may_mislead(request)
+    assert not sign_may_mislead(_changed(request, carrier_type="p"))
+    assert not sign_may_mislead(_changed(request, band_offset_slope_ev_per_k=0.0))
+    assert not sign_may_mislead(_changed(request, band_offset_slope_ev_per_k=-3e-4))
+    assert not sign_may_mislead(_changed(request, band_configuration="vb_vb"))
+    assert not sign_may_mislead(dataclasses.replace(request, held=frozenset({"mu_300_k"})))
+    assert not sign_may_mislead(dataclasses.replace(request, explicit_bands=None))
+
+
+class _Fits:
+    """Canned results: the first for the type S names, the second for the other."""
+
+    def __init__(self, base: FitResult, *changes: dict[str, object] | Exception) -> None:
+        self.base, self.changes, self.asked = base, list(changes), []  # type: ignore[var-annotated]
+
+    def __call__(self, request: FitRequest, _callback: object = None) -> FitResult:
+        self.asked.append(request)
+        change = self.changes.pop(0)
+        if isinstance(change, Exception):
+            raise change
+        chi2 = change.pop("chi2", None)
+        result = dataclasses.replace(self.base, **change)  # type: ignore[arg-type]
+        if chi2 is None:
+            return result
+        assert result.diagnostics is not None and result.diagnostics.engine is not None
+        engine = dataclasses.replace(result.diagnostics.engine, chi2=chi2)
+        return dataclasses.replace(
+            result, diagnostics=dataclasses.replace(result.diagnostics, engine=engine)
+        )
+
+
+@pytest.fixture(scope="module")
+def solution(request_with_misleading_sign: FitRequest) -> FitResult:
+    request = dataclasses.replace(
+        _changed(request_with_misleading_sign, carrier_type="n"), start=TRUTH
+    )
+    return DpbModel().fit(request)
+
+
+def test_types_the_data_cannot_tell_apart_leave_the_doping_open(
+    request_with_misleading_sign: FitRequest, solution: FitResult
+) -> None:
+    moved = dict(solution.parameters) | {"mu_300_k": 500.0, "m1": 3.0}
+    p_type = {
+        "chi2": 40.0,
+        "parameters": moved,
+        "net_electron_density_per_m3": -1e25,
+        "status": "converged",
+    }
+    fits = _Fits(solution, p_type, {"chi2": 38.0, "status": "converged"})
+    result = fit_both_types(request_with_misleading_sign, fits, None)
+    assert [r.explicit_bands.carrier_type for r in fits.asked] == [None, "n"]
+    assert result.status == "not_determined"
+    assert result.parameters == moved
+    assert result.message is not None and "type n fits as well" in result.message
+    assert result.parameter_status["mu_300_k"] == result.parameter_status["m1"] == "not_determined"
+    assert result.parameter_status["mass_ratio"] == solution.parameter_status["mass_ratio"]
+    assert "m1" not in result.parameter_errors
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    engine = result.diagnostics.engine
+    assert engine.span_between_minima["m1"] == (solution.parameters["m1"], 3.0)
+    assert engine.alternatives[-1].chi2 == 38.0
+    # A first fit that dropped the type S names has searched both already.
+    dropped = _Fits(solution, {"chi2": 40.0})
+    assert fit_both_types(request_with_misleading_sign, dropped, None).status == solution.status
+    assert len(dropped.asked) == 1
+
+
+P_TYPE: dict[str, object] = {"net_electron_density_per_m3": -1e25}
+
+
+def test_a_fit_without_a_result_or_out_of_bounds_leaves_the_other(
+    request_with_misleading_sign: FitRequest, solution: FitResult
+) -> None:
+    request = request_with_misleading_sign
+    failed = P_TYPE | {"status": "failed"}
+    kept = fit_both_types(request, _Fits(solution, P_TYPE | {"chi2": 900.0}, failed), None)
+    assert kept.status == solution.status
+    found = fit_both_types(request, _Fits(solution, failed, {"chi2": 900.0}), None)
+    assert found.status == solution.status
+    refused = NoFiniteChemicalPotentialError(300.0, "out")
+    out = fit_both_types(request, _Fits(solution, P_TYPE | {"chi2": 900.0}, refused), None)
+    assert out.diagnostics is not None and "outside the bounds" in out.diagnostics.termination
+    # Any other error is the request's own.
+    with pytest.raises(ValueError, match="bad"):
+        fit_both_types(request, _Fits(solution, dict(P_TYPE), ValueError("bad")), None)
+
+
+def test_a_worse_minimum_does_not_win_by_having_converged(
+    request_with_misleading_sign: FitRequest, solution: FitResult
+) -> None:
+    fits = _Fits(
+        solution,
+        P_TYPE | {"chi2": 900.0, "status": "converged"},
+        {"chi2": 40.0, "status": "stalled"},
+    )
+    assert fit_both_types(request_with_misleading_sign, fits, None).status == "stalled"
+    near = _Fits(
+        solution,
+        P_TYPE | {"chi2": 41.0, "status": "stalled"},
+        {"chi2": 40.0, "status": "converged"},
+    )
+    assert fit_both_types(request_with_misleading_sign, near, None).status == "converged"
+
+
+def test_bounds_of_an_impossible_type_do_not_fail_the_fit(
+    request_with_misleading_sign: FitRequest,
+) -> None:
+    request = request_with_misleading_sign
+    # Near the conduction band edge with a gap of at least 0.1 eV: electrons only.
+    bounds = dict(request.bounds) | {
+        "band_offset_k": Bounds(1200.0, 3000.0),
+        "mu_300_k": Bounds(1100.0, 2900.0),
+        "mass_ratio": Bounds(1.0, 10.0),
+    }
+    start = dict(request.start) | {"band_offset_k": 1300.0, "mu_300_k": 1250.0}
+    result = DpbModel().fit(dataclasses.replace(request, bounds=bounds, start=start))
+    assert result.status != "failed"

@@ -12,6 +12,7 @@ import numpy as np
 
 from seeband_core import derived_curves, diagram_window, fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
+from seeband_core.both_carrier_types import fit_both_types, sign_may_mislead
 from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.explicit_transport import reuse_explicit_potentials
 from seeband_core.known_issues import (
@@ -888,9 +889,18 @@ class DpbModel(_BandModel):
         }[str(kind)]
         return function, [bands, scattering_values, degeneracy, scattering]
 
+    def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
+        if sign_may_mislead(request):
+            return fit_both_types(request, self.fit_one_type, on_iteration)
+        return self.fit_one_type(request, on_iteration)
+
     @_with_parameter_status
     @_reusing_chemical_potential
-    def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
+    def fit_one_type(
+        self, request: FitRequest, on_iteration: IterationCallback | None = None
+    ) -> FitResult:
+        """The fit with the carrier type chosen or read from S and no other tried, as the steps and
+        grid points of a fit need it."""
         fit_mode, scattering = self.mode_and_scattering(
             request.fit_mode, request.scattering, request.explicit_bands
         )
@@ -917,7 +927,7 @@ class DpbModel(_BandModel):
             return fit_nested(
                 request,
                 fit_mode.id,
-                self.fit,
+                self.fit_one_type,
                 on_iteration,
             )
         if request.band_parameters_from == "seebeck":
