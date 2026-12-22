@@ -185,9 +185,21 @@ export const FeedbackAlerts = ({ form }: { form: FeedbackForm }) => (
       </p>
     )}
     {form.mutation.isError && (
-      <p role="alert" className="text-sm text-destructive">
-        {errorText(form.mutation.error)}
-      </p>
+      <div role="alert" className="grid gap-1 text-sm">
+        <p className="m-0 text-destructive">{errorText(form.mutation.error)}</p>
+        <p className="m-0 text-muted-foreground">
+          {text.failedHelp.kept} {text.failedHelp.before}{" "}
+          <a
+            href={text.newIssueUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium underline underline-offset-4"
+          >
+            {text.failedHelp.link}
+          </a>{" "}
+          {text.failedHelp.after}
+        </p>
+      </div>
     )}
   </>
 );
