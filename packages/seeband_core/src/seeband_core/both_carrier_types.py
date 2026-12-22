@@ -32,10 +32,14 @@ from seeband_core.nested_grid import grid_score, points_of
 
 # The first fit's share of the time limit; the second has what is left, so that both stay within it.
 _FIRST_SHARE = 2 / 3
-# A nested fit limits each grid point, not the whole. After a first one this long, in s, the
-# second is left out, as the server ends a fit at 180 s and would lose both.
-_LONGEST_NESTED_S = 75.0
+# A nested fit limits each grid point, not the whole. Past this time in all, in s, the second one
+# is dropped, as the server ends a fit at 180 s and would lose both.
+_NESTED_LIMIT_S = 120.0
 _FINISHED: tuple[FitStatus, ...] = ("converged", "not_determined")
+
+
+class _OutOfTimeError(Exception):
+    """The second nested fit has used up the time for both."""
 
 
 def sign_may_mislead(request: FitRequest) -> bool:
@@ -82,8 +86,6 @@ def _better(
     if not nested and _type_of(first) == other:
         # The fit dropped the type S names, and searched both.
         return first
-    if nested and request.wall_clock_limits and feed.elapsed() > _LONGEST_NESTED_S:
-        return _noted(first, f"no time left to try carrier type {other}")
     assert request.explicit_bands is not None
     asked = replace(
         request,
@@ -91,7 +93,10 @@ def _better(
         budget_s=request.budget_s if nested else max(budget - feed.elapsed(), 0.05 * budget),
     )
     try:
-        second = fit(asked, feed.step())
+        limit = _NESTED_LIMIT_S if nested and request.wall_clock_limits else None
+        second = fit(asked, feed.step(limit))
+    except _OutOfTimeError:
+        return _not_compared(first, other)
     except NoFiniteChemicalPotentialError:
         # Bounds that leave the other type out are no fault of the request.
         return _noted(first, f"carrier type {other} is outside the bounds")
@@ -109,11 +114,13 @@ def _chosen(
         window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(score) / max(dof, 1))
         if abs(score[0] - score[1]) > window:
             chosen = first if score[0] < score[1] else second
+            if chosen is first and second.status not in _FINISHED:
+                return _not_compared(first, other)
             kept = "worse" if chosen is first else "better, against the sign of S"
             return _noted(chosen, f"carrier type {other} fitted too: {kept}")
     if _type_of(first) == _type_of(second):
         # One solution, found twice.
-        return min((first, second), key=_chi2)
+        return min((first, second), key=lambda r: (r.status not in _FINISHED, _chi2(r)))
     if first.status not in _FINISHED and second.status in _FINISHED:
         return _undecided(second, first, "p" if other == "n" else "n")
     return _undecided(first, second, other)
@@ -141,6 +148,14 @@ def _chi2(result: FitResult) -> float:
 def _type_of(result: FitResult) -> CarrierType | None:
     density = result.net_electron_density_per_m3
     return None if not density else ("n" if density > 0 else "p")
+
+
+def _not_compared(first: FitResult, other: CarrierType) -> FitResult:
+    note = f"The fit for carrier type {other} did not finish, so the type rests on the sign of S"
+    return _noted(
+        replace(first, message=f"{first.message}. {note}" if first.message else note),
+        f"carrier type {other} not fitted to the end",
+    )
 
 
 def _undecided(first: FitResult, second: FitResult, other: CarrierType) -> FitResult:
@@ -189,6 +204,7 @@ def _undecided(first: FitResult, second: FitResult, other: CarrierType) -> FitRe
         message=f"{first.message}. {note}" if first.message else note,
         parameter_errors=errors,
         parameter_status=statuses,
+        net_electron_density_per_m3=None,
         diagnostics=diagnostics,
     )
 
@@ -215,13 +231,16 @@ class _Feed:
         self.began = time.monotonic()
         self.iteration = 0
 
-    def step(self) -> IterationCallback | None:
-        if self.callback is None:
-            return None
+    def step(self, limit_s: float | None = None) -> IterationCallback | None:
+        """The callback for one fit, which ends that fit once both have taken `limit_s`."""
         callback, offset = self.callback, self.iteration
+        if callback is None and limit_s is None:
+            return None
 
         def forward(update: IterationUpdate) -> None:
-            if update.stage == "result":
+            if limit_s is not None and self.elapsed() > limit_s:
+                raise _OutOfTimeError
+            if callback is None or update.stage == "result":
                 return
             self.iteration = offset + update.iteration
             callback(

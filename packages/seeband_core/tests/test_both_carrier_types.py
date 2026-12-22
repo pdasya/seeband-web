@@ -1,9 +1,11 @@
 """VB + CB fits that try the other carrier type where the gap opens with temperature."""
 
 import dataclasses
+from typing import Any
 
 import numpy as np
 import pytest
+from seeband_core import both_carrier_types
 from seeband_core.band_models import DpbModel
 from seeband_core.both_carrier_types import fit_both_types, sign_may_mislead
 from seeband_core.carrier_type import carrier_type_from_measurements
@@ -15,13 +17,15 @@ from seeband_core.model_interface import (
     ExplicitBands,
     FitRequest,
     FitResult,
+    IterationCallback,
     IterationUpdate,
     Measurement,
+    Quantity,
 )
 
 K_PER_EV = 11604.518
 MODE = "dpb_s_rho_rh"
-CURVES = {
+CURVES: dict[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
     "resistivity": "resistivity_ohm_m",
     "hall": "hall_m3_per_c",
@@ -134,7 +138,7 @@ class _Fits:
         change = self.changes.pop(0)
         if isinstance(change, Exception):
             raise change
-        chi2 = change.pop("chi2", None)
+        chi2: Any = change.pop("chi2", None)
         result = dataclasses.replace(self.base, **change)  # type: ignore[arg-type]
         if chi2 is None:
             return result
@@ -172,6 +176,7 @@ def test_types_the_data_cannot_tell_apart_leave_the_doping_open(
     assert result.parameter_status["mu_300_k"] == result.parameter_status["m1"] == "not_determined"
     assert result.parameter_status["mass_ratio"] == solution.parameter_status["mass_ratio"]
     assert "m1" not in result.parameter_errors
+    assert result.net_electron_density_per_m3 is None
     assert result.diagnostics is not None and result.diagnostics.engine is not None
     engine = result.diagnostics.engine
     assert {"mu_300_k", "m1"} <= set(result.diagnostics.unidentified)
@@ -220,8 +225,11 @@ def test_a_worse_minimum_does_not_win_by_having_converged(
     )
     result = fit_both_types(request_with_misleading_sign, near, None)
     assert result.status == "not_determined"
-    assert (result.net_electron_density_per_m3 or 0.0) > 0
     assert result.message is not None and "type p fits as well" in result.message
+    # An unfinished fit that is worse settles nothing.
+    cut = _Fits(solution, P_TYPE | {"chi2": 60.0}, {"chi2": 900.0, "status": "budget_reached"})
+    result = fit_both_types(request_with_misleading_sign, cut, None)
+    assert result.message is not None and "did not finish" in result.message
 
 
 def _from_s(result: FitResult, s_and_hall: float, chi2: float) -> dict[str, object]:
@@ -260,6 +268,28 @@ def test_both_fits_share_one_time_limit(
     )
     fit_both_types(asked, nested, None)
     assert [r.budget_s for r in nested.asked] == [8.0, 8.0]
+
+
+def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
+    request_with_misleading_sign: FitRequest,
+    solution: FitResult,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(both_carrier_types, "_NESTED_LIMIT_S", 0.0)
+    asked: list[FitRequest] = []
+
+    def fit(request: FitRequest, callback: IterationCallback | None = None) -> FitResult:
+        asked.append(request)
+        if len(asked) == 2:
+            assert callback is not None
+            callback(IterationUpdate(1, {}))
+            pytest.fail("the second fit went on")
+        return solution
+
+    nested = dataclasses.replace(request_with_misleading_sign, band_parameters_from="nested")
+    result = fit_both_types(nested, fit, None)
+    assert len(asked) == 2 and result.parameters == solution.parameters
+    assert result.message is not None and "did not finish" in result.message
 
 
 def test_bounds_of_an_impossible_type_do_not_fail_the_fit(
