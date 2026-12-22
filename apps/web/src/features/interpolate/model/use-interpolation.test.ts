@@ -19,13 +19,20 @@ const sent: Sent[] = [];
 
 vi.mock("@shared/api", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedApi>()),
+  // openapi-fetch's answer, which the real unwrap reads.
   apiClient: {
     POST: (_path: string, { body, signal }: Omit<Sent, "answer" | "fail">) =>
       new Promise((resolve, reject) => {
-        sent.push({ body, signal, answer: resolve, fail: reject });
+        sent.push({
+          body,
+          signal,
+          answer: (data) => {
+            resolve({ data, response: new Response(null, { status: 200 }) });
+          },
+          fail: reject,
+        });
       }),
   },
-  unwrap: (promise: Promise<unknown>) => promise,
 }));
 vi.mock("@entities/session", async (importOriginal) => ({
   ...(await importOriginal<typeof Session>()),

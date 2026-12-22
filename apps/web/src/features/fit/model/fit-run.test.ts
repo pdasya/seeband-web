@@ -121,10 +121,10 @@ describe("a fit run outside any component", () => {
     const [stream] = streams;
     stream?.push({ type: "started" } as FitEvent);
     stream?.push(iteration(1.5));
-    await vi.waitFor(() => {
-      expect(fit().status).toBe("running");
+    // Lets the stream deliver them, then waits for no frame: a Stop applies what came first.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
     });
-
     stopFit();
     await running;
 
@@ -133,6 +133,7 @@ describe("a fit run outside any component", () => {
     expect(useSessionStore.getState().parameters.dpb_s?.m_eff).toBe(1.5);
   });
 
+  // streamFit turns a stream with no last event into this error (fit-stream.test.ts).
   test("a stream that ends with no last event is a failure, not a Stop", async () => {
     const running = runFit(REQUEST, []);
     const [stream] = streams;
@@ -154,6 +155,11 @@ describe("a fit run outside any component", () => {
     const newer = streams[1];
 
     expect(old?.signal.aborted).toBe(true);
+    // A late event of the older run reaches nothing.
+    old?.push({
+      type: "done",
+      result: { ...RESULT, parameters: { m_eff: 9 } },
+    } as FitEvent);
     await first;
     newer?.push({ type: "started" } as FitEvent);
     newer?.push(iteration(3));
@@ -162,5 +168,6 @@ describe("a fit run outside any component", () => {
     await second;
 
     expect(fit()).toMatchObject({ status: "done", result: RESULT });
+    expect(useSessionStore.getState().parameters.dpb_s?.m_eff).toBe(2);
   });
 });
