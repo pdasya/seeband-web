@@ -107,12 +107,15 @@ export const useMoreGraph = ({
   const interpolation = useSessionStore((state) => state.interpolation);
   const parameters = useSessionStore((state) => state.parameters);
   const fit = useSessionStore((state) => state.fit);
-  const minK = useSessionStore((state) => state.selection.minTemperatureK);
-  const maxK = useSessionStore((state) => state.selection.maxTemperatureK);
-  const scattering = useSessionStore((state) => state.selection.scattering);
+  const selection = useSessionStore((state) => state.selection);
+  const {
+    minTemperatureK: minK,
+    maxTemperatureK: maxK,
+    scattering,
+  } = selection;
   const sweepTemperatureK = useSessionStore((state) => state.sweepTemperatureK);
   const sweepTab = SWEEP_TABS.includes(tab);
-  const bandGapK = bandGapForTab(tab, mode, parameters);
+  const bandGapK = bandGapForTab(tab, mode, parameters, selection);
   // Kept between renders, as a new range redraws the chart.
   const fitRange = useMemo(
     () => (minK === null || maxK === null ? null : { minK, maxK }),

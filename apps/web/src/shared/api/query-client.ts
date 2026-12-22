@@ -29,11 +29,11 @@ export const createQueryClient = (): QueryClient =>
   });
 
 export const modelsQuery = queryOptions({
-  queryKey: ["models", "explicit_fermi_v1"],
+  queryKey: ["models", "explicit_potential_v1"],
   queryFn: ({ signal }) =>
     unwrap(
       apiClient.GET("/api/models", {
-        params: { query: { parameterization: "explicit_fermi_v1" } },
+        params: { query: { parameterization: "explicit_potential_v1" } },
         signal,
       }),
     ),

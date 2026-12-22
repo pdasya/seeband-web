@@ -47,8 +47,10 @@ class Settings(BaseSettings):
     # The planned machine has 2 vCPUs.
     fit_max_running: int = Field(default=2, ge=1)
     fit_max_waiting: int = Field(default=4, ge=0)
-    # Verified stages include independent derivative and final-vector audits.
-    fit_timeout_s: float = Field(default=180.0, gt=0)
+    # Verified stages include independent derivative and final-vector audits. Above what
+    # fit-engine-v1 may take at its largest budget (`LONGEST_ENGINE_FIT_S`), so that a budget cut
+    # ends as `budget_reached` with its best point, not as `fit_timeout`.
+    fit_timeout_s: float = Field(default=300.0, gt=0)
     fit_max_per_client: int = Field(default=2, ge=1)
     # Fits of one client running at once. Unset, one fewer than `fit_max_running`, so that a
     # client with two fits leaves a slot to another client's waiting fit.

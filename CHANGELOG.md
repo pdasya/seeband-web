@@ -13,6 +13,21 @@
   type. A text of hundreds of thousands of lines before its table no longer
   holds up other requests while its warnings come back from the worker (about
   0.2 s before, 0.03 s after). No calculated number changes.
+- API: a fit may run 300 s by default, up from 180 s, as a `fit-engine-v1`
+  fit fitted again without the carrier type from S may search for 1.25 times
+  its budget, 212.5 s at the largest, and then assesses its result. Such a fit
+  now ends as `budget_reached` with its best point rather than as
+  `fit_timeout`. The server warns at start when `SEEBAND_API_FIT_TIMEOUT_S` is
+  below 272.5 s. No calculated number changes.
+- DPB in the app takes the chemical potential at 300 K, μ, in place of the Fermi energy at
+  0 K, for its fits, curves and estimates. The curves and the other parameters of a given
+  filling do not depend on which is used. A saved session filled by E_F opens as it was,
+  with E_F. Sessions with μ are saved as version 5, which an older app does not open.
+- The gear of the DPB parameters has a new field, dΔ/dT, a temperature slope of the band
+  offset, 0 by default. A fit never changes it. While it is not 0 it also shows under Δ, in
+  the results and in the exported files, and the μ(T) chart draws band 2's edge as a curve.
+  It goes back to 0 with another number or type of bands.
+- The Result block says when n-type and p-type fit the data about equally well.
 - Explicit DPB, S + ρ and S + ρ + R_H: the grid fit no longer stops at a grid point when a
   neighbouring one leads to a better fit. The refinement of the best grid point can end worse
   than the point itself, as it starts from equal band weights; the fit then returned the bare
@@ -49,8 +64,7 @@
 - The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
   and a filling given by the chemical potential at 300 K, `parameterization:
 "explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a
-  fixed n − p; a fit holds it. All requests without them are unchanged, and the app does not
-  send them yet.
+  fixed n − p; a fit holds it. All requests without them are unchanged.
 
 - Valence + conduction band with a gap that opens with temperature (α > 0) and the
   chemical potential given: with no carrier type chosen, the fit now runs for both types.

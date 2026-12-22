@@ -25,7 +25,7 @@ uv run python -m seeband_api
 | `SEEBAND_API_LIMIT_CONCURRENCY`           | `1000`                           | uvicorn's own cap, a backstop: its 503 is plain text and refuses health too; `python -m seeband_api` only            |
 | `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once                                                                                                         |
 | `SEEBAND_API_FIT_MAX_WAITING`             | `4`                              | fits waiting, before a 429                                                                                           |
-| `SEEBAND_API_FIT_TIMEOUT_S`               | `180`                            | how long one fit can run                                                                                             |
+| `SEEBAND_API_FIT_TIMEOUT_S`               | `300`                            | how long one fit can run                                                                                             |
 | `SEEBAND_API_FIT_MAX_PER_CLIENT`          | `2`                              | fits running or waiting for one client                                                                               |
 | `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`  | fits − 1                         | fits of one client running at once, so another client's waiting fit always has a slot                                |
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
@@ -102,7 +102,7 @@ These are fixed by the contract instead of a setting: 2000000 characters of `tex
 - **A trailing slash changes no limit.** `/api/calc/` has the limits of `/api/calc`, which it redirects to.
 
 - **A 413 can arrive as a network error.** The server closes the connection without reading the rest. Node's `fetch` read the 413 for bodies of 11 and 40 MB, and got an `EPIPE` error at 200 MB. So a client should check a file's size before sending it. A browser was not tried.
-- **Why 2000 points:** input size remains bounded independently of the fit deadline. Historical legacy measurements on one Apple Silicon Mac took 7–11 s at 1000 points and 29–49 s at 5000 points; these are not timing estimates for the verified method. P19 adds independent derivative and final-vector audits. Its demo fit exceeded the old 60 s API deadline on a hosted Linux runner, so the default is now 180 s, configurable through `SEEBAND_API_FIT_TIMEOUT_S`. The queue wait does not count, and running/waiting/per-client concurrency limits remain in force.
+- **Why 2000 points:** input size remains bounded independently of the fit deadline. Historical legacy measurements on one Apple Silicon Mac took 7–11 s at 1000 points and 29–49 s at 5000 points; these are not timing estimates for the verified method. P19 adds independent derivative and final-vector audits. Its demo fit exceeded the old 60 s API deadline on a hosted Linux runner, so the default became 180 s, and is now 300 s, configurable through `SEEBAND_API_FIT_TIMEOUT_S`. `fit-engine-v1` may search for 1.25 times its `budget_s` when it fits again without the carrier type from S, so 212.5 s at the largest budget of 170 s, and then assesses the result with no deadline; 60 s are allowed for that, a guess rather than a measurement. A lower limit would end such a fit as `fit_timeout` instead of `budget_reached` with its best point. The server warns at start, `fit_timeout_below_engine_allowance`, when the limit is below 272.5 s. The queue wait does not count, and running/waiting/per-client concurrency limits remain in force.
 - **The rate** is a bucket that refills steadily and holds a minute's requests, so a client can spend them at once. 600 curves a minute allow 10 a second for a slider, and FS6 and FS12 should check that. A refused request takes nothing from the bucket, and one that a route refuses does.
 - **Refusals come early:** rate and size are checked before the body is read or parsed. A row count needs the text to be read first, which for 2000000 characters takes about 0.5 s, or about 1.4 s for very short rows.
 - **A client is an address**, or one /64 for IPv6, as one user usually holds a whole /64. So users behind one router share a limit. The addresses stay only in memory, and are not logged. While requests keep coming, one is dropped within about 2 minutes of its client's last request. With no requests at all, it stays until the next one.
@@ -163,7 +163,7 @@ So a 200 only means that the fit has a place. A waiting client has its 200 and n
 
 | Code               | Meaning                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
-| `fit_timeout`      | the fit ran past 180 s by default, and its process has ended. The wait in the queue does not count |
+| `fit_timeout`      | the fit ran past 300 s by default, and its process has ended. The wait in the queue does not count |
 | `fit_process_died` | the process ended without a result, and trying again is reasonable                                 |
 | `fit_failed`       | the process raised something other than a fit's own failure. The API logs only its type            |
 | `internal_error`   | the API itself failed, and logs the type and code location                                         |
@@ -446,7 +446,8 @@ resistivity B uses fitted bounds [1e-4, 10000] by default. The empirical
 conductivity prefactor is (N₂/N₁)B/M. Omitting the fixed S-only input
 replays old requests with unit weight.
 
-New explicit DPB sessions request `GET /api/models?parameterization=explicit_fermi_v1`.
+Explicit DPB sessions filled by E_F, all those the app saved before it took the chemical potential
+at 300 K (below), request `GET /api/models?parameterization=explicit_fermi_v1`.
 Send the same discriminator, the band configuration and both positive integer
 valley counts on calculation, fit and diagram requests.
 Include `fermi_energy` in the parameter vector, in kelvin from the first band
@@ -469,7 +470,9 @@ With `parameterization: "explicit_potential_v1"` the filling is `mu_300_k` inste
 This and the fixed density take `band_offset_slope_ev_per_k`, the change of the band offset
 E₂ − E₁ with temperature, 0 by default and at most 0.002 eV/K in size. `band_offset_k` is then
 the offset at 300 K. A fit holds the slope. E_F at 0 K takes none, as a linear law does not hold
-down to 0 K.
+down to 0 K. New sessions of the app use this filling. With a slope, the chemical-potential kind
+also returns the curve `band_2_edge_k`, and `POST /api/dpb/migrate` gives `mu_300_k` of the point
+it converts.
 
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send

@@ -1,3 +1,4 @@
+import { offsetSlope } from "@entities/fit-model";
 import type { SessionState } from "@entities/session";
 import { QUANTITIES } from "@shared/api";
 
@@ -16,6 +17,7 @@ export const appState = (
     fit_mode: selection.fitMode,
     scattering: selection.scattering,
     parameterization: selection.parameterization ?? null,
+    band_offset_slope_ev_per_k: offsetSlope(selection),
     bands: selection.bands ?? null,
     band_configuration: selection.bandConfiguration ?? null,
     degeneracy: [selection.band1Degeneracy, selection.band2Degeneracy],

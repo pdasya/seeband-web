@@ -144,7 +144,13 @@ export type ParameterSelection = Pick<
 > &
   Partial<Pick<Selection, "scattering">>;
 
-/** Every parameter in core units. Virgin E_F starts follow the selected bands; stored values win. */
+/** The parameter that fills explicit DPB's bands. */
+const LEVELS: Readonly<Record<string, string | undefined>> = {
+  explicit_fermi_v1: "fermi_energy",
+  explicit_potential_v1: "mu_300_k",
+};
+
+/** Every parameter in core units. Virgin E_F and μ starts follow the selected bands; stored values win. */
 export const parameterValues = (
   mode: Schema<"FitModeResponse">,
   saved: Readonly<Record<string, number>> | undefined,
@@ -160,26 +166,26 @@ export const parameterValues = (
     ]),
   );
 
-  if (
-    selection?.parameterization === "explicit_fermi_v1" &&
-    saved?.fermi_energy === undefined
-  ) {
-    const start = explicitFermiStart(mode, values, selection.bandConfiguration);
+  const level = LEVELS[selection?.parameterization ?? ""];
+
+  if (level !== undefined && saved?.[level] === undefined) {
+    const start = levelStart(level, mode, values, selection?.bandConfiguration);
 
     if (start !== undefined) {
-      values.fermi_energy = start;
+      values[level] = start;
     }
   }
 
   return values;
 };
 
-const explicitFermiStart = (
+const levelStart = (
+  level: string,
   mode: Schema<"FitModeResponse">,
   values: Readonly<Record<string, number>>,
   configuration: ParameterSelection["bandConfiguration"],
 ): number | undefined => {
-  const energy = mode.parameters.find(({ name }) => name === "fermi_energy");
+  const energy = mode.parameters.find(({ name }) => name === level);
   const offset =
     mode.band_2_edge == null ? undefined : values[mode.band_2_edge];
 

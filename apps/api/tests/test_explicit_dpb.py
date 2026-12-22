@@ -115,6 +115,40 @@ def test_migrated_point_and_intrinsic_diagram(client):
     )
 
 
+@pytest.mark.parametrize("m_eff, energy", [(1.8, -200), (1.8, 900), (-1.8, 100)])
+def test_a_migrated_point_filled_by_its_potential_keeps_its_curves(client, m_eff, energy):
+    counts = dict(band_1_degeneracy=2, band_2_degeneracy=3)
+    legacy = {"m_eff": m_eff, "band_gap": 600, "fermi_energy": energy}
+    answer = client.post("/api/dpb/migrate", json=dict(parameters=legacy, m1=1.2, **counts))
+    assert answer.status_code == 200, answer.text
+    point = answer.json()
+    body = dict(
+        model="dpb",
+        fit_mode="dpb_s",
+        scattering="acPh",
+        band_configuration=point["band_configuration"],
+        min_temperature_k=100,
+        max_temperature_k=800,
+        points=8,
+        **counts,
+    )
+
+    def seebeck(parameterization, **filling):
+        request = body | dict(
+            parameterization=parameterization, parameters=point["parameters"] | filling
+        )
+        curves = client.post("/api/calc", json=request)
+        assert curves.status_code == 200, curves.text
+        return curves.json()["curves"]["seebeck_v_per_k"]
+
+    np.testing.assert_allclose(
+        seebeck("explicit_potential_v1", mu_300_k=point["mu_300_k"]),
+        seebeck("explicit_fermi_v1", fermi_energy=energy),
+        rtol=1e-9,
+        atol=1e-12,
+    )
+
+
 def test_fermi_energy_is_fitted_and_density_follows_the_trial(client):
     response = client.get("/api/models?parameterization=explicit_fermi_v1")
     assert response.status_code == 200, response.text

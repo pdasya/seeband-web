@@ -1,6 +1,6 @@
 """Converts a historical DPB point to explicit density, through the core."""
 
-from seeband_core.model_interface import BandConfiguration, ExplicitBands
+from seeband_core.model_interface import REFERENCE_TEMPERATURE_K, BandConfiguration, ExplicitBands
 
 from seeband_api.domains.migration.schemas import ConvertedDpbPoint, LegacyDpbPoint
 from seeband_api.shared.errors import ApiError
@@ -8,7 +8,7 @@ from seeband_api.shared.request_logging import log_calculation_failure
 
 
 def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
-    from seeband_core.explicit_transport import zero_temperature_density
+    from seeband_core.explicit_transport import potential_at_density, zero_temperature_density
 
     p = body.parameters
     if not {"m_eff", "fermi_energy", "band_gap"} <= p.keys() or p.get("m_eff") == 0:
@@ -26,6 +26,14 @@ def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
             config, values, p["fermi_energy"], body.band_1_degeneracy, body.band_2_degeneracy
         )
         ExplicitBands(config, density)
+        mu_300_k = potential_at_density(
+            config,
+            values,
+            density,
+            REFERENCE_TEMPERATURE_K,
+            body.band_1_degeneracy,
+            body.band_2_degeneracy,
+        )
     except (ValueError, ArithmeticError) as exc:
         # The core's text can quote the values sent, so only its type goes to the log.
         log_calculation_failure(type(exc).__name__)
@@ -33,5 +41,8 @@ def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
             422, "invalid_legacy_bands", "These bands have no explicit density to convert to"
         ) from exc
     return ConvertedDpbPoint(
-        band_configuration=config, net_electron_density_per_m3=density, parameters=values
+        band_configuration=config,
+        net_electron_density_per_m3=density,
+        parameters=values,
+        mu_300_k=mu_300_k,
     )

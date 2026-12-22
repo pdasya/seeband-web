@@ -18,6 +18,7 @@ from seeband_api.domains.feedback.service import MAX_FEEDBACK_BODY_BYTES, Feedba
 from seeband_api.domains.fit.router import router as fit_router
 from seeband_api.domains.fit.router import start_router
 from seeband_api.domains.fit.runner import FitRunner
+from seeband_api.domains.fit.schemas import LONGEST_ENGINE_FIT_S
 from seeband_api.domains.guess.router import router as guess_router
 from seeband_api.domains.health.router import router as health_router
 from seeband_api.domains.migration.router import router as migration_router
@@ -54,6 +55,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "fields": {
                         "max_json_body_bytes": settings.json_body_bytes,
                         "needed_bytes": settings.json_body_bytes_needed,
+                    }
+                },
+            )
+        if settings.fit_timeout_s < LONGEST_ENGINE_FIT_S:
+            # A fit-engine-v1 fit at a large budget could then end as `fit_timeout`.
+            logging.getLogger("seeband_api").warning(
+                "fit_timeout_below_engine_allowance",
+                extra={
+                    "fields": {
+                        "fit_timeout_s": settings.fit_timeout_s,
+                        "needed_s": LONGEST_ENGINE_FIT_S,
                     }
                 },
             )
