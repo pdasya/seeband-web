@@ -106,16 +106,17 @@ again.
 On the host, `deploy.sh`, which the job copies there with the new `compose.yaml` as
 `compose.yaml.new`:
 
-1. puts the new Compose file in place, keeping the running one as `.previous-compose.yaml`;
+1. puts the tag's Compose file in place: the one it ran with, kept as `.compose-<tag>.yaml`, if
+   it deployed well here before, so a rollback runs it as it was; otherwise the new one;
 2. pulls the tag's images and starts them, waiting for the API's health check;
 3. asks `<SEEBAND_PUBLIC_URL>/api/health` for up to a minute, through Caddy, until it answers with
    this tag's commit, so an old container still answering does not pass. The site's name resolves
    to the host itself for this check, so it does not depend on the host reaching its own public
    address;
-4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, and removes the
-   images of every other tag, so the disk does not fill up;
-5. if 2 or 3 fails, starts the previous tag again with the previous Compose file, checks it the
-   same way, and fails the job.
+4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, keeps its Compose
+   file, and removes the images and files of every other tag, so the disk does not fill up;
+5. if 2 or 3 fails, starts the previous tag again with its own Compose file and the images it
+   kept, without a pull, checks it the same way, and fails the job.
 
 The job then checks the health URL once more from outside. The host logs in to GHCR only for the
 pull, with the job's short-lived token, and logs out again; nothing long-lived is stored there.

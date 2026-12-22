@@ -8,9 +8,12 @@
 # The tag running now is in .deployed-tag, and the one before it in .previous-tag. To roll back by
 # hand: ./deploy.sh "$(cat .previous-tag)" <health URL>.
 #
-# A new Compose file may wait beside the running one as compose.yaml.new, as the deploy job leaves
-# it: it replaces compose.yaml for this deploy, and a rollback goes back to the file it replaced.
-# After a good deploy, images of other tags than the running and previous ones are removed.
+# Each tag that deployed well keeps the Compose file it ran with, as .compose-<tag>.yaml, so a
+# tag deployed again, as in a rollback by hand or by the workflow, runs with its own file rather
+# than the newest. Any other tag takes compose.yaml.new, which the deploy job leaves beside the
+# running file, or compose.yaml. A rollback inside this script uses the running tag's file and
+# pulls nothing, as its images stay on the machine. After a good deploy, the images and files of
+# tags other than the running and previous ones are removed.
 #
 # SEEBAND_DEPLOY_PULL=0 skips pulling, for images already on the machine, as the CI test does.
 set -euo pipefail
@@ -21,20 +24,29 @@ export SEEBAND_IMAGE_PREFIX=${SEEBAND_IMAGE_PREFIX:-ghcr.io/pdasya/seeband}
 
 current=$(cat .deployed-tag 2>/dev/null || true)
 
-# The Compose file of the running deploy stays for a rollback; without a new one, compose.yaml is
-# already the running deploy's.
-rm -f .previous-compose.yaml
-if [[ -f compose.yaml.new ]]; then
-  if [[ -f compose.yaml ]]; then
-    cp compose.yaml .previous-compose.yaml
-  fi
+kept_compose() { echo ".compose-$1.yaml"; }
+
+# What runs now, for a rollback: the running tag's own file, or, for a tag deployed before files
+# were kept per tag, compose.yaml as it is.
+rollback_file=compose.yaml
+if [[ -n $current && -f $(kept_compose "$current") ]]; then
+  rollback_file=$(kept_compose "$current")
+elif [[ -f compose.yaml ]]; then
+  cp compose.yaml .previous-compose.yaml
+  rollback_file=.previous-compose.yaml
+fi
+
+if [[ -f $(kept_compose "$tag") ]]; then
+  cp "$(kept_compose "$tag")" compose.yaml
+  rm -f compose.yaml.new
+elif [[ -f compose.yaml.new ]]; then
   mv compose.yaml.new compose.yaml
 fi
 
 up() {
-  local file=$2
+  local file=$2 pull=${3:-${SEEBAND_DEPLOY_PULL:-1}}
   export SEEBAND_TAG=$1
-  if [[ ${SEEBAND_DEPLOY_PULL:-1} != 0 ]]; then
+  if [[ $pull != 0 ]]; then
     docker compose -f "$file" pull --quiet
   fi
   # Waits for the API's own health check, which answers once its workers have started.
@@ -64,9 +76,10 @@ healthy() {
   return 1
 }
 
-# Removes this deployment's images of tags other than the two kept, and layers left unused.
+# Removes this deployment's images and Compose files of tags other than the two kept, and layers
+# left unused.
 prune() {
-  local keep=("$@") image name
+  local keep=("$@") image name file kept_tag
   docker image ls --format '{{.Repository}}:{{.Tag}}' |
     while read -r image; do
       for name in api web; do
@@ -77,6 +90,15 @@ prune() {
       done
     done
   docker image prune --force >/dev/null || true
+  for file in .compose-*.yaml; do
+    [[ -f $file ]] || continue
+    kept_tag=${file#.compose-}
+    kept_tag=${kept_tag%.yaml}
+    if [[ " ${keep[*]} " != *" $kept_tag "* ]]; then
+      rm -f "$file"
+    fi
+  done
+  rm -f .previous-compose.yaml
 }
 
 echo "Deploying $tag (running: ${current:-none})"
@@ -87,6 +109,7 @@ if up "$tag" compose.yaml && healthy "$tag"; then
     echo "$previous" >.previous-tag
   fi
   echo "$tag" >.deployed-tag
+  cp compose.yaml "$(kept_compose "$tag")"
   prune "$tag" "$previous"
   echo "Deployed $tag"
   exit 0
@@ -95,15 +118,12 @@ fi
 echo "The check of $tag failed" >&2
 if [[ -n $current && $current != "$tag" ]]; then
   echo "Rolling back to $current" >&2
-  rollback_file=compose.yaml
-  if [[ -f .previous-compose.yaml ]]; then
-    rollback_file=.previous-compose.yaml
-  fi
-  if up "$current" "$rollback_file" && healthy "$current"; then
+  # Its images stay on the machine, so a registry that cannot be reached does not stop it.
+  if up "$current" "$rollback_file" 0 && healthy "$current"; then
     # compose.yaml again describes what runs, for the next deploy and its rollback.
-    if [[ $rollback_file != compose.yaml ]]; then
-      mv "$rollback_file" compose.yaml
-    fi
+    cp "$rollback_file" compose.yaml
+    cp compose.yaml "$(kept_compose "$current")"
+    rm -f .previous-compose.yaml
     echo "Rolled back to $current" >&2
   else
     echo "The rollback to $current failed too: the service needs a person" >&2

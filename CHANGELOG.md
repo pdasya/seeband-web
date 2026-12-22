@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Deploy: each image tag keeps the Compose file it ran with on the host, so
+  a rollback by tag, from the workflow or by hand, runs it as it was rather
+  than with the newest file, and the rollback inside a failed deploy pulls
+  nothing, as its images are still on the machine.
+
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value
