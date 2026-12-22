@@ -198,7 +198,7 @@ test("the chart follows the width of its container", async ({ page }) => {
 });
 
 // The library, as built or as Vite prebundles it (plotly__js-…), not the app's load-plotly module.
-const PLOTLY_LIBRARY = /plotly(\.|__)js-basic-dist-min/;
+const PLOTLY_LIBRARY = /plotly(\.|__)js(\/|_)lib(\/|_)core/;
 
 test("an empty state downloads no Plotly", async ({ page }) => {
   const requests: string[] = [];

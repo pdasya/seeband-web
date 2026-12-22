@@ -75,6 +75,11 @@
 	# fit's process. Caddy sets X-Forwarded-For, which the API trusts from this network only.
 	handle /api/* {
 		header X-Robots-Tag "noindex, nofollow"
+		# JSON only: the default list takes text/*, and so the event stream, which must reach the
+		# browser event by event. The two models' lists shrink from 188 KB to 9 KB (zstd).
+		encode zstd gzip {
+			match header Content-Type application/json*
+		}
 		# The API's largest limit, for a file to parse; it refuses smaller ones itself.
 		request_body {
 			max_size 10MB

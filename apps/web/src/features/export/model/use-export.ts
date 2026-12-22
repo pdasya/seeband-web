@@ -1,4 +1,3 @@
-import { strToU8, zipSync } from "fflate";
 import { useState } from "react";
 
 import { defaultHeld } from "@entities/fit-model";
@@ -141,6 +140,9 @@ const zipContents = async (
     missing,
     drawn: { files: made.drawn, absent: made.notDrawn },
   });
+
+  // Only a ZIP needs it, so it loads with the first one.
+  const { strToU8, zipSync } = await import("fflate");
 
   return zipSync(
     Object.fromEntries(

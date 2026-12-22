@@ -88,9 +88,14 @@ const ModelPanelView = () => {
       }
     >
       {isPending && (
-        <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
-          {text.loading}
-        </p>
+        <>
+          <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
+            {text.loading}
+          </p>
+          {/* The default model's controls, kept free while they load, so that nothing below
+              them moves. */}
+          <div aria-hidden="true" className="h-[458px]" />
+        </>
       )}
       {isError && (
         <div className="mt-3">
