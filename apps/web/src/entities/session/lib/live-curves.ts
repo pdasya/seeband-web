@@ -399,13 +399,19 @@ const explicitDpbInputsFromRequest = (
     | Schema<"BandDiagramRequest">
     | Schema<"DopingSweepRequest">,
 ) => {
-  if (request.parameterization === "explicit_fermi_v1") {
+  if (
+    request.parameterization === "explicit_fermi_v1" ||
+    request.parameterization === "explicit_potential_v1"
+  ) {
     return {
       parameterization: request.parameterization,
       band_configuration: request.band_configuration,
       ...(request.carrier_type == null
         ? {}
         : { carrier_type: request.carrier_type }),
+      ...(request.band_offset_slope_ev_per_k === undefined
+        ? {}
+        : { band_offset_slope_ev_per_k: request.band_offset_slope_ev_per_k }),
       band_1_degeneracy: request.band_1_degeneracy,
       band_2_degeneracy: request.band_2_degeneracy,
     };

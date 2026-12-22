@@ -146,7 +146,7 @@ export const useChartView = ({
   derived,
   sweepTab,
 }: ChartViewInputs) => {
-  const bandGapK = bandGapForTab(tab, mode, parameters);
+  const bandGapK = bandGapForTab(tab, mode, parameters, selection);
   const { measuredCurves, diagramResult, sweepResult } = answersOnTab({
     tab,
     live,

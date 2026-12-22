@@ -444,7 +444,8 @@ resistivity B uses fitted bounds [1e-4, 10000] by default. The empirical
 conductivity prefactor is (N₂/N₁)B/M. Omitting the fixed S-only input
 replays old requests with unit weight.
 
-New explicit DPB sessions request `GET /api/models?parameterization=explicit_fermi_v1`.
+Explicit DPB sessions filled by E_F, all those the app saved before it took the chemical potential
+at 300 K (below), request `GET /api/models?parameterization=explicit_fermi_v1`.
 Send the same discriminator, the band configuration and both positive integer
 valley counts on calculation, fit and diagram requests.
 Include `fermi_energy` in the parameter vector, in kelvin from the first band
@@ -467,7 +468,9 @@ With `parameterization: "explicit_potential_v1"` the filling is `mu_300_k` inste
 This and the fixed density take `band_offset_slope_ev_per_k`, the change of the band offset
 E₂ − E₁ with temperature, 0 by default and at most 0.002 eV/K in size. `band_offset_k` is then
 the offset at 300 K. A fit holds the slope. E_F at 0 K takes none, as a linear law does not hold
-down to 0 K.
+down to 0 K. New sessions of the app use this filling. With a slope, the chemical-potential kind
+also returns the curve `band_2_edge_k`, and `POST /api/dpb/migrate` gives `mu_300_k` of the point
+it converts.
 
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send

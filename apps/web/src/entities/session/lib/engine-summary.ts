@@ -319,9 +319,24 @@ const bestStatus = (status: string): AlternativeStatus => {
 const signed = (value: number): string =>
   value < 0 ? shown(value) : `+${shown(value)}`;
 
+/** The start of an alternative that is the fit for the other carrier type. */
+const CARRIER_TYPE_START = /^type ([np])$/;
+
+/** The core fitted both carrier types, and the data do not tell them apart. */
+export const carrierTypesTie = (result: Schema<"FitResponse">): boolean =>
+  result.status === "not_determined" &&
+  (result.diagnostics?.engine?.alternatives ?? []).some(({ start }) =>
+    CARRIER_TYPE_START.test(start),
+  );
+
 export const startText = (start: string, starts: number): string => {
   if (start === "start") {
     return text.fromYourStart;
+  }
+  const type = CARRIER_TYPE_START.exec(start)?.[1];
+
+  if (type !== undefined) {
+    return text.fromType(type);
   }
   const lhs = /^lhs\[(\d+)\]$/.exec(start);
 
