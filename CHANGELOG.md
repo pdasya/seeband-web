@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The Pisarenko chart starts its axis at n_H = 10¹⁵ cm⁻³, or at the data point where
+  that is lower. A wide-gap model ran on to 10¹⁰ cm⁻³, which squeezed the part real
+  samples reach. The cut is by the Hall density, not by n − p, and only the view is
+  cut: the calculation and the saved CSV keep every point.
+
 - Two-step fits (S + ρ, S + ρ + R_H on the engine): bounds you widen on a band
   parameter now hold in the second step too. That step holds the S-step values
   and checked them against the default bounds, so an SPB fit with the Fermi

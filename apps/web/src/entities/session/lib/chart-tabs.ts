@@ -1590,15 +1590,76 @@ const sweepPoint = (
     : null;
 };
 
+/**
+ * The least Hall density the Pisarenko axis reaches, in cm⁻³. A wide-gap model runs on to
+ * densities no sample has, which would squeeze the rest. The points stay in the curve and its CSV.
+ */
+const PISARENKO_FLOOR_PER_CM3 = 1e15;
+
+/** The part of the curve at or above `floor`, cut on the line drawn (log x), or all if none is. */
+const from = (floor: number, { x, y }: Pairs): Pairs => {
+  const cut: Pairs = { x: [], y: [] };
+  x.forEach((value, index) => {
+    const previous = x[index - 1];
+
+    if (previous !== undefined && previous < floor !== value < floor) {
+      const [before, after] = [y[index - 1], y[index]];
+      const share = Math.log(floor / previous) / Math.log(value / previous);
+      cut.x.push(floor);
+      cut.y.push(
+        before == null || after == null
+          ? null
+          : before + share * (after - before),
+      );
+    }
+
+    if (value >= floor) {
+      cut.x.push(value);
+      cut.y.push(y[index] ?? null);
+    }
+  });
+
+  return cut.x.length === 0 ? { x, y } : cut;
+};
+
+// Room on the log axis beside the outermost points.
+const SWEEP_MARGIN = 1.5;
+
+/** The least x drawn. The data point always shows, below the usual floor too. */
+const sweepFloor = (
+  tab: SweepTab,
+  measurements: ChartMeasurements | null,
+): number =>
+  tab === "pisarenko"
+    ? Math.min(
+        PISARENKO_FLOOR_PER_CM3,
+        ...(measurements?.temperatureK ?? []).map((x) => x / SWEEP_MARGIN),
+      )
+    : 0;
+
 const sweepSpan = (
-  model: Pairs,
+  shown: Pairs,
+  cutAt: number | null,
   measurements: ChartMeasurements | null,
 ): readonly [number, number] | null => {
-  const xs = [...model.x, ...(measurements?.temperatureK ?? [])];
+  const xs = [...shown.x, ...(measurements?.temperatureK ?? [])];
 
   return xs.length === 0
     ? null
-    : [Math.min(...xs) / 1.5, Math.max(...xs) * 1.5];
+    : [cutAt ?? Math.min(...xs) / SWEEP_MARGIN, Math.max(...xs) * SWEEP_MARGIN];
+};
+
+/** S as far as the points in view reach, within its usual limits. */
+const sweepYLimit = (inView: readonly Pairs[]): YLimit => {
+  const { min, max } = Y_LIMITS.seebeck;
+  const values = inView
+    .flatMap(({ y }) => y)
+    .filter((value) => value !== null)
+    .map((value) => Math.min(Math.max(value, min), max));
+
+  return values.length === 0
+    ? { min, max }
+    : { min: Math.min(...values), max: Math.max(...values) };
 };
 
 const sweepNote = (
@@ -1676,19 +1737,26 @@ const sweepView = (
     return { ...NO_CHART, ...base, empty };
   }
   const model = sweepModel(tab, sweep);
+  const spb = sweepSpb(tab, sweep, model);
   const measurements = sweepPoint(tab, sweep, shownT);
+  const floor = sweepFloor(tab, measurements);
+  const shown = from(floor, model);
+  const cutAt = Math.min(...shown.x) > Math.min(...model.x) ? floor : null;
 
   return {
     ...NO_CHART,
     ...base,
+    ...(cutAt === null
+      ? {}
+      : { yLimit: sweepYLimit([shown, from(floor, spb)]) }),
     empty: null,
     curves: sweepCurves(tab, model),
-    referenceLines: sweepReferences(sweepSpb(tab, sweep, model), sweep),
+    referenceLines: sweepReferences(spb, sweep),
     measurements,
     xAxis: {
       title: pisarenko ? text.axes.hallDensity : text.axes.conductivityLog,
       scale: true,
-      span: sweepSpan(model, measurements),
+      span: sweepSpan(shown, cutAt, measurements),
       log: true,
     },
     note: sweepNote(state, temperatureK, sweep, measurements),
