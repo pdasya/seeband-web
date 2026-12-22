@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type { Schema } from "@shared/api";
-
 import {
   createSessionStore,
   type FitState,
   type SessionState,
-} from "../model/store";
+} from "@entities/session";
+import type { Schema } from "@shared/api";
+
 import {
   commented,
   csvField,

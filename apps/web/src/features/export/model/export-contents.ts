@@ -1,20 +1,19 @@
 import { defaultHeld } from "@entities/fit-model";
 import {
   CHART_ONLY_KINDS,
-  chartCsv,
   type ChartTab,
   chartTabView,
   type DerivedKind,
   hasFittedValues,
-  hasNumbers,
-  type ParametersOfFile,
-  recordedHolds,
   SESSION_STRINGS,
   type SessionState,
   SWEEP_TABS,
 } from "@entities/session";
 import type { Schema } from "@shared/api";
 
+import { chartCsv, hasNumbers } from "../lib/chart-data";
+import { type ParametersOfFile } from "../lib/export-files";
+import { recordedHolds } from "../lib/run-record";
 import {
   askedKinds,
   calcOf,

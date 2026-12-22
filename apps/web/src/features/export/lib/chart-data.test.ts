@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
+import type { ChartTabView } from "@entities/session";
+
 import { chartCsv, hasNumbers } from "./chart-data";
-import type { ChartTabView } from "./chart-tabs";
 
 const VIEW = {
   empty: null,

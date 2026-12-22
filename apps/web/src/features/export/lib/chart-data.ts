@@ -1,7 +1,6 @@
+import { type ChartTabView, SESSION_STRINGS } from "@entities/session";
 import { plainSubscripts } from "@shared/lib/subscripts";
 
-import { SESSION_STRINGS } from "../config/strings";
-import type { ChartTabView } from "./chart-tabs";
 import { commented, csvField, numberText } from "./export-files";
 
 const { chart: text } = SESSION_STRINGS;

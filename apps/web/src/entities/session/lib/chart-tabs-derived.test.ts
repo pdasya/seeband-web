@@ -5,7 +5,6 @@ import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
 import type { Schema } from "@shared/api";
 
-import { chartCsv } from "./chart-data";
 import { chartTabView, SWEEP_TABS } from "./chart-tabs";
 
 const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(
@@ -283,9 +282,8 @@ describe("Pisarenko and Jonker", () => {
     // Halfway in decades from 1200 µV/K at 10¹⁴ to 800 at 10¹⁶, where the drawn line is cut.
     expect(view.yLimit?.max).toBeCloseTo(1000, 9);
     expect(view.curves[0]?.temperatureK).toEqual([1e11, 1e14, 1e16, 1e18]);
-    expect(chartCsv(view, "n_H, cm⁻³")).toContain(
-      '"Model, doping varied",100000000000,1700',
-    );
+    // The curve keeps n_H below the axis, for its CSV (features/export).
+    expect(view.curves[0]?.values[0]).toBeCloseTo(1700, 9);
   });
 
   test("a data point below 10¹⁵ cm⁻³ is still in view, with the model around it", () => {
@@ -312,32 +310,6 @@ describe("Pisarenko and Jonker", () => {
       chartTabView("jonker", mode("dpb_s"), STATE, null, null).empty,
     ).not.toBeNull();
     expect(SWEEP_TABS).toEqual(["pisarenko", "jonker"]);
-  });
-});
-
-describe("the data of a chart as CSV", () => {
-  test("a row per point of each series, with the axis titles as columns", () => {
-    const view = chartTabView(
-      "pisarenko",
-      mode("dpb_s_rho_rh"),
-      STATE,
-      null,
-      null,
-      null,
-      SWEEP,
-    );
-    const lines = chartCsv(view, "n_H, cm⁻³").trimEnd().split("\n");
-    expect(lines[0]).toMatch(
-      /^# Chart of S against the Hall density nH at 300 K/,
-    );
-    expect(lines[1]).toBe('Series,"nH, cm⁻³","S, µV/K"');
-    expect(lines).toContain('"Model, doping varied",1000000000000000000,300');
-    expect(lines).toContain(
-      '"SPB, DOS mass of band 2",10000000000000000000,200',
-    );
-    expect(lines.at(-1)).toMatch(/^Data at 300 K,30000000000000000000,150/);
-    // The comment, the header, two model points, two SPB points and the data point.
-    expect(lines).toHaveLength(7);
   });
 });
 

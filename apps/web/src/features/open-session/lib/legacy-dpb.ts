@@ -1,15 +1,14 @@
 import type { components } from "@seeband/api-client";
 
-import { parameterValues } from "@entities/fit-model/@x/session";
-import type { Schema } from "@shared/api";
-
-import { archivedDpbControls } from "./carry";
+import { parameterValues } from "@entities/fit-model";
 import {
+  archivedDpbControls,
   currentSelection,
   historicalIonizedControls,
   type SessionContent,
   type SessionFile,
-} from "./session-file";
+} from "@entities/session";
+import type { Schema } from "@shared/api";
 
 export type HallMassConvention = "single_valley" | "all_valley";
 

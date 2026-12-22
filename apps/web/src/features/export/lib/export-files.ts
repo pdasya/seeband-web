@@ -10,17 +10,19 @@ import {
   searchedBands,
   type Selection,
   visibleParameters,
-} from "@entities/fit-model/@x/session";
-import type { Quantity, Schema } from "@shared/api";
-
-import type { FitState, SessionState } from "../model/store";
-import { type EnergyDisplay, quantityCurve } from "./chart-tabs";
-import { fitAlgorithm } from "./fit-request";
+} from "@entities/fit-model";
 import {
+  type EnergyDisplay,
+  fitAlgorithm,
+  type FitState,
   foundStatus,
   hasFittedValues,
+  quantityCurve,
   type ResultIssue,
-} from "./result-summary";
+  SESSION_STRINGS,
+  type SessionState,
+} from "@entities/session";
+import type { Quantity, Schema } from "@shared/api";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
 const GRID_CHOSEN = new Set([
@@ -31,10 +33,8 @@ const GRID_CHOSEN = new Set([
   "b3.edge_offset_k",
   "b3.mass_ratio",
 ]);
-import type { LimitedRange } from "@entities/measurement/@x/session";
+import type { LimitedRange } from "@entities/measurement";
 import { SHARED_STRINGS } from "@shared/config";
-
-import { SESSION_STRINGS } from "../config/strings";
 
 const { export: text, fit: fitText } = SESSION_STRINGS;
 
@@ -333,13 +333,6 @@ export const exportShortHeader = (context: ExportContext): string[] => [
   ...(context.rmse ?? []),
   ...issueLines(context),
 ];
-
-export const modeLabel = (mode: Schema<"FitModeResponse">): string =>
-  mode.quantities
-    .map(
-      (quantity: Quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
-    )
-    .join(" + ");
 
 const pair = (
   legend: string,
