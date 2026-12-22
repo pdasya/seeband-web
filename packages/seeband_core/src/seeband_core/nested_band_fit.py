@@ -365,7 +365,7 @@ class _NestedDpbRun:
         """`refine_once` from a grid valley, followed while its minimum sits on an inner side of
         its box: the box is a grid cell, not a bound of the model, so a minimum there only says
         that the valley goes on into the next cell. The box then moves to the grid value it
-        reached (the other parameter keeps its box), at most `REFINE_MOVES` times in one fit,
+        reached (the other parameter keeps its box), while `moves_left` lasts,
         and the lowest χ² of S (+ R_H) is kept."""
         centre = (offset, ratio)
         seen = {centre}
