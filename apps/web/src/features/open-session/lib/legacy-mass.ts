@@ -1,4 +1,4 @@
-import type { HallMassConvention } from "@entities/session";
+import type { HallMassConvention } from "./legacy-dpb";
 
 /**
  * The mass to convert with: the saved Hall mass when there is one, else the one typed in. An older

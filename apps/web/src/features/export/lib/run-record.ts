@@ -5,13 +5,12 @@ import {
   parameterSymbol,
   parameterValues,
   visibleParameters,
-} from "@entities/fit-model/@x/session";
-import { type Role, unitDoubtMessage } from "@entities/measurement/@x/session";
+} from "@entities/fit-model";
+import { type Role, unitDoubtMessage } from "@entities/measurement";
+import { SESSION_STRINGS, type SessionState } from "@entities/session";
 import type { Quantity, Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 
-import { SESSION_STRINGS } from "../config/strings";
-import type { SessionState } from "../model/store";
 import { numberText } from "./export-files";
 
 const { export: exportText } = SESSION_STRINGS;

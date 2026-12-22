@@ -15,8 +15,8 @@ import {
   SESSION_STRINGS,
   type SessionState,
   twoStepNote,
-  unitSummary,
 } from "@entities/session";
+import { unitSummary } from "@features/export";
 import { noticeText } from "@features/load-demo";
 import { QUANTITIES, type Quantity, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
