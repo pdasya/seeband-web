@@ -40,7 +40,7 @@ const Catalog = () => {
   return <output>{data?.models[0]?.name}</output>;
 };
 
-test("new sessions request Fermi metadata and restored density sessions request historical metadata", async () => {
+test("new sessions request the metadata of μ at 300 K and restored density sessions request historical metadata", async () => {
   const requests: string[] = [];
   answerGets(async (url) => {
     requests.push(url);
@@ -48,7 +48,10 @@ test("new sessions request Fermi metadata and restored density sessions request 
 
     return {
       models: [
-        { id: "dpb", name: density ? "Historical density" : "Fermi energy" },
+        {
+          id: "dpb",
+          name: density ? "Historical density" : "Potential at 300 K",
+        },
       ],
     };
   });
@@ -58,11 +61,13 @@ test("new sessions request Fermi metadata and restored density sessions request 
       <Catalog />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(screen.getByText("Fermi energy")).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByText("Potential at 300 K")).toBeTruthy(),
+  );
   // Three bands are listed only with their own parameterization, so their list comes too.
   expect(requests.sort()).toEqual([
     "/api/models?parameterization=band_composition_v1",
-    "/api/models?parameterization=explicit_fermi_v1",
+    "/api/models?parameterization=explicit_potential_v1",
   ]);
   act(() =>
     useSessionStore.getState().setSelection({

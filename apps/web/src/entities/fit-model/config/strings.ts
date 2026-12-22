@@ -12,15 +12,17 @@ export const FIT_MODEL_STRINGS = {
     carrierType: "Carrier type",
     fermiHint:
       "Set E_F relative to Band 1 in Parameters. For VB + CB, E_F may lie inside the band gap.",
-    fermiIdentity: (configuration: string, carrier?: string) =>
-      `Parameterization: explicit_fermi_v1; configuration: ${configuration}${carrier === undefined ? "" : `; carrier type: ${carrier}`}`,
-    potentialIdentity: (configuration: string, carrier?: string) =>
-      `Parameterization: explicit_potential_v1; configuration: ${configuration}${carrier === undefined ? "" : `; carrier type: ${carrier}`}`,
+    levelIdentity: (
+      parameterization: string,
+      configuration: string,
+      carrier?: string,
+    ) =>
+      `Parameterization: ${parameterization}; configuration: ${configuration}${carrier === undefined ? "" : `; carrier type: ${carrier}`}`,
     slopeSymbol: "dΔ/dT",
     slopeMeaning: "Change of the band offset Δ with temperature, never fitted",
     // As written in exported files, in plain ASCII.
     slopeUnitPlain: "eV/K",
-    slopeUnit: "10⁻⁴ eV/K",
+    slopeUnit: "× 10⁻⁴ eV/K",
     slopeLabel: "dΔ/dT, 10⁻⁴ eV/K",
     slopeHint:
       "Change of Δ with temperature; set by you, never fitted; above 0 when E₂ − E₁ grows on heating; in 10⁻⁴ eV/K",
@@ -218,7 +220,7 @@ export const FIT_MODEL_STRINGS = {
     defaultBounds: "Default bounds",
     explorationBounds: "Wide exploration bounds",
     explorationHint:
-      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the defaults.",
+      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F or μ ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the defaults.",
     boundsHint:
       "What a fit of this mode may reach. Values do not move with them, and each slider follows.",
     boundLowerTitle: "Lower",

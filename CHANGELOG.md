@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+- DPB in the app takes the chemical potential at 300 K, μ, in place of the Fermi energy at
+  0 K, for its fits, curves and estimates. The curves and the other parameters of a given
+  filling do not depend on which is used. A saved session filled by E_F opens as it was,
+  with E_F. Sessions with μ are saved as version 5, which an older app does not open.
+- The gear of the DPB parameters has a new field, dΔ/dT, a temperature slope of the band
+  offset, 0 by default. A fit never changes it. While it is not 0 it also shows under Δ, in
+  the results and in the exported files, and the μ(T) chart draws band 2's edge as a curve.
+  It goes back to 0 with another number of bands or a Kane band.
+- The Result block says when n-type and p-type fit the data equally well.
+
 - The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
   and a filling given by the chemical potential at 300 K, `parameterization:
 "explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a
-  fixed n − p; a fit holds it. All requests without them are unchanged, and the app does not
-  send them yet.
+  fixed n − p; a fit holds it. All requests without them are unchanged.
 
 - Valence + conduction band with a gap that opens with temperature (α > 0) and the
   chemical potential given: with no carrier type chosen, the fit now runs for both types.

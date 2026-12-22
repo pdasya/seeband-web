@@ -1,7 +1,7 @@
 import type { CompositionBand } from "./composition";
 
 /** How explicit DPB gives its filling: a fixed n − p, E_F at 0 K, or μ at 300 K. */
-export type DpbParameterization =
+type DpbParameterization =
   "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1";
 
 export interface Selection {

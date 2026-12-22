@@ -103,6 +103,9 @@ const BoundsRows = ({
   const custom = useSessionStore((state) => state.customBounds[mode.id]);
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  const slopeTaken = useSessionStore((state) =>
+    takesOffsetSlope(state.selection),
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -125,6 +128,14 @@ const BoundsRows = ({
           }}
         />
       ))}
+      {slopeTaken && (
+        <OffsetSlopeField
+          key={`${mode.id}:${String(generation)}`}
+          onValidity={(invalid) => {
+            setInvalidRows(withRow(SLOPE_ROW, invalid));
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -228,9 +239,6 @@ export const BoundsEditor = ({
     new Set(),
   );
   const done = useRef<HTMLButtonElement>(null);
-  const slopeTaken = useSessionStore((state) =>
-    takesOffsetSlope(state.selection),
-  );
   const { editable, presets, exploring, hasCustom } = useBoundsState(
     mode,
     scattering,
@@ -277,13 +285,6 @@ export const BoundsEditor = ({
           generation={generation}
           setInvalidRows={setInvalidRows}
         />
-        {slopeTaken && (
-          <OffsetSlopeField
-            onValidity={(invalid) => {
-              setInvalidRows(withRow(SLOPE_ROW, invalid));
-            }}
-          />
-        )}
         <BoundsFooter
           mode={mode}
           presets={presets}

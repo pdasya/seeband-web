@@ -7,6 +7,7 @@ import { SESSION_STRINGS } from "../config/strings";
 import type { FitRun, FitState } from "../model/store";
 import { done, ENGINE, mode, RESULT } from "./engine-e7.fixture";
 import {
+  carrierTypesTie,
   type EngineReport,
   engineReport,
   fitChi2,
@@ -296,6 +297,23 @@ test("startText names the user's start and each Latin-hypercube start from 1", (
   expect(startText("start", 9)).toBe("from your start");
   expect(startText("lhs[0]", 9)).toBe("start 1 of 8");
   expect(startText("other", 9)).toBe("other");
+  expect(startText("type n", 9)).toBe("n-type fit");
+});
+
+test("both carrier types tie only when the engine left the type open", () => {
+  const [solution] = ENGINE.alternatives;
+  const tied = (status: "not_determined" | "converged", start: string) =>
+    ({
+      ...RESULT,
+      status,
+      diagnostics: {
+        ...RESULT.diagnostics,
+        engine: { ...ENGINE, alternatives: [{ ...solution, start }] },
+      },
+    }) as unknown as Schema<"FitResponse">;
+  expect(carrierTypesTie(tied("not_determined", "type p"))).toBe(true);
+  expect(carrierTypesTie(tied("not_determined", "lhs[0]"))).toBe(false);
+  expect(carrierTypesTie(tied("converged", "type p"))).toBe(false);
 });
 
 describe("statedErrorChi2", () => {

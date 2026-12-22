@@ -8,12 +8,11 @@ import {
   typedSlope,
 } from "@entities/fit-model";
 import { isFitActive, useSessionStore } from "@entities/session";
-import { Badge } from "@shared/ui/badge";
 import { Input } from "@shared/ui/input";
 
 import { ParameterHint } from "./parameter-hint";
 
-const { explicitDpb: text, parameters: parameterText } = FIT_MODEL_STRINGS;
+const { explicitDpb: text } = FIT_MODEL_STRINGS;
 
 const SlopeHint = () => {
   const [open, setOpen] = useState(false);
@@ -118,9 +117,8 @@ export const OffsetSlopeRow = () => {
       <span className="inline-flex items-center gap-1 text-[13px] font-medium">
         {text.slopeSymbol}
         <SlopeHint />
-        <Badge variant="secondary">{parameterText.fixed}</Badge>
       </span>
-      <span className="font-mono text-[13px]">
+      <span className="font-mono text-[13px] whitespace-nowrap">
         {`${shownSlope(slope)} ${text.slopeUnit}`}
       </span>
     </div>

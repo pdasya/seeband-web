@@ -322,7 +322,7 @@ test("the real descriptions fill the parameters", async ({ page }) => {
     page.getByRole("textbox", { name: "m₂/m₁", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("textbox", { name: "EF", exact: true }),
+    page.getByRole("textbox", { name: "μ", exact: true }),
   ).toBeVisible();
   const offset = page.getByRole("slider", { name: "Δ", exact: true });
   expect(
@@ -518,7 +518,7 @@ test("the real API draws physical explicit bands and follows the signed offset",
   expect(response.status()).toBe(200);
   expect(body.wavevector_nm_inv.length).toBeGreaterThan(0);
   expect(response.request().postDataJSON().parameterization).toBe(
-    "explicit_fermi_v1",
+    "explicit_potential_v1",
   );
   const vb = (body.curves.band_1_energy_k ?? []).filter(
     (value): value is number => value !== null,
@@ -730,18 +730,18 @@ test.describe("real fits", () => {
         parameters: Record<string, Record<string, number>>;
       };
     };
-    expect(session.version).toBe(4);
+    expect(session.version).toBe(5);
     expect(session.content.selection).toMatchObject({
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
       bandConfiguration: "vb_cb",
       band1Degeneracy: 1,
       band2Degeneracy: 1,
     });
     expect(session.content.selection.netElectronDensityPerM3).toBeUndefined();
     expect(session.content.selection.carrierType).toBeUndefined();
-    expect(metadata).toContain("Parameterization: explicit_fermi_v1");
+    expect(metadata).toContain("Parameterization: explicit_potential_v1");
     expect(parameters).toContain("Representation");
-    expect(parameters).toContain("explicit_fermi_v1");
+    expect(parameters).toContain("explicit_potential_v1");
     expect(parameters).not.toContain("Signed net electron density n − p");
     expect(parameters).toContain("m₂/m₁");
     expect(parameters).toContain("N1, N2");

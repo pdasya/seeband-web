@@ -10,17 +10,21 @@ import {
   unwrap,
 } from "@shared/api";
 
-import { useSessionStore } from "../model/store";
+import { type SessionState, useSessionStore } from "../model/store";
+
+type ListedBy = Pick<SessionState["selection"], "model" | "parameterization">;
 
 /**
  * Three bands are listed only with `band_composition_v1`, so that list is asked too; a three-band
  * selection waits for both, and if only it fails the other models stay.
  */
-export const useModels = () => {
-  const parameterization = useSessionStore(
-    (state) => state.selection.parameterization ?? NEW_DPB,
-  );
-  const threeBand = useSessionStore((state) => isComposition(state.selection));
+export const useModels = () =>
+  useModelsOf(useSessionStore((state) => state.selection));
+
+/** The descriptions a selection was made with, which an earlier fit may not share with the session. */
+export const useModelsOf = (selection: ListedBy) => {
+  const parameterization = selection.parameterization ?? NEW_DPB;
+  const threeBand = isComposition(selection);
   const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],

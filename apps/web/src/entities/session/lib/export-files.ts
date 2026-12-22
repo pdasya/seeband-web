@@ -195,33 +195,41 @@ const fitQualifiers = (context: ExportContext): string[] => [
     : []),
 ];
 
-const identityLines = ({ selection }: ExportContext): string[] => [
-  ...(selection.model === "dpb" && fillsByLevel(selection.parameterization)
+const dpbIdentity = (selection: Selection): string[] => {
+  const { parameterization, bandConfiguration = "vb_cb" } = selection;
+  const { netElectronDensityPerM3: density } = selection;
+
+  if (parameterization === undefined) {
+    return [];
+  }
+
+  if (parameterization !== "explicit_density_v1") {
+    return [
+      FIT_MODEL_STRINGS.explicitDpb.levelIdentity(
+        parameterization,
+        bandConfiguration,
+        selection.carrierType,
+      ),
+    ];
+  }
+
+  return density === undefined
+    ? []
+    : [FIT_MODEL_STRINGS.explicitDpb.identity(bandConfiguration, density)];
+};
+
+const identityLines = ({ selection }: ExportContext): string[] =>
+  selection.model === "dpb"
     ? [
-        FIT_MODEL_STRINGS.explicitDpb[
-          selection.parameterization === "explicit_fermi_v1"
-            ? "fermiIdentity"
-            : "potentialIdentity"
-        ](selection.bandConfiguration ?? "vb_cb", selection.carrierType),
+        ...dpbIdentity(selection),
+        ...(selection.legacySource
+          ? [
+              FIT_MODEL_STRINGS.explicitDpb.legacyResult,
+              legacyProvenance(selection.legacySource),
+            ]
+          : []),
       ]
-    : []),
-  ...(selection.model === "dpb" &&
-  selection.parameterization === "explicit_density_v1" &&
-  selection.netElectronDensityPerM3 !== undefined
-    ? [
-        FIT_MODEL_STRINGS.explicitDpb.identity(
-          selection.bandConfiguration ?? "vb_cb",
-          selection.netElectronDensityPerM3,
-        ),
-      ]
-    : []),
-  ...(selection.model === "dpb" && selection.legacySource
-    ? [
-        FIT_MODEL_STRINGS.explicitDpb.legacyResult,
-        legacyProvenance(selection.legacySource),
-      ]
-    : []),
-];
+    : [];
 
 /** The scattering, temperature ranges and data origin, as both headers state them. */
 const dataLines = (context: ExportContext): string[] => {

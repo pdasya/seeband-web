@@ -35,7 +35,6 @@ export {
   carrierValidationMessage,
   fillsByLevel,
   heldForFit,
-  MAX_OFFSET_SLOPE_EV_PER_K,
   NEW_DPB,
   offsetSlope,
   takesOffsetSlope,

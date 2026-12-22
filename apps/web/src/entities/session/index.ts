@@ -3,7 +3,7 @@ export {
   type LiveCurves,
   useResultCurves,
 } from "./api/use-live-curves";
-export { useModels } from "./api/use-models";
+export { useModels, useModelsOf } from "./api/use-models";
 export { SESSION_STRINGS } from "./config/strings";
 export { rmseIssueText } from "./lib/calc-issues";
 export { chartCsv, hasNumbers } from "./lib/chart-data";
