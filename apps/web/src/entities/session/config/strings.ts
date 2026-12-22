@@ -63,6 +63,7 @@ export const SESSION_STRINGS = {
       band_2_energy_k: "Band 2",
       band_3_energy_k: "Band 3",
       fermi_energy_k: "E_F",
+      mu_300_k: "μ at 300 K",
       fermi_energy_lower_k: "E_F lower endpoint",
       fermi_energy_upper_k: "E_F upper endpoint",
     },
@@ -517,7 +518,10 @@ export const SESSION_STRINGS = {
       invalid_fit: "The server refused this fit. Check the data and values.",
       rate_limited: "Too many fits in a short time. Try again in a moment.",
       network_error: "The connection was lost during the fit. Try again.",
-      stream_ended: "The connection was lost during the fit. Try again.",
+      stream_ended:
+        "The connection was lost during the fit, as when the server restarts for an update. Try again.",
+      server_unavailable:
+        "The server is restarting or down. Try again in a moment.",
     },
     failureOther: "The fit failed on the server. Try again.",
     missingData: (symbols: string) => `Missing data: ${symbols}`,
@@ -619,6 +623,8 @@ export const SESSION_STRINGS = {
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
         "The data do not determine every fitted parameter: they fit about as well along some direction near these values, or at another minimum, so they are not a unique result.",
+      typesTie:
+        "n-type and p-type fit about equally well; the values shown are one of the two solutions.",
       budgetReached:
         "The fit ran out of its time budget, so these are the best values it reached, not a converged result.",
       failed:
@@ -731,6 +737,7 @@ export const SESSION_STRINGS = {
     // Curves of an energy, which the API gives in K, in the unit the screen shows them in.
     energyCurves: {
       chemical_potential_k: (unit: string) => `Chemical potential [${unit}]`,
+      band_2_edge_k: (unit: string) => `Band 2 edge from band 1 [${unit}]`,
     },
     parameterColumns: "Parameter\tValue\tStatus",
     parameterCsvColumns: "parameter,symbol,meaning,unit,value,status",
@@ -1049,6 +1056,7 @@ export const SESSION_STRINGS = {
       },
       fromYourStart: "from your start",
       twinOfBest: "twin of Best",
+      fromType: (type: string) => `${type}-type fit`,
       fromLhs: (n: number, of: number) => `start ${String(n)} of ${String(of)}`,
       varies: (count: number, symbols: string) =>
         `${String(count)} other ${count === 1 ? "solution is" : "solutions are"} within Δχ² of the best. ${symbols} differ between them, so the data do not determine these values.`,

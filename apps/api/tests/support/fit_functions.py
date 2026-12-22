@@ -31,6 +31,11 @@ def hang(send: Callable[[int], None]) -> None:
     time.sleep(120)
 
 
+def hang_with_arguments(*args: object) -> None:
+    while True:
+        time.sleep(1)
+
+
 def hang_ignoring_terminate(send: Callable[[int], None]) -> None:
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     send(1)

@@ -593,6 +593,32 @@ test.each(["cb_cb", "vb_vb"] as const)(
   },
 );
 
+test("the slope of the band offset goes with every request of μ at 300 K, and with no other", () => {
+  const of = (
+    parameterization: "explicit_potential_v1" | "explicit_fermi_v1",
+  ) => ({
+    ...STATE,
+    selection: {
+      ...STATE.selection,
+      parameterization,
+      bandConfiguration: "vb_cb" as const,
+      bandOffsetSlopeEvPerK: 2.2e-4,
+    },
+  });
+  const slope = { band_offset_slope_ev_per_k: 2.2e-4 };
+  const state = of("explicit_potential_v1");
+  const built = fitRequest(state, models);
+  expect("request" in built && built.request).toMatchObject({
+    parameterization: "explicit_potential_v1",
+    ...slope,
+  });
+  expect(calcRequest(state, models)).toMatchObject(slope);
+  expect(bandDiagramRequest(state, models)).toMatchObject(slope);
+  expect(calcRequest(of("explicit_fermi_v1"), models)).not.toHaveProperty(
+    "band_offset_slope_ev_per_k",
+  );
+});
+
 test("Fermi fits and live curves retain E_F and bounds without a carrier-sign constraint", () => {
   const state = {
     ...STATE,

@@ -55,13 +55,21 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
 - Everything else: the site, one directory per page. `/guide` redirects to `/guide/`, so each page
   has one address.
 - Errors: Caddy's own errors, a missing page (with the site's `404.html`) or the API down, get the
-  same headers as any answer.
+  same headers as any answer. With the API down or starting, as during a deploy, a request to
+  `/api/` gets a 503 in the API's error form, `server_unavailable`, with `Retry-After: 5`, so the
+  app says the server will be back rather than showing an unreadable answer.
 - On every answer:
   - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and no
     `Server`;
   - while `SEEBAND_SITE_URL` is empty, as on the prototype host, `X-Robots-Tag: noindex` on every
     file, whatever the site was built with.
-  - No `Content-Security-Policy` or HSTS yet.
+  - `Strict-Transport-Security` for a day while the host's name may still move (I6), then a
+    year; browsers ignore it over plain HTTP, as locally.
+  - On the site's and the app's pages, a `Content-Security-Policy`: scripts, data and fonts
+    from this origin only, inline styles (the charts and the feedback panel write their own),
+    and pictures also from `data:` and `blob:` (a chart saved as an image, the report). The
+    site's build therefore keeps every script in a file of its own. The API's answers get none,
+    as `/api/docs` loads Swagger from a CDN.
 
 **Logs**
 
@@ -98,6 +106,12 @@ that they oversubscribe such a machine under mixed load, so measure them on the 
 
 ## Deploying from GitHub
 
+A deploy recreates the containers, which ends the fits running then; their streams end with no
+last event, which the app shows as a lost connection. So the workflow runs only once CI has
+passed on a push to main, and only if that commit is still main's newest, as CI of an older
+commit can end after a newer one's. A CI run that is not a push to main, scheduled, by hand or
+of a pull request, deploys nothing.
+
 `.github/workflows/deploy.yml` builds both images of each merge to main, pushes them to GHCR as
 `ghcr.io/pdasya/seeband-api` and `-web` with the tag `sha-<first 12 characters of the commit>`,
 and deploys that tag over SSH. Each tag stays in the registry, so any earlier one can be deployed
@@ -106,16 +120,17 @@ again.
 On the host, `deploy.sh`, which the job copies there with the new `compose.yaml` as
 `compose.yaml.new`:
 
-1. puts the new Compose file in place, keeping the running one as `.previous-compose.yaml`;
+1. puts the tag's Compose file in place: the one it ran with, kept as `.compose-<tag>.yaml`, if
+   it deployed well here before, so a rollback runs it as it was; otherwise the new one;
 2. pulls the tag's images and starts them, waiting for the API's health check;
 3. asks `<SEEBAND_PUBLIC_URL>/api/health` for up to a minute, through Caddy, until it answers with
    this tag's commit, so an old container still answering does not pass. The site's name resolves
    to the host itself for this check, so it does not depend on the host reaching its own public
    address;
-4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, and removes the
-   images of every other tag, so the disk does not fill up;
-5. if 2 or 3 fails, starts the previous tag again with the previous Compose file, checks it the
-   same way, and fails the job.
+4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, keeps its Compose
+   file, and removes the images and files of every other tag, so the disk does not fill up;
+5. if 2 or 3 fails, starts the previous tag again with its own Compose file and the images it
+   kept, without a pull, checks it the same way, and fails the job.
 
 The job then checks the health URL once more from outside. The host logs in to GHCR only for the
 pull, with the job's short-lived token, and logs out again; nothing long-lived is stored there.
@@ -323,7 +338,9 @@ reading the alert mails, an occasional Docker upgrade, and a look at `df -h` and
   `deploy.sh` and checks that images of other tags were removed. It then deploys a tag whose API
   reports another commit, and checks that the script went back to the first tag and that this
   rollback passed its own check. Last, it deploys that tag with a new Compose file under which the
-  API cannot start, and checks that the rollback used the Compose file before it. Locally, with
+  API cannot start, and checks that the rollback used the Compose file before it. It then deploys
+  the good tag again with a broken new file beside it, which must be ignored for the tag's own,
+  and a tag whose pull fails, whose rollback must pull nothing. Locally, with
   stand-ins for Docker and curl, it also kept a good tag, recorded the previous one, rolled back
   from a tag whose API reported another commit, and failed plainly when the rollback failed too.
 - **On the prototype host, 2026-11-21.** The Deploy workflow built both architectures and deployed

@@ -28,6 +28,8 @@ from seeband_core.model_interface import (
 )
 from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
+# Band 2's edge from band 1's in K at each temperature, beside μ, for a band offset with a slope.
+BAND_2_EDGE_CURVE = "band_2_edge_k"
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
 # Each band's electron sign by configuration, +1 conduction and −1 valence, for other modules.
 BAND_SIGNS = _SIGNS
@@ -1072,7 +1074,13 @@ def _curves_from_potentials(
 ) -> dict[str, np.ndarray]:
     valleys = np.array([n1, n2], dtype=float)
     if kind == "chemical_potential":
-        return {"chemical_potential_k": mu}
+        curves = {"chemical_potential_k": mu}
+        if settings.band_offset_slope_ev_per_k != 0:
+            # Only with a slope: otherwise the edge is the parameter itself.
+            curves[BAND_2_EDGE_CURVE] = parameters["band_offset_k"] + settings.band_offset_shift_k(
+                t
+            )
+        return curves
     if kind == "carrier_concentration_by_band":
         return {
             f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
