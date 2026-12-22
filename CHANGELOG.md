@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Site: each page loads about 22 KB (compressed) for the Feedback button
+  instead of 126 KB. The panel, with React, loads when a visitor points at
+  the button, focuses it or clicks it, and opens at once; console errors from
+  before that are kept for the report.
 - Feedback: the report's record of recent requests now holds their bodies,
   which it had left out for most requests, but without the measured values:
   each list holding a number is replaced by its count, and a file's text, its

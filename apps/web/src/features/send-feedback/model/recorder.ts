@@ -92,6 +92,7 @@ const readLimited = async (
 };
 
 const INSTALLED = Symbol.for("seeband.feedbackRecorder");
+const EARLY = Symbol.for("seeband.feedbackEarly");
 
 export interface FeedbackRecorder {
   readonly network: NetworkEntry[];
@@ -265,6 +266,18 @@ const install = (
     return;
   }
   marked[INSTALLED] = true;
+  // What the site's widget kept before this started (app/entrypoint/feedback-widget.tsx).
+  const early = (target as unknown as Record<symbol, unknown>)[EARLY];
+
+  if (Array.isArray(early)) {
+    for (const { level, values } of early as {
+      level: ConsoleEntry["level"];
+      values: unknown[];
+    }[]) {
+      recorder.addConsole(level, values);
+    }
+    early.length = 0;
+  }
   const original = target.fetch.bind(target);
   target.fetch = recorder.wrapFetch(original, target.location.origin);
   for (const level of ["error", "warn"] as const) {

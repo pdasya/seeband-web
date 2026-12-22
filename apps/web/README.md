@@ -241,6 +241,10 @@ The app shows numbers with a decimal comma, in fields, labels, messages and char
 
 `e2e/` tests the chart in a browser with fixed data, through `pnpm --filter @seeband/web test`. It uses your Chrome, and in CI Playwright's Chromium. `test-results/chart.png` is a picture of it. Specs take `test` and `expect` from `e2e/support/test.ts`, which answers `POST /api/calc/batch` as the API does, from one `POST /api/calc` per kind sent by the page, so a spec mocks or watches `/api/calc` alone.
 
+## Feedback on the site
+
+Every page of the public site loads `/feedback/widget.js` (`app/entrypoint/feedback-widget.tsx`). It draws a plain Feedback button in a shadow root, with the app's styles and the button's classes (`shared/ui/button-variants.ts`) but no React, about 22 KB compressed with its shared chunk. React and the panel (`feedback-widget-panel.tsx`, about 115 KB) load when a visitor points at the button, focuses it or clicks it; the click then mounts the panel open in the button's place, and the recorder starts with it, taking the console errors the widget kept until then (at most 20).
+
 ## Base components
 
 `src/shared/ui` holds Button, Input, Select, Switch, Slider, Tabs, Table, Badge and Alert. They are shadcn/ui as the CLI gives them, which build on Radix. **Style them through the tokens in `packages/ui`, not by changing their classes**, so that they stay easy to update.
