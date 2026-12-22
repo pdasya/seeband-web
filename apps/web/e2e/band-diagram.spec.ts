@@ -224,16 +224,21 @@ test("a band with no finite values leaves a gap, and the rest stay", async ({
 
   await expect(legend(page)).toHaveText(["Band 1", "Band 2", "EF"]);
   await expect(diagram(page).getByRole("alert")).toHaveCount(0);
-  const ys = await diagram(page)
-    .locator(".js-plotly-plot")
-    .evaluate((element) => {
-      const plot = element as unknown as {
-        data: { y: (number | null)[] }[];
-      };
+  // Polled: the legend can show before the chart's drawing of this answer lands, as with a
+  // slower CI runner, where a single read found the drawing of the empty state.
+  await expect
+    .poll(() =>
+      diagram(page)
+        .locator(".js-plotly-plot")
+        .evaluate((element) => {
+          const plot = element as unknown as {
+            data: { y: (number | null)[] }[];
+          };
 
-      return plot.data.map(({ y }) => y);
-    });
-  expect(ys).toEqual(Object.values(curves).map(inEv));
+          return plot.data.map(({ y }) => y);
+        }),
+    )
+    .toEqual(Object.values(curves).map(inEv));
 });
 
 test("the k axis keeps its title and no values while awaiting the first answer", async ({
