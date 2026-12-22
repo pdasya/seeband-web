@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fit screen: the tab's copy of the session holds each set of data once, so
+  ten earlier runs on three files of 2000 rows take 0.63 M characters of the
+  browser's 5.2 M rather than 4.6 M, and a reload keeps them. While the model
+  descriptions have not loaded, nothing is kept, and a reload with files
+  loaded now asks first.
+
 - Fit screen: with more than 500 points of a loaded quantity the charts draw
   each new curve at once instead of gliding to it, as redrawing thousands of
   points about 30 times a second kept a slower computer from following the

@@ -31,7 +31,8 @@ export {
 } from "./store/types";
 
 /**
- * In memory only, never persisted, as measurements must not be stored. No display text.
+ * Never sent to the server or written to disk by the app; the tab's own storage keeps a copy, which
+ * the browser drops with the tab (`widgets/app-shell/model/use-tab-session.ts`). No display text.
  *
  * One store made of slices; the tracker holds what their actions share outside the state.
  */

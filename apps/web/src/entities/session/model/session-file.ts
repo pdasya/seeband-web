@@ -711,6 +711,38 @@ const threeBandsAgree = (session: SessionFile): boolean => {
 const isThreeBandAlgorithm = (algorithm: string | null | undefined): boolean =>
   algorithm === "joint-least-squares-v1" || algorithm === "fit-engine-v1";
 
+/**
+ * Runs fitted to the data still loaded, to those of the other way of loading, or to the same data
+ * as each other, share one object again, as they did before the file was written: what keeps the
+ * tab's copy (`widgets/app-shell`) finds them by identity, and writes each set once.
+ */
+const sharedRunData = (content: SessionContent): SessionContent["runs"] => {
+  if (content.runs === undefined || content.runs.length === 0) {
+    return content.runs;
+  }
+  const byText = new Map<string, SessionContent["data"]>([
+    [JSON.stringify(content.data), content.data],
+  ]);
+  const other = content.otherSource?.data;
+
+  if (other !== undefined && !byText.has(JSON.stringify(other))) {
+    byText.set(JSON.stringify(other), other);
+  }
+
+  return content.runs.map((run) => {
+    const text = JSON.stringify(run.data);
+    const known = byText.get(text);
+
+    if (known === undefined) {
+      byText.set(text, run.data);
+
+      return run;
+    }
+
+    return { ...run, data: known };
+  });
+};
+
 export const restoredSession = (content: SessionContent): RestoredSession => {
   const compatible = historicalIonizedControls(content);
   // A fit by the removed legacy method, or by a server too old to name its method, cannot be
@@ -738,7 +770,7 @@ export const restoredSession = (content: SessionContent): RestoredSession => {
     fitStart: content.fitStart,
     result: fit?.result ?? null,
     request: fit?.request ?? null,
-    runs: (content.runs ?? []).map((run) => ({
+    runs: (sharedRunData(content) ?? []).map((run) => ({
       ...run,
       selection: currentSelection(run.selection),
       interpolation: { ...run.interpolation, loading: false },
