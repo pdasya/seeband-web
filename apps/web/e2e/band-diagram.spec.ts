@@ -224,8 +224,8 @@ test("a band with no finite values leaves a gap, and the rest stay", async ({
 
   await expect(legend(page)).toHaveText(["Band 1", "Band 2", "EF"]);
   await expect(diagram(page).getByRole("alert")).toHaveCount(0);
-  // Polled: the legend can show before the chart's drawing of this answer lands, as with a
-  // slower CI runner, where a single read found the drawing of the empty state.
+  // Polled: the legend is React's, while the chart draws in a later frame (frame-draw.ts), so
+  // a single read on a slow CI runner could find an earlier drawing.
   await expect
     .poll(() =>
       diagram(page)
