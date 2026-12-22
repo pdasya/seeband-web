@@ -2,14 +2,17 @@
 
 A grid point's score is the χ² of S (+ R_H); the window of a score is its best plus one width,
 4·max(1, χ²/ν); `adaptive_grid` visits the points near the window, `grid_valleys` gives the
-refinement starts and `grid_window` the range a grid parameter's window covers.
+refinement starts and `grid_window` the range a grid parameter's window covers. A request that holds
+its filling level is not searched (`held_level`, `fit_off_grid`).
 """
 
+import dataclasses
 import math
 from collections.abc import Callable, Mapping
+from typing import Protocol
 
 from seeband_core import math_module as mm
-from seeband_core.model_interface import FitRequest, FitResult, Quantity
+from seeband_core.model_interface import FitRequest, FitResult, IterationCallback, Quantity
 
 # Band 2's distance in the single-band (far) fit, eV: past any band a fit window sees, inside the
 # default E_F bounds with room for E_F beyond the far majority edge.
@@ -32,6 +35,41 @@ POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
 EXPLORE_WIDTHS = 3.0
 K_PER_EV = mm.e / mm.kB
+# The parameters that set the filling, each measured from band 1's edge.
+_LEVELS = {"fermi_energy": "E_F(0)", "mu_300_k": "The chemical potential at 300 K"}
+
+
+class BandFit(Protocol):
+    """A model's own fit, which the nested fits run at each grid point."""
+
+    def __call__(
+        self, request: FitRequest, on_iteration: IterationCallback | None = None, /
+    ) -> FitResult: ...
+
+
+def held_level(request: FitRequest) -> str | None:
+    """The held parameter that sets the filling, if any. The far fit and every grid point place the
+    level at the majority band's edge, which moves with the grid, so the grid cannot hold it."""
+    return next((name for name in _LEVELS if name in request.held), None)
+
+
+def fit_off_grid(
+    request: FitRequest, level: str, fit: BandFit, on_iteration: IterationCallback | None
+) -> FitResult:
+    """The request with its held `level` fitted without the grid: in two steps, or in one where
+    the two-step fit has nothing left for one of them. The message says which."""
+    result = fit(dataclasses.replace(request, band_parameters_from="seebeck"), on_iteration)
+    engine = None if result.diagnostics is None else result.diagnostics.engine
+    if result.status == "failed" or engine is None:
+        return result
+    how = (
+        "one fit of all the data"
+        if engine.band_parameters_from == "joint"
+        else "a two-step fit, its band parameters from S with equal band weights"
+    )
+    note = f"{_LEVELS[level]} is held, so the bands were not searched on a grid: {how}"
+    message = f"{result.message}. {note}" if result.message else note
+    return dataclasses.replace(result, message=message)
 
 
 def grid_score(result: FitResult) -> float:
