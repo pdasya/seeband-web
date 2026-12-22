@@ -28,8 +28,8 @@ POINT_STARTS = 0
 # Starts of the refinement of each grid valley (step 3), and how many valleys are refined.
 REFINE_STARTS = 2
 REFINED_VALLEYS = 3
-# How many times, in one fit, a refinement whose minimum sits on an inner side of its grid cell
-# moves on to the next cell.
+# How many times a refinement whose minimum sits on an inner side of its grid cell moves on to the
+# next cell: in all for the grid valleys, and again for each next point (`refine_next_points`).
 REFINE_MOVES = 3
 POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
