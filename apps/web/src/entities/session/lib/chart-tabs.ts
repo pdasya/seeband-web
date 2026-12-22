@@ -5,6 +5,7 @@ import {
   coreToDisplay,
   FERMI_COLOR,
   FIT_MODEL_STRINGS,
+  offsetSlope,
   parameterValues,
   shownValue,
 } from "@entities/fit-model/@x/session";
@@ -157,6 +158,7 @@ const SEEBECK_BAND_1 = "seebeck_band_1_v_per_k";
 const SEEBECK_BAND_2 = "seebeck_band_2_v_per_k";
 const SEEBECK_BAND_3 = "seebeck_band_3_v_per_k";
 const CHEMICAL_POTENTIAL = "chemical_potential_k";
+const BAND_2_EDGE = "band_2_edge_k";
 const CONDUCTIVITY = "electrical_conductivity_s_per_m";
 const THERMAL_CONDUCTIVITY = "thermal_conductivity_w_per_m_k";
 const LORENZ = "lorenz_number_w_ohm_per_k2";
@@ -302,13 +304,19 @@ export const compositionEdgesForTab = (
   return third === undefined ? [0, second] : [0, second, third];
 };
 
-/** E_g for the line on μ, and for that tab only, so that other tabs do not follow its value. */
+/**
+ * E_g for the line on μ, and for that tab only, so that other tabs do not follow its value. An edge
+ * that moves with temperature is no line: it comes as a curve with μ.
+ */
 export const bandGapForTab = (
   tab: ChartTab,
   mode: Schema<"FitModeResponse"> | undefined,
   parameters: SessionState["parameters"],
+  selection: Parameters<typeof offsetSlope>[0],
 ): number | undefined =>
-  tab === "chemical_potential" ? band2EdgeK(mode, parameters) : undefined;
+  tab === "chemical_potential" && offsetSlope(selection) === 0
+    ? band2EdgeK(mode, parameters)
+    : undefined;
 
 const scaled = (
   values: readonly (number | null)[],
@@ -547,11 +555,19 @@ const chemicalPotentialView = (
     ...NO_CHART,
     ...base,
     empty: null,
-    curves: curveOf(derived, {
-      name: CHEMICAL_POTENTIAL,
-      factor: state.energy.per_kelvin,
-      label: text.chemicalPotential,
-    }),
+    curves: [
+      ...curveOf(derived, {
+        name: CHEMICAL_POTENTIAL,
+        factor: state.energy.per_kelvin,
+        label: text.chemicalPotential,
+      }),
+      ...curveOf(derived, {
+        name: BAND_2_EDGE,
+        factor: state.energy.per_kelvin,
+        label: text.band2Edge,
+        style: { color: bandColor(1), dashed: true },
+      }),
+    ],
     referenceLines:
       state.bands !== undefined && state.bandEdgesK !== undefined
         ? state.bands.map((band, index) => ({
@@ -563,7 +579,15 @@ const chemicalPotentialView = (
             ),
           }))
         : bandGapK === undefined
-          ? [{ value: 0, label: text.bandEdge }]
+          ? [
+              {
+                value: 0,
+                label:
+                  derived?.curves[BAND_2_EDGE] === undefined
+                    ? text.bandEdge
+                    : text.band1Edge,
+              },
+            ]
           : [
               { value: 0, label: text.band1Top },
               {
@@ -1092,6 +1116,10 @@ const compositionBandLabel = (
       );
 };
 
+/** E_F at 0 K, or for bands filled by μ at 300 K that μ. */
+const isLevelCurve = (name: string): boolean =>
+  name.startsWith("fermi_energy") || name === "mu_300_k";
+
 const curveColorOf = (name: string): Pick<ChartCurve, "color"> => {
   const band = bandOfCurve(name);
 
@@ -1099,7 +1127,7 @@ const curveColorOf = (name: string): Pick<ChartCurve, "color"> => {
     return { color: bandColor(band) };
   }
 
-  return name.startsWith("fermi_energy") ? { color: FERMI_COLOR } : {};
+  return isLevelCurve(name) ? { color: FERMI_COLOR } : {};
 };
 
 type DiagramState = Pick<
@@ -1179,7 +1207,7 @@ const diagramCurves = (
       label: diagramCurveLabel(name, state),
       temperatureK: diagram?.wavevector_nm_inv ?? [],
       values: energies(values, state.energy),
-      dashed: name.startsWith("fermi_energy"),
+      dashed: isLevelCurve(name),
       ...curveColorOf(name),
     }));
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { offersExplicitDpb } from "@entities/fit-model";
+import { NEW_DPB, offersExplicitDpb } from "@entities/fit-model";
 import {
   convertedSession,
   type HallMassConvention,
@@ -21,8 +21,8 @@ import {
   withoutDormantDpb,
 } from "../lib/session-content";
 
-const EXPLICIT_FERMI = {
-  params: { query: { parameterization: "explicit_fermi_v1" as const } },
+const EXPLICIT_DPB = {
+  params: { query: { parameterization: NEW_DPB } },
 };
 
 export type Problem = SessionFileProblem | "read_failed" | "migration_failed";
@@ -31,7 +31,7 @@ type Catalog = Schema<"ModelsResponse"> | undefined;
 
 const offersExplicit = async (catalog: Catalog): Promise<boolean> =>
   (
-    catalog ?? (await unwrap(apiClient.GET("/api/models", EXPLICIT_FERMI)))
+    catalog ?? (await unwrap(apiClient.GET("/api/models", EXPLICIT_DPB)))
   ).models.some(offersExplicitDpb);
 
 const serverCoreVersion = async (): Promise<string | null> => {
