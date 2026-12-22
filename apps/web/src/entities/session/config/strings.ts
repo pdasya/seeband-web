@@ -517,7 +517,10 @@ export const SESSION_STRINGS = {
       invalid_fit: "The server refused this fit. Check the data and values.",
       rate_limited: "Too many fits in a short time. Try again in a moment.",
       network_error: "The connection was lost during the fit. Try again.",
-      stream_ended: "The connection was lost during the fit. Try again.",
+      stream_ended:
+        "The connection was lost during the fit, as when the server restarts for an update. Try again.",
+      server_unavailable:
+        "The server is restarting or down. Try again in a moment.",
     },
     failureOther: "The fit failed on the server. Try again.",
     missingData: (symbols: string) => `Missing data: ${symbols}`,

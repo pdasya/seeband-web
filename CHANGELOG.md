@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Deploy: a merge to main deploys only once CI has passed on it, and not at
+  all if a newer commit has reached main meanwhile, as a deploy ends the fits
+  running then. While the API is down or starting, its requests get a 503 in
+  the API's own error form with a time to try again, and a fit cut by a
+  restart says the connection was lost, as when the server restarts for an
+  update.
+
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value

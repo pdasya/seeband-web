@@ -317,6 +317,19 @@ jobs:
           logs=$(docker compose -f deploy/compose.yaml logs --no-color web)
           echo "$logs" | grep -q '"uri":"/"'
           if echo "$logs" | grep -E 'secret-agent|remote_ip|client_ip|X-Forwarded-For'; then exit 1; fi
+      - name: With the API down, Caddy answers its JSON in the API's form
+        run: |
+          compose="docker compose -f deploy/compose.yaml"
+          $compose stop api
+          status=$(curl -s -o down.json -D down-headers -w '%{http_code}' http://localhost:8080/api/ready)
+          test "$status" = 503
+          grep -q '"code": "server_unavailable"' down.json
+          grep -qi "^retry-after: 5" down-headers
+          grep -qi "^content-type: application/json" down-headers
+          # The site still answers as before.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
+          $compose start api
+          $compose up --detach --no-build --wait --wait-timeout 180 api
       - name: The deploy script keeps a good tag and rolls back from a failing one
         working-directory: deploy
         env:
