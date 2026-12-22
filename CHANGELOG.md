@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Deploy: every answer asks browsers to use HTTPS only, for a day for now (HSTS),
+  and the site's and the app's pages carry a Content-Security-Policy that
+  allows scripts, data and fonts from the site itself only. The site's
+  header script is now a file of its own rather than inline.
 - Deploy: a merge to main deploys only once CI has passed on it, and not at
   all if a newer commit has reached main meanwhile, as a deploy ends the fits
   running then. While the API is down or starting, its requests get a 503 in

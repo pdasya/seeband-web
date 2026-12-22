@@ -63,7 +63,13 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
     `Server`;
   - while `SEEBAND_SITE_URL` is empty, as on the prototype host, `X-Robots-Tag: noindex` on every
     file, whatever the site was built with.
-  - No `Content-Security-Policy` or HSTS yet.
+  - `Strict-Transport-Security` for a day while the host's name may still move (I6), then a
+    year; browsers ignore it over plain HTTP, as locally.
+  - On the site's and the app's pages, a `Content-Security-Policy`: scripts, data and fonts
+    from this origin only, inline styles (the charts and the feedback panel write their own),
+    and pictures also from `data:` and `blob:` (a chart saved as an image, the report). The
+    site's build therefore keeps every script in a file of its own. The API's answers get none,
+    as `/api/docs` loads Swagger from a CDN.
 
 **Logs**
 
