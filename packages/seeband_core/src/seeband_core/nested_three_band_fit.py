@@ -207,9 +207,9 @@ def fit_nested_bands(
 ) -> FitResult:
     structure = request.band_structure
     assert structure is not None
-    level = held_level(request)
-    if level is not None:
-        return fit_off_grid(request, level, two_step, on_iteration)
+    held = held_level(request)
+    if held is not None:
+        return fit_off_grid(request, held, two_step, on_iteration)
     n_bands = len(structure.types)
     n_type = _majority_n_type(request)
     types = tuple(structure.types)

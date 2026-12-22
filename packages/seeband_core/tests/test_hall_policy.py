@@ -108,9 +108,11 @@ def test_held_b_is_refit_at_half_and_double():
     assert [r.value for r in fit.b_sensitivity] == [0.5, 2.0]
 
 
-def test_b_is_kept_free_only_on_a_closed_profile():
+@pytest.mark.parametrize("cap", [3000, None])
+def test_b_is_kept_free_only_on_a_closed_profile(cap):
     view = build_structure_view(_data(np.linspace(100.0, 600.0, 10)), MU, "acPh", START)
-    fit = fit_structure(view, [Candidate("near", TRUTH)], SearchSettings(b_starts=False))
+    settings = SearchSettings(b_starts=False, b_profile_evaluations=cap)
+    fit = fit_structure(view, [Candidate("near", TRUTH)], settings)
     assert fit.b.rule == "data" and fit.b.b_range is not None
     closed = fit.b.b_range.complete and not any(
         lo or hi for _, _, lo, hi in fit.b.b_range.intervals
@@ -118,3 +120,12 @@ def test_b_is_kept_free_only_on_a_closed_profile():
     assert fit.b.free == closed
     assert ("B" in fit.result.free) == fit.b.free
     assert bool(fit.b_sensitivity) != fit.b.free
+
+
+def test_a_capped_b_profile_is_incomplete_and_keeps_b0():
+    view = build_structure_view(_data(np.linspace(100.0, 600.0, 10)), MU, "acPh", START)
+    near = [Candidate("near", TRUTH)]
+    fit = fit_structure(view, near, SearchSettings(b_starts=False, b_profile_evaluations=5))
+    assert not fit.b.free and fit.b.reason == "B profile incomplete"
+    assert fit.result.values["B"] == START["B"]
+    assert [r.value for r in fit.b_sensitivity] == [0.5, 2.0]
