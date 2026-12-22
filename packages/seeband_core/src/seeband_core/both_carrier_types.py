@@ -5,8 +5,9 @@ coolest lobe. A gap that opens with temperature (α > 0) can be closed or overla
 overlapping bands the lighter carriers can set the sign of S against the net doping: in 150
 synthetic samples whose edges cross within 100–800 K the sign named the wrong type in 19, with
 α < 0 in none of 300. So with α > 0 the fit runs for the type S names and then for the other, and
-the χ² that fit chooses its bands by decides. Within the engine's χ² window the data do not tell
-the types apart: the type S names is kept, and what differs is not determined.
+χ² decides as it does within the fit: that of all data in a joint fit; with the bands from S, that
+of S (+ R_H) and then, where it ties, that of all data. Within the χ² window of both the data do
+not tell the types apart: what differs is not determined, and the other solution is reported.
 """
 
 import math
@@ -27,8 +28,13 @@ from seeband_core.model_interface import (
     IterationUpdate,
     ParameterStatus,
 )
-from seeband_core.nested_grid import grid_score
+from seeband_core.nested_grid import grid_score, points_of
 
+# The first fit's share of the time limit; the second has what is left, so that both stay within it.
+_FIRST_SHARE = 2 / 3
+# A nested fit limits each grid point, not the whole. After a first one this long, in s, the
+# second is left out, as the server ends a fit at 180 s and would lose both.
+_LONGEST_NESTED_S = 75.0
 _FINISHED: tuple[FitStatus, ...] = ("converged", "not_determined")
 
 
@@ -63,23 +69,26 @@ def _better(
     fit: Callable[[FitRequest, IterationCallback | None], FitResult],
     feed: "_Feed",
 ) -> FitResult:
-    first = fit(request, feed.step())
+    nested = request.band_parameters_from == "nested"
+    budget = DEFAULT_BUDGET_S if request.budget_s is None else request.budget_s
+    first = fit(
+        request if nested else replace(request, budget_s=_FIRST_SHARE * budget), feed.step()
+    )
     named = carrier_type_from_measurements(request)
     if named is None:
-        # No type was read from S, so the first fit left both open.
+        # No type was read from S.
         return first
     other: CarrierType = "p" if named == "n" else "n"
-    density = first.net_electron_density_per_m3
-    if density is not None and density * (1.0 if other == "n" else -1.0) > 0:
+    if not nested and _type_of(first) == other:
         # The fit dropped the type S names, and searched both.
         return first
-    # As where S names a type in vain: what is left of the budget, and at least a quarter of it.
-    budget = DEFAULT_BUDGET_S if request.budget_s is None else request.budget_s
+    if nested and request.wall_clock_limits and feed.elapsed() > _LONGEST_NESTED_S:
+        return _noted(first, f"no time left to try carrier type {other}")
     assert request.explicit_bands is not None
     asked = replace(
         request,
         explicit_bands=replace(request.explicit_bands, carrier_type=other),
-        budget_s=max(budget - feed.elapsed(), 0.25 * budget),
+        budget_s=request.budget_s if nested else max(budget - feed.elapsed(), 0.05 * budget),
     )
     try:
         second = fit(asked, feed.step())
@@ -96,34 +105,45 @@ def _chosen(
         return _noted(first, f"the fit for carrier type {other} had no result")
     if first.status == "failed":
         return _noted(second, f"carrier type {other}: the fit for the one S names had no result")
-    scores = _score(request, first), _score(request, second)
-    window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(scores) / max(_dof(first), 1))
-    if abs(scores[0] - scores[1]) > window:
-        chosen = first if scores[0] < scores[1] else second
-        kept = "worse" if chosen is first else "better, against the sign of S"
-        return _noted(chosen, f"carrier type {other} fitted too: {kept}")
-    if (first.status in _FINISHED) != (second.status in _FINISHED):
-        # As good as each other, and only one is a minimum.
-        return first if first.status in _FINISHED else second
-    return _undecided(first, second, scores[1], other)
+    for score, dof in _scores(request, first, second):
+        window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(score) / max(dof, 1))
+        if abs(score[0] - score[1]) > window:
+            chosen = first if score[0] < score[1] else second
+            kept = "worse" if chosen is first else "better, against the sign of S"
+            return _noted(chosen, f"carrier type {other} fitted too: {kept}")
+    if _type_of(first) == _type_of(second):
+        # One solution, found twice.
+        return min((first, second), key=_chi2)
+    if first.status not in _FINISHED and second.status in _FINISHED:
+        return _undecided(second, first, "p" if other == "n" else "n")
+    return _undecided(first, second, other)
 
 
-def _score(request: FitRequest, result: FitResult) -> float:
-    """The χ² the fit chooses its bands by: of S (+ R_H) with the bands from S, else of all data."""
-    if request.band_parameters_from != "joint":
-        return grid_score(result)
+def _scores(
+    request: FitRequest, first: FitResult, second: FitResult
+) -> list[tuple[tuple[float, float], int]]:
+    """The χ² of both fits, with its degrees of freedom, in the order they decide."""
+    engines = [r.diagnostics.engine if r.diagnostics else None for r in (first, second)]
+    dof = 1 if engines[0] is None else engines[0].dof
+    of_all_data = ((_chi2(first), _chi2(second)), dof)
+    if any(e is None or e.band_parameters_from == "joint" for e in engines):
+        return [of_all_data]
+    # As the nested fit counts them: the offset, the mass ratio, m₁ and the filling.
+    band_dof = points_of(request, ("seebeck", "hall")) - 4
+    return [((grid_score(first), grid_score(second)), band_dof), of_all_data]
+
+
+def _chi2(result: FitResult) -> float:
     engine = None if result.diagnostics is None else result.diagnostics.engine
     return math.inf if engine is None else engine.chi2
 
 
-def _dof(result: FitResult) -> int:
-    engine = None if result.diagnostics is None else result.diagnostics.engine
-    return 1 if engine is None else engine.dof
+def _type_of(result: FitResult) -> CarrierType | None:
+    density = result.net_electron_density_per_m3
+    return None if not density else ("n" if density > 0 else "p")
 
 
-def _undecided(
-    first: FitResult, second: FitResult, second_chi2: float, other: CarrierType
-) -> FitResult:
+def _undecided(first: FitResult, second: FitResult, other: CarrierType) -> FitResult:
     """`first` with the parameters that differ in `second` not determined, and `second` kept as an
     alternative."""
     varies = tuple(
@@ -145,12 +165,23 @@ def _undecided(
             engine,
             alternatives=(
                 *engine.alternatives,
-                FitAlternative(second.parameters, second_chi2, second.status, f"type {other}"),
+                FitAlternative(
+                    second.parameters,
+                    _chi2(second),
+                    "converged" if second.status in _FINISHED else second.status,
+                    f"type {other}",
+                ),
             ),
             varies_between_minima=tuple(dict.fromkeys((*engine.varies_between_minima, *varies))),
             span_between_minima=spans,
+            # A profile follows one solution only, so it would leave the other out.
+            profiles={n: p for n, p in engine.profiles.items() if n not in varies},
         )
-        diagnostics = replace(diagnostics, engine=engine)
+        diagnostics = replace(
+            diagnostics,
+            engine=engine,
+            unidentified=tuple(dict.fromkeys((*diagnostics.unidentified, *varies))),
+        )
     note = f"The data do not tell the carrier types apart: type {other} fits as well"
     return replace(
         first,

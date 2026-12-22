@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Valence + conduction band with a gap that opens with temperature (α > 0) and the
+  chemical potential given: with no carrier type chosen, the fit now runs for both types.
+  The type read from the sign of S in the coolest third can be wrong there, as the lighter
+  band can give the sign, and the fit then converged in the wrong half (19 of 150 made-up
+  samples whose edges cross within the data). χ² decides; where both types fit about
+  equally well, the result says so and is not determined. Such a fit takes up to twice as
+  long, within the same time limit. A chosen carrier type and all other fits are unchanged.
+
 - The Pisarenko chart's axis no longer reaches below n_H = 10¹⁵ cm⁻³, except to show
   the data point or a model wholly below it. A wide-gap model ran on to 10¹⁰ cm⁻³, which squeezed the part real
   samples reach. The cut is by the Hall density, not by n − p, and only the view is

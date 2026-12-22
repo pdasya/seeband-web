@@ -174,6 +174,7 @@ def test_types_the_data_cannot_tell_apart_leave_the_doping_open(
     assert "m1" not in result.parameter_errors
     assert result.diagnostics is not None and result.diagnostics.engine is not None
     engine = result.diagnostics.engine
+    assert {"mu_300_k", "m1"} <= set(result.diagnostics.unidentified)
     assert engine.span_between_minima["m1"] == (solution.parameters["m1"], 3.0)
     assert engine.alternatives[-1].chi2 == 38.0
     # A first fit that dropped the type S names has searched both already.
@@ -211,12 +212,54 @@ def test_a_worse_minimum_does_not_win_by_having_converged(
         {"chi2": 40.0, "status": "stalled"},
     )
     assert fit_both_types(request_with_misleading_sign, fits, None).status == "stalled"
+    # A tie keeps the minimum and says that the other type fits as well.
     near = _Fits(
         solution,
-        P_TYPE | {"chi2": 41.0, "status": "stalled"},
-        {"chi2": 40.0, "status": "converged"},
+        P_TYPE | {"chi2": 40.0, "status": "stalled"},
+        {"chi2": 41.0, "status": "converged"},
     )
-    assert fit_both_types(request_with_misleading_sign, near, None).status == "converged"
+    result = fit_both_types(request_with_misleading_sign, near, None)
+    assert result.status == "not_determined"
+    assert (result.net_electron_density_per_m3 or 0.0) > 0
+    assert result.message is not None and "type p fits as well" in result.message
+
+
+def _from_s(result: FitResult, s_and_hall: float, chi2: float) -> dict[str, object]:
+    assert result.diagnostics is not None and result.diagnostics.engine is not None
+    engine = dataclasses.replace(
+        result.diagnostics.engine, chi2=chi2, band_parameters_from="seebeck"
+    )
+    objectives = {"seebeck": s_and_hall, "hall": 0.0}
+    return {
+        "diagnostics": dataclasses.replace(result.diagnostics, engine=engine, objectives=objectives)
+    }
+
+
+def test_with_the_bands_from_s_all_data_settle_only_a_tie_of_s(
+    request_with_misleading_sign: FitRequest, solution: FitResult
+) -> None:
+    request = dataclasses.replace(request_with_misleading_sign, band_parameters_from="seebeck")
+    tied = _Fits(solution, P_TYPE | _from_s(solution, 25.0, 5000.0), _from_s(solution, 26.0, 46.0))
+    result = fit_both_types(request, tied, None)
+    assert (result.net_electron_density_per_m3 or 0.0) > 0 and result.status == solution.status
+    clear = _Fits(solution, P_TYPE | _from_s(solution, 25.0, 5000.0), _from_s(solution, 90.0, 95.0))
+    assert (fit_both_types(request, clear, None).net_electron_density_per_m3 or 0.0) < 0
+
+
+def test_both_fits_share_one_time_limit(
+    request_with_misleading_sign: FitRequest, solution: FitResult
+) -> None:
+    fits = _Fits(solution, dict(P_TYPE), {})
+    fit_both_types(dataclasses.replace(request_with_misleading_sign, budget_s=60.0), fits, None)
+    first, second = (r.budget_s for r in fits.asked)
+    assert first == pytest.approx(40.0) and second is not None and second <= 60.0
+    # A nested fit's limit is that of each grid point, the same for both.
+    nested = _Fits(solution, dict(P_TYPE), {})
+    asked = dataclasses.replace(
+        request_with_misleading_sign, budget_s=8.0, band_parameters_from="nested"
+    )
+    fit_both_types(asked, nested, None)
+    assert [r.budget_s for r in nested.asked] == [8.0, 8.0]
 
 
 def test_bounds_of_an_impossible_type_do_not_fail_the_fit(
