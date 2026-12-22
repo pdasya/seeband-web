@@ -12,8 +12,7 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
-import { coreVersionLines } from "@features/export";
-import { runLines } from "@features/export";
+import { coreVersionLines, runLines } from "@features/export";
 import { apiClient, QUANTITIES, type Schema, unwrap } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
