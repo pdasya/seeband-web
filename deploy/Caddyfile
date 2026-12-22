@@ -35,8 +35,19 @@
 	}
 }
 
+# The site's and the app's pages: scripts, data and fonts from this origin only. Styles may be
+# inline, as the charts and the feedback panel write their own. Pictures may be data or blob
+# addresses, as a chart saved as an image and the report make them. The API's own pages, such as
+# /api/docs, load Swagger from a CDN and are left out.
+(page_policy) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
 (security_headers) {
 	header {
+		# HTTPS only, for a year: a browser that has been here once never asks over HTTP again.
+		# Over plain HTTP, as locally, browsers ignore it.
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
@@ -98,6 +109,7 @@
 	# screen needs its path here and in APP_SCREENS of apps/site/src/strings.ts.
 	@screens path /fit /fit/* /results /results/*
 	handle @screens {
+		import page_policy
 		header X-Robots-Tag "noindex, nofollow"
 		header Cache-Control "no-cache"
 		root * {$SEEBAND_APP_ROOT:/srv/app}
@@ -108,6 +120,7 @@
 	# The app's files. Their names change with their contents, so they keep for a year.
 	@appFiles path /assets/* /licenses/*
 	handle @appFiles {
+		import page_policy
 		root * {$SEEBAND_APP_ROOT:/srv/app}
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
 		header /licenses/* X-Robots-Tag "noindex"
@@ -118,6 +131,7 @@
 	# The feedback panel that every page of the site loads. Its name stays, so it must be checked
 	# for changes; the chunks it loads are in /assets.
 	handle /feedback/* {
+		import page_policy
 		root * {$SEEBAND_APP_ROOT:/srv/app}
 		header Cache-Control "no-cache"
 		encode zstd gzip
@@ -127,6 +141,7 @@
 	# Everything else is the public site, one directory per page. A page's address without its
 	# slash redirects to the one with it, so each page has one address.
 	handle {
+		import page_policy
 		root * {$SEEBAND_SITE_ROOT:/srv/site}
 		header /_astro/* Cache-Control "public, max-age=31536000, immutable"
 		encode zstd gzip
@@ -139,6 +154,7 @@
 		header @closed X-Robots-Tag "noindex, nofollow"
 		@missing expression `{err.status_code} == 404`
 		handle @missing {
+			import page_policy
 			root * {$SEEBAND_SITE_ROOT:/srv/site}
 			rewrite * /404.html
 			file_server

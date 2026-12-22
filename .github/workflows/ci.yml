@@ -264,6 +264,13 @@ jobs:
             curl -fsS "$base/fit" | grep -q "href=\"/$icon\""
           done
           curl -fsSI "$base/fit" | grep -qi "x-robots-tag: noindex"
+          # Pages get the Content-Security-Policy and every answer HSTS; the API's own docs page,
+          # which loads Swagger from a CDN, gets no policy.
+          for page in / /fit /guide/ /nope; do
+            curl -sSI "$base$page" | grep -qi "^content-security-policy: default-src 'self'; script-src 'self';"
+            curl -sSI "$base$page" | grep -qi "^strict-transport-security: max-age="
+          done
+          if curl -sSI "$base/api/docs" | grep -qi "^content-security-policy"; then exit 1; fi
           # Built for no public address, every answer keeps search engines out.
           curl -fsSI "$base/" | grep -qi "x-robots-tag: noindex"
           curl -sI "$base/nope" | grep -qi "^HTTP/1.1 404"

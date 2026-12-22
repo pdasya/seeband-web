@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Deploy: every answer asks browsers to use HTTPS only, for a year (HSTS),
+  and the site's and the app's pages carry a Content-Security-Policy that
+  allows scripts, data and fonts from the site itself only. The site's
+  header script is now a file of its own rather than inline.
+
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value
