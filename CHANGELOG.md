@@ -7,11 +7,13 @@
   edge at every grid point, a held one too, and still reported it as held: 0.31 eV
   could come back as 2.31 eV. With the filling level held there is now no grid;
   the two-step fit runs instead, or one fit of all the data where one of its steps
-  has nothing to fit. `diagnostics.engine` and the message say which. S alone then
-  chooses the free band parameters, where the grid also used R_H, and their ±
-  no longer come from the grid. Iterations still stream and the fit can be
+  has nothing to fit. `diagnostics.engine` and the message say which. S with equal
+  band weights then sets the free band parameters (ρ and R_H choose only between
+  solutions S fits about equally well), where the grid of an S + ρ + R_H fit used
+  R_H too, and their ± no longer come from the grid. Iterations still stream and the fit can be
   stopped. The core treats a held μ(300 K) the same way instead of refusing it.
-  Fits with the level free are unchanged.
+  No number changes with the level free; a TPB fit with a held offset that already
+  ran in two steps now streams its iterations too.
 
 - Core, experimental: explicit DPB takes a held temperature slope of its band
   offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,

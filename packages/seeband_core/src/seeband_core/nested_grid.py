@@ -65,7 +65,7 @@ def fit_off_grid(
     how = (
         "one fit of all the data"
         if engine.band_parameters_from == "joint"
-        else "a two-step fit, its band parameters from S alone"
+        else "a two-step fit, its band parameters from S with equal band weights"
     )
     note = f"{_LEVELS[level]} is held, so the bands were not searched on a grid: {how}"
     message = f"{result.message}. {note}" if result.message else note

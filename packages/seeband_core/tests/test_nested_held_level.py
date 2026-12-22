@@ -38,20 +38,24 @@ DPB_BOUNDS = {
 }
 
 
-def _fit_request(model, mode, truth, start, bounds, held, bands) -> FitRequest:
-    """A nested request on exact curves of `truth`, two starts, no wall-clock limit."""
+def _fit_request(model, mode, truth, start, bounds, held, bands, noise=0.0) -> FitRequest:
+    """A nested request on curves of `truth` with a relative `noise`, a stated error per quantity,
+    two starts and no wall-clock limit."""
     curves = model.calculate(
         CurveRequest(mode, truth, float(T[0]), float(T[-1]), len(T), "acPh", **bands)
     ).curves
     quantities = ["seebeck", "resistivity", *(["hall"] if mode.endswith("_rh") else [])]
+    rng = np.random.default_rng(1)
+    values = {q: curves[CURVES[q]] * rng.normal(1.0, noise, len(T)) for q in quantities}
     return FitRequest(
         mode,
-        {q: Measurement(T, curves[CURVES[q]]) for q in quantities},
+        {q: Measurement(T, y) for q, y in values.items()},
         start,
         {name: bounds[name] for name in bounds if name in start and name not in held},
         "acPh",
         held=frozenset(held),
         algorithm="fit-engine-v1",
+        error_scales={q: 0.02 * float(np.max(np.abs(y))) for q, y in values.items()},
         starts=2,
         seed=1,
         wall_clock_limits=False,
@@ -60,7 +64,16 @@ def _fit_request(model, mode, truth, start, bounds, held, bands) -> FitRequest:
     )
 
 
-def _dpb(configuration, level_ev, offset_ev, mode="dpb_s_rho", held=(), slope=None):
+def _dpb(
+    configuration,
+    level_ev,
+    offset_ev,
+    mode="dpb_s_rho",
+    held=(),
+    slope=None,
+    weight=1.0,
+    noise=0.0,
+):
     """Explicit DPB with E_F(0) held, or μ(300 K) when a slope (which may be 0) is given."""
     level = "fermi_energy" if slope is None else "mu_300_k"
     explicit = (
@@ -71,7 +84,7 @@ def _dpb(configuration, level_ev, offset_ev, mode="dpb_s_rho", held=(), slope=No
         )
     )
     truth = {"m1": 0.5, "mass_ratio": 1.5, "band_offset_k": offset_ev * K_PER_EV}
-    truth |= {level: level_ev * K_PER_EV, "A": 2e5, "B": 1.0, "F": 1.0, "G": 1.0}
+    truth |= {level: level_ev * K_PER_EV, "A": 2e5, "B": weight, "F": 1.0, "G": 1.0}
     start = truth | {"A": 1e5}
     if "band_offset_k" not in held:
         start["band_offset_k"] *= 1.3
@@ -79,7 +92,8 @@ def _dpb(configuration, level_ev, offset_ev, mode="dpb_s_rho", held=(), slope=No
     bounds = {k: v for k, v in DPB_BOUNDS.items() if k not in fixed_mass}
     bands = {"explicit_bands": explicit, "band_1_degeneracy": 4.0, "band_2_degeneracy": 12.0}
     model = DpbModel()
-    return model, level, _fit_request(model, mode, truth, start, bounds, {level, *held}, bands)
+    held = {level, *held}
+    return model, level, _fit_request(model, mode, truth, start, bounds, held, bands, noise)
 
 
 def _composition(model, mode, structure, level_ev, offsets_ev, held=()):
@@ -149,6 +163,7 @@ CASES = {
     "vb_cb, offset held": lambda: _dpb("vb_cb", 0.31, 0.3, held=("band_offset_k",)),
     "μ(300 K)": lambda: _dpb("vb_cb", 0.25, 0.3, slope=0.0),
     "μ(300 K), slope": lambda: _dpb("vb_cb", 0.25, 0.3, "dpb_s_rho_rh", slope=-3e-4),
+    "noisy, B = 5": lambda: _dpb("vb_cb", 0.31, 0.3, "dpb_s_rho_rh", weight=5.0, noise=0.03),
     "TPB": _tpb,
     "TPB, R_H": lambda: _tpb("tpb_s_rho_rh"),
     "TPB, anchor 2": _tpb_anchor_2,
@@ -175,8 +190,6 @@ def _check_level_kept(model, level, request, method, note):
     assert engine.band_parameters_from == method and engine.nested is None
     assert "is held, so the bands were not searched on a grid" in result.message
     assert note in result.message
-    # The curves of the result are those of the held level: exact data, so a fit that moved it
-    # and only reported the given value would miss them.
     curves = model.calculate(
         CurveRequest(
             *(request.fit_mode, result.parameters, float(T[0]), float(T[-1]), len(T), "acPh"),
@@ -192,7 +205,11 @@ def _check_level_kept(model, level, request, method, note):
 @pytest.mark.parametrize("case", CASES)
 def test_a_held_level_is_never_moved(case):
     model, level, request = CASES[case]()
-    _check_level_kept(model, level, request, "seebeck", "a two-step fit")
+    result, curves = _check_level_kept(model, level, request, "seebeck", "a two-step fit")
+    # The reported χ² is that of the reported parameters: nothing inside used another level.
+    residuals = request.measurements["seebeck"].values - curves["seebeck_v_per_k"]
+    chi2 = float(np.sum((residuals / request.error_scales["seebeck"]) ** 2))
+    assert result.diagnostics.objectives["seebeck"] == pytest.approx(chi2, rel=1e-3, abs=1e-6)
 
 
 @pytest.mark.parametrize("case", JOINT_CASES)

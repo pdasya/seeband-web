@@ -102,9 +102,10 @@ class FitApiRequest(BandInputs):
     bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor
     (the band of the majority type), with E_K as requested (`nested_three_band_fit`). It streams
     one event per grid point, with no stage. With E_F held it searches no grid, as the grid would
-    move E_F, and fits as `seebeck` instead, which `diagnostics.engine` then reports. `joint`, the
-    default, fits every quantity at once, and is the only choice for other fits (S-only, legacy DPB,
-    other algorithms). Other algorithms take none of these but `measured_points`."""
+    move E_F: it fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran,
+    `seebeck` or, with no band parameter left to fit, `joint`. `joint`, the default, fits every
+    quantity at once, and is the only choice for other fits (S-only, legacy DPB, other algorithms).
+    Other algorithms take none of these but `measured_points`."""
 
     model_config = ConfigDict(
         json_schema_extra={
