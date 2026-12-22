@@ -8,26 +8,28 @@ One objective throughout: Q = Σ((model − data)/σ)² over the measured S and 
 from the data by the documented error model. Starts are ranked, refined, compared and profiled
 on this Q and no other, so a range is the set the window admits under the Q that defines it.
 
-* Starts: the candidates given (a network's samples, the current values, simple physical ones)
-  and the view's own values, each placed inside the bounds. Distinct starts (unit coordinates
-  apart by more than `SAME_POINT_UNIT`, B included) are ranked by Q and the best `refine` of them
-  refined locally (trust-region least squares in unit coordinates: linear for energies, log for
-  m1, the mass ratio and B).
+* Starts: the view's own values and the candidates given (a network's samples, simple physical
+  ones; with B free, B at its bounds and their geometric centre), each placed inside the bounds
+  and scored. Sorted by Q, a start within `SAME_ENERGY_K` and `SAME_LOG` of a better one in every
+  coordinate, B included, is its repeat. The best `Protocol.refine` distinct starts are refined
+  locally (trust-region least squares in unit coordinates: linear for energies, log for m1, the
+  mass ratio and B). Starts that ρ took part in are left out of the strict path.
 * At a fitted μ(300 K) a common mass scale leaves S unchanged and scales R_H as m1^(−3/2); m1 is
   then solved in closed form at each trial (variable projection), with its bound applied:
   t = m1^(−3/2) minimises |t·a − b|² with a = R_H(m1 = 1)/σ and b = R_H,data/σ, computed after
   scaling a, so that R_H values beyond the float range of their squares stay usable.
 * The window: Δ = 4·max(1, Q_min/ν), ν = points − free coordinates (m1 counted where projected),
   the engine's heuristic, not a confidence level. ν ≤ 0 gives no window and no ranges.
-* Branches: refined ends closer than `SAME_POINT_UNIT` are one. Branches within Δ are
+* Branches: refined ends within the same tolerances are one. Branches within Δ are
   alternatives, the rest competitors; ρ never chooses between them.
 * Ranges: for each free parameter, its profile Q_p(u) = min Q at p = u over every other free
-  coordinate, walked outward from each branch within the window, the crossing of Q_min + Δ
-  bisected. Several branches give several intervals, kept apart where they do not overlap. A
+  coordinate, walked outward from every branch, the crossing of Q_min + Δ bisected to a share
+  of Δ. Several branches give several intervals, kept apart where they do not overlap. A
   profile point below Q_min restarts the search from it. A range is the set compatible with the
   heuristic window, not a confidence interval.
-* Work is counted in model evaluations (`Budget`), so a repeated run does the same work; when it
-  runs out the result says so instead of claiming a range or that no alternative exists.
+* Work is counted in model evaluations (`Budget`), so a repeated run does the same work; a time
+  limit is only an emergency stop. When either stops the step, the result says so instead of
+  claiming a range or that no alternative exists.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -45,7 +47,11 @@ from seeband_core.model_interface import Bounds, Measurement
 from seeband_core.structure_view import LOG_PARAMETERS, Assumption, StructureView
 
 WINDOW_FACTOR = 4.0
-SAME_POINT_UNIT = 1e-3
+# Two points are the same where every coordinate is within these, in physical units: energies
+# (K = energy / k_B; 11.6 K ≈ 1 meV) and relative change of positive magnitudes. Prototype
+# values, to be set on the pilot before the K/M confirmation.
+SAME_ENERGY_K = 11.6
+SAME_LOG = 0.01
 # A profile or refit point lower than the best by more than this (relative, on 1 + Q) is a
 # better minimum, not rounding.
 IMPROVEMENT_TOLERANCE = 1e-7
@@ -750,7 +756,7 @@ def _screen(
             scored.append((len(search.attempts) - 1, q0, u))
     pool: list[tuple[int, float, np.ndarray]] = []
     for idx, q0, u in sorted(scored, key=lambda item: (item[1], item[0])):
-        kept = next((j for j, _, w in pool if _same(w, u)), None)
+        kept = next((j for j, _, w in pool if _same(search.coords, w, u)), None)
         if kept is None:
             pool.append((idx, q0, u))
         else:
@@ -783,7 +789,7 @@ def _refine_pool(
 def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solution | None]:
     """The window and, within it, every free parameter's profile and bound check; or a lower Q
     found on the way."""
-    branches = _branches(search.ends)
+    branches = _branches(search.coords, search.ends)
     q_min = branches[0].q
     delta = WINDOW_FACTOR * max(1.0, q_min / nu) if nu > 0 else None
     assessment = _Assessment(branches, q_min, delta, {}, {})
@@ -899,15 +905,22 @@ class _End:
     status: str
 
 
-def _same(u: np.ndarray, w: np.ndarray) -> bool:
-    return float(np.max(np.abs(u - w), initial=0.0)) < SAME_POINT_UNIT
+def _same(coords: "_Coordinates", u: np.ndarray, w: np.ndarray) -> bool:
+    a, b = coords.to_values(u), coords.to_values(w)
+    for name in coords.names:
+        if name in LOG_PARAMETERS:
+            if abs(log(a[name]) - log(b[name])) >= SAME_LOG:
+                return False
+        elif abs(a[name] - b[name]) >= SAME_ENERGY_K:
+            return False
+    return True
 
 
-def _branches(ends: Sequence[tuple[int, Solution]]) -> list[_End]:
+def _branches(coords: "_Coordinates", ends: Sequence[tuple[int, Solution]]) -> list[_End]:
     """Refined ends merged where they are the same point, best Q first (ties by first source)."""
     out: list[_End] = []
     for idx, sol in ends:
-        same = next((b for b in out if _same(b.u, sol.u)), None)
+        same = next((b for b in out if _same(coords, b.u, sol.u)), None)
         if same is None:
             out.append(_End(sol.u, sol.q, [idx], sol.status))
         else:

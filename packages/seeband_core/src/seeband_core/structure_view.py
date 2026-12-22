@@ -196,6 +196,10 @@ def build_structure_view(
         for n in sorted(set(held) & set(names) - route_held)
     ]
     free = tuple(n for n in names if n not in held and n not in route_held)
+    for n in sorted(set(held) & set(names)):
+        b = (bounds or {}).get(n)
+        if b is not None and not b.lower <= values[n] <= b.upper:
+            raise StructureRefusal("held_outside_bounds", f"{n} is held outside its bounds")
     return StructureView(
         settings=settings,
         scattering=scattering,

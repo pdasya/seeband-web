@@ -348,3 +348,16 @@ def test_zero_hall_with_an_absolute_error_is_used():
         data, MU, "acPh", START, absolute_errors={"seebeck": 1e-6, "hall": 1e-9}
     )
     assert view.hall is not None and "B" in view.free
+
+
+def test_a_held_value_outside_its_bounds_is_refused():
+    with pytest.raises(StructureRefusal) as error:
+        build_structure_view(
+            _data(),
+            MU,
+            "acPh",
+            START | {"B": 20.0},
+            held=frozenset({"B"}),
+            bounds={"B": Bounds(0.1, 10.0)},
+        )
+    assert error.value.code == "held_outside_bounds"
