@@ -629,7 +629,7 @@ const derivedRequests = (
  * points each step of a drag sent 187 KB and the server took 355 ms over them, against 12 ms for
  * the curves alone. The curves follow the drag, and the RMSE says it is not current meanwhile.
  */
-export const RMSE_AT_REST_POINTS = 500;
+const RMSE_AT_REST_POINTS = 500;
 // After the last change, before the debounce of the request itself.
 const RMSE_REST_MS = 300;
 
