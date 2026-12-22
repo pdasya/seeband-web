@@ -51,7 +51,13 @@ export const modelChosen = (
         ? null
         : noticeOf(selection.model, carriedNames(state, modes.from, modes.to)),
     savedModelSettings: savedSettings(state),
-    selection: { ...selection, ...settings, model },
+    selection: {
+      ...selection,
+      ...settings,
+      model,
+      // It belongs to the pair of bands it was set for.
+      bandOffsetSlopeEvPerK: undefined,
+    },
     fit: withoutOldResult(state.fit),
   };
 };
@@ -160,6 +166,7 @@ export const parametersReset = (
   parameters: Object.fromEntries(
     Object.entries(state.parameters).filter(([name]) => name !== fitMode),
   ),
+  selection: { ...state.selection, bandOffsetSlopeEvPerK: undefined },
   parameterResets: state.parameterResets + 1,
   parameterEdits: state.parameterEdits + 1,
   carryNotice: null,

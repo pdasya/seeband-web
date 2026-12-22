@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { isComposition } from "@entities/fit-model/@x/session";
+import { isComposition, NEW_DPB } from "@entities/fit-model/@x/session";
 import {
   apiClient,
   compositionModelsQuery,
@@ -18,7 +18,7 @@ import { useSessionStore } from "../model/store";
  */
 export const useModels = () => {
   const parameterization = useSessionStore(
-    (state) => state.selection.parameterization ?? "explicit_fermi_v1",
+    (state) => state.selection.parameterization ?? NEW_DPB,
   );
   const threeBand = useSessionStore((state) => isComposition(state.selection));
   const listed = useQuery({

@@ -6,6 +6,7 @@ import {
   FIT_MODEL_STRINGS,
   modelLabel,
   modelName,
+  NEW_DPB,
   offersExplicitDpb,
   settingsFor,
 } from "@entities/fit-model";
@@ -64,7 +65,7 @@ const ModelPanelView = () => {
         model: model.id,
         ...(offersExplicitDpb(model)
           ? {
-              parameterization: "explicit_fermi_v1" as const,
+              parameterization: NEW_DPB,
               bandConfiguration: "vb_cb" as const,
             }
           : {}),

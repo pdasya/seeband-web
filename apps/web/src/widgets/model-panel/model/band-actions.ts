@@ -10,6 +10,7 @@ import {
   KANE_PARABOLIC_MODEL,
   mirroredBounds,
   modelForBands,
+  NEW_DPB,
   parameterValues,
   removeBand,
   type Selection,
@@ -211,7 +212,7 @@ const addKeptBand = ({ layout, switchTo }: BandContext) => {
       "dpb",
       layout.explicitTypes
         ? {
-            parameterization: "explicit_fermi_v1",
+            parameterization: NEW_DPB,
             bandConfiguration: first === "cb" ? "cb_cb" : "vb_cb",
           }
         : {},
@@ -258,7 +259,7 @@ const toParabolicPair = ({ layout, switchTo }: BandContext) => {
   const [n1, n2] =
     inOrder === null ? [valleys[1], valleys[0]] : [valleys[0], valleys[1]];
   switchTo("dpb", {
-    parameterization: "explicit_fermi_v1",
+    parameterization: NEW_DPB,
     bandConfiguration: inOrder ?? "vb_cb",
     band1Degeneracy: n1 ?? 1,
     band2Degeneracy: n2 ?? 1,

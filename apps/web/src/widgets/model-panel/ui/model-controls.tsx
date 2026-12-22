@@ -9,6 +9,7 @@ import {
   grainBoundariesOffered,
   hasGrainBoundaries,
   KANE_PARABOLIC_MODEL,
+  NEW_DPB,
   offersExplicitDpb,
   type Selection,
   settingsFor,
@@ -134,7 +135,7 @@ const modelSelection = (
 
   if (offersExplicitDpb(next)) {
     return {
-      parameterization: selection.parameterization ?? "explicit_fermi_v1",
+      parameterization: selection.parameterization ?? NEW_DPB,
       bandConfiguration: selection.bandConfiguration ?? "vb_cb",
     };
   }

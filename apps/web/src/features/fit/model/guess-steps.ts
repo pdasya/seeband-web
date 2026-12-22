@@ -92,6 +92,7 @@ export const sameSelection = (
   a.bandConfiguration === b.bandConfiguration &&
   a.bands === b.bands &&
   a.parameterization === b.parameterization &&
+  a.bandOffsetSlopeEvPerK === b.bandOffsetSlopeEvPerK &&
   a.carrierType === b.carrierType &&
   a.minTemperatureK === b.minTemperatureK &&
   a.maxTemperatureK === b.maxTemperatureK;

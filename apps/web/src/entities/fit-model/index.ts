@@ -21,6 +21,7 @@ export {
 export { isLegacyDpb } from "./lib/is-legacy-dpb";
 export { parameterHint } from "./lib/parameter-hints";
 export { positiveOrNull } from "./lib/positive-or-null";
+export { shownSlope, SLOPE_LIMIT, typedSlope } from "./lib/slope-draft";
 export {
   type BandType,
   type CompositionBand,
@@ -30,7 +31,15 @@ export {
   MAX_VALLEYS,
   THREE_BAND_MODEL,
 } from "./model/composition";
-export { carrierValidationMessage, heldForFit } from "./model/explicit-dpb";
+export {
+  carrierValidationMessage,
+  fillsByLevel,
+  heldForFit,
+  MAX_OFFSET_SLOPE_EV_PER_K,
+  NEW_DPB,
+  offsetSlope,
+  takesOffsetSlope,
+} from "./model/explicit-dpb";
 export {
   bulkLaw,
   bulkLaws,

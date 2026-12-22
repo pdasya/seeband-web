@@ -1,5 +1,6 @@
 import {
   bandInputs,
+  fillsByLevel,
   fitModeOf,
   hasValidValleys,
   heldForFit,
@@ -301,8 +302,7 @@ export const fitRequest = (
 export const bandParametersFrom = (
   selection: Pick<Selection, "model" | "parameterization">,
 ): "nested" | "seebeck" =>
-  (selection.model === "dpb" &&
-    selection.parameterization === "explicit_fermi_v1") ||
+  (selection.model === "dpb" && fillsByLevel(selection.parameterization)) ||
   selection.model === THREE_BAND_MODEL ||
   selection.model === KANE_PARABOLIC_MODEL
     ? "nested"

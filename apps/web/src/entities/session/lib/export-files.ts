@@ -1,7 +1,9 @@
 import {
   coreToDisplay,
+  fillsByLevel,
   FIT_MODEL_STRINGS,
   heldForFit,
+  offsetSlope,
   parameterSymbol,
   parameterValues,
   searchedBand,
@@ -194,13 +196,13 @@ const fitQualifiers = (context: ExportContext): string[] => [
 ];
 
 const identityLines = ({ selection }: ExportContext): string[] => [
-  ...(selection.model === "dpb" &&
-  selection.parameterization === "explicit_fermi_v1"
+  ...(selection.model === "dpb" && fillsByLevel(selection.parameterization)
     ? [
-        FIT_MODEL_STRINGS.explicitDpb.fermiIdentity(
-          selection.bandConfiguration ?? "vb_cb",
-          selection.carrierType,
-        ),
+        FIT_MODEL_STRINGS.explicitDpb[
+          selection.parameterization === "explicit_fermi_v1"
+            ? "fermiIdentity"
+            : "potentialIdentity"
+        ](selection.bandConfiguration ?? "vb_cb", selection.carrierType),
       ]
     : []),
   ...(selection.model === "dpb" &&
@@ -665,10 +667,28 @@ type DegeneracySelection = Pick<
       | "parameterization"
       | "bandConfiguration"
       | "netElectronDensityPerM3"
+      | "bandOffsetSlopeEvPerK"
       | "carrierType"
       | "fitAbsoluteMass"
     >
   >;
+
+const slopeRows = (selection: DegeneracySelection): string[][] => {
+  const slope = offsetSlope({ model: null, ...selection });
+
+  return slope === 0
+    ? []
+    : [
+        [
+          "band_offset_slope_ev_per_k",
+          FIT_MODEL_STRINGS.explicitDpb.slopeSymbol,
+          FIT_MODEL_STRINGS.explicitDpb.slopeMeaning,
+          FIT_MODEL_STRINGS.explicitDpb.slopeUnitPlain,
+          numberText(slope),
+          text.status.fixed,
+        ],
+      ];
+};
 
 const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
   if (selection.model !== "dpb" || selection.parameterization === undefined) {
@@ -692,7 +712,7 @@ const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
       selection.bandConfiguration ?? "vb_cb",
       text.status.fixed,
     ],
-    ...(selection.parameterization === "explicit_fermi_v1"
+    ...(fillsByLevel(selection.parameterization)
       ? selection.carrierType === undefined
         ? []
         : [
@@ -717,6 +737,7 @@ const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
               text.status.fixed,
             ],
           ]),
+    ...slopeRows(selection),
   ];
 };
 

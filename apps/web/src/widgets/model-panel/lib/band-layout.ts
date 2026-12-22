@@ -8,11 +8,13 @@ import {
   compositionBands,
   configurationOf,
   configurationTypes,
+  fillsByLevel,
   FIT_MODEL_STRINGS,
   fitModeOf,
   KANE_PARABOLIC_MODEL,
   MAX_BANDS,
   modelForBands,
+  NEW_DPB,
   offersExplicitDpb,
   parameterValues,
   type Selection,
@@ -55,7 +57,7 @@ const explicitTypesOf = (models: Models, selection: Selection): boolean => {
   return (
     dpb !== undefined &&
     offersExplicitDpb(dpb) &&
-    (selection.parameterization ?? "explicit_fermi_v1") === "explicit_fermi_v1"
+    fillsByLevel(selection.parameterization ?? NEW_DPB)
   );
 };
 
@@ -175,9 +177,9 @@ export const bandLayout = ({
   const count = bandCount(modelId);
   const kane = modelId === KANE_PARABOLIC_MODEL;
   const values = modelValues({ models, modelId, selection, parameters });
-  // Explicit band types exist only for Fermi-energy DPB; archived and legacy DPB keep theirs.
+  // Explicit band types exist only for DPB filled by E_F or μ; archived and legacy DPB keep theirs.
   const fixedTypes =
-    !kane && count === 2 && selection.parameterization !== "explicit_fermi_v1";
+    !kane && count === 2 && !fillsByLevel(selection.parameterization);
   const composition = compositionBands(selection);
   const types = bandTypes({
     count,
@@ -274,7 +276,7 @@ const dpbSelection = ([
   first,
   second,
 ]: BandEdit["bands"]): Partial<Selection> => ({
-  parameterization: "explicit_fermi_v1",
+  parameterization: NEW_DPB,
   bandConfiguration:
     configurationOf(first?.type ?? "vb", second?.type ?? "cb") ?? "vb_cb",
   band1Degeneracy: first?.valleys ?? 1,

@@ -6,6 +6,7 @@ import {
   editableParameters,
   FIT_MODEL_STRINGS,
   parameterValues,
+  takesOffsetSlope,
 } from "@entities/fit-model";
 import { isFitActive, useSessionStore } from "@entities/session";
 import type { Schema } from "@shared/api";
@@ -28,13 +29,30 @@ import {
   isExploring,
   storedBounds,
 } from "../lib/bounds-presets";
+import { OffsetSlopeField } from "./offset-slope";
 
 const { parameters: text } = FIT_MODEL_STRINGS;
 
 type Mode = Schema<"FitModeResponse">;
+/** Its name among the invalid rows. */
+const SLOPE_ROW = "band_offset_slope";
 type SetInvalidRows = (
   update: (rows: ReadonlySet<string>) => ReadonlySet<string>,
 ) => void;
+
+const withRow =
+  (name: string, invalid: boolean) =>
+  (rows: ReadonlySet<string>): ReadonlySet<string> => {
+    const next = new Set(rows);
+
+    if (invalid) {
+      next.add(name);
+    } else {
+      next.delete(name);
+    }
+
+    return next;
+  };
 
 const GearButton = ({
   gear,
@@ -103,17 +121,7 @@ const BoundsRows = ({
             setBounds(mode.id, parameter.name, storedBounds(bounds, defaults));
           }}
           onValidity={(invalid) => {
-            setInvalidRows((rows) => {
-              const next = new Set(rows);
-
-              if (invalid) {
-                next.add(parameter.name);
-              } else {
-                next.delete(parameter.name);
-              }
-
-              return next;
-            });
+            setInvalidRows(withRow(parameter.name, invalid));
           }}
         />
       ))}
@@ -220,6 +228,9 @@ export const BoundsEditor = ({
     new Set(),
   );
   const done = useRef<HTMLButtonElement>(null);
+  const slopeTaken = useSessionStore((state) =>
+    takesOffsetSlope(state.selection),
+  );
   const { editable, presets, exploring, hasCustom } = useBoundsState(
     mode,
     scattering,
@@ -266,6 +277,13 @@ export const BoundsEditor = ({
           generation={generation}
           setInvalidRows={setInvalidRows}
         />
+        {slopeTaken && (
+          <OffsetSlopeField
+            onValidity={(invalid) => {
+              setInvalidRows(withRow(SLOPE_ROW, invalid));
+            }}
+          />
+        )}
         <BoundsFooter
           mode={mode}
           presets={presets}
