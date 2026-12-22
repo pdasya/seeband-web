@@ -244,3 +244,88 @@ test("the public site's pages get the same panel, in a shadow root", async ({
     "console.log",
   ]);
 });
+
+const sitePage = (page: Page, script = "") =>
+  page.route(
+    (url) => url.pathname === "/guide/",
+    (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>Guide</title>
+          <header><div id="sb-feedback"></div></header>
+          <script type="module" src="/feedback/widget.js"></script>${script}`,
+      }),
+  );
+
+test("on the site, the panel loads only when asked, and a failed load leaves the button", async ({
+  page,
+}) => {
+  const panelLoads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("feedback-widget-panel")) {
+      panelLoads.push(request.url());
+    }
+  });
+  let fail = true;
+  await page.route(
+    (url) => url.pathname.includes("feedback-widget-panel"),
+    (route) => (fail ? route.abort() : route.fallback()),
+  );
+  await sitePage(page);
+  await page.goto("/guide/");
+  const button = page.getByRole("button", { name: "Feedback" });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute("aria-haspopup", "dialog");
+  expect(panelLoads).toEqual([]);
+
+  await button.click();
+  await expect(button).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  fail = false;
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Send feedback" });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  // React's own button took the place of the plain one.
+  await expect(page.getByRole("button", { name: "Feedback" })).toHaveCount(1);
+});
+
+test("on the site, a console error from before the panel loads is in the report", async ({
+  page,
+}) => {
+  let sent: SentReport | null = null;
+  await page.route("**/api/feedback", async (route) => {
+    sent = route.request().postDataJSON() as SentReport;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        issue_number: 403,
+        issue_url: "https://github.com/pdasya/seeband-web/issues/403",
+      }),
+    });
+  });
+  await sitePage(page);
+  await page.goto("/guide/");
+  await expect(page.getByRole("button", { name: "Feedback" })).toBeVisible();
+  await page.evaluate(() => {
+    console.error("early-site-error");
+  });
+
+  await page.getByRole("button", { name: "Feedback" }).click();
+  const panel = page.getByRole("dialog", { name: "Send feedback" });
+  await panel.getByLabel("Title").fill("T");
+  await panel.getByLabel("Description").fill("D");
+  await panel.getByLabel("Email").fill("user@example.org");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("link", { name: "#403" })).toBeVisible();
+
+  const report = sent as unknown as SentReport;
+  const log = report.attachments.find((file) => file.name === "console.log");
+  expect(Buffer.from(log?.content_base64 ?? "", "base64").toString()).toContain(
+    "early-site-error",
+  );
+});

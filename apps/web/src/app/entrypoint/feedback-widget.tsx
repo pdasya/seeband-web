@@ -47,6 +47,7 @@ const mount = (host: HTMLElement) => {
   const layer = document.createElement("div");
   const button = document.createElement("button");
   button.type = "button";
+  button.setAttribute("aria-haspopup", "dialog");
   button.className = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
     "sb-header__feedback",
@@ -61,20 +62,56 @@ const mount = (host: HTMLElement) => {
   };
   button.addEventListener("pointerenter", prefetch, { once: true });
   button.addEventListener("focus", prefetch, { once: true });
+  // Busy rather than disabled, so that a keyboard user keeps focus on it while the panel loads.
   button.addEventListener("click", () => {
-    button.disabled = true;
+    if (button.getAttribute("aria-busy") === "true") {
+      return;
+    }
+    button.setAttribute("aria-busy", "true");
     loadPanel()
       .then(({ mountPanel }) => {
-        button.remove();
+        // React's first render takes the button's place; if it cannot start, the button stays.
         mountPanel(root, layer);
       })
       .catch(() => {
         // A failed load leaves the button, which tries again.
-        button.disabled = false;
+        button.removeAttribute("aria-busy");
       });
   });
 };
 
+/**
+ * Console errors from before the panel loads, which the recorder takes when it starts, so a
+ * report from the site still holds an error from the page's load. Kept only until then, and at
+ * most a few.
+ */
+const EARLY = Symbol.for("seeband.feedbackEarly");
+const RECORDING = Symbol.for("seeband.feedbackRecorder");
+const MAX_EARLY = 20;
+
+const keepEarlyErrors = (target: Window & typeof globalThis) => {
+  const marked = target as unknown as Record<symbol, unknown>;
+  const early: { level: string; values: unknown[] }[] = [];
+  marked[EARLY] = early;
+  const keep = (level: string, values: unknown[]) => {
+    if (marked[RECORDING] !== true && early.length < MAX_EARLY) {
+      early.push({ level, values });
+    }
+  };
+  const write = target.console.error.bind(target.console);
+  target.console.error = (...values: unknown[]) => {
+    keep("error", values);
+    write(...values);
+  };
+  target.addEventListener("error", (event) => {
+    keep("uncaught", [event.error ?? event.message]);
+  });
+  target.addEventListener("unhandledrejection", (event) => {
+    keep("rejection", [event.reason]);
+  });
+};
+
+keepEarlyErrors(window);
 const host = document.getElementById(MOUNT_ID);
 
 if (host !== null && host.shadowRoot === null) {

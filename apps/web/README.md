@@ -243,7 +243,7 @@ The app shows numbers with a decimal comma, in fields, labels, messages and char
 
 ## Feedback on the site
 
-Every page of the public site loads `/feedback/widget.js` (`app/entrypoint/feedback-widget.tsx`). It draws a plain Feedback button in a shadow root, with the app's styles and the button's classes (`shared/ui/button-variants.ts`) but no React, about 22 KB compressed with its shared chunk. React and the panel (`feedback-widget-panel.tsx`, about 115 KB) load when a visitor points at the button, focuses it or clicks it; the click then mounts the panel open in the button's place, and the recorder starts with it.
+Every page of the public site loads `/feedback/widget.js` (`app/entrypoint/feedback-widget.tsx`). It draws a plain Feedback button in a shadow root, with the app's styles and the button's classes (`shared/ui/button-variants.ts`) but no React, about 22 KB compressed with its shared chunk. React and the panel (`feedback-widget-panel.tsx`, about 115 KB) load when a visitor points at the button, focuses it or clicks it; the click then mounts the panel open in the button's place, and the recorder starts with it, taking the console errors the widget kept until then (at most 20).
 
 ## Base components
 

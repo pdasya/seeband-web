@@ -4,9 +4,8 @@
 
 - Site: each page loads about 22 KB (compressed) for the Feedback button
   instead of 126 KB. The panel, with React, loads when a visitor points at
-  the button, focuses it or clicks it, and opens at once. The record of
-  console errors for a report from the site starts then too; the site's
-  pages call no API.
+  the button, focuses it or clicks it, and opens at once; console errors from
+  before that are kept for the report.
 
 - Results: Earlier runs asks for the second run's curve once the first has
   its answer, so with the page's own curves it stays within the four
