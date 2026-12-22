@@ -49,7 +49,6 @@ GB_SCATTERING = tuple(GB_BASE)
 # The parameters of the boundary term, in core units: G is dimensionless, E_b is in K.
 GB_RATIO = "gb_ratio"
 GB_BARRIER = "gb_barrier_k"
-GB_PARAMETERS = (GB_RATIO, GB_BARRIER)
 REFERENCE_K = 300.0
 
 
@@ -58,7 +57,6 @@ def has_grain_boundary(scattering: str | None) -> bool:
 
 
 def base_scattering(scattering: str | None) -> str | None:
-    """The bulk law under a grain-boundary law, and any other law as it is."""
     if scattering is None:
         return None
     return GB_BASE.get(scattering, scattering)
@@ -133,19 +131,6 @@ def log_factors(
     return log_g
 
 
-def spb_factor(
-    temperatures_k: np.ndarray,
-    crossover: float,
-    ratio: float,
-    barrier_k: float,
-    power: float = 1.0,
-) -> np.ndarray:
-    """g(T)/f(T): the grain-boundary factor relative to the bulk law alone, for one band, to
-    multiply a conductivity that already holds the acPh + dis factor f = 1/(1 + 300 K·c/T)."""
-    factor: np.ndarray = np.exp(spb_log_factor(temperatures_k, crossover, ratio, barrier_k, power))
-    return factor
-
-
 def spb_log_factor(
     temperatures_k: np.ndarray,
     crossover: float,
@@ -153,7 +138,8 @@ def spb_log_factor(
     barrier_k: float,
     power: float = 1.0,
 ) -> np.ndarray:
-    """log(g/f) of `spb_factor`, finite where the factor itself would underflow at a few kelvin."""
+    """log(g/f): the grain-boundary factor relative to the bulk law alone, for one band, kept in log
+    space, where g/f itself would underflow at a few kelvin."""
     t = np.asarray(temperatures_k, dtype=float)
     with_gb = log_factors(t, np.array([crossover]), np.ones(1), ratio, barrier_k, power)[:, 0]
     bulk = log_factors(t, np.array([crossover]), np.ones(1), 0.0, 0.0)[:, 0]
@@ -172,7 +158,6 @@ def scale_positive(values: np.ndarray, log_factor: np.ndarray) -> np.ndarray:
 
 
 def require(parameters: Mapping[str, float], scattering: str | None) -> None:
-    """Refuse a grain-boundary law without its G and E_b, which have no default."""
     if has_grain_boundary(scattering):
         missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
         if missing:
@@ -180,7 +165,6 @@ def require(parameters: Mapping[str, float], scattering: str | None) -> None:
 
 
 def parameters_of(parameters: Mapping[str, float]) -> tuple[float, float]:
-    """(G, E_b) from the parameters of a grain-boundary law, which must hold both."""
     missing = [name for name in (GB_RATIO, GB_BARRIER) if name not in parameters]
     if missing:
         raise ValueError(f"Missing parameters: {missing}")
@@ -200,7 +184,6 @@ BARRIER_BOUNDS_K = (0.0, 3500.0)
 
 
 def parameter_specs(scattering: tuple[str, ...] = GB_SCATTERING) -> tuple[ParameterSpec, ...]:
-    """The two boundary parameters of the modes with ρ, shown for the grain-boundary laws."""
     return (
         ParameterSpec(
             name=GB_RATIO,

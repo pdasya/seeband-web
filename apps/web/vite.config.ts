@@ -55,8 +55,9 @@ const SHORT = 12;
  * repository would otherwise name that one's commit. Read when the config loads, so the dev
  * server's -dirty is that of its start.
  */
-function commit(): string | null {
+const commit = (): string | null => {
   const chosen = process.env.SEEBAND_COMMIT?.trim();
+
   if (chosen) {
     // A full hash in git's short form, as a commit found in git reads.
     return /^[0-9a-f]{13,40}$/.test(chosen) ? chosen.slice(0, SHORT) : chosen;
@@ -75,11 +76,12 @@ function commit(): string | null {
     }
     const head = git("rev-parse", `--short=${String(SHORT)}`, "HEAD");
     const changes = git("status", "--porcelain", "--untracked-files=no");
+
     return head === "" ? null : changes === "" ? head : `${head}-dirty`;
   } catch {
     return null;
   }
-}
+};
 
 /**
  * The feedback panel for the public site's pages, at a fixed address they can load:
@@ -88,32 +90,31 @@ function commit(): string | null {
  * source.
  */
 const WIDGET_PATH = "/feedback/widget.js";
-const WIDGET_ENTRY = "src/feedback/widget.tsx";
+const WIDGET_ENTRY = "src/app/entrypoint/feedback-widget.tsx";
 
-function feedbackWidget(): Plugin {
-  return {
-    name: "seeband-feedback-widget",
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        if (request.url?.split("?")[0] !== WIDGET_PATH) {
-          next();
-          return;
-        }
-        response.setHeader("Content-Type", "text/javascript");
-        response.end(
-          [
-            'import RefreshRuntime from "/@react-refresh";',
-            "RefreshRuntime.injectIntoGlobalHook(window);",
-            "window.$RefreshReg$ = () => {};",
-            "window.$RefreshSig$ = () => (type) => type;",
-            "window.__vite_plugin_react_preamble_installed__ = true;",
-            `await import("/${WIDGET_ENTRY}");`,
-          ].join("\n"),
-        );
-      });
-    },
-  };
-}
+const feedbackWidget = (): Plugin => ({
+  name: "seeband-feedback-widget",
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.split("?")[0] !== WIDGET_PATH) {
+        next();
+
+        return;
+      }
+      response.setHeader("Content-Type", "text/javascript");
+      response.end(
+        [
+          'import RefreshRuntime from "/@react-refresh";',
+          "RefreshRuntime.injectIntoGlobalHook(window);",
+          "window.$RefreshReg$ = () => {};",
+          "window.$RefreshSig$ = () => (type) => type;",
+          "window.__vite_plugin_react_preamble_installed__ = true;",
+          `await import("/${WIDGET_ENTRY}");`,
+        ].join("\n"),
+      );
+    });
+  },
+});
 
 export default defineConfig({
   define: {
@@ -138,7 +139,20 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    // Each layer of src by name, so that npm scopes such as @tanstack stay packages.
+    alias: [
+      {
+        find: /^@(app|pages|widgets|features|entities|shared)(?=\/|$)/,
+        replacement: fileURLToPath(new URL("./src/$1", import.meta.url)),
+      },
+      {
+        find: /^@e2e(?=\/)/,
+        replacement: fileURLToPath(new URL("./e2e", import.meta.url)),
+      },
+    ],
   },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
+  },
 });

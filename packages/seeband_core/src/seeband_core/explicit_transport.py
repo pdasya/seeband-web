@@ -2,7 +2,6 @@
 
 Curvature signs, positive single-valley masses and carrier charges are separate.
 The constants are those of `constants.py` (CODATA 2022).
-Only the explicit parameterization uses this module; legacy predictions stay intact.
 """
 
 import contextvars
@@ -18,10 +17,15 @@ from scipy.special import logsumexp
 from seeband_core import diagram_window
 from seeband_core import grain_boundary as gb
 from seeband_core import math_module as mm
-from seeband_core.band_composition import _less, _log_fhalf_array, _logsumexp_rows
+from seeband_core.band_composition import less_than, log_fhalf_array, logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
 from seeband_core.lane_roots import brentq_lanes
-from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitBands
+from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
+    BandDiagramResult,
+    CurveKind,
+    ExplicitBands,
+)
 from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
@@ -77,6 +81,15 @@ def _bands(
     return _SIGNS[configuration], mass, valleys, edges
 
 
+def _edges_at(settings: ExplicitBands, edges: np.ndarray, temperatures: np.ndarray) -> np.ndarray:
+    """The two edges in K, or with a band offset slope one row of them per temperature."""
+    if settings.band_offset_slope_ev_per_k == 0 or len(temperatures) == 0:
+        return edges
+    rows = np.tile(edges, (len(temperatures), 1))
+    rows[:, 1] += settings.band_offset_shift_k(temperatures)
+    return rows
+
+
 def _log_prefactors(masses: np.ndarray, valleys: np.ndarray) -> np.ndarray:
     # Spin-2 DOS C_i sqrt(epsilon): energies in kelvin, density in m^-3.
     return np.log(valleys / (2 * pi**2)) + 1.5 * np.log(2 * masses * mm.me * mm.kB / mm.hbar**2)
@@ -91,7 +104,7 @@ def _log_fhalf(eta: float) -> float:
     return min(eta, 0.0) + log(scaled_fermi_integral(0.5, eta))
 
 
-def _solve_potentials_one(
+def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; splitting it would reorder floating-point steps
     settings: ExplicitBands,
     masses: np.ndarray,
     valleys: np.ndarray,
@@ -101,8 +114,16 @@ def _solve_potentials_one(
     """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3.
 
     One temperature after another: the reference for `_solve_potentials`, which solves them all
-    at once to the same bits, and its fallback.
+    at once to the same bits, and its fallback. `edges` holds the two edges, or one row per
+    temperature.
     """
+    if edges.ndim == 2:
+        solved = [
+            _solve_potentials_one(settings, masses, valleys, row, np.array([temperature]))
+            for row, temperature in zip(edges, temperatures, strict=True)
+        ]
+        mu, offsets_k, densities = (np.concatenate(parts) for parts in zip(*solved, strict=True))
+        return mu, offsets_k, densities
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
     assert doping is not None
@@ -194,7 +215,7 @@ def _solve_potentials_one(
         if not intrinsic and abs(root - float(edges[1])) < abs(root):
             # Near band 2's edge, solve in its own coordinate μ − E₂. A few kelvin from a distant
             # edge one float of absolute μ can move the density by more than the tolerance,
-            # while μ − E₂ there resolves the root (P34, #264).
+            # while μ − E₂ there resolves the root (#264).
             # The first root brackets the second within a few floats of it. If this coordinate
             # cannot bracket it, the first root and its own certificate stand.
             try:
@@ -283,8 +304,6 @@ class _Fallback(Exception):
 
 
 class _LaneBalance:
-    """The fixed-D balance at every temperature, in the operations of `_solve_potentials_one`."""
-
     def __init__(
         self,
         settings: ExplicitBands,
@@ -295,7 +314,8 @@ class _LaneBalance:
         signs: np.ndarray,
         doping: float,
     ) -> None:
-        self.edges = edges
+        # One row of edges per temperature.
+        self.edges = np.broadcast_to(edges, (len(temperatures), 2))
         self.t = temperatures
         self.signs = signs
         self.doping = doping
@@ -303,12 +323,12 @@ class _LaneBalance:
         self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
         self.target_log = log(abs(doping)) if doping else -np.inf
         self.intrinsic = settings.band_configuration == "vb_cb" and doping == 0
-        self.midpoint = float(edges[1] / 2) if self.intrinsic else 0.0
+        self.midpoint = self.edges[:, 1] / 2 if self.intrinsic else np.zeros(len(temperatures))
 
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.t[lanes, None]
         return np.asarray(
-            (self.prefactors + self.log_temperature[lanes, None]) + _log_fhalf_array(eta),
+            (self.prefactors + self.log_temperature[lanes, None]) + log_fhalf_array(eta),
             dtype=float,
         )
 
@@ -316,7 +336,7 @@ class _LaneBalance:
         logs = self.log_populations(offsets, lanes)
         if self.intrinsic:
             return np.asarray(np.tanh((logs[:, 1] - logs[:, 0]) / 2), dtype=float)
-        total = _logsumexp_rows(logs)
+        total = logsumexp_rows(logs)
         # Python's max(total, target): the first unless the second is greater.
         scale = np.where(self.target_log > total, self.target_log, total)
         target = np.array([exp(self.target_log - value) for value in scale])
@@ -330,10 +350,10 @@ class _LaneBalance:
     ) -> tuple[np.ndarray, ...]:
         """`solve_about` at each lane. Returns the solved lanes' positions, residuals, offsets,
         roots and unrepresentable flags; a lane that fails raises `_Fallback`."""
-        edges = self.edges
+        edges, midpoint = self.edges[lanes], self.midpoint[lanes]
 
         def offsets_at(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
-            return np.asarray((origin[index, None] - edges) + shift[:, None], dtype=float)
+            return np.asarray((origin[index, None] - edges[index]) + shift[:, None], dtype=float)
 
         def shifted(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
             return self.balance(offsets_at(shift, index), lanes[index])
@@ -376,15 +396,15 @@ class _LaneBalance:
         below, above = np.nextafter(shift, -np.inf), np.nextafter(shift, np.inf)
         candidates = [shift, below, above]
         if self.intrinsic:
-            candidates.append(self.midpoint - origin)
+            candidates.append(midpoint - origin)
         values = [shifted(candidate, index) for candidate in candidates]
         keys = [
-            (np.abs(value), np.abs(origin + candidate - self.midpoint), candidate)
+            (np.abs(value), np.abs(origin + candidate - midpoint), candidate)
             for value, candidate in zip(values, candidates, strict=True)
         ]
         best_key = keys[0]
         for key in keys[1:]:
-            better = _less(key, best_key)
+            better = less_than(key, best_key)
             best_key = tuple(
                 np.where(better, new, old) for new, old in zip(key, best_key, strict=True)
             )
@@ -393,17 +413,17 @@ class _LaneBalance:
         return residual, offsets_at(best, index), origin + best, unrepresentable
 
     def solve(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        t, edge = self.t, float(self.edges[1])
+        t, edge = self.t, self.edges[:, 1]
         count = len(t)
         lanes = np.arange(count)
-        width = np.maximum(np.maximum(1.0, t), abs(edge))
+        width = np.maximum(np.maximum(1.0, t), np.abs(edge))
         residual, offsets, root, unrepresentable = self.solve_about(
-            lanes, np.full(count, self.midpoint), width, np.zeros(count)
+            lanes, self.midpoint, width, np.zeros(count)
         )
         if not self.intrinsic:
             closer = np.flatnonzero(np.abs(root - edge) < np.abs(root))
             if closer.size:
-                # Near band 2's edge, solve in μ − E₂ (P34, #264), as `_solve_potentials_one`
+                # Near band 2's edge, solve in μ − E₂, as `_solve_potentials_one`
                 # does; a lane that cannot bracket or solve there keeps its first root.
                 for position, near in self._near(closer, root, edge):
                     if near[0] <= residual[position]:
@@ -413,7 +433,7 @@ class _LaneBalance:
                         unrepresentable[position] = near[3]
         logs = self.log_populations(offsets, lanes)
         underflow = (
-            np.zeros(count, dtype=bool) if self.intrinsic else _logsumexp_rows(logs) < _LOG_TINY
+            np.zeros(count, dtype=bool) if self.intrinsic else logsumexp_rows(logs) < _LOG_TINY
         )
         populations = np.exp(logs)
         bad = (residual > 1e-12) | ~np.isfinite(root) | underflow
@@ -423,27 +443,24 @@ class _LaneBalance:
         return np.asarray(root, dtype=float), offsets.reshape(-1, 2), populations.reshape(-1, 2)
 
     def _near(
-        self, closer: np.ndarray, root: np.ndarray, edge: float
+        self, closer: np.ndarray, root: np.ndarray, edge: np.ndarray
     ) -> list[tuple[int, tuple[float, np.ndarray, float, bool]]]:
-        """The near-edge solve of each lane in `closer` that brackets and solves there."""
-        origin = np.full(len(self.t), edge)
         width = np.full(len(self.t), np.nan)
         guess = np.full(len(self.t), np.nan)
-        width[closer] = 4 * np.spacing(np.maximum(np.abs(root[closer]), abs(edge)))
-        guess[closer] = root[closer] - edge
+        width[closer] = 4 * np.spacing(np.maximum(np.abs(root[closer]), np.abs(edge[closer])))
+        guess[closer] = root[closer] - edge[closer]
         try:
             sub = _LaneSubset(self, closer)
             residual, offsets, near_root, unrepresentable = sub.solve_about(
-                np.arange(len(closer)), origin[closer], width[closer], guess[closer]
+                np.arange(len(closer)), edge[closer], width[closer], guess[closer]
             )
         except _Fallback:
-            # Some lane cannot solve there: take each lane alone, as the scalar solve does.
             results = []
             for position in closer:
                 try:
                     one = _LaneSubset(self, np.array([position])).solve_about(
                         np.zeros(1, dtype=int),
-                        origin[[position]],
+                        edge[[position]],
                         width[[position]],
                         guess[[position]],
                     )
@@ -466,11 +483,10 @@ class _LaneBalance:
 
 
 class _LaneSubset(_LaneBalance):
-    """The same balance on a subset of the temperatures, indexed from 0."""
-
     def __init__(self, parent: _LaneBalance, lanes: np.ndarray) -> None:
         self.__dict__.update(parent.__dict__)
         self.t = parent.t[lanes]
+        self.edges, self.midpoint = parent.edges[lanes], parent.midpoint[lanes]
         self.log_temperature = parent.log_temperature[lanes]
 
 
@@ -488,12 +504,15 @@ def _potentials(
         *masses,
         *valleys,
         *edges,
+        settings.band_offset_slope_ev_per_k,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
         mu, offsets, populations = cache[key]
         return mu.copy(), offsets.copy(), populations.copy()
-    mu, offsets, populations = _solve_potentials(settings, masses, valleys, edges, temperatures)
+    mu, offsets, populations = _solve_potentials(
+        settings, masses, valleys, _edges_at(settings, edges, temperatures), temperatures
+    )
     if cache is not None:
         if len(cache) >= 32:
             cache.pop(next(iter(cache)))
@@ -543,17 +562,14 @@ def density_at_potential(
     *,
     resolve_compensation: bool = False,
 ) -> float:
-    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge) and
-    `temperature_k`, with the DOS prefactors of the finite-T solver.
+    """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge).
 
-    With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0:
-    the inverse of `potential_at_density` at the excess 0. The intrinsic root is the float μ
-    nearest log(n/p) = 0, so n and p there still differ by a few roundings (observed up to
-    ~3e-15 of the larger population, absolute up to ~1e9 m^-3 at 300 K). Read as doping, that
-    residue moved E_F(0) from midgap onto a band edge and flipped S at low T. The bound is about
-    4-10x the observed residue, so an excess up to ~3e-14 of the carriers reads as 0: μ(300 K)
-    cannot tell it from compensation. A larger excess keeps the solver's absolute error of about
-    3e-15 of the carriers.
+    `parameters` holds the band offset at `temperature_k` itself: no slope is applied here.
+
+    With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0.
+    The float intrinsic root leaves n and p a few roundings apart (up to ~3e-15 of the larger
+    population); read as doping, that residue moved E_F(0) from midgap onto a band edge and flipped
+    S at low T. The bound is about 4-10x the observed residue.
     """
     signs, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     if not (isfinite(mu_k) and isfinite(temperature_k) and temperature_k > 0):
@@ -597,7 +613,9 @@ def potential_at_density(
     n1: float,
     n2: float,
 ) -> float:
-    """The chemical potential in K at `temperature_k` of the fixed excess `density`."""
+    """The chemical potential in K at `temperature_k` of the fixed excess `density`.
+
+    `parameters` holds the band offset at `temperature_k` itself: no slope is applied here."""
     _, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     settings = ExplicitBands(configuration, float(density))  # type: ignore[arg-type]
     with independent_explicit_potentials():
@@ -649,11 +667,13 @@ def fermi_energy_at_density(
 def density_settings(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> ExplicitBands:
-    """Resolve each EF trial to its fixed n-p target; carrier type selects its sign.
+    """Resolve each trial of the filling to its fixed n-p target; carrier type selects its sign.
 
     EF is the signed T=0 chemical potential relative to band 1, including overlaps.
     At compensation D=0 either carrier selection gives the same intrinsic state.
     """
+    if settings.uses_chemical_potential:
+        return _density_from_reference_potential(settings, parameters, n1, n2)
     if not settings.uses_fermi_energy:
         return settings
     density = zero_temperature_density(
@@ -680,7 +700,51 @@ def density_settings(
             "valence-band edge for VB+VB or above the lower conduction-band edge for CB+CB",
             code="fermi_energy_unoccupied_bands",
         )
-    return ExplicitBands(settings.band_configuration, density)
+    return settings.with_density(density)
+
+
+def _density_from_reference_potential(
+    settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
+) -> ExplicitBands:
+    """`density_settings` of μ at 300 K. The edges there are the parameters' own, whatever the
+    slope, so n − p does not depend on it."""
+    density = density_at_potential(
+        settings.band_configuration,
+        parameters,
+        parameters["mu_300_k"],
+        REFERENCE_TEMPERATURE_K,
+        n1,
+        n2,
+        resolve_compensation=True,
+    )
+    if (settings.carrier_type == "n" and density < 0) or (
+        settings.carrier_type == "p" and density > 0
+    ):
+        raise mm.NoFiniteChemicalPotentialError(
+            REFERENCE_TEMPERATURE_K,
+            "The chemical potential at 300 K gives a carrier excess opposite to carrier_type; "
+            "change it or select the matching carrier type",
+            code="chemical_potential_carrier_mismatch",
+        )
+    if settings.band_configuration != "vb_cb" and density == 0:
+        raise mm.NoCarriersError(
+            None, "the chemical potential at 300 K leaves two bands of one type without carriers"
+        )
+    return settings.with_density(density)
+
+
+def potentials_from_edges(
+    settings: ExplicitBands,
+    parameters: Mapping[str, float],
+    temperatures: np.ndarray,
+    n1: float,
+    n2: float,
+) -> np.ndarray:
+    """μ − Eᵢ in K at each temperature (rows) of both bands (columns)."""
+    settings = density_settings(settings, parameters, n1, n2)
+    _, masses, valleys, edges = _bands(settings.band_configuration, parameters, n1, n2)
+    _, offsets, _ = _potentials(settings, masses, valleys, edges, temperatures)
+    return offsets
 
 
 def explicit_curves(
@@ -693,7 +757,6 @@ def explicit_curves(
     n2: float,
     kind: CurveKind = "measured",
 ) -> dict[str, np.ndarray]:
-    """Existing public curve keys, evaluated once from a shared fixed-D root grid."""
     return _explicit_curves(settings, fit_mode, parameters, temperatures, scattering, n1, n2, kind)[
         0
     ]
@@ -713,12 +776,9 @@ def fast_explicit_curves(
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
     """`explicit_curves` of `kind` for fits only, and μ(T) in K to warm-start the next call.
 
-    μ(T) comes from safeguarded Newton steps to the charge tolerance, started at `guess_k`
-    (`band_composition`'s solver, with Brent's solve as fallback), and the transport moments from
-    tabulated Fermi integrals (`transport.fast_band_transport`). Both agree with
-    `explicit_curves` to about 1e-10; reported curves keep `explicit_curves`. `cache` keeps
-    recent roots by every input of μ(T), so a step that leaves those inputs unchanged (E_F inside
-    a gap, an amplitude) gets the same μ to the bit and the fit sees an exactly flat direction.
+    Newton μ(T) and tabulated Fermi integrals agree with `explicit_curves` to about 1e-10; reported
+    curves keep `explicit_curves`. `cache` keys roots by every input of μ(T), so a step that leaves
+    them unchanged gets the same μ to the bit and the fit sees an exactly flat direction.
     """
     return _explicit_curves(
         settings,
@@ -744,13 +804,13 @@ def _fast_potentials(
     guess_k: np.ndarray | None,
     cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """μ(T) by `band_composition`'s warm-started Newton solve, or `_potentials` where it fails."""
     key = (
         settings.band_configuration,
         settings.net_electron_density_per_m3,
         *masses,
         *valleys,
         *edges,
+        settings.band_offset_slope_ev_per_k,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
@@ -771,7 +831,7 @@ def _fast_potentials_uncached(
     temperatures: np.ndarray,
     guess_k: np.ndarray | None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    from seeband_core.band_composition import _ChargeBalance
+    from seeband_core.band_composition import ChargeBalance
 
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
@@ -783,14 +843,15 @@ def _fast_potentials_uncached(
     ):
         return _potentials(settings, masses, valleys, edges, temperatures)
     intrinsic = settings.band_configuration == "vb_cb" and doping == 0
-    balance = _ChargeBalance(
-        _SignsAndEdges(signs, edges),  # type: ignore[arg-type]
+    rows = _edges_at(settings, edges, temperatures)
+    balance = ChargeBalance(
+        _SignsAndEdges(signs, rows),  # type: ignore[arg-type]
         temperatures,
         _log_prefactors(masses, valleys),
         doping,
         log(abs(doping)) if doping else -np.inf,
         intrinsic,
-        float(edges[1] / 2) if intrinsic else 0.0,
+        rows[..., 1] / 2 if intrinsic else 0.0,
     )
     with np.errstate(all="ignore"):
         solved = balance.solve_newton(guess_k)
@@ -800,11 +861,11 @@ def _fast_potentials_uncached(
 
 
 class _SignsAndEdges:
-    """What `band_composition._ChargeBalance` reads: band signs and edges, and no Kane gap."""
+    """What `band_composition.ChargeBalance` reads: band signs and edges, and no Kane gap."""
 
     def __init__(self, signs: np.ndarray, edges: np.ndarray) -> None:
         self.signs, self.edges_k = signs, edges
-        self.kane_gaps_k = np.zeros_like(edges)
+        self.kane_gaps_k = np.zeros(len(signs))
 
 
 def _explicit_curves(
@@ -862,92 +923,56 @@ def _underflow_cause(grain: bool) -> str:
     )
 
 
-def _curves_from_potentials(
+def _band_moments(
+    t: np.ndarray, eta: np.ndarray, hall_mass: float, energy_lambda: float, *, fast: bool
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return log F, S, L and the log of F²|R_H| of one band."""
+    if fast:
+        f, seebeck, lorenz, hall_weighted = fast_band_transport(t, eta, hall_mass, energy_lambda)
+    else:
+        f, seebeck, lorenz, hall_weighted = band_transport(
+            t, eta, hall_mass, energy_lambda, weighted_hall=True
+        )
+    tail = eta < -36
+    log_integral = np.full_like(t, -np.inf)
+    np.log(f, out=log_integral, where=f > 0)
+    log_integral[tail] = eta[tail] + lgamma(energy_lambda + 1)
+    # band_transport already keeps S/L stable in empty channels. Evaluate the
+    # F_lambda^2*|RH| tail analytically before its Boltzmann factor underflows.
+    log_h = np.full_like(t, -np.inf)
+    np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
+    prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
+    log_h[tail] = (
+        log(prefactor)
+        - 1.5 * np.log(t[tail])
+        - 1.5 * log(abs(hall_mass))
+        + lgamma(2 * energy_lambda + 1.5)
+        - 2 * log(energy_lambda + 1)
+        + eta[tail]
+    )
+    return log_integral, seebeck, lorenz, log_h
+
+
+def _scattering_log_weights(
     settings: ExplicitBands,
-    fit_mode: str,
     parameters: Mapping[str, float],
     t: np.ndarray,
     scattering: str | None,
-    n1: float,
-    n2: float,
-    kind: CurveKind,
     signs: tuple[int, int],
-    masses: np.ndarray,
-    offsets: np.ndarray,
-    populations: np.ndarray,
-    mu: np.ndarray,
+    weights: np.ndarray,
     *,
-    fast: bool,
-) -> dict[str, np.ndarray]:
-    valleys = np.array([n1, n2], dtype=float)
-    if kind == "chemical_potential":
-        return {"chemical_potential_k": mu}
-    if kind == "carrier_concentration_by_band":
-        return {
-            f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
-            for i in range(2)
-        }
-    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
-        raise ValueError(
-            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
-        )
-    grain = gb.has_grain_boundary(scattering)
-    base = gb.base_scattering(scattering)
-    mixed = base == "acPhDis"
-    dis = base == "dis"
-    law = SCATTERING_LAWS["acPh" if mixed else base]
-    only_s = fit_mode == "dpb_s"
-    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
-    # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
-    relative = parameters.get("G" if dis else "B", 1.0)
-    if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
-        raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
-    mass_ratio = parameters["mass_ratio"]
-    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
-    # The temperature law of sigma comes from the scattering law, as in transport.py: A for
-    # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
-    power = law.conductivity_temperature_power
-    factor = t**power if dis else (t / 300.0) ** power
-    log_f, s_bands, l_bands, log_hall = [], [], [], []
-    for i in range(2):
-        eta = signs[i] * offsets[:, i] / t
-        # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
-        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
-        if fast:
-            f, seebeck, lorenz, hall_weighted = fast_band_transport(
-                t, eta, hall_mass, law.energy_lambda
-            )
-        else:
-            f, seebeck, lorenz, hall_weighted = band_transport(
-                t, eta, hall_mass, law.energy_lambda, weighted_hall=True
-            )
-        tail = eta < -36
-        log_integral = np.full_like(t, -np.inf)
-        np.log(f, out=log_integral, where=f > 0)
-        log_integral[tail] = eta[tail] + lgamma(law.energy_lambda + 1)
-        # band_transport already keeps S/L stable in empty channels. Evaluate the
-        # F_lambda^2*|RH| tail analytically before its Boltzmann factor underflows.
-        log_h = np.full_like(t, -np.inf)
-        np.log(abs(hall_weighted), out=log_h, where=hall_weighted != 0)
-        prefactor = 3 * mm.hbar**3 * pi**2 / (mm.e * (2 * mm.kB * mm.me) ** 1.5)
-        log_h[tail] = (
-            log(prefactor)
-            - 1.5 * np.log(t[tail])
-            - 1.5 * log(abs(hall_mass))
-            + lgamma(2 * law.energy_lambda + 1.5)
-            - 2 * log(law.energy_lambda + 1)
-            + eta[tail]
-        )
-        log_f.append(log_integral)
-        log_hall.append(log_h)
-        s_bands.append(seebeck)
-        l_bands.append(lorenz)
-    logs = np.asarray(log_f).T
+    only_s: bool,
+) -> np.ndarray:
+    """Return the log channel weights with the crossovers and grain boundaries of `scattering`."""
+    mixed = gb.base_scattering(scattering) == "acPhDis"
+    dis = gb.base_scattering(scattering) == "dis"
     log_weights = np.full(2, -np.inf)
     np.log(weights, out=log_weights, where=weights > 0)
-    if grain and not only_s:
+    if gb.has_grain_boundary(scattering) and not only_s:
         # Grain boundaries join the band-wise Matthiessen sum with one G and E_b; band 2's ratio
         # is G·B/M² (`grain_boundary`). S-only leaves them out: they act on ρ.
+        relative = parameters.get("G" if dis else "B", 1.0)
+        mass_ratio = parameters["mass_ratio"]
         ratios = np.array([parameters.get("C", 0.0), parameters.get("D", 0.0)]) * mixed
         ratio, barrier = gb.parameters_of(parameters)
         doping = settings.net_electron_density_per_m3
@@ -965,24 +990,26 @@ def _curves_from_potentials(
         if not np.isfinite(ratios).all() or (ratios < 0).any():
             raise ValueError("Mixed scattering ratios must be finite and nonnegative")
         log_weights = log_weights + np.log(t[:, None] / (t[:, None] + 300.0 * ratios))
-    log_channels = logs + log_weights
-    log_total = logsumexp(log_channels, axis=1)
-    channel_fraction = np.exp(log_channels - log_total[:, None])
-    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
-    seebeck_parts = channel_fraction * sb
-    bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
-    # L and κ_e leave out the bipolar part, which `calculate` reports as κ_bip = L_bip σT.
-    total_l = np.sum(channel_fraction * lb, axis=1)
-    if kind == "seebeck" or (kind == "measured" and only_s):
-        return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
-    if kind == "seebeck_by_band":
-        return {f"seebeck_band_{i + 1}_v_per_k": seebeck_parts[:, i] for i in range(2)}
-    if kind == "lorenz_number":
-        return {
-            "lorenz_number_w_ohm_per_k2": total_l,
-            **{f"lorenz_number_band_{i + 1}_w_ohm_per_k2": lb[:, i] for i in range(2)},
-            "lorenz_number_bipolar_w_ohm_per_k2": bipolar_l,
-        }
+    return log_weights
+
+
+def _conductivity_curves(
+    fit_mode: str,
+    t: np.ndarray,
+    kind: CurveKind,
+    signs: tuple[int, int],
+    sigma_log: tuple[float, np.ndarray, np.ndarray],
+    log_hall: list[np.ndarray],
+    log_weights: np.ndarray,
+    channel_fraction: np.ndarray,
+    seebeck_parts: np.ndarray,
+    total_l: np.ndarray,
+    *,
+    grain: bool,
+) -> dict[str, np.ndarray]:
+    """The curves that need σ. `sigma_log` is the amplitude, its temperature factor and the log
+    of the channel sum."""
+    amplitude, factor, log_total = sigma_log
     needs_hall = kind == "measured" and fit_mode == "dpb_s_rho_rh"
     with np.errstate(over="ignore", under="ignore"):
         sigma = np.exp(log(amplitude) + np.log(factor) + log_total)
@@ -1026,14 +1053,123 @@ def _curves_from_potentials(
     raise ValueError(f"Unknown explicit DPB curve: {kind}")
 
 
+def _curves_from_potentials(
+    settings: ExplicitBands,
+    fit_mode: str,
+    parameters: Mapping[str, float],
+    t: np.ndarray,
+    scattering: str | None,
+    n1: float,
+    n2: float,
+    kind: CurveKind,
+    signs: tuple[int, int],
+    masses: np.ndarray,
+    offsets: np.ndarray,
+    populations: np.ndarray,
+    mu: np.ndarray,
+    *,
+    fast: bool,
+) -> dict[str, np.ndarray]:
+    valleys = np.array([n1, n2], dtype=float)
+    if kind == "chemical_potential":
+        return {"chemical_potential_k": mu}
+    if kind == "carrier_concentration_by_band":
+        return {
+            f"carrier_concentration_band_{i + 1}_per_cm3": signs[i] * populations[:, i] * 1e-6
+            for i in range(2)
+        }
+    if scattering not in SCATTERING_LAWS and scattering not in ("acPhDis", *gb.GB_SCATTERING):
+        raise ValueError(
+            "Explicit bands support acPh, dis, acPhDis, ionized and their grain-boundary laws"
+        )
+    base = gb.base_scattering(scattering)
+    mixed = base == "acPhDis"
+    dis = base == "dis"
+    law = SCATTERING_LAWS["acPh" if mixed else base]
+    only_s = fit_mode == "dpb_s"
+    amplitude = 1.0 if only_s else parameters.get("F" if dis else "A", 1.0)
+    # S-only holds the weight at the researcher's value, default 1, as tpb_s and kpb_s do.
+    relative = parameters.get("G" if dis else "B", 1.0)
+    if not isfinite(amplitude) or amplitude <= 0 or not isfinite(relative) or relative < 0:
+        raise ValueError("Conductivity amplitude must be positive and relative weight nonnegative")
+    mass_ratio = parameters["mass_ratio"]
+    weights = np.array([1.0, n2 / n1 * relative / mass_ratio])
+    # The temperature law of sigma comes from the scattering law, as in transport.py: A for
+    # acoustic, A*(T/300)^3 for ionized. Legacy dis is F*T, not normalized at 300 K.
+    power = law.conductivity_temperature_power
+    factor = t**power if dis else (t / 300.0) ** power
+    log_f, s_bands, l_bands, log_hall = [], [], [], []
+    for i in range(2):
+        eta = signs[i] * offsets[:, i] / t
+        # Remove valley multiplicity from charge sign, include it exactly once in Hall mass.
+        hall_mass = signs[i] * masses[i] * valleys[i] ** (2 / 3)
+        log_integral, seebeck, lorenz, log_h = _band_moments(
+            t, eta, hall_mass, law.energy_lambda, fast=fast
+        )
+        log_f.append(log_integral)
+        log_hall.append(log_h)
+        s_bands.append(seebeck)
+        l_bands.append(lorenz)
+    logs = np.asarray(log_f).T
+    log_weights = _scattering_log_weights(
+        settings, parameters, t, scattering, signs, weights, only_s=only_s
+    )
+    log_channels = logs + log_weights
+    log_total = logsumexp(log_channels, axis=1)
+    channel_fraction = np.exp(log_channels - log_total[:, None])
+    sb, lb = np.asarray(s_bands).T, np.asarray(l_bands).T
+    seebeck_parts = channel_fraction * sb
+    bipolar_l = np.prod(channel_fraction, axis=1) * (sb[:, 0] - sb[:, 1]) ** 2
+    # L and κ_e leave out the bipolar part, which `calculate` reports as κ_bip = L_bip σT.
+    total_l = np.sum(channel_fraction * lb, axis=1)
+    if kind == "seebeck" or (kind == "measured" and only_s):
+        return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
+    if kind == "seebeck_by_band":
+        return {f"seebeck_band_{i + 1}_v_per_k": seebeck_parts[:, i] for i in range(2)}
+    if kind == "lorenz_number":
+        return {
+            "lorenz_number_w_ohm_per_k2": total_l,
+            **{f"lorenz_number_band_{i + 1}_w_ohm_per_k2": lb[:, i] for i in range(2)},
+            "lorenz_number_bipolar_w_ohm_per_k2": bipolar_l,
+        }
+    return _conductivity_curves(
+        fit_mode,
+        t,
+        kind,
+        signs,
+        (amplitude, factor, log_total),
+        log_hall,
+        log_weights,
+        channel_fraction,
+        seebeck_parts,
+        total_l,
+        grain=gb.has_grain_boundary(scattering),
+    )
+
+
 def explicit_diagram(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> BandDiagramResult:
-    """Physical k in inverse angstroms, single-valley masses and T=0 root/interval."""
+    """Physical k in inverse angstroms, single-valley masses and T=0 root/interval.
+
+    Bands filled by μ at 300 K, or with a band offset slope, are drawn at 300 K instead: the edges
+    and μ there (`mu_300_k`), also at compensation."""
     supplied_ef = parameters["fermi_energy"] if settings.uses_fermi_energy else None
     signs, masses, _, edges = _bands(settings.band_configuration, parameters, n1, n2)
     doping = settings.net_electron_density_per_m3
-    if supplied_ef is not None:
+    at_reference = settings.uses_chemical_potential or settings.band_offset_slope_ev_per_k != 0
+    if at_reference:
+        density = density_settings(settings, parameters, n1, n2).net_electron_density_per_m3
+        assert density is not None
+        # A given μ is drawn as given.
+        ef = (
+            parameters["mu_300_k"]
+            if settings.uses_chemical_potential
+            else potential_at_density(
+                settings.band_configuration, parameters, density, REFERENCE_TEMPERATURE_K, n1, n2
+            )
+        )
+    elif supplied_ef is not None:
         if not isfinite(supplied_ef):
             raise ValueError("Zero-temperature Fermi energy must be finite")
         ef = supplied_ef
@@ -1060,7 +1196,7 @@ def explicit_diagram(
         curves["fermi_energy_lower_k"] = np.full_like(k, 0.0)
         curves["fermi_energy_upper_k"] = np.full_like(k, edges[1])
     if ef is not None:
-        curves["fermi_energy_k"] = np.full_like(k, ef)
+        curves["mu_300_k" if at_reference else "fermi_energy_k"] = np.full_like(k, ef)
     return BandDiagramResult(
         k * 10.0, curves, energy_window_k=diagram_window.energy_window_k(levels)
     )

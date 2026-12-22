@@ -31,14 +31,15 @@ const HEADERS_NOT_FORWARDED = new Set([
   "transfer-encoding",
 ]);
 
-function fail(message) {
+const fail = (message) => {
   console.error(`Mock API: ${message}`);
   process.exit(1);
-}
+};
 
-function integerSetting(name, fallback, minimum, maximum) {
+const integerSetting = (name, fallback, minimum, maximum) => {
   const text = process.env[name] ?? String(fallback);
   const value = Number(text);
+
   if (
     text.trim() === "" ||
     !Number.isInteger(value) ||
@@ -49,8 +50,9 @@ function integerSetting(name, fallback, minimum, maximum) {
       `${name} must be a whole number from ${minimum} to ${maximum}, not "${text}"`,
     );
   }
+
   return value;
-}
+};
 
 const contract =
   process.argv[2] ?? fileURLToPath(new URL("../openapi.json", import.meta.url));
@@ -58,41 +60,37 @@ const port = integerSetting("MOCK_PORT", 4010, 1, 65535);
 const delayMs = integerSetting("MOCK_DELAY_MS", 0, 0, MAX_DELAY_MS);
 const defaultPrefer = process.env.MOCK_PREFER;
 
-function error(code, message, details = []) {
-  return { code, message, details };
-}
+const error = (code, message, details = []) => ({ code, message, details });
 
-function sendJson(response, status, body) {
+const sendJson = (response, status, body) => {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
-}
+};
 
-function parseJson(text) {
+const parseJson = (text) => {
   try {
     return JSON.parse(text);
   } catch {
     return undefined;
   }
-}
+};
 
-function isMalformedJson(incoming, body) {
-  return (
-    body.length > 0 &&
-    incoming.headers["content-type"]?.includes("json") &&
-    parseJson(body.toString("utf8")) === undefined
-  );
-}
+const isMalformedJson = (incoming, body) =>
+  body.length > 0 &&
+  incoming.headers["content-type"]?.includes("json") &&
+  parseJson(body.toString("utf8")) === undefined;
 
-function toErrorLocation(location) {
+const toErrorLocation = (location) => {
   const parts = (Array.isArray(location) ? location : []).filter(
     (part) => part !== "request",
   );
   const typed = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : part));
-  return typed.length > 0 ? typed : ["body"];
-}
 
-function toValidationError(violations) {
-  return error(
+  return typed.length > 0 ? typed : ["body"];
+};
+
+const toValidationError = (violations) =>
+  error(
     "validation_error",
     "Invalid request",
     violations.map((violation) => ({
@@ -101,33 +99,30 @@ function toValidationError(violations) {
       message: String(violation.message),
     })),
   );
-}
 
-function toPrismError(problem) {
+const toPrismError = (problem) => {
   const name = problem.type.slice(PRISM_ERROR_PREFIX.length);
+
   return error(
     PRISM_ERROR_CODES.get(name) ?? "mock_error",
     problem.detail || problem.title || "The mock could not answer this request",
   );
-}
+};
 
-function isPrismProblem(problem) {
-  return (
-    typeof problem?.type === "string" &&
-    problem.type.startsWith(PRISM_ERROR_PREFIX)
-  );
-}
+const isPrismProblem = (problem) =>
+  typeof problem?.type === "string" &&
+  problem.type.startsWith(PRISM_ERROR_PREFIX);
 
-function forwardedHeaders(headers) {
-  return Object.fromEntries(
+const forwardedHeaders = (headers) =>
+  Object.fromEntries(
     Object.entries(headers).filter(
       ([name]) => !HEADERS_NOT_FORWARDED.has(name),
     ),
   );
-}
 
-async function callPrism(prismPort, incoming, body, clientGone) {
+const callPrism = async (prismPort, incoming, body, clientGone) => {
   const prefer = incoming.headers.prefer ?? defaultPrefer;
+
   return fetch(`http://${HOST}:${prismPort}${incoming.url}`, {
     method: incoming.method,
     headers: {
@@ -141,9 +136,9 @@ async function callPrism(prismPort, incoming, body, clientGone) {
       AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     ]),
   });
-}
+};
 
-async function answer(prismPort, incoming, response, clientGone) {
+const answer = async (prismPort, incoming, response, clientGone) => {
   const chunks = [];
   for await (const chunk of incoming) {
     chunks.push(chunk);
@@ -162,6 +157,7 @@ async function answer(prismPort, incoming, response, clientGone) {
       422,
       error("validation_error", "Invalid request", [detail]),
     );
+
     return;
   }
 
@@ -169,19 +165,24 @@ async function answer(prismPort, incoming, response, clientGone) {
   const upstreamBody = Buffer.from(await upstream.arrayBuffer());
 
   const violations = parseJson(upstream.headers.get("sl-violations") ?? "");
+
   if (
     upstream.status >= 400 &&
     Array.isArray(violations) &&
     violations.length > 0
   ) {
     sendJson(response, 422, toValidationError(violations));
+
     return;
   }
   const problem = parseJson(upstreamBody.toString("utf8"));
+
   if (isPrismProblem(problem)) {
     sendJson(response, upstream.status, toPrismError(problem));
+
     return;
   }
+
   if (
     upstream.headers.get("content-type")?.includes("application/problem+json")
   ) {
@@ -192,6 +193,7 @@ async function answer(prismPort, incoming, response, clientGone) {
       upstream.status,
       error(code, "The mock could not answer this request"),
     );
+
     return;
   }
   response.writeHead(
@@ -199,10 +201,10 @@ async function answer(prismPort, incoming, response, clientGone) {
     forwardedHeaders(Object.fromEntries(upstream.headers.entries())),
   );
   response.end(upstreamBody);
-}
+};
 
-function findFreePort() {
-  return new Promise((resolve, reject) => {
+const findFreePort = () =>
+  new Promise((resolve, reject) => {
     const probe = createTcpServer();
     probe.on("error", reject);
     probe.listen(0, HOST, () => {
@@ -210,9 +212,8 @@ function findFreePort() {
       probe.close(() => resolve(free));
     });
   });
-}
 
-function startPrism(prismPort) {
+const startPrism = (prismPort) => {
   const prism = spawn(
     fileURLToPath(new URL("../node_modules/.bin/prism", import.meta.url)),
     [
@@ -237,22 +238,24 @@ function startPrism(prismPort) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => process.exit(0));
   }
-  return prism;
-}
 
-async function waitForPrism(prismPort) {
+  return prism;
+};
+
+const waitForPrism = async (prismPort) => {
   for (let attempt = 0; attempt < 600; attempt += 1) {
     try {
       await fetch(`http://${HOST}:${prismPort}/`, {
         signal: AbortSignal.timeout(1000),
       });
+
       return;
     } catch {
       await sleep(50);
     }
   }
   fail("Prism did not start");
-}
+};
 
 // The port is taken before Prism starts, so a busy port fails at once, with nothing to clean up.
 let ready;
@@ -266,8 +269,10 @@ const server = createServer(async (incoming, response) => {
     if (controller.signal.aborted) {
       return;
     }
+
     if (response.headersSent) {
       response.destroy();
+
       return;
     }
     const status = cause.name === "TimeoutError" ? 504 : 502;

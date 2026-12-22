@@ -13,19 +13,18 @@ const POST_CONTRACT = fileURLToPath(
 );
 const JSON_HEADERS = { "content-type": "application/json" };
 
-function freePort() {
-  return new Promise((resolve) => {
+const freePort = () =>
+  new Promise((resolve) => {
     const probe = createServer();
     probe.listen(0, "127.0.0.1", () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
   });
-}
 
 const running = new Set();
 
-function spawnMock({ contract, env = {} } = {}) {
+const spawnMock = ({ contract, env = {} } = {}) => {
   const mock = spawn(
     process.execPath,
     [MOCK, ...(contract ? [contract] : [])],
@@ -38,10 +37,11 @@ function spawnMock({ contract, env = {} } = {}) {
   mock.stderr.on("data", (chunk) => (mock.stderrText += chunk));
   running.add(mock);
   mock.on("exit", () => running.delete(mock));
-  return mock;
-}
 
-async function startMock({ contract, env = {} } = {}) {
+  return mock;
+};
+
+const startMock = async ({ contract, env = {} } = {}) => {
   const port = await freePort();
   const mock = spawnMock({
     contract,
@@ -51,37 +51,39 @@ async function startMock({ contract, env = {} } = {}) {
   while (mock.exitCode === null) {
     try {
       await fetch(`${url}/`);
+
       return { url, port, mock };
     } catch {
       await sleep(50);
     }
   }
   throw new Error(`The mock stopped: ${mock.stderrText}`);
-}
+};
 
-function isRunning(pid) {
+const isRunning = (pid) => {
   try {
     process.kill(pid, 0);
+
     return true;
   } catch {
     return false;
   }
-}
+};
 
-function prismPid(mock) {
-  return Number(
+const prismPid = (mock) =>
+  Number(
     execFileSync("pgrep", ["-P", String(mock.pid)], {
       encoding: "utf8",
     }).trim(),
   );
-}
 
-async function waitUntilStopped(pid) {
+const waitUntilStopped = async (pid) => {
   for (let attempt = 0; attempt < 200 && isRunning(pid); attempt += 1) {
     await sleep(50);
   }
+
   return !isRunning(pid);
-}
+};
 
 after(() => {
   for (const mock of running) {
@@ -125,6 +127,33 @@ describe("the mock of the real contract", async () => {
     assert.deepEqual(mode.disabled_by, []);
     assert.equal(response.headers.get("cache-control"), "no-cache");
     assert.match(response.headers.get("etag"), /^"[0-9a-f]{32}"$/);
+  });
+
+  test("serves curves of several kinds, each with its own answer", async () => {
+    const response = await fetch(`${url}/api/calc/batch`, {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({
+        model: "dpb",
+        fit_mode: "dpb_s",
+        parameters: { m_eff: 1.01 },
+        min_temperature_k: 100,
+        max_temperature_k: 500,
+        kinds: ["measured", "power_factor"],
+      }),
+    });
+
+    assert.equal(response.status, 200);
+    const { results } = await response.json();
+    assert.deepEqual(
+      results.map(({ kind, status }) => [kind, status]),
+      [
+        ["measured", 200],
+        ["power_factor", 422],
+      ],
+    );
+    assert.equal(results[0].result.curves.seebeck_v_per_k.length, 5);
+    assert.equal(results[1].error.code, "invalid_calculation");
   });
 
   test("serves a curve for a request that fits the contract", async () => {
@@ -226,7 +255,7 @@ describe("the mock of the real contract", async () => {
     accept: "text/event-stream, application/json",
   };
 
-  async function fitEvents(prefer) {
+  const fitEvents = async (prefer) => {
     const response = await fetch(`${url}/api/fit`, {
       method: "POST",
       headers: { ...STREAM_HEADERS, ...(prefer ? { prefer } : {}) },
@@ -234,11 +263,12 @@ describe("the mock of the real contract", async () => {
     });
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /^text\/event-stream/);
+
     return (await response.text())
       .split("\n\n")
       .filter(Boolean)
       .map((event) => JSON.parse(event.replace(/^data: /, "")));
-  }
+  };
 
   test("serves the events of a single-pass fit by default", async () => {
     const events = await fitEvents();
@@ -538,8 +568,10 @@ describe("the mock's processes", () => {
     const external = Object.values(networkInterfaces())
       .flat()
       .find((address) => address.family === "IPv4" && !address.internal);
+
     if (!external) {
       context.skip("this machine has no other interface");
+
       return;
     }
 

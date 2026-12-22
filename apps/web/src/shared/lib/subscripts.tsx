@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+
+/**
+ * `E_g`, `R_H`, `κ_e` or `σ_E0`, not `fermi_energy`. No lookbehind, which Safari before 16.4 cannot
+ * parse.
+ */
+const SUBSCRIPT =
+  /(^|[^\p{L}\p{N}_])(\p{L})_(\p{L}+\p{N}*|\p{N}+)(?![\p{L}\p{N}_])/gu;
+
+/** In one span, so that a flex row keeps it whole. */
+export const Subscripted = ({ text }: { text: string | null }): ReactNode => {
+  if (text === null) {
+    return null;
+  }
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (const match of text.matchAll(SUBSCRIPT)) {
+    const [whole, before, symbol, index] = match;
+    parts.push(text.slice(from, match.index), before, symbol);
+    parts.push(<sub key={match.index}>{index}</sub>);
+    from = match.index + whole.length;
+  }
+
+  if (parts.length === 0) {
+    return text;
+  }
+  parts.push(text.slice(from));
+
+  return <span>{parts}</span>;
+};
+
+const ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+
+/** The same for Plotly, which reads its text as a little HTML: `E<sub>g</sub>`, the rest escaped. */
+export const plotlySubscripts = (text: string): string =>
+  text
+    .replace(/[&<>]/g, (character) => ESCAPES[character] ?? character)
+    .replace(SUBSCRIPT, "$1$2<sub>$3</sub>");
+
+/** `Eg` for `E_g`, so a name given as an attribute holds the visible text. */
+export const plainSubscripts = (text: string): string =>
+  text.replace(SUBSCRIPT, "$1$2$3");

@@ -7,19 +7,24 @@
     "node": ">=24.18"
   },
   "scripts": {
-    "lint": "eslint . && prettier --check .",
+    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && knip --no-progress && pnpm --filter @seeband/web run lint:fsd",
     "format": "prettier --write .",
     "mock": "pnpm --filter @seeband/api-client run mock",
-    "api:generate": "uv run python -m seeband_api.export_openapi packages/api-client/openapi.json && pnpm --filter @seeband/api-client run generate",
+    "api:generate": "uv run python -m seeband_api.app.export_openapi packages/api-client/openapi.json && pnpm --filter @seeband/api-client run generate",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
-    "check:py": "uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest",
+    "lint:py-complexity": "uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero --extend-exclude math_module.py,fit_module.py,data_processing.py packages/seeband_core/src apps/api/src",
+    "check:py": "uv run ruff check . && uv run ruff format --check . && uv run lint-imports && pnpm lint:py-complexity && uv run mypy && uv run pytest",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:py"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "6.0.1",
     "eslint": "^10.14.0",
+    "eslint-plugin-prefer-arrow-functions": "3.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "knip": "6.50.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1"

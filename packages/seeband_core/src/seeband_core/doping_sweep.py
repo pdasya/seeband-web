@@ -2,11 +2,13 @@
 the bands, masses and scattering held at their values and only the doping changed.
 
 The doping coordinate is each model's 0 K Fermi energy `fermi_energy`, or the net electron
-density of explicit DPB bands with a fixed density. The 0 K density of a band goes as the depth
-of E_F in it to the power 3/2, so E_F is placed at depths spaced evenly on a log scale on both
-sides of every band edge: that is a log grid in density, from far nondegenerate to degenerate,
-which a linear grid in E_F would cross in a step or two. Depths on the gap side of an edge all
-give the same intrinsic state, which is kept once. Every point is the model's own forward
+density n − p of explicit DPB bands with a fixed density or with μ at 300 K. For μ at 300 K the
+points are placed by μ at the sweep's own temperature around the edges there, and each held at the
+n − p it gives, so that a band offset slope moves the points with the bands. The 0 K density of a
+band goes as the depth of E_F in it to the power 3/2, so E_F is placed at depths spaced evenly on a
+log scale on both sides of every band edge: that is a log grid in density, from far nondegenerate to
+degenerate, which a linear grid in E_F would cross in a step or two. Depths on the gap side of an
+edge all give the same intrinsic state, which is kept once. Every point is the model's own forward
 calculation at that temperature, so nothing here is new physics. The single parabolic band
 (SPB) beside it, drawn for comparison, takes the density-of-states mass and the transport
 coefficient σ_E0 of the band that carries the sample's sign, with acoustic-phonon-like τ ∝ ε^(-1/2)
@@ -53,13 +55,48 @@ def _edges_k(request: CurveRequest) -> list[float]:
 
 
 def _doping_grid(request: CurveRequest, temperature_k: float, points: int) -> np.ndarray:
-    """E_F at log-spaced depths on both sides of each band edge, ascending, about `points`."""
-    edges = sorted(set(_edges_k(request)))
+    return _grid_around(_edges_k(request), temperature_k, points)
+
+
+def _grid_around(edges_k: Sequence[float], temperature_k: float, points: int) -> np.ndarray:
+    edges = sorted(set(edges_k))
     per_side = max(5, points // (2 * len(edges)))
     low, high = SWEEP_DEPTH_KT
     depths = temperature_k * np.logspace(np.log10(low), np.log10(high), per_side)
     grid = np.concatenate([np.concatenate([edge - depths, edge + depths]) for edge in edges])
     return np.unique(grid)
+
+
+def _density_grid_from_potential(
+    request: CurveRequest, temperature_k: float, points: int
+) -> np.ndarray:
+    """n − p at a grid of μ around the band edges at the sweep's temperature, ascending."""
+    from seeband_core.explicit_transport import density_at_potential
+
+    explicit = request.explicit_bands
+    assert explicit is not None
+    offset = float(request.parameters["band_offset_k"])
+    here = dict(request.parameters)
+    here["band_offset_k"] = offset + float(explicit.band_offset_shift_k(np.array(temperature_k)))
+    densities = []
+    for mu in _grid_around([0.0, here["band_offset_k"]], temperature_k, points):
+        try:
+            density = density_at_potential(
+                explicit.band_configuration,
+                here,
+                float(mu),
+                temperature_k,
+                request.band_1_degeneracy,
+                request.band_2_degeneracy,
+                resolve_compensation=True,
+            )
+        except (ArithmeticError, ValueError):
+            continue
+        if density != 0 or explicit.band_configuration == "vb_cb":
+            densities.append(density)
+    if explicit.band_configuration == "vb_cb":
+        densities.append(0.0)
+    return np.unique(np.array(densities, dtype=float))
 
 
 def _density_grid(request: CurveRequest, points: int) -> np.ndarray:
@@ -86,7 +123,7 @@ def _at(request: CurveRequest, temperature_k: float, value: float, density: bool
     )
     if density:
         assert request.explicit_bands is not None
-        bands = dataclasses.replace(request.explicit_bands, net_electron_density_per_m3=value)
+        bands = request.explicit_bands.with_density(value)
         return dataclasses.replace(single, explicit_bands=bands)
     changed = dataclasses.replace(single, parameters={**request.parameters, "fermi_energy": value})
     explicit = request.explicit_bands
@@ -123,21 +160,21 @@ def doping_sweep(
 ) -> dict[str, np.ndarray]:
     """S, σ (modes with ρ) and n_H = 1/(e|R_H|) (modes with R_H) along the doping coordinate.
 
-    The coordinate ascends from holes to electrons. n_H is NaN where R_H has the other sign than
-    at the request's own doping, as a Pisarenko plot is for one carrier type, and also past the
-    least n_H on the way from heavy doping towards intrinsic: there R_H → 0 at the bipolar
-    crossover and n_H = 1/(e|R_H|) rises again, folding back over the real branch with another S.
-    Points where the forward calculation has no result are left out, and so are repeats of one
-    state, such as E_F at several depths inside a gap.
+    n_H is NaN where R_H has the other sign than at the request's own doping, and past the least n_H
+    towards intrinsic, where R_H → 0 at the bipolar crossover and n_H folds back over the real
+    branch.
     """
     function = calc if calc is not None else model.calculate
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands
     density = explicit is not None and not explicit.uses_fermi_energy
-    grid = (
-        _density_grid(request, points) if density else _doping_grid(request, temperature_k, points)
-    )
+    if explicit is not None and explicit.uses_chemical_potential:
+        grid = _density_grid_from_potential(request, temperature_k, points)
+    elif density:
+        grid = _density_grid(request, points)
+    else:
+        grid = _doping_grid(request, temperature_k, points)
     own = _measured_at(function, _at_own(request, temperature_k))
     own_sign = np.sign(own.get("hall_m3_per_c", float("nan")))
     seebeck, sigma, hall = [], [], []
@@ -223,9 +260,9 @@ def _wanted(name: str, request: CurveRequest, model: Model) -> bool:
 def _quantities(model: Model, request: CurveRequest) -> tuple[str, ...]:
     explicit = request.explicit_bands
     if explicit is not None:
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
-        mode = explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(request.fit_mode)
+        mode = explicit_mode_description(explicit).fit_mode(request.fit_mode)
     else:
         mode = model.describe().fit_mode(request.fit_mode)
     return tuple(mode.quantities)

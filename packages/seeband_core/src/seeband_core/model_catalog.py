@@ -13,7 +13,7 @@ registry.register(SpbModel())
 registry.register(DpbModel())
 # Listed by `GET /api/models` only for `parameterization=band_composition_v1` (#282).
 registry.register(ThreeBandModel())
-# The single Kane band (P37, #283): acoustic phonons, fit-engine-v1 only.
+# The single Kane band: acoustic phonons, fit-engine-v1 only.
 registry.register(SkbModel())
 registry.register(KaneParabolicModel())
 

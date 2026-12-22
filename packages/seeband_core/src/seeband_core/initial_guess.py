@@ -30,6 +30,17 @@ class NumericalEstimate:
         return self.start_values[name]
 
 
+def _spb_seebeck(at: np.ndarray, ef: float, sign: float, scattering: str | None) -> np.ndarray:
+    if scattering == "ionized":
+        from seeband_core.transport import ionized_transport
+
+        return ionized_transport(at, {"fermi_energy": ef, "band_mass": sign}, "spb_s")["seebeck"]
+    # Grain boundaries change ρ alone, not one band's S.
+    if scattering not in (None, "acPh", "dis", "acPhDis", *grain_boundary.GB_SCATTERING):
+        raise ValueError("Unknown scattering mechanism")
+    return math_module.spb_see_vs_temp(at, ef, sign)
+
+
 def single_band_guess(
     model_id: str,
     temperature_k: np.ndarray,
@@ -57,20 +68,8 @@ def single_band_guess(
     specs = {p.name: p for p in registry.get(model_id).describe().fit_modes[0].parameters}
     ef_limits = core_range(specs["fermi_energy"])
 
-    def predict(at: np.ndarray, ef: float) -> np.ndarray:
-        if scattering == "ionized":
-            from seeband_core.transport import ionized_transport
-
-            return ionized_transport(at, {"fermi_energy": ef, "band_mass": sign}, "spb_s")[
-                "seebeck"
-            ]
-        # Grain boundaries change ρ alone, not one band's S.
-        if scattering not in (None, "acPh", "dis", "acPhDis", *grain_boundary.GB_SCATTERING):
-            raise ValueError("Unknown scattering mechanism")
-        return math_module.spb_see_vs_temp(at, ef, sign)
-
     def residual(x: np.ndarray) -> np.ndarray:
-        predicted = predict(t, sign * float(np.exp(x[0])))
+        predicted = _spb_seebeck(t, sign * float(np.exp(x[0])), sign, scattering)
         residuals: np.ndarray = (predicted - s) * 1e6
         return residuals
 
@@ -83,7 +82,7 @@ def single_band_guess(
     values = {name: control_value(specs[name], value) for name, value in values.items()}
     full_t, full_s = temperature_k, seebeck_v_per_k
     order = np.argsort(full_t)
-    errors = predict(full_t[order], values["fermi_energy"]) - full_s[order]
+    errors = _spb_seebeck(full_t[order], values["fermi_energy"], sign, scattering) - full_s[order]
     rmse = float(np.sqrt(np.mean(errors**2)))
     if np.any(result.active_mask) or abs(values["fermi_energy"]) in (1, ef_limits.maximum):
         warnings.append("estimate_at_bound")

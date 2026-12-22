@@ -14,9 +14,11 @@ Web version of the SeeBand desktop application. Calculations run only on the ser
 
 - Make units explicit in names and schemas, for example `temperature_k`.
 - Do not mutate inputs in `seeband_core`.
-- Send all visible strings through i18n.
-- Use shared components from `packages/ui`.
-- Do not hand-write API types. Generate them from OpenAPI.
+- Keep every visible string in the strings of the slice that shows it (`config/strings.ts`), or in `shared/config` when several slices share it; never inline.
+- Use the site and app header and tokens from `packages/ui`, and the app's own components from `apps/web/src/shared/ui`.
+- Do not hand-write API types. Use `Schema<"Name">` from `@seeband/api-client` and the generated `paths`.
+- Write a comment only for what the code cannot say: physics (units, formulas, sources, limits), deviation and known-issue ids, a non-obvious why, privacy and safety invariants. No restated names, history or plan ids. Docstrings that become OpenAPI descriptions stay.
+- Code style, structure and tests: see "Code style" in `CONTRIBUTING.md` and "Structure" in `apps/web/README.md`.
 
 ## Scientific integrity
 
@@ -44,7 +46,7 @@ Project skills live in `.claude/skills/`. Load the one whose trigger matches, an
 - `condensed-matter-theory`: transport theory, derivations and physical consistency.
 - `scientific-computing`: symbolic checks, numerical reliability and fit identifiability, with the core's numerical anchors. Read it when working on solvers, tolerances or fit methods.
 - `materials-physical-chemist`: phases, composition, microstructure and characterization, for reasoning about why a sample is outside the models.
-- `fastapi`, `vercel-composition-patterns`: framework guidance. Project rules win over them.
+- `fastapi`, `vercel-composition-patterns`, `shadcn`: framework guidance. Project rules win over them.
 - Third-party and adapted skills are recorded in `.claude/skills/THIRD_PARTY.md`.
 
 `.agents/skills/` holds links to the shared skills, so Codex sees the same files. Edit them in `.claude/skills/`.

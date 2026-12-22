@@ -9,17 +9,17 @@ from urllib.error import HTTPError
 
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api import feedback_github
-from seeband_api.feedback import FeedbackGate
-from seeband_api.feedback_github import (
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
+from seeband_api.domains.feedback import github as feedback_github
+from seeband_api.domains.feedback.github import (
     FeedbackDeliveryError,
     FeedbackFile,
     FiledIssue,
     GitHubFeedbackSink,
     StoredFile,
 )
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
+from seeband_api.domains.feedback.service import FeedbackGate
 
 
 class FakeSink:

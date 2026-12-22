@@ -1,11 +1,7 @@
-"""Read measured data from text, as the Conventions page describes.
+"""Read measured data from text into SI, as the Conventions page describes.
 
-Columns are separated by spaces, tabs or commas. Each column is read in a unit of `UNITS`, from its
-header or a user's choice, and measurements are converted to SI here, so nothing after this reads a
-unit.
-Where it is not clear what a column holds, it stays unassigned for a user to assign, because a wrong
-guess gives numbers that look fine. Problems come back as codes with no text and no measured values,
-so that a client can translate them and a log can hold them.
+A column whose content is unclear stays unassigned for a user to assign, because a wrong guess
+gives numbers that look fine. Problems come back as codes with no text and no measured values.
 """
 
 import dataclasses
@@ -25,7 +21,6 @@ from seeband_core.model_interface import Measurement, Quantity
 LoadedQuantity = Literal["seebeck", "resistivity", "conductivity", "hall"]
 Role = Literal["temperature", "seebeck", "resistivity", "conductivity", "hall"]
 IssueCode = Literal[
-    # Errors
     "no_data",
     "wrong_encoding",
     "line_too_long",
@@ -44,7 +39,6 @@ IssueCode = Literal[
     "resistivity_and_conductivity",
     "repeated_role",
     "unit_not_allowed",
-    # Warnings
     "preamble_skipped",
     "header_mismatch",
     "unit_differs",
@@ -74,9 +68,7 @@ Unit = Literal[
     "m^3/C",
     "cm^3/C",
 ]
-# Which limit of `PLAUSIBLE_MAGNITUDE` a quantity's largest |value| is beyond.
 Direction = Literal["above", "below"]
-# Where a column's unit came from: a user's choice, its header, or SI as nothing named one.
 UnitSource = Literal["chosen", "header", "default"]
 
 MIN_ROWS = 2
@@ -133,7 +125,6 @@ UNITS: Mapping[Role, Mapping[Unit, Conversion]] = {
     "conductivity": {"S/m": Conversion(), "S/cm": Conversion(2)},
     "hall": {"m^3/C": Conversion(), "cm^3/C": Conversion(-6)},
 }
-# How a header writes each unit, after `_unit_key`.
 _HEADER_UNITS: Mapping[Role, Mapping[str, Unit]] = {
     "temperature": {"k": "K", "kelvin": "K", "c": "C", "°c": "C", "degc": "C", "celsius": "C"},
     "seebeck": {"v/k": "V/K", "uv/k": "uV/K", "mv/k": "mV/K"},
@@ -165,7 +156,6 @@ PLAUSIBLE_MAGNITUDE: Mapping[LoadedQuantity, tuple[float, float]] = {
     "conductivity": (1.0, 1e10),
     "hall": (1e-13, 1e-1),
 }
-# The quantity each column gives a fit.
 QUANTITY_OF: Mapping[LoadedQuantity, Quantity] = {
     "seebeck": "seebeck",
     "resistivity": "resistivity",
@@ -189,9 +179,8 @@ _NAME_AND_UNIT = re.compile(r"([^(\[]*)(?:[(\[]([^)\]]*)[)\]])?\s*")
 class ParseIssue:
     """A problem in the data. `line` counts every line of the text from 1, and `column` from 0.
 
-    `direction` says, for `implausible_magnitude`, whether the largest |value| is `above` the
-    quantity's upper limit or `below` its lower one, so that a client can say which way a unit is
-    likely wrong. It carries no measured value.
+    `direction` says which way a unit is likely wrong for `implausible_magnitude`; no measured
+    value.
     """
 
     code: IssueCode
@@ -204,16 +193,10 @@ class ParseIssue:
 class ParsedTable:
     """The columns of a text, and what they seem to hold.
 
-    `columns` holds every row that could be read, for a preview, in the order of the text and in its
-    units, with `lines` giving each row's line, and `texts` the same values as written.
-    `column_count` is that of the first row of numbers, and 0 if no row set one. `mapping` goes
-    from column to role, as a suggestion or as a user chose it, and `units` gives the unit each
-    mapped column is read in. `measurements` is in SI, sorted by temperature, and is empty with any
-    `errors`. `loaded_as` names what the text held for each measurement: `conductivity` for a
-    resistivity that is 1/sigma of a conductivity column. `header_units` holds the unit text of each
-    header that has one, so that a column assigned by hand is read in it. `unit_sources` says where
-    the unit of each column in `units` came from: `default` is SI taken as nothing named a unit, or
-    as the header named one this cannot read, which `unit_assumed` then says.
+    `columns` is in the text's own units, for a preview; `measurements` is in SI, sorted by
+    temperature, and empty with any `errors`. `loaded_as` says `conductivity` for a resistivity that
+    is 1/sigma of a conductivity column. `unit_sources` `default` is SI taken because nothing named
+    a unit, or the header named one this cannot read (`unit_assumed`).
     """
 
     headers: tuple[str, ...] | None
@@ -293,7 +276,6 @@ def _quantity(role: Role) -> Quantity | Literal["temperature"]:
 
 
 def header_unit(role: Role, unit: str) -> Unit | None:
-    """The unit a header's text names for a role, or None for one this cannot read."""
     key = _unit_key(unit)
     return None if key is None else _HEADER_UNITS[role].get(key)
 
@@ -360,8 +342,6 @@ def _convert(text: str, value: float, conversion: Conversion) -> float:
 
 
 def si_column(table: ParsedTable, index: int, rows: int | None = None) -> np.ndarray | None:
-    """A mapped column in SI, in the order of the text, or None for a column with no role or no
-    unit, as with errors. With `rows`, only the first rows, so a preview converts no more."""
     role = table.mapping.get(index)
     unit = table.units.get(index)
     if role is None or unit is None:
@@ -393,6 +373,66 @@ def _units_for(
     return units, sources, warnings
 
 
+def _mapping_errors(mapping: Mapping[int, Role]) -> list[ParseIssue]:
+    if not any(role == "temperature" for role in mapping.values()):
+        return [ParseIssue("missing_temperature")]
+    roles = list(mapping.values())
+    repeated = [index for index, role in mapping.items() if roles.count(role) > 1]
+    if repeated:
+        return [ParseIssue("repeated_role", column=index) for index in repeated]
+    if "resistivity" in roles and "conductivity" in roles:
+        # A fit takes one resistivity, and two would disagree wherever 1/sigma is not rho.
+        both = [index for index, role in mapping.items() if role == "conductivity"]
+        return [ParseIssue("resistivity_and_conductivity", column=both[0])]
+    return []
+
+
+def _temperature_warnings(
+    temperature_k: np.ndarray, lines: tuple[int, ...], temperature_column: int
+) -> tuple[list[ParseIssue], np.ndarray, np.ndarray]:
+    """Return warnings about the temperatures, the order that sorts them and the sorted values."""
+    warnings: list[ParseIssue] = []
+    if len(np.unique(temperature_k)) < FEW_DISTINCT_TEMPERATURES:
+        warnings.append(ParseIssue("few_rows"))
+    order = np.argsort(temperature_k, kind="stable")
+    if np.any(np.diff(temperature_k) < 0):
+        warnings.append(ParseIssue("unsorted_temperature", column=temperature_column))
+    sorted_k = temperature_k[order]
+    for position in np.flatnonzero(np.diff(sorted_k) == 0)[:MAX_ERRORS]:
+        warnings.append(
+            ParseIssue("duplicate_temperature", lines[order[position + 1]], temperature_column)
+        )
+    return warnings, order, sorted_k
+
+
+def _sorted_measurements(
+    mapping: Mapping[int, Role],
+    loaded: Mapping[int, np.ndarray],
+    order: np.ndarray,
+    sorted_k: np.ndarray,
+    warnings: list[ParseIssue],
+) -> tuple[dict[Quantity, Measurement], dict[Quantity, LoadedQuantity]]:
+    """Return the measurements sorted by temperature, adding magnitude warnings to `warnings`."""
+    measurements: dict[Quantity, Measurement] = {}
+    loaded_as: dict[Quantity, LoadedQuantity] = {}
+    for index, role in mapping.items():
+        if role != "temperature":
+            values = loaded[index][order]
+            low, high = PLAUSIBLE_MAGNITUDE[role]
+            largest = float(np.max(np.abs(values)))
+            if not low <= largest <= high:
+                direction: Direction = "above" if largest > high else "below"
+                warnings.append(
+                    ParseIssue("implausible_magnitude", column=index, direction=direction)
+                )
+            quantity = QUANTITY_OF[role]
+            if role == "conductivity":
+                values = resistivity_from_conductivity(values)
+            measurements[quantity] = Measurement(sorted_k.copy(), values)
+            loaded_as[quantity] = role
+    return measurements, loaded_as
+
+
 def _measure(
     columns: tuple[np.ndarray, ...],
     texts: tuple[tuple[str, ...], ...],
@@ -406,18 +446,10 @@ def _measure(
 
     A conductivity column becomes the resistivity 1/sigma here, and nowhere else.
     """
-    temperature_columns = [index for index, role in mapping.items() if role == "temperature"]
-    if not temperature_columns:
-        return {}, {}, [ParseIssue("missing_temperature")], []
-    roles = list(mapping.values())
-    repeated = [index for index, role in mapping.items() if roles.count(role) > 1]
-    if repeated:
-        return {}, {}, [ParseIssue("repeated_role", column=index) for index in repeated], []
-    if "resistivity" in roles and "conductivity" in roles:
-        # A fit takes one resistivity, and two would disagree wherever 1/sigma is not rho.
-        both = [index for index, role in mapping.items() if role == "conductivity"]
-        return {}, {}, [ParseIssue("resistivity_and_conductivity", column=both[0])], []
-    temperature_column = temperature_columns[0]
+    mapping_errors = _mapping_errors(mapping)
+    if mapping_errors:
+        return {}, {}, mapping_errors, []
+    temperature_column = next(index for index, role in mapping.items() if role == "temperature")
     # In K, so that 0 °C is not below zero and rows sort the same in any unit.
     temperature_k = to_si(
         "temperature",
@@ -431,17 +463,7 @@ def _measure(
     ]
     if errors:
         return {}, {}, errors, []
-    warnings: list[ParseIssue] = []
-    if len(np.unique(temperature_k)) < FEW_DISTINCT_TEMPERATURES:
-        warnings.append(ParseIssue("few_rows"))
-    order = np.argsort(temperature_k, kind="stable")
-    if np.any(np.diff(temperature_k) < 0):
-        warnings.append(ParseIssue("unsorted_temperature", column=temperature_column))
-    sorted_k = temperature_k[order]
-    for position in np.flatnonzero(np.diff(sorted_k) == 0)[:MAX_ERRORS]:
-        warnings.append(
-            ParseIssue("duplicate_temperature", lines[order[position + 1]], temperature_column)
-        )
+    warnings, order, sorted_k = _temperature_warnings(temperature_k, lines, temperature_column)
     # A measured resistivity cannot be below 0, and a sign from another convention would fit
     # wrongly without a word.
     negative = [
@@ -470,23 +492,7 @@ def _measure(
         ]
     if no_resistivity:
         return {}, {}, no_resistivity, warnings
-    measurements: dict[Quantity, Measurement] = {}
-    loaded_as: dict[Quantity, LoadedQuantity] = {}
-    for index, role in mapping.items():
-        if role != "temperature":
-            values = loaded[index][order]
-            low, high = PLAUSIBLE_MAGNITUDE[role]
-            largest = float(np.max(np.abs(values)))
-            if not low <= largest <= high:
-                direction: Direction = "above" if largest > high else "below"
-                warnings.append(
-                    ParseIssue("implausible_magnitude", column=index, direction=direction)
-                )
-            quantity = QUANTITY_OF[role]
-            if role == "conductivity":
-                values = resistivity_from_conductivity(values)
-            measurements[quantity] = Measurement(sorted_k.copy(), values)
-            loaded_as[quantity] = role
+    measurements, loaded_as = _sorted_measurements(mapping, loaded, order, sorted_k, warnings)
     if not measurements:
         warnings.append(ParseIssue("no_quantity"))
     return measurements, loaded_as, [], warnings
@@ -515,11 +521,8 @@ _FROM_MAPPING: frozenset[str] = frozenset(
 def with_mapping(
     table: ParsedTable, mapping: Mapping[int, Role], units: Mapping[int, Unit] | None = None
 ) -> ParsedTable:
-    """Return the table with a mapping a user chose, and the units of any columns they chose.
-
-    A column or role that does not exist raises. A unit for a column outside the mapping is
-    ignored, and one its role cannot have is an error, as the values would be wrong by a factor.
-    """
+    """Return the table with a mapping a user chose. A unit its role cannot have is an error, as the
+    values would be wrong by a factor."""
     for index, role in mapping.items():
         if not 0 <= index < len(table.columns):
             raise ValueError(f"The table has no column {index}")
@@ -566,6 +569,35 @@ def with_mapping(
     )
 
 
+def _row_fields(line: str, column_count: int | None) -> tuple[list[str], IssueCode | None]:
+    """Return the fields of a data line, or what is wrong with the line."""
+    if len(line) > MAX_LINE_LENGTH:
+        return [], "line_too_long"
+    if _DECIMAL_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ",")):
+        return [], "decimal_comma"
+    fields = _split(line)
+    if len(fields) < 2:
+        return fields, "too_few_columns"
+    if column_count is not None and len(fields) != column_count:
+        return fields, "wrong_column_count"
+    return fields, None
+
+
+def _row_numbers(number: int, fields: list[str], errors: list[ParseIssue]) -> list[float]:
+    """Return the fields that read as finite numbers, adding an error for each other field."""
+    row: list[float] = []
+    for column, field in enumerate(fields):
+        if not field:
+            errors.append(ParseIssue("missing_value", number, column))
+        elif _NUMBER.fullmatch(field) is None:
+            errors.append(ParseIssue("not_numeric", number, column))
+        elif not np.isfinite(float(field)):
+            errors.append(ParseIssue("not_finite", number, column))
+        else:
+            row.append(float(field))
+    return row
+
+
 def _read_rows(
     lines: list[tuple[int, str]],
 ) -> tuple[list[list[float]], list[list[str]], list[int], int | None, list[ParseIssue]]:
@@ -578,36 +610,57 @@ def _read_rows(
         if len(errors) >= MAX_ERRORS:
             errors.append(ParseIssue("too_many_problems"))
             break
-        if len(line) > MAX_LINE_LENGTH:
-            errors.append(ParseIssue("line_too_long", number))
-            continue
-        if _DECIMAL_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ",")):
-            errors.append(ParseIssue("decimal_comma", number))
-            continue
-        fields = _split(line)
-        if len(fields) < 2:
-            errors.append(ParseIssue("too_few_columns", number))
+        fields, problem = _row_fields(line, column_count)
+        if problem is not None:
+            errors.append(ParseIssue(problem, number))
             continue
         if column_count is None:
             column_count = len(fields)
-        if len(fields) != column_count:
-            errors.append(ParseIssue("wrong_column_count", number))
-            continue
-        row: list[float] = []
-        for column, field in enumerate(fields):
-            if not field:
-                errors.append(ParseIssue("missing_value", number, column))
-            elif _NUMBER.fullmatch(field) is None:
-                errors.append(ParseIssue("not_numeric", number, column))
-            elif not np.isfinite(float(field)):
-                errors.append(ParseIssue("not_finite", number, column))
-            else:
-                row.append(float(field))
+        row = _row_numbers(number, fields, errors)
         if len(row) == len(fields):
             rows.append(row)
             texts.append(fields)
             row_lines.append(number)
     return rows, texts, row_lines, column_count, errors
+
+
+def _leading_name_lines(lines: list[tuple[int, str]]) -> int:
+    """Return how many lines before the data hold names, not numbers."""
+    leading = 0
+    while (
+        leading < len(lines)
+        and len(lines[leading][1]) <= MAX_LINE_LENGTH
+        and _is_name_line(lines[leading][1])
+    ):
+        leading += 1
+    return leading
+
+
+def _suggested_mapping(
+    header_fields: list[str] | None,
+    column_count: int | None,
+    expected: LoadedQuantity | None,
+    warnings: list[ParseIssue],
+) -> tuple[dict[int, Role], dict[int, str], list[str] | None]:
+    """Return the suggested roles, the units written in the header and the header kept, adding
+    warnings to `warnings`."""
+    suggestion: dict[int, Role] = {}
+    header_units: dict[int, str] = {}
+    headers = header_fields
+    if header_fields is not None and column_count is not None:
+        if len(header_fields) == column_count:
+            suggestion, header_units, header_warnings = _mapping_from_headers(header_fields)
+            warnings += header_warnings
+        else:
+            warnings.append(ParseIssue("header_mismatch"))
+            headers = None
+    elif column_count is not None:
+        suggestion[0] = "temperature"
+        if column_count == 2 and expected is not None:
+            suggestion[1] = expected
+        elif column_count > 2:
+            warnings.append(ParseIssue("columns_need_assigning"))
+    return suggestion, header_units, headers
 
 
 def parse_table(
@@ -618,23 +671,14 @@ def parse_table(
 ) -> ParsedTable:
     """Read a text of measured data.
 
-    `expected` names the quantity of a file meant to hold one. It gives the second column of a file
-    with two columns and no header. A file of rho meets an `expected` conductivity, and the other
-    way, as both give a fit its resistivity. `mapping` replaces the suggested mapping with a user's
-    choice, and `units` the unit of a column, which is otherwise its header's, or SI.
-    Text before a table is skipped with a warning, its last line is the header, and `#` starts a
-    comment.
+    `expected` gives the second column of a two-column file with no header; rho and conductivity
+    meet each other's `expected`, as both give a fit its resistivity. Text before a table is skipped
+    with a warning, its last line is the header, and `#` starts a comment.
     """
     if expected is not None and expected not in _LOADED_QUANTITIES:
         raise ValueError(f"Unknown quantity: {expected}")
     lines = _content_lines(text)
-    leading = 0
-    while (
-        leading < len(lines)
-        and len(lines[leading][1]) <= MAX_LINE_LENGTH
-        and _is_name_line(lines[leading][1])
-    ):
-        leading += 1
+    leading = _leading_name_lines(lines)
     warnings = [
         ParseIssue("preamble_skipped", number) for number, _ in lines[: max(leading - 1, 0)]
     ]
@@ -656,22 +700,9 @@ def parse_table(
     if not errors and len(rows) < MIN_ROWS:
         errors.append(ParseIssue("too_few_rows"))
 
-    suggestion: dict[int, Role] = {}
-    header_units: dict[int, str] = {}
-    headers = header_fields
-    if header_fields is not None and column_count is not None:
-        if len(header_fields) == column_count:
-            suggestion, header_units, header_warnings = _mapping_from_headers(header_fields)
-            warnings += header_warnings
-        else:
-            warnings.append(ParseIssue("header_mismatch"))
-            headers = None
-    elif column_count is not None:
-        suggestion[0] = "temperature"
-        if column_count == 2 and expected is not None:
-            suggestion[1] = expected
-        elif column_count > 2:
-            warnings.append(ParseIssue("columns_need_assigning"))
+    suggestion, header_units, headers = _suggested_mapping(
+        header_fields, column_count, expected, warnings
+    )
     if (
         expected is not None
         and column_count is not None

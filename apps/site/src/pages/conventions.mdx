@@ -1,5 +1,5 @@
 ---
-layout: ../layouts/Prose.astro
+layout: ../layouts/prose.astro
 title: Conventions and model · SeeBand
 description: Units, formulas and assumptions of the single and double parabolic band models in SeeBand Web, as its calculation core computes them.
 current: conventions
@@ -55,6 +55,44 @@ new carrier excess only at that particular parameter vector.
 
 The signed-mass and zero-temperature Fermi-energy formulas below describe
 the legacy DPB parameterization.
+
+### Temperature slope of the band offset
+
+Experimental, and in the core only: neither the app nor the API offers it yet.
+The offset may follow a straight line in temperature,
+
+$$
+\Delta(T) = \Delta_{300} + \alpha\,(T - 300\ \mathrm{K}),
+$$
+
+with $\Delta = E_2 - E_1$ the electron energy of band 2 above band 1 and
+$\Delta_{300}$ the parameter `band_offset_k`. The slope α, in eV/K, is a value
+the researcher gives, 0 by default, and a fit never changes it: every fitted
+value and error is conditional on it. The result says whether α is unknown, a
+deliberate zero or taken from a named source. An α above 2 × 10⁻³ in size is
+refused as a slip of units; that limit is no range of validity.
+
+α > 0 raises band 2. So a valence–conduction gap that closes on heating has
+α < 0, a valence band 2 that lies lower and rises towards band 1, as Σ does
+towards L in PbTe, has α > 0, and a conduction band 2 that lies higher and comes
+down to band 1 has α < 0. The bands keep their names where the edges cross. A
+gap that closes gives two overlapping parabolic bands, with no hybridization and
+no change of the masses.
+
+The line has to hold over every measured temperature and up to 300 K. Band edges
+flatten on cooling, so a slope measured above 300 K is wrong for much colder
+data, and nothing in the fit shows it: for Si, the line through the published gap
+at 300 K and 800 K misses it by about 27 meV at 100 K.
+
+The excess n − p stays fixed at every temperature, and μ(T) is solved with the
+edges of each temperature. The masses, the band weight and the scattering do not
+follow the offset. $E_F$ is measured from the edges at 0 K, so with a slope the
+filling is not given by $E_F$ but by n − p or by the chemical potential at
+300 K, μ(300 K) from band 1's edge (`mu_300_k`). That μ is the level itself with
+the edges at 300 K, so n − p does not depend on α. A fit reports the n − p of its
+μ with it: at exact compensation that is 0, and a rounded μ stands for a small
+doping that can turn the sign of S at low temperature. Without $R_H$ this n − p is
+no measured concentration: it scales as $m_1^{3/2}$ of the mass held.
 
 ## Units and signs
 
@@ -1118,7 +1156,7 @@ with a shallow $E_F$ the chemical potential moves several k_B·T into the gap
 and a heavy or strongly weighted band's tail can still change the curves by
 percent. Legacy DPB stays on the verified
 method: its relabelling is not derived, and a request for the engine is
-refused. A fit on the engine has no stability diagnostics.
+refused.
 
 Explicit DPB with $E_F$ searches the chemical potential at 300 K, μ(300 K), in
 place of $E_F$ and reports $E_F$ (the 0 K Fermi energy) as before; each μ(300 K)
@@ -1179,13 +1217,11 @@ the verified method's stage objectives. Its band 2 gets the same probe: when
 band 2 lies past 15 k*B·T_max of the 0 K Fermi energy on its empty side and
 pushing the gap out as above raises the scaled χ² by less than 1, the gap, $m*{\rm eff}$, B, G and D are _not determined_ (the data do not see
 band 2) and get no standard error; when the push cannot be calculated, they
-are _not assessed_. The stability profiles use the same errors. The same
+are _not assessed_. The same
 errors apply to SPB and explicit DPB when they are fitted with the verified
 method. Interpolated data count, as on the engine, as the measured points in
 the range: each of n interpolated residuals from m measured points weighs m/n,
-in its standard errors, its probe, its χ² under the documented errors and its
-stability profiles, and a sub-range refit keeps its share of the measured
-points.
+in its standard errors, its probe and its χ² under the documented errors.
 
 Results name the core version, the fitting method and how the fit stopped. A
 missing version is unknown and is not inferred.

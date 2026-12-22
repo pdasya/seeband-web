@@ -12,7 +12,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_band_fit import K_PER_EV
+from seeband_core.nested_grid import K_PER_EV
 from seeband_core.nested_three_band_fit import NESTED_KANE_PARABOLIC_REFUSAL
 
 MODEL = KaneParabolicModel()

@@ -11,7 +11,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_band_fit import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
+from seeband_core.nested_grid import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
 from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_REFUSAL, _Frame
 from seeband_core.three_band_model import ThreeBandModel
 

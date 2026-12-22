@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 

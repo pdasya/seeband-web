@@ -39,7 +39,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-The components in apps/web/src/components/ui are adapted from shadcn/ui,
+The components in apps/web/src/shared/ui are adapted from shadcn/ui,
 https://github.com/shadcn-ui/ui, under the MIT License.
 Copyright (c) 2023 shadcn
 

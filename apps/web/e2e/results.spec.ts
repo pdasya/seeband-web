@@ -1,11 +1,10 @@
-import { bands } from "./support/bands";
 import { readFileSync } from "node:fs";
 
+import type { Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expect, test, type Page } from "@playwright/test";
-
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   DEMO,
@@ -13,6 +12,7 @@ import {
   serveModels,
   SYNTHETIC_SEEBECK_ISSUE,
 } from "./support/models";
+import { expect, test } from "./support/test";
 
 const PARSED = (quantity: string) => ({
   headers: ["T", "x"],
@@ -60,7 +60,7 @@ const RMSE = {
   resistivity: { value: 22, unit: "%" },
 };
 
-async function stub(page: Page) {
+const stub = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/calc", (route) =>
@@ -70,16 +70,17 @@ async function stub(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
-}
+};
 
 /** DPB S + ρ with its data, the design's first state. */
-async function openFit(
+const openFit = async (
   page: Page,
   // After the stubs, as a later route takes over from them.
   more: (page: Page) => Promise<unknown> = async () => {},
-) {
+) => {
   await stub(page);
   await more(page);
   await page.goto("/fit");
@@ -96,29 +97,29 @@ async function openFit(
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(page.getByRole("button", { name: "Run fit" })).toBeEnabled();
-}
+};
 
 const send = (page: Page, event: object) =>
   page.evaluate((value) => {
     window.fitTest.send(value);
   }, event);
 
-async function finishWith(page: Page, result: object = {}) {
+const finishWith = async (page: Page, result: object = {}) => {
   await clickRun(page);
   await send(page, { type: "started" });
   await send(page, { type: "done", result: { ...RESULT, ...result } });
   await expect(page.getByRole("button", { name: "Run fit" })).toBeVisible();
-}
+};
 
 // Inside the app, as a reload would start a new session. It waits for the page, as the fit
 // screen has its own Data to file, which a test must not open on the way.
-async function toResults(page: Page) {
+const toResults = async (page: Page) => {
   await page.getByRole("link", { name: "Results", exact: true }).click();
   await expect(page).toHaveURL(/\/results$/);
   await expect(
     page.getByRole("heading", { level: 1, name: "Results", exact: true }),
   ).toBeVisible();
-}
+};
 
 const table = (page: Page) =>
   page.getByRole("table", { name: "Fit parameters" });
@@ -317,6 +318,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await expect(
     page.getByText("9 of 9 starts refined", { exact: false }),
   ).toBeVisible();
+
   if (process.env.ENGINE_SCREENSHOT !== undefined) {
     await page.screenshot({
       path: process.env.ENGINE_SCREENSHOT,
@@ -694,6 +696,7 @@ test("a start estimated from the data says so", async ({ page }) => {
       const body = route.request().postDataJSON() as {
         start: Record<string, number>;
       };
+
       return route.fulfill({
         json: {
           values: { ...body.start, fermi_energy: -700 },
@@ -753,7 +756,7 @@ const CHART_ONLY: Record<string, Record<string, number[]>> = {
   },
 };
 
-async function serveCurves(page: Page) {
+const serveCurves = async (page: Page) => {
   await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: MODELS_WITH_SEEBECK_ISSUE }),
   );
@@ -765,6 +768,7 @@ async function serveCurves(page: Page) {
     };
     const kind = body.kind ?? "measured";
     kinds.push(kind);
+
     return route.fulfill({
       json: {
         ...CALC,
@@ -782,8 +786,9 @@ async function serveCurves(page: Page) {
       },
     });
   });
+
   return kinds;
-}
+};
 
 const graph = (page: Page, name: string) =>
   page.getByRole("region", { name: "Additional graphs" }).getByRole("region", {
@@ -898,14 +903,15 @@ test("in S mode, the graphs that need ρ say so, and nothing is asked for them",
   expect(kinds).not.toContain("lorenz_number");
 });
 
-async function downloaded(page: Page, button: string): Promise<string> {
+const downloaded = async (page: Page, button: string): Promise<string> => {
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: button }).click(),
   ]);
   const path = await file.path();
+
   return readFileSync(path, "utf8");
-}
+};
 
 test("Data to file has the data, and the curves before and after the fit", async ({
   page,
@@ -917,9 +923,11 @@ test("Data to file has the data, and the curves before and after the fit", async
         kind?: string;
         parameters: Record<string, number>;
       };
+
       if (body.kind === undefined) {
         bodies.push(body);
       }
+
       return route.fulfill({
         json: {
           ...CALC,
@@ -937,7 +945,9 @@ test("Data to file has the data, and the curves before and after the fit", async
   await toResults(page);
 
   bodies.length = 0;
-  const file = (await inFormat(page, "Text")).toString("utf8");
+  const file = (await inFormat(page, "Text", "Data to file", true)).toString(
+    "utf8",
+  );
   const lines = file.split("\n");
   expect(lines[0]).toMatch(/^# SeeBand Web /);
   expect(lines).toContain("# Model DPB, fit mode S + ρ");
@@ -945,7 +955,8 @@ test("Data to file has the data, and the curves before and after the fit", async
   expect(lines).toContain("# Curve core 0.1.0");
   expect(lines).toContain("# Fit converged, 5 iterations");
   const legends = lines.find((line) => line.startsWith("Temperature"));
-  expect(legends?.split("\t")).toEqual([
+  // The other graphs against T follow, which this route answers with the same curves.
+  expect(legends?.split("\t").slice(0, 12)).toEqual([
     "Temperature [K]",
     "Experimental Seebeck coefficient [V/K]",
     "Temperature [K]",
@@ -965,6 +976,69 @@ test("Data to file has the data, and the curves before and after the fit", async
   expect(new Set(bodies.map(({ parameters }) => parameters.band_gap))).toEqual(
     new Set([1000, 900]),
   );
+});
+
+test("by default, Data to file has the parameters, the data and the fitted curve only", async ({
+  page,
+}) => {
+  await openFit(page, serveCurves);
+  await finishWith(page, { core_version: "0.0.0" });
+  await toResults(page);
+
+  const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
+  expect(lines[0]).toMatch(/^# SeeBand Web /);
+  expect(lines).toContain("# Model DPB, fit mode S + ρ");
+  expect(lines).toContain("# Fit converged, 5 iterations");
+  expect(lines).toContain("# Parameter\tValue\tStatus");
+  expect(lines.some((line) => line.includes("core"))).toBe(false);
+  expect(
+    lines.find((line) => line.startsWith("Temperature"))?.split("\t"),
+  ).toEqual([
+    "Temperature [K]",
+    "Experimental Seebeck coefficient [V/K]",
+    "Temperature [K]",
+    "Fit Seebeck coefficient [V/K]",
+    "Temperature [K]",
+    "Experimental electrical resistivity [Ohm*m]",
+    "Temperature [K]",
+    "Fit electrical resistivity [Ohm*m]",
+  ]);
+
+  // The full summary adds every graph against T, and the dialog says what each holds.
+  const full = (await inFormat(page, "Text", "Data to file", true)).toString(
+    "utf8",
+  );
+  expect(full).toContain("Pre-fit Seebeck coefficient [V/K]");
+  expect(full).toContain("Chemical potential [eV]");
+  expect(full).toContain("Power factor S^2/rho [W/(m*K^2)]");
+});
+
+test("the Full summary switch explains itself, and a ZIP is always full", async ({
+  page,
+}) => {
+  await openFit(page);
+  await page.getByRole("button", { name: "Data to file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Data to file" });
+  const full = dialog.getByRole("switch", { name: "Full summary" });
+  await expect(full).not.toBeChecked();
+  await expect(full).toHaveAccessibleDescription(/^Always: how the fit ended/);
+  // The keyboard opens the hint, as does the mouse.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await full.focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Full summary adds versions",
+  );
+  await full.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Full summary adds versions",
+  );
+  await page.mouse.move(0, 0);
+  await dialog.getByRole("radio", { name: /^ZIP, a file each/ }).click();
+  await expect(full).toBeChecked();
+  await expect(full).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for an aria-disabled control; a user's click does nothing.
+  await full.click({ force: true });
+  await expect(full).toBeChecked();
 });
 
 test("Parameters to file has each value, its unit and how it was found", async ({
@@ -1081,13 +1155,18 @@ test("a failed export says so, and downloads nothing", async ({ page }) => {
 });
 
 /** An export, in a format chosen in its dialog. */
-async function inFormat(
+const inFormat = async (
   page: Page,
   format: string,
   button = "Data to file",
-): Promise<Buffer> {
+  full = false,
+): Promise<Buffer> => {
   await page.getByRole("button", { name: button }).click();
   await page.getByRole("radio", { name: new RegExp(`^${format}`) }).click();
+
+  if (full) {
+    await page.getByRole("switch", { name: "Full summary" }).click();
+  }
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     page
@@ -1095,8 +1174,9 @@ async function inFormat(
       .getByRole("button", { name: "Download", exact: true })
       .click(),
   ]);
+
   return readFileSync(await file.path());
-}
+};
 
 test("Data to file also gives a CSV, and a ZIP of plain tables", async ({
   page,
@@ -1159,16 +1239,16 @@ test("a ZIP of a fit with bounds of the user's holds them, the start values and 
 });
 
 /** Opens a session file through the chooser of Open session, which leaves no input in the page. */
-async function openSession(
+const openSession = async (
   page: Page,
   file: { name: string; mimeType: string; buffer: Buffer },
-) {
+) => {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Open session" }).click(),
   ]);
   await chooser.setFiles(file);
-}
+};
 
 test("a session saved to file opens in a new tab as it was, and fits again with the same inputs", async ({
   page,
@@ -1303,6 +1383,7 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
         headers: { "Retry-After": "1" },
         json: { code: "client_calc_limit", message: "Busy", details: [] },
       });
+
       return;
     }
     active += 1;
@@ -1316,7 +1397,10 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
       json: {
         ...CALC,
         core_version: "export-core",
-        curves: kind === "measured" ? CALC.curves : DERIVED[kind],
+        curves:
+          kind === "measured"
+            ? CALC.curves
+            : (DERIVED[kind] ?? CHART_ONLY[kind]),
         rmse: kind === "measured" ? RMSE : {},
       },
     });
@@ -1337,7 +1421,17 @@ test("ZIP export respects occupied calculation slots and retries temporary admis
   const metadata = strFromU8(zip["metadata.txt"] ?? new Uint8Array());
   expect(metadata).toContain("Fit core fit-core");
   expect(metadata).toContain("Curve core export-core");
-  expect(metadata).not.toContain("Not in this ZIP");
+  // Every curve asked for is there. The sweep of Pisarenko and Jonker, which this test does not
+  // serve, is named as missing, as are the charts that legacy DPB S + ρ has nothing to draw on.
+  expect(
+    metadata.split("\n").filter((line) => line.startsWith("Not in this ZIP")),
+  ).toEqual([
+    "Not in this ZIP: graphs/hall_mobility.csv, as its chart has nothing to draw for this model, fit mode or data",
+    "Not in this ZIP: graphs/weighted_mobility.csv, as its chart has nothing to draw for this model, fit mode or data",
+    "Not in this ZIP: graphs/pisarenko.csv, as its curve could not be asked for",
+    "Not in this ZIP: graphs/jonker.csv, as its curve could not be asked for",
+  ]);
+  expect(zip["graphs/power_factor.csv"]).toBeDefined();
 });
 
 for (const status of [429, 503]) {
@@ -1352,9 +1446,11 @@ for (const status of [429, 503]) {
       const { parameters } = route.request().postDataJSON() as {
         parameters: { band_gap: number };
       };
+
       // Only the export asks for the pre-fit values; live Results uses the fitted gap, 900 K.
       if (parameters.band_gap !== 1000) {
         await route.fallback();
+
         return;
       }
       attempts += 1;
@@ -1392,8 +1488,10 @@ test("ZIP export downloads nothing when an additional calculation fails", async 
   await toResults(page);
   await page.route("**/api/calc", async (route) => {
     const { kind } = route.request().postDataJSON() as { kind?: string };
+
     if (kind !== "thermal_conductivity") {
       await route.fallback();
+
       return;
     }
     await route.fulfill({
@@ -1450,6 +1548,7 @@ test("during a fit, the curve before it still comes from its start, and the file
         parameters: Record<string, number>;
       };
       const gap = body.parameters.band_gap ?? 0;
+
       return route.fulfill({
         json: {
           ...CALC,
@@ -1473,7 +1572,10 @@ test("during a fit, the curve before it still comes from its start, and the file
     page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,08");
 
-  const lines = (await inFormat(page, "Text")).toString("utf8").split("\n");
+  // The curve before the fit is in the full summary.
+  const lines = (await inFormat(page, "Text", "Data to file", true))
+    .toString("utf8")
+    .split("\n");
   expect(lines).toContain(
     "# A fit is running, at iteration 2: no fitted curve yet",
   );
@@ -1659,6 +1761,7 @@ test("Results distinguish unavailable RMSE from partial and wholly unavailable c
     const { kind = "measured" } = route.request().postDataJSON() as {
       kind?: string;
     };
+
     return route.fulfill({
       json: {
         ...CALC,

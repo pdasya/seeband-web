@@ -1,18 +1,20 @@
-import { bands, bandRow } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
+import { bandRow, bands } from "./support/bands";
+import { fitBadges } from "./support/fit-screen";
 import { serveModels, THREE_BAND_MODELS } from "./support/models";
+import { expect, test } from "./support/test";
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
   await expect(bandRow(page, 2)).toBeVisible();
-}
+};
 
-async function serveParse(page: Page, bodies: object[]) {
+const serveParse = async (page: Page, bodies: object[]) => {
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as object);
+
     return route.fulfill({
       json: {
         headers: ["T", "x"],
@@ -39,7 +41,7 @@ async function serveParse(page: Page, bodies: object[]) {
       },
     });
   });
-}
+};
 
 const mode = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true });
@@ -401,14 +403,15 @@ test("leaving a field unchanged keeps a result, and changing one clears it", asy
   await open(page);
   const fitStatus = () =>
     page.evaluate(async () => {
-      const path = "/src/session/store.ts";
+      const path = "/src/entities/session/model/store.ts";
       const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
         useSessionStore: { getState: () => { fit: { status: string } } };
       };
+
       return useSessionStore.getState().fit.status;
     });
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
@@ -515,10 +518,11 @@ test("mixed scattering and ionized impurities are separate choices in both model
     await expect(
       page.getByRole("combobox", { name: "Scattering" }),
     ).toContainText("Acoustic phonons + alloy disorder");
-    for (const name of ["A", "B", "C", "D"])
+    for (const name of ["A", "B", "C", "D"]) {
       await expect(
         page.getByRole("textbox", { name, exact: true }),
       ).toHaveCount(0);
+    }
     await page.getByRole("combobox", { name: "Scattering" }).click();
     await page.getByRole("option", { name: "Ionized impurities" }).click();
     await expect(
@@ -528,7 +532,7 @@ test("mixed scattering and ionized impurities are separate choices in both model
 });
 
 /** The registry's models, and three bands where they are asked for, as the API lists them. */
-async function openWithThreeBands(page: Page) {
+const openWithThreeBands = async (page: Page) => {
   await serveModels(page);
   await page.route(
     /\/api\/models\?parameterization=band_composition_v1$/,
@@ -536,7 +540,7 @@ async function openWithThreeBands(page: Page) {
   );
   await page.goto("/fit");
   await expect(bandRow(page, 2)).toBeVisible();
-}
+};
 
 const checked = (page: Page, band: number, group: "type" | "dispersion") =>
   page

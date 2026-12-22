@@ -1,17 +1,13 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import type { Page } from "@playwright/test";
 
-import type { ModelDescription } from "../../src/model/selection";
+import type { Schema } from "@shared/api";
+
+import { packageFile } from "./paths";
 
 const contract = JSON.parse(
-  readFileSync(
-    fileURLToPath(
-      new URL("../../../../packages/api-client/openapi.json", import.meta.url),
-    ),
-    "utf8",
-  ),
+  readFileSync(packageFile("@seeband/api-client/openapi.json"), "utf8"),
 ) as {
   paths: {
     "/api/demo": {
@@ -66,11 +62,11 @@ export const SYNTHETIC_SEEBECK_ISSUE = {
   curve_kinds: ["measured", "seebeck"],
   columns: ["seebeck_v_per_k"],
   affects_fit: true,
-} satisfies ModelDescription["fit_modes"][number]["known_issues"][number];
+} satisfies Schema<"ModelResponse">["fit_modes"][number]["known_issues"][number];
 
 export const MODELS_WITH_SEEBECK_ISSUE = {
   ...MODELS,
-  models: (MODELS.models as ModelDescription[]).map((model) => ({
+  models: (MODELS.models as Schema<"ModelResponse">[]).map((model) => ({
     ...model,
     fit_modes: model.fit_modes.map((mode) => ({
       ...mode,
@@ -99,7 +95,7 @@ export const CALC = {
 };
 
 /** A band diagram for tests about other things. */
-export const BAND_DIAGRAM = {
+const BAND_DIAGRAM = {
   wavevector_nm_inv: [-2, 0, 2],
   curves: {
     band_1_energy_k: [-1768.52, 0, -1768.52],
@@ -112,7 +108,7 @@ export const BAND_DIAGRAM = {
 };
 
 /** Leaves the values as they are, for tests about other things. */
-export const NO_GUESS = {
+const NO_GUESS = {
   status: "no_net",
   reason: "temperature_span",
   first_temperature_k: 100,
@@ -122,19 +118,17 @@ export const NO_GUESS = {
 };
 
 /** The start estimate that keeps the start it was sent, for tests about other things. */
-export function keptStart(body: { start: Record<string, number> }) {
-  return {
-    values: body.start,
-    source: "given",
-    carrier_type: null,
-    carrier_type_from_s: false,
-    chi2: null,
-    chi2_given: null,
-    hall_sign_conflict: false,
-  };
-}
+export const keptStart = (body: { start: Record<string, number> }) => ({
+  values: body.start,
+  source: "given",
+  carrier_type: null,
+  carrier_type_from_s: false,
+  chi2: null,
+  chi2_given: null,
+  hall_sign_conflict: false,
+});
 
-export async function serveModels(page: Page, models = MODELS) {
+export const serveModels = async (page: Page, models = MODELS) => {
   await page.route(/\/api\/models(?:\?.*)?$/, (route) =>
     route.fulfill({ json: models }),
   );
@@ -149,4 +143,4 @@ export async function serveModels(page: Page, models = MODELS) {
   await page.route("**/api/band-diagram", (route) =>
     route.fulfill({ json: BAND_DIAGRAM }),
   );
-}
+};

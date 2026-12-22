@@ -1,8 +1,9 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { fakeFit } from "./support/fakeFit";
+import { bands } from "./support/bands";
+import { fakeFit } from "./support/fake-fit";
 import { CALC, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 /** #260: a fit runs only on bounds and valley multiplicities the researcher accepted. */
 
@@ -30,7 +31,7 @@ const PARSED = (quantity: string) => ({
   interpolation_failure_reasons: {},
 });
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/calc", (route) => route.fulfill({ json: CALC }));
@@ -38,13 +39,14 @@ async function open(page: Page) {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-}
+};
 
-async function load(page: Page, filled: number) {
+const load = async (page: Page, filled: number) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -54,7 +56,7 @@ async function load(page: Page, filled: number) {
       buffer: Buffer.from("T x\n100 1\n"),
     });
   await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
-}
+};
 
 const run = (page: Page) =>
   page.getByRole("button", { name: "Run fit", exact: true });
@@ -82,12 +84,12 @@ const end = (page: Page) =>
   });
 
 /** DPB S + ρ, the first state, with its data. */
-async function openWithData(page: Page) {
+const openWithData = async (page: Page) => {
   await open(page);
   await load(page, 0);
   await load(page, 1);
   await expect(run(page)).toBeEnabled();
-}
+};
 
 test("Run fit first shows the bounds and N₁, N₂ as starting assumptions, and sends nothing", async ({
   page,

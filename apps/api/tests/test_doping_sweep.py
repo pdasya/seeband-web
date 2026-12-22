@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_scales import default_start
 

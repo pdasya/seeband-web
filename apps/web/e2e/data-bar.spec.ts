@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const parsedFor = (quantity: string, points = 2) => ({
   headers: ["T", "x"],
@@ -26,21 +27,22 @@ const parsedFor = (quantity: string, points = 2) => ({
   interpolation_failure_reasons: {},
 });
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({
       json: parsedFor(expected, expected === "seebeck" ? 31 : 12),
     });
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-}
+};
 
-async function load(page: Page, quantity: string, name: string) {
+const load = async (page: Page, quantity: string, name: string) => {
   await page
     .locator(`[data-file-slot="${quantity}"] input[type="file"]`)
     .setInputFiles({
@@ -48,19 +50,19 @@ async function load(page: Page, quantity: string, name: string) {
       mimeType: "text/plain",
       buffer: Buffer.from("T x\n100 1\n"),
     });
-}
+};
 
 const heading = (page: Page) => page.getByRole("heading", { name: "Data" });
 const summary = (page: Page) => page.getByRole("region", { name: "Data" });
 const details = (page: Page) => page.getByRole("button", { name: "Show" });
 const hide = (page: Page) => page.getByRole("button", { name: "Hide" });
 
-async function loadSAndRho(page: Page) {
+const loadSAndRho = async (page: Page) => {
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
   await load(page, "seebeck", "seebeck.txt");
   await expect(page.getByText(/^31 points/)).toBeVisible();
   await load(page, "resistivity", "rho.txt");
-}
+};
 
 test("the data stay open once the fit mode has all it needs, and Hide folds them into one line", async ({
   page,

@@ -1,8 +1,9 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
-import { chart, show } from "./support/fitScreen";
+import { bands } from "./support/bands";
+import { chart, show } from "./support/fit-screen";
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 // Energies come in K and show in eV.
 // k_B / e, CODATA 2022 exact values, as the core and the display derive it.
@@ -47,30 +48,33 @@ interface DiagramBody {
   band_2_degeneracy: number;
 }
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  return { held, release: () => release() };
-}
 
-async function open(
+  return { held, release: () => release() };
+};
+
+const open = async (
   page: Page,
   answer: (route: Route, body: DiagramBody) => Promise<void> = (route, body) =>
     route.fulfill({ json: body.model === "spb" ? SPB : DPB }),
-) {
+) => {
   await serveModels(page);
   const bodies: DiagramBody[] = [];
   await page.route("**/api/band-diagram", (route) => {
     const body = route.request().postDataJSON() as DiagramBody;
     bodies.push(body);
+
     return answer(route, body);
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   return bodies;
-}
+};
 
 // The last chart shows the bands from the start.
 const diagram = (page: Page) => chart(page, 4);
@@ -128,6 +132,7 @@ test("the axis spans k, and a temperature tab goes back to its own", async ({
         const plot = element as unknown as {
           layout: { xaxis: { range: number[] } };
         };
+
         return plot.layout.xaxis.range;
       });
   expect(await range()).toEqual([-2, 2]);
@@ -225,6 +230,7 @@ test("a band with no finite values leaves a gap, and the rest stay", async ({
       const plot = element as unknown as {
         data: { y: (number | null)[] }[];
       };
+
       return plot.data.map(({ y }) => y);
     });
   expect(ys).toEqual(Object.values(curves).map(inEv));
@@ -277,6 +283,7 @@ test("a failure of the curves does not show on it", async ({ page }) => {
   await open(page);
   await page.route("**/api/calc", (route) => {
     asked.push(route.request().postDataJSON());
+
     return route.fulfill({
       status: 422,
       json: { code: "calculation_failed", message: "x", details: [] },
@@ -329,7 +336,7 @@ test("the repaired SPB Hall mode requests its band diagram", async ({
 }) => {
   const bodies = await open(page);
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {

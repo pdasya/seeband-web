@@ -1,8 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-import { openData, fitBadges } from "./support/fitScreen";
+import type { Page } from "@playwright/test";
 
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { clickRun, fakeFit } from "./support/fake-fit";
+import { fitBadges, openData } from "./support/fit-screen";
 import { CALC, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const PARSED = (quantity: string) => ({
   headers: ["T", "x"],
@@ -28,21 +29,22 @@ const PARSED = (quantity: string) => ({
   interpolation_failure_reasons: {},
 });
 
-async function open(page: Page) {
+const open = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
-}
+};
 
 /** Fills the next empty slot, as a filled one has no file input, and waits for it to count. */
-async function load(page: Page, filled: number) {
+const load = async (page: Page, filled: number) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -52,15 +54,15 @@ async function load(page: Page, filled: number) {
       buffer: Buffer.from("T x\n100 1\n"),
     });
   await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
-}
+};
 
 /** DPB S + ρ, the design's first state, is iterative, and needs these two. */
-async function openWithData(page: Page) {
+const openWithData = async (page: Page) => {
   await open(page);
   await load(page, 0);
   await load(page, 1);
   await expect(run(page)).toBeEnabled();
-}
+};
 
 const run = (page: Page) => page.getByRole("button", { name: "Run fit" });
 const stop = (page: Page) => page.getByRole("button", { name: "Stop" });
@@ -97,11 +99,11 @@ const RESULT = {
   known_issues: [],
 };
 
-async function startFit(page: Page) {
+const startFit = async (page: Page) => {
   await clickRun(page);
   await send(page, { type: "started" });
   await expect(stop(page)).toBeVisible();
-}
+};
 
 test("Run says what it needs, and is enabled once it has that", async ({
   page,
@@ -259,12 +261,12 @@ test("an iterative fit: status, counter, moving values and Stop", async ({
 });
 
 /** Accepts the assumptions with a first fit, and stops it, so that Run then fits at once. */
-async function acceptOnce(page: Page) {
+const acceptOnce = async (page: Page) => {
   await clickRun(page);
   await stop(page).click();
   await expect(run(page)).toBeEnabled();
   expect(await aborted(page)).toBe(1);
-}
+};
 
 test("a double click on Run does not stop the fit", async ({ page }) => {
   await openWithData(page);
@@ -329,6 +331,7 @@ test("the curves follow the fit, and end on its values", async ({ page }) => {
         parameters: Record<string, number>;
       },
     );
+
     return route.fulfill({ json: CALC });
   });
   await startFit(page);
@@ -403,6 +406,7 @@ test("a long value shows short, and stays exact", async ({ page }) => {
     bodies.push(
       route.request().postDataJSON() as { parameters: Record<string, number> },
     );
+
     return route.fulfill({ json: CALC });
   });
   await startFit(page);

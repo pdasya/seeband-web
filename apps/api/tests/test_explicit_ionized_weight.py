@@ -2,7 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api.main import create_app
+from seeband_api.app.main import create_app
 
 
 @pytest.fixture(scope="module")

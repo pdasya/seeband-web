@@ -1,41 +1,23 @@
-"""Whether the data determine each fitted parameter at a fit result (P23, #180).
+"""Whether the data determine each fitted parameter, from the local shape of the data at a result.
 
-This looks only at the local shape of the fit's data around the returned values. It says nothing
-about whether the model describes the sample, and a converged fit at a poor local minimum can look
-well determined here.
+It says nothing about whether the model describes the sample, and a poor local minimum can look
+well determined here. Until per-quantity uncertainties exist (#179), each quantity has one
+constant absolute noise level from its own residuals, sigma_q^2 = RSS_q / n_q * n / (n - p), so
+it includes any model error and every error is conditional on the model.
 
-The joint residual vector holds every point of every quantity the fit mode fits, each divided by a
-noise level for its quantity. Until per-quantity uncertainties exist (#179), the stated noise model
-is: independent errors with one constant absolute standard deviation per quantity, estimated from
-the fit's own residuals of that quantity, with the degrees of freedom of the whole fit,
-sigma_q^2 = RSS_q / n_q * n / (n - p). The estimate therefore includes any model error, and the
-standard errors below are conditional on that model and on every other assumption of the fit.
+The Jacobian is d r / d(theta / s) by central differences, one-sided at a bound or the domain
+edge. s = |theta| (1 at 0), but an energy with an arbitrary origin takes s = max(|theta|, highest
+measured temperature): otherwise its step would fall below roundoff near 0 K and a few K of error
+would read as above 100 %. A parameter at a bound is left out, so every error and correlation is
+conditional on those left out and can be too small.
 
-The Jacobian is taken in relative coordinates, d r / d(theta / s), by central differences with a
-relative step of `RELATIVE_STEP`, one-sided where a bound or the model's domain is in the way. The
-scale is s = |theta| (or 1 at 0), except that an energy measured from an arbitrary origin, such as
-a Fermi energy or a band offset in K, takes s = max(|theta|, floor) with a floor in the same unit,
-the highest measured temperature: otherwise an energy near its origin would get a step below
-roundoff, and an error of a few K would read as above 100 % of a value near 0 K. The relative
-error of the rules is the standard error over s.
-
-A parameter that ended at a bound is left out, because a bound and not the data set it; its status
-says so already. Every error and correlation is then conditional on the parameters left out (at a
-bound, held, or removed by the rank test) staying where they are, so it can be too small.
-
-Rules, in this order:
-
-- `rank_deficient` when s_min / s_max < `RANK_RATIO`. The parameter with the largest component in
-  the weakest direction is `not_determined` and left out, and the test repeats.
-- `not_determined` when the relative standard error is above `UNDETERMINED_RELATIVE_ERROR`.
-  The rank test catches an exactly flat direction; with this step, a nearly flat one can stay above
-  `RANK_RATIO` and is caught by the error and correlation rules instead.
-- `weakly_identified` when it is above `WEAK_RELATIVE_ERROR`, when the standard error is above half
-  the width of the bounds, or when |correlation| with another parameter is above
-  `WEAK_CORRELATION`.
-
-When a quantity fits exactly, its noise level is 0, so standard errors are not assessed. The rank
-and correlation rules still apply, with each quantity divided by the root mean square of its data.
+Rules, in order: `rank_deficient` when s_min / s_max < `RANK_RATIO` (the parameter with the largest
+component in the weakest direction is `not_determined`, left out, and the test repeats);
+`not_determined` above `UNDETERMINED_RELATIVE_ERROR`; `weakly_identified` above
+`WEAK_RELATIVE_ERROR`, with a standard error above half the bound width, or with |correlation|
+above `WEAK_CORRELATION`. A nearly flat direction can stay above `RANK_RATIO` and is caught by the
+error and correlation rules. When a quantity fits exactly its noise level is 0: standard errors are
+not assessed, and the other rules divide it by the root mean square of its data.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -87,20 +69,11 @@ def assess(
 ) -> Identifiability:
     """Assess `names` at `values`. `residuals` returns model minus data for each quantity.
 
-    `data` holds the measured values of each quantity, in the same order as its residuals, and
-    `bounds` the bounds of each name. `values` is not changed. An exception in `domain_errors`
-    marks a trial point outside the model's domain, so the difference goes the other way.
-    `scale_floors` gives the smallest scale of a parameter whose origin is arbitrary.
-
-    `noise_floor` is for residuals already divided by their stated errors (`fit_engine`): each
-    quantity's noise is then at least that floor, so the errors are the stated ones scaled up by
-    the residuals where those are larger, never scaled down, and noise-free data still get them.
-
-    `counts` gives the number of points each quantity counts as, where that is fewer than its
-    residuals (interpolated data, weighted by the caller to that count).
-
-    `temperatures` gives the temperature of each residual, in the same order; with it the result
-    says which temperature ranges determine each assessed parameter (`by_temperature`).
+    An exception in `domain_errors` marks a trial point outside the model's domain, so the
+    difference goes the other way. With `noise_floor` (residuals already divided by stated errors)
+    the errors are the stated ones scaled up by the residuals where those are larger, never down, so
+    noise-free data still get them. `counts` gives each quantity's point count where interpolation
+    made it fewer than its residuals.
     """
     base = dict(values)
     at_values = residuals(base)
@@ -108,19 +81,8 @@ def assess(
     counts = {
         q: min(len(at_values[q]), (counts or {}).get(q, len(at_values[q]))) for q in quantities
     }
-    total = sum(counts.values())
     names = list(names)
-    dof = total - len(names)
-    noise: dict[Quantity, float] = {}
-    for q in quantities:
-        rss = float(np.dot(at_values[q], at_values[q]))
-        noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
-    errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
-    noise_model: NoiseModel = "residual_rms_per_quantity"
-    if noise_floor is not None:
-        noise = {q: max(noise[q], noise_floor) for q in quantities}
-        errors_assessed = dof > 0
-        noise_model = "stated_errors_scaled_by_residuals"
+    noise, errors_assessed, noise_model = _noise(at_values, counts, len(names), noise_floor)
     weights = {
         q: noise[q]
         if errors_assessed
@@ -153,15 +115,7 @@ def assess(
     singular = np.linalg.svd(jacobian, compute_uv=False)
     rank_deficient = bool(singular[-1] <= RANK_RATIO * singular[0]) if singular[0] > 0 else True
 
-    assessed = list(kept)
-    while assessed:
-        matrix = jacobian[:, [kept.index(name) for name in assessed]]
-        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
-        if s[0] > 0 and s[-1] > RANK_RATIO * s[0]:
-            break
-        weakest = assessed[int(np.argmax(np.abs(vt[-1])))]
-        by_parameter[weakest] = ParameterIdentifiability("not_determined", ("rank_deficient",))
-        assessed.remove(weakest)
+    assessed = _without_rank_deficient(jacobian, kept, by_parameter)
 
     correlations: tuple[tuple[float, ...], ...] = ()
     by_temperature: tuple[TemperatureRange, ...] = ()
@@ -172,28 +126,14 @@ def assess(
             assessed,
         )
     if assessed:
-        matrix = jacobian[:, [kept.index(name) for name in assessed]]
-        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
-        covariance = (vt.T / s**2) @ vt
-        spread = np.sqrt(np.diag(covariance))
-        correlation = covariance / np.outer(spread, spread)
-        if len(assessed) > 1:
-            correlations = tuple(tuple(float(v) for v in row) for row in correlation)
-        for i, name in enumerate(assessed):
-            others = np.delete(np.abs(correlation[i]), i)
-            correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
-            if errors_assessed:
-                by_parameter[name] = with_standard_error(
-                    float(spread[i] * scales[name]),
-                    scales[name],
-                    bounds[name].upper - bounds[name].lower,
-                    correlated=correlated,
-                )
-            else:
-                by_parameter[name] = ParameterIdentifiability(
-                    "weakly_identified" if correlated else "identified",
-                    ("correlation_above_0_99",) if correlated else (),
-                )
+        correlations = _assess_errors(
+            jacobian[:, [kept.index(name) for name in assessed]],
+            assessed,
+            scales,
+            bounds,
+            errors_assessed,
+            by_parameter,
+        )
     order = {name: i for i, name in enumerate(names)}
     return Identifiability(
         tuple(kept),
@@ -207,6 +147,80 @@ def assess(
         dict(sorted(by_parameter.items(), key=lambda item: order[item[0]])),
         by_temperature,
     )
+
+
+def _noise(
+    at_values: Mapping[Quantity, np.ndarray],
+    counts: Mapping[Quantity, int],
+    parameter_count: int,
+    noise_floor: float | None,
+) -> tuple[dict[Quantity, float], bool, NoiseModel]:
+    """Return each quantity's noise level, whether errors can be assessed, and the noise model."""
+    quantities = tuple(at_values)
+    total = sum(counts.values())
+    dof = total - parameter_count
+    noise: dict[Quantity, float] = {}
+    for q in quantities:
+        rss = float(np.dot(at_values[q], at_values[q]))
+        noise[q] = float(np.sqrt(rss / counts[q] * total / dof)) if dof > 0 else 0.0
+    errors_assessed = dof > 0 and all(noise[q] > 0 for q in quantities)
+    noise_model: NoiseModel = "residual_rms_per_quantity"
+    if noise_floor is not None:
+        noise = {q: max(noise[q], noise_floor) for q in quantities}
+        errors_assessed = dof > 0
+        noise_model = "stated_errors_scaled_by_residuals"
+    return noise, errors_assessed, noise_model
+
+
+def _without_rank_deficient(
+    jacobian: np.ndarray, kept: list[str], by_parameter: dict[str, ParameterIdentifiability]
+) -> list[str]:
+    """Drop the weakest parameter, marked in `by_parameter`, until the rank is full."""
+    assessed = list(kept)
+    while assessed:
+        matrix = jacobian[:, [kept.index(name) for name in assessed]]
+        _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+        if s[0] > 0 and s[-1] > RANK_RATIO * s[0]:
+            break
+        weakest = assessed[int(np.argmax(np.abs(vt[-1])))]
+        by_parameter[weakest] = ParameterIdentifiability("not_determined", ("rank_deficient",))
+        assessed.remove(weakest)
+    return assessed
+
+
+def _assess_errors(
+    matrix: np.ndarray,
+    assessed: list[str],
+    scales: Mapping[str, float],
+    bounds: Mapping[str, Bounds],
+    errors_assessed: bool,
+    by_parameter: dict[str, ParameterIdentifiability],
+) -> tuple[tuple[float, ...], ...]:
+    """Mark each assessed parameter in `by_parameter` and return the correlations, if more than
+    one."""
+    correlations: tuple[tuple[float, ...], ...] = ()
+    _, s, vt = np.linalg.svd(matrix, full_matrices=False)
+    covariance = (vt.T / s**2) @ vt
+    spread = np.sqrt(np.diag(covariance))
+    correlation = covariance / np.outer(spread, spread)
+    if len(assessed) > 1:
+        correlations = tuple(tuple(float(v) for v in row) for row in correlation)
+    for i, name in enumerate(assessed):
+        others = np.delete(np.abs(correlation[i]), i)
+        correlated = bool(others.size and float(np.max(others)) > WEAK_CORRELATION)
+        if errors_assessed:
+            by_parameter[name] = with_standard_error(
+                float(spread[i] * scales[name]),
+                scales[name],
+                bounds[name].upper - bounds[name].lower,
+                correlated=correlated,
+            )
+        else:
+            by_parameter[name] = ParameterIdentifiability(
+                "weakly_identified" if correlated else "identified",
+                ("correlation_above_0_99",) if correlated else (),
+            )
+    return correlations
 
 
 def with_standard_error(
@@ -280,10 +294,8 @@ def _by_temperature(
 ) -> tuple[TemperatureRange, ...]:
     """Each range's share of the information, and each parameter's standard error without it.
 
-    The ratio is that of standard errors under the same noise levels of every quantity: a common
-    factor cancels, but with several quantities it depends on their relative noise levels (#179).
-    A range with fewer points than the larger of the parameters and 3 joins its higher neighbour,
-    or the last its lower one, so no column rests on a point or two.
+    With several quantities the ratio depends on their relative noise levels (#179). A range with
+    too few points joins a neighbour, so no column rests on a point or two.
     """
     if jacobian.shape[0] != temperature.shape[0]:
         raise ValueError("Every residual needs its temperature")

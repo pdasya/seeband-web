@@ -254,7 +254,6 @@ def _single_band_density(calc: CurveFunction, request: CurveRequest, t: np.ndarr
 
 
 def weighted_mobility(model: Model, calc: CurveFunction, request: CurveRequest) -> CurveResult:
-    """μ_w,ᵢ of each parabolic band from its σ_E0,ᵢ, and Snyder's estimate from the model's S, ρ."""
     measured = _curves(calc, request, "measured")
     t = np.asarray(measured.temperature_k, dtype=float)
     scale = weighted_mobility_scale(t)
@@ -271,9 +270,9 @@ def weighted_mobility(model: Model, calc: CurveFunction, request: CurveRequest) 
 def _fit_mode(model: Model, request: CurveRequest) -> FitMode:
     explicit = request.explicit_bands
     if explicit is not None:
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
-        return explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(request.fit_mode)
+        return explicit_mode_description(explicit).fit_mode(request.fit_mode)
     return model.describe().fit_mode(request.fit_mode)
 
 
@@ -284,8 +283,6 @@ def _issues(*results: CurveResult) -> tuple[str, ...]:
 def calculate(
     model: Model, request: CurveRequest, calc: CurveFunction | None = None
 ) -> CurveResult:
-    """A derived kind of curve from the model's own curves. `calc` calculates those, the model's
-    own `calculate` by default; `partial_calculation` passes its partial one."""
     if request.kind not in _fit_mode(model, request).curve_kinds:
         raise ValueError(f"Fit mode {request.fit_mode} has no curve {request.kind}")
     function = calc if calc is not None else model.calculate
