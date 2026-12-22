@@ -6,6 +6,10 @@ import { ApiError, NETWORK_ERROR } from "./errors";
 
 const MAX_RETRIES = 1;
 
+// The models change only with a release, so a new screen does not ask again. A tab kept open
+// across one asks again on a screen opened after the hour, rather than keep modes the API dropped.
+const MODELS_STALE_MS = 60 * 60 * 1000;
+
 /** Only what can pass by itself. A 429 says when to try again, and FS tasks show that. */
 export const canRetry = (failures: number, error: unknown): boolean => {
   if (failures >= MAX_RETRIES || !(error instanceof ApiError)) {
@@ -33,8 +37,7 @@ export const modelsQuery = queryOptions({
         signal,
       }),
     ),
-  // Like the demo, the models change only with a release, so a new screen does not ask again.
-  staleTime: Infinity,
+  staleTime: MODELS_STALE_MS,
 });
 
 export const demoQuery = queryOptions({
@@ -53,7 +56,7 @@ export const compositionModelsQuery = queryOptions({
         signal,
       }),
     ),
-  staleTime: Infinity,
+  staleTime: MODELS_STALE_MS,
 });
 
 export const joinModels = (

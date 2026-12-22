@@ -55,12 +55,6 @@ const ResultActions = ({
   </>
 );
 
-/**
- * The model's line and the default model's parameters, which arrive with the models: the space is
- * kept for them, so that the actions under them do not move when they come.
- */
-const PENDING_HEIGHT_PX = 297;
-
 const useResultState = () => {
   const { data: models, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
@@ -136,9 +130,9 @@ const ResultPanelView = () => {
       <RmseNotes measured={live.measured} rows={rows} gaps={gaps} />
       <Issues issues={issues.filter(({ place }) => place === "curves")} />
       {endNote !== null && <Note>{endNote}</Note>}
-      {waiting && (
-        <div aria-hidden="true" style={{ height: PENDING_HEIGHT_PX }} />
-      )}
+      {/* The model's line and the default model's parameters, which arrive with the models: the
+          space is kept for them, so that the actions under them do not move when they come. */}
+      {waiting && <div aria-hidden="true" className="h-[297px]" />}
       <ParameterTable table={parameterTable({ mode, state })} />
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />

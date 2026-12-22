@@ -279,6 +279,14 @@ jobs:
           # JSON is compressed, a fit's event stream is not, so its events are not held back.
           curl -fsS -o /dev/null -D - -H "Accept-Encoding: gzip" \
             "$base/api/models?parameterization=explicit_fermi_v1" | grep -qi "^content-encoding: gzip"
+          # Caddy marks a compressed answer's ETag and must take the mark off the way back, as the
+          # API answers 304 only to its own ETag; otherwise every visit loads the lists again.
+          models="$base/api/models?parameterization=explicit_fermi_v1"
+          etag=$(curl -fsS -o /dev/null -D - -H "Accept-Encoding: zstd, gzip" "$models" \
+            | tr -d '\r' | sed -n 's/^etag: *//Ip')
+          case "$etag" in *-zstd\") ;; *) echo "No compressed ETag: $etag"; exit 1 ;; esac
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Accept-Encoding: zstd, gzip" \
+            -H "If-None-Match: $etag" "$models")" = 304
           curl -sSN --max-time 30 -D stream-headers -H "Accept-Encoding: zstd, gzip" \
             "$base/api/fit" -H "Content-Type: application/json" -d '{
             "algorithm": "fit-engine-v1", "model": "spb", "fit_mode": "spb_s", "scattering": "acPh",

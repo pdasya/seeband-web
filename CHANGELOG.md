@@ -3,9 +3,9 @@
 ## Unreleased
 
 - Deploy: Caddy compresses the API's JSON answers (zstd or gzip), so the two
-  models' lists the fit screen loads first shrink from 188 KB to about 9 KB.
-  A fit's event stream stays uncompressed, so its events still arrive one by
-  one; CI checks both.
+  models' lists the fit screen loads first shrink from 188 KB to 9 KB (zstd;
+  10 KB with gzip), and still revalidate with a 304. A fit's event stream stays
+  uncompressed, so its events still arrive one by one; CI checks all three.
 
 - Model fit opens sooner and stays still while it loads: the model lists and
   the charts' library start loading with the app, the charts' library holds

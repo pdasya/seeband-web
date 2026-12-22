@@ -40,9 +40,10 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
   - Each event of a fit's stream goes on at once (`flush_interval -1`).
   - A stream the browser closes, as on Stop, ends the upstream request, which stops the fit's
     process.
-  - JSON answers are compressed with zstd or gzip, which takes the models' lists from about
-    90 KB to 5 KB. Only `application/json` is: Caddy's default list holds `text/*`, which would
-    compress the fit's `text/event-stream` too. CI checks both.
+  - JSON answers are compressed with zstd or gzip, which takes the two models' lists from 188 KB
+    to 9 KB (zstd; 10 KB with gzip). Only `application/json` is: Caddy's default list holds
+    `text/*`, which would compress the fit's `text/event-stream` too. CI checks both, and that a
+    compressed answer's ETag still gets a 304.
   - Bodies over 10 MB, the API's largest limit, are refused here.
   - Idle connections to the API close after 4 s, before uvicorn closes them after 5 s, so a request
     never goes out on a closing connection.

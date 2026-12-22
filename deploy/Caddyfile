@@ -76,7 +76,7 @@
 	handle /api/* {
 		header X-Robots-Tag "noindex, nofollow"
 		# JSON only: the default list takes text/*, and so the event stream, which must reach the
-		# browser event by event. The models' lists shrink from about 90 KB to 5 KB.
+		# browser event by event. The two models' lists shrink from 188 KB to 9 KB (zstd).
 		encode zstd gzip {
 			match header Content-Type application/json*
 		}
