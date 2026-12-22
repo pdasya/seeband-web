@@ -7,6 +7,7 @@ import {
   compositionModelsQuery,
   joinModels,
   modelsQuery,
+  type Schema,
   unwrap,
 } from "@shared/api";
 
@@ -48,4 +49,13 @@ export const useModels = () => {
     isPending: listed.isPending || (!failed && !settled),
     isError: listed.isError || failed,
   };
+};
+
+/** The chosen model's modes, which a change of a parameter reaches where they take it. */
+export const useModelModes = ():
+  readonly Schema<"FitModeResponse">[] | undefined => {
+  const { data } = useModels();
+  const model = useSessionStore((state) => state.selection.model);
+
+  return data?.models.find(({ id }) => id === model)?.fit_modes;
 };

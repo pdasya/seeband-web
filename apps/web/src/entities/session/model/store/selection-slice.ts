@@ -4,11 +4,13 @@ import type { StateCreator } from "zustand";
 import type { ModelSettings, Selection } from "@entities/fit-model/@x/session";
 
 import { carryParameters } from "../carry";
-import { selectionChange, withoutMode, withoutOldResult } from "./helpers";
+import { selectionChange } from "./helpers";
 import {
+  customBoundsCleared,
   customBoundsSet,
   heldSet,
   modelChosen,
+  type Modes,
   parameterSet,
   parametersReset,
   parametersSet,
@@ -53,19 +55,31 @@ export interface SelectionSlice {
     values: Record<string, number>,
     replaceable?: readonly string[],
   ) => void;
-  setParameter: (fitMode: string, name: string, value: number) => void;
-  resetParameters: (fitMode: string) => void;
+  /**
+   * The user's change of a value, bounds or hold, and Reset, also reach each other mode of `modes`
+   * (the chosen model's) that takes them, so a later visit to a mode that sets the parameter or
+   * lacks it cannot bring an older one back.
+   */
+  setParameter: (
+    fitMode: string,
+    name: string,
+    value: number,
+    modes?: Modes,
+  ) => void;
+  resetParameters: (fitMode: string, modes?: Modes) => void;
   setCustomBounds: (
     fitMode: string,
     parameter: string,
     bounds: FitBounds | null,
+    modes?: Modes,
   ) => void;
-  clearCustomBounds: (fitMode: string) => void;
+  clearCustomBounds: (fitMode: string, modes?: Modes) => void;
+  /** A mode of `modes` with no holds of its own starts from its defaults. */
   setHeld: (
     fitMode: string,
     parameter: string,
     held: boolean,
-    defaults?: readonly string[],
+    modes?: Modes,
   ) => void;
   acceptAssumptions: (fitMode: string, key: string) => void;
 }
@@ -103,27 +117,26 @@ export const createSelectionSlice: StateCreator<
   setParameters: (fitMode, values, replaceable = []) => {
     set((state) => parametersSet(state, fitMode, values, replaceable));
   },
-  setParameter: (fitMode, name, value) => {
-    set((state) => parameterSet(state, fitMode, name, value));
+  setParameter: (fitMode, name, value, modes = []) => {
+    set((state) => parameterSet(state, { fitMode, name, modes }, value));
   },
-  setCustomBounds: (fitMode, parameter, bounds) => {
-    set((state) => customBoundsSet(state, fitMode, parameter, bounds));
+  setCustomBounds: (fitMode, parameter, bounds, modes = []) => {
+    set((state) =>
+      customBoundsSet(state, { fitMode, name: parameter, modes }, bounds),
+    );
   },
-  setHeld: (fitMode, parameter, held, defaults = []) => {
-    set((state) => heldSet(state, { fitMode, parameter, held, defaults }));
+  setHeld: (fitMode, parameter, held, modes = []) => {
+    set((state) => heldSet(state, { fitMode, parameter, held, modes }));
   },
   acceptAssumptions: (fitMode, key) => {
     set((state) => ({
       acceptedAssumptions: { ...state.acceptedAssumptions, [fitMode]: key },
     }));
   },
-  clearCustomBounds: (fitMode) => {
-    set((state) => ({
-      customBounds: withoutMode(state.customBounds, fitMode),
-      fit: withoutOldResult(state.fit),
-    }));
+  clearCustomBounds: (fitMode, modes = []) => {
+    set((state) => customBoundsCleared(state, fitMode, modes));
   },
-  resetParameters: (fitMode) => {
-    set((state) => parametersReset(state, fitMode));
+  resetParameters: (fitMode, modes = []) => {
+    set((state) => parametersReset(state, fitMode, modes));
   },
 });

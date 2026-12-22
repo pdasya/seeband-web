@@ -1273,3 +1273,201 @@ describe("values a fit writes", () => {
     expect(state().guessedParameters.dpb_s).toEqual({ band_gap: 480 });
   });
 });
+
+describe("a parameter's value, bounds and hold follow the user across a model's modes", () => {
+  interface Spec {
+    value: number;
+    role?: "fitted" | "fixed";
+    heldByDefault?: boolean;
+  }
+  const mode = (
+    id: string,
+    specs: Record<string, number | Spec>,
+  ): Schema<"FitModeResponse"> =>
+    ({
+      id,
+      scattering: [],
+      default_scattering: null,
+      parameters: Object.entries(specs).map(([name, spec]) => {
+        const {
+          value,
+          role = "fitted",
+          heldByDefault = false,
+        } = typeof spec === "number" ? { value: spec } : spec;
+
+        return {
+          name,
+          role,
+          bounds_editable: role === "fitted",
+          held_by_default: heldByDefault,
+          core_range: { minimum: -1e6, maximum: 1e6, step: 1, default: value },
+        };
+      }),
+    }) as unknown as Schema<"FitModeResponse">;
+  const fixed = (value: number): Spec => ({ value, role: "fixed" });
+  // As explicit DPB: S-only (B) sets C and has no A; S + ρ (A) and S + ρ + R_H (H) fit both.
+  const B = mode("dpb_s", { fermi_energy: -100, C: fixed(0) });
+  const A = mode("dpb_s_rho", { fermi_energy: -100, A: 4e4, C: 0 });
+  const H = mode("dpb_s_rho_rh", { fermi_energy: -100, A: 4e4, C: 0 });
+  const MODES = [B, A, H];
+  const go = (
+    from: Schema<"FitModeResponse">,
+    to: Schema<"FitModeResponse">,
+  ) => {
+    state().chooseFitMode({ fitMode: to.id }, from, to);
+  };
+  const bounds = { lower: 1, upper: 2 };
+
+  beforeEach(() => {
+    state().setSelection({ model: "dpb", fitMode: A.id });
+  });
+
+  test("a hold released in another mode stays released after a mode that sets it", () => {
+    state().setHeld(A.id, "C", true, MODES);
+    go(A, H);
+    state().setHeld(H.id, "C", false, MODES);
+    go(H, B);
+    go(B, A);
+
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().held[H.id]).toEqual([]);
+  });
+
+  test("holds and bounds survive a mode that sets the parameter", () => {
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    go(A, B);
+    go(B, A);
+
+    expect(state().held[A.id]).toEqual(["C"]);
+    expect(state().customBounds[A.id]).toEqual({ C: bounds });
+  });
+
+  test("bounds cleared in one mode stay cleared after a mode that sets the parameter", () => {
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    go(A, H);
+    expect(state().customBounds[H.id]).toEqual({ C: bounds });
+    state().setCustomBounds(H.id, "C", null, MODES);
+    go(H, B);
+    go(B, A);
+    expect(state().customBounds[A.id]).toEqual({});
+
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().setCustomBounds(A.id, "A", bounds, MODES);
+    state().clearCustomBounds(H.id, MODES);
+    expect(state().customBounds[A.id]).toEqual({});
+  });
+
+  test("a value stands in every mode that has it, also past a mode without it", () => {
+    state().setParameter(H.id, "A", 5e4, MODES);
+    state().setParameter(B.id, "C", 1.5, MODES);
+    go(A, B);
+    go(B, A);
+
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4, C: 1.5 });
+    expect(state().parameters[H.id]).toMatchObject({ A: 5e4, C: 1.5 });
+    expect(state().parameters[B.id]).toMatchObject({ C: 1.5 });
+    expect(state().parameters[B.id]).not.toHaveProperty("A");
+  });
+
+  test("a mode takes no value outside its range, and no hold or bounds it does not fit", () => {
+    const narrow = mode("dpb_s_rho_rh", { A: { value: 1 } });
+    narrow.parameters[0] = {
+      ...narrow.parameters[0],
+      core_range: { minimum: 0, maximum: 10, step: 1, default: 1 },
+    } as Schema<"ParameterResponse">;
+    state().setParameter(A.id, "A", 5e4, [A, narrow]);
+    expect(state().parameters[narrow.id]).toBeUndefined();
+
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    expect(state().held[B.id]).toBeUndefined();
+    expect(state().customBounds[B.id]).toBeUndefined();
+    expect(state().held[H.id]).toEqual(["C"]);
+  });
+
+  test("Reset clears the parameters of its mode in the others too", () => {
+    state().setParameter(A.id, "C", 1.5, MODES);
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().resetParameters(H.id, MODES);
+
+    expect(state().parameters[A.id]).toEqual({});
+    expect(state().parameters[B.id]).toEqual({});
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().customBounds[A.id]).toEqual({});
+  });
+
+  test("a mode with no holds of its own starts from its defaults, which a change keeps", () => {
+    const kaneS = mode("kane_s_rho", {
+      kane_gap: { value: 0.3, heldByDefault: true },
+      A: 4e4,
+    });
+    const kaneHall = mode("kane_s_rho_rh", {
+      kane_gap: { value: 0.3, heldByDefault: true },
+      A: 4e4,
+    });
+    const kane = [kaneS, kaneHall];
+    state().setHeld(kaneS.id, "A", true, kane);
+    expect(state().held[kaneHall.id]).toEqual(["kane_gap", "A"]);
+
+    state().setHeld(kaneHall.id, "kane_gap", false, kane);
+    expect(state().held[kaneS.id]).toEqual(["A"]);
+
+    state().resetParameters(kaneHall.id, kane);
+    expect(state().held[kaneHall.id]).toBeUndefined();
+    expect(state().held[kaneS.id]).toEqual(["kane_gap"]);
+  });
+
+  test("a converted session keeps each DPB mode's own archived controls", () => {
+    state().setSelection({
+      legacySource: "desktop",
+      parameterization: "explicit_fermi_v1",
+    });
+    state().setHeld(A.id, "C", true, MODES);
+    state().setParameter(A.id, "C", 1.5, MODES);
+    state().setParameter(A.id, "fermi_energy", -50, MODES);
+
+    expect(state().held[H.id]).toBeUndefined();
+    expect(state().parameters[H.id]).toEqual({ fermi_energy: -50 });
+  });
+
+  test("a saved and opened session goes on as it was", async () => {
+    const { readSessionFile, restoredSession, sessionFile } =
+      await import("./session-file");
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().setParameter(A.id, "A", 5e4, MODES);
+    go(A, H);
+    state().setHeld(H.id, "C", false, MODES);
+    const saved = JSON.stringify(
+      await sessionFile(
+        state(),
+        { appVersion: "1", apiVersion: null, saved: "2026-12-22T00:00:00Z" },
+        () => null,
+      ),
+    );
+    const read = await readSessionFile(saved);
+
+    if (!("session" in read)) {
+      throw new Error(read.problem);
+    }
+    const before = state();
+    store = createSessionStore();
+    state().restoreSession(restoredSession(read.session.content), {
+      saved: read.session.saved,
+      appVersion: read.session.appVersion,
+      fitCoreVersion: null,
+      serverCoreVersion: null,
+    });
+    expect(state().held).toEqual(before.held);
+    expect(state().customBounds).toEqual(before.customBounds);
+    expect(state().parameters).toEqual(before.parameters);
+
+    go(H, B);
+    go(B, A);
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().customBounds[A.id]).toEqual({ C: bounds });
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4 });
+  });
+});

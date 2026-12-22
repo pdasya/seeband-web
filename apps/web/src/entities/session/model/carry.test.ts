@@ -436,3 +436,21 @@ describe("holds and bounds across a mode that sets the parameter", () => {
     expect(through(EMPTY, rho, sOnly, hall, rho).held).toEqual({});
   });
 });
+
+test("a mode with no holds of its own keeps its default holds when a hold carries in", () => {
+  const kane = mode("kane_s_rho", { kane_gap: 0.3, A: 4e4 });
+  const [gap] = kane.parameters;
+
+  if (gap === undefined) {
+    throw new Error("Missing the Kane gap");
+  }
+  kane.parameters[0] = { ...gap, held_by_default: true };
+  const spb = mode("spb_s_rho", { A: 4e4 });
+
+  expect(
+    carryParameters({ ...EMPTY, held: { spb_s_rho: ["A"] } }, spb, kane).held
+      .kane_s_rho,
+  ).toEqual(["kane_gap", "A"]);
+  // Defaults alone carry nothing new, so nothing is written.
+  expect(carryParameters(EMPTY, kane, spb).held).toEqual({});
+});

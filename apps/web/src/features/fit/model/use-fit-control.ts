@@ -152,10 +152,8 @@ export const useFitControl = () => {
   const accepted = useSessionStore((state) => state.acceptedAssumptions);
   const [reviewing, setReviewing] = useState(false);
 
-  const mode = fitModeOf(
-    models?.models.find(({ id }) => id === selection.model),
-    selection.fitMode,
-  );
+  const model = models?.models.find(({ id }) => id === selection.model);
+  const mode = fitModeOf(model, selection.fitMode);
   const request = "request" in prepared ? prepared.request : null;
   const assumptions = useMemo(
     () =>
@@ -215,7 +213,7 @@ export const useFitControl = () => {
       }
 
       if (mode !== undefined) {
-        resetParameters(mode.id);
+        resetParameters(mode.id, model?.fit_modes);
       }
     },
   };

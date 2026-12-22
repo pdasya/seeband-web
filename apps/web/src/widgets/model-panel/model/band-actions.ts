@@ -81,6 +81,7 @@ const currentModeValues = (models: Models) => {
     : {
         state,
         mode,
+        modes: current?.fit_modes,
         values: parameterValues(
           mode,
           state.parameters[mode.id],
@@ -99,13 +100,13 @@ const applySingleType = (models: Models, type: BandType | null) => {
   if (current === undefined) {
     return;
   }
-  const { state, mode, values } = current;
+  const { state, mode, modes, values } = current;
   for (const [name, value] of Object.entries(flippedForType(values, type))) {
-    state.setParameter(mode.id, name, value);
+    state.setParameter(mode.id, name, value, modes);
     const bounds = state.customBounds[mode.id]?.[name];
 
     if (bounds !== undefined) {
-      state.setCustomBounds(mode.id, name, mirroredBounds(bounds));
+      state.setCustomBounds(mode.id, name, mirroredBounds(bounds), modes);
     }
   }
 };
@@ -143,12 +144,22 @@ const fillOneType = (models: Models, next: readonly CompositionBand[]) => {
   if (current === undefined || fillsBand(first.type, current.values)) {
     return;
   }
-  const { state, mode, values } = current;
-  state.setParameter(mode.id, "fermi_energy", -(values.fermi_energy ?? 0));
+  const { state, mode, modes, values } = current;
+  state.setParameter(
+    mode.id,
+    "fermi_energy",
+    -(values.fermi_energy ?? 0),
+    modes,
+  );
   const bounds = state.customBounds[mode.id]?.fermi_energy;
 
   if (bounds !== undefined) {
-    state.setCustomBounds(mode.id, "fermi_energy", mirroredBounds(bounds));
+    state.setCustomBounds(
+      mode.id,
+      "fermi_energy",
+      mirroredBounds(bounds),
+      modes,
+    );
   }
 };
 

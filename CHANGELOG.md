@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Fit screen: a hold or bounds set on a parameter in one mode survive a visit
-  to a mode that sets that parameter instead of fitting it. Explicit DPB S + ρ
-  with "Acoustic phonons + alloy disorder", C and D held, then S, then S + ρ,
-  had lost both holds and C's bounds; S + ρ + R_H of SPB, Kane and three bands
-  likewise lost a held band-1 mass after a visit to S or S + ρ, and TPB S + ρ
-  its held band weights after S. A hold, its release or bounds set in a mode that
-  fits the parameter still carry over as before. No calculated number changes.
+- Fit screen: within a model, the last value, bounds, hold or release you set on
+  a parameter, and Reset, apply in every fit mode that has the parameter and
+  takes that setting (a value within its range, bounds where they can be set, a
+  hold where it is fitted), whatever modes you pass through. Explicit DPB S + ρ
+  with C and D held, then S, then S + ρ, had lost both holds and C's bounds, and
+  A set in S + ρ + R_H, then S, which has no A, then S + ρ, showed the old A.
+  Reset in one mode also clears its parameters' settings in the others. A Kane
+  or Kane + parabolic mode keeps its default hold of the Kane gap when a hold
+  first reaches it. Converted DPB sessions keep each mode's archived A–D; a
+  change of model carries as before. No calculated number changes.
 
 - The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
   and a filling given by the chemical potential at 300 K, `parameterization:
