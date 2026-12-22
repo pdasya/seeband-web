@@ -103,3 +103,23 @@ def test_hall_check_holds_no_more_points_than_a_measurement(client: TestClient) 
     assert response.status_code == 422
     assert response.json()["details"][0]["code"] == "too_many_points"
     assert response.json()["details"][0]["location"] == ["body", "hall_check"]
+
+
+def test_a_start_counts_as_a_fit_of_its_client(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = client.app.state.fit_runner  # type: ignore[attr-defined]
+    clients: list[object] = []
+    run = runner.run
+
+    async def recorded(*args: object, **options: object) -> object:
+        clients.append(options.get("client"))
+        return await run(*args, **options)
+
+    monkeypatch.setattr(runner, "run", recorded)
+    response = client.post(
+        "/api/start", json=_body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0})
+    )
+
+    assert response.status_code == 200, response.text
+    assert clients == ["testclient"]

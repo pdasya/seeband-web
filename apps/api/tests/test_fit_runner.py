@@ -523,3 +523,41 @@ def test_one_client_cannot_take_more_than_its_share() -> None:
         assert not runner._by_client
 
     asyncio.run(main())
+
+
+def test_a_client_with_fits_waiting_leaves_a_slot_to_another_client() -> None:
+    runner = FitRunner(2, 5, 30.0, max_per_client=2)
+
+    async def main() -> None:
+        first = runner.submit(fit_functions.hang, client="x")
+        second = runner.submit(fit_functions.hang, client="x")
+        await asyncio.sleep(0.2)
+        # One fewer than the slots: x's second fit waits for its first, not for a slot.
+        assert len(runner._running) == 1
+
+        other = runner.submit(fit_functions.double, 2, client="y")
+        assert await asyncio.wait_for(other, 10.0) == 4
+
+        first.cancel()
+        await asyncio.wait([first])
+        await asyncio.sleep(0.2)
+        assert len(runner._running) == 1
+        second.cancel()
+        await asyncio.wait([second])
+        await asyncio.sleep(0)
+        assert not runner._by_client
+        assert not runner._client_turns
+
+    asyncio.run(main())
+
+
+def test_a_client_may_run_as_many_as_it_is_set_to() -> None:
+    runner = FitRunner(2, 5, 30.0, max_per_client=2, max_running_per_client=2)
+
+    async def main() -> list[int]:
+        return await asyncio.gather(
+            runner.run(fit_functions.double, 1, client="x"),
+            runner.run(fit_functions.double, 2, client="x"),
+        )
+
+    assert asyncio.run(main()) == [2, 4]

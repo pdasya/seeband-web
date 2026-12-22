@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- API: one client runs at most one fit fewer than the server's fit slots,
+  `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`, so a client with two fits leaves
+  a slot to another client's waiting fit; its second fit waits for its first.
+  `POST /api/start` now counts as a fit of its client, and can answer the
+  `client_fit_limit` its contract already listed. `python -m seeband_api` runs
+  one process whatever `WEB_CONCURRENCY` says. Band diagram and DPB migration
+  errors from the core answer a fixed message and log only the exception's
+  type. A text of hundreds of thousands of lines before its table no longer
+  holds up other requests while its warnings come back from the worker (about
+  0.2 s before, 0.03 s after). No calculated number changes.
+
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value

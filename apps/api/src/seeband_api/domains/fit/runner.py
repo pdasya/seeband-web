@@ -3,11 +3,14 @@
 The process is forked from a server that has the core loaded, see `shared.processes`.
 
 A pipe carries events from the process. At most `max_running` fits run at once and `max_waiting`
-wait, and a request beyond those is refused at once with a 429. The time limit covers the running
-fit, not the wait. The process always ends with its task, however the task ends.
+wait, and a request beyond those is refused at once with a 429. One client runs at most
+`max_running_per_client` of them, by default one fewer than `max_running`, so a client with fits
+waiting leaves a slot to the next client's. The time limit covers the running fit, not the wait.
+The process always ends with its task, however the task ends.
 """
 
 import asyncio
+import contextlib
 import os
 import signal
 import threading
@@ -124,10 +127,14 @@ class FitRunner:
         max_waiting: int,
         timeout_s: float,
         max_per_client: int | None = None,
+        max_running_per_client: int | None = None,
     ) -> None:
         self._max_admitted = max_running + max_waiting
         self._max_per_client = max_per_client
         self._by_client: Counter[str] = Counter()
+        self._max_running_per_client = max_running_per_client or max(1, max_running - 1)
+        # A client's fits wait here before the shared queue, so they do not hold its places.
+        self._client_turns: dict[str, asyncio.Semaphore] = {}
         self._timeout_s = timeout_s
         self._semaphore = asyncio.Semaphore(max_running)
         self._admitted = 0
@@ -173,7 +180,16 @@ class FitRunner:
         self._admitted += 1
         if client is not None:
             self._by_client[client] += 1
-        task = asyncio.create_task(self._wait_and_run(function, args, on_started, on_iteration))
+        turn = (
+            None
+            if client is None
+            else self._client_turns.setdefault(
+                client, asyncio.Semaphore(self._max_running_per_client)
+            )
+        )
+        task = asyncio.create_task(
+            self._wait_and_run(function, args, turn, on_started, on_iteration)
+        )
         # A callback, as a task cancelled before its first step never runs its body.
         task.add_done_callback(lambda finished: self._leave(finished, client))
         return task
@@ -182,10 +198,11 @@ class FitRunner:
         self,
         function: Callable[..., T],
         *args: Any,
+        client: str | None = None,
         on_iteration: Callable[[Any], None] | None = None,
     ) -> T:
         """Submits a fit and waits for its result. Cancelling this cancels the fit."""
-        return await self.submit(function, *args, on_iteration=on_iteration)
+        return await self.submit(function, *args, client=client, on_iteration=on_iteration)
 
     def _leave(self, task: asyncio.Task[Any], client: str | None) -> None:
         self._admitted -= 1
@@ -193,6 +210,8 @@ class FitRunner:
             self._by_client[client] -= 1
             if not self._by_client[client]:
                 del self._by_client[client]
+                # No fit of the client is left to wait on its turns.
+                self._client_turns.pop(client, None)
         # Marks the exception as retrieved. A client that has gone never reads it, and asyncio
         # would otherwise print it with its traceback.
         if not task.cancelled():
@@ -202,10 +221,14 @@ class FitRunner:
         self,
         function: Callable[..., Any],
         args: tuple[Any, ...],
+        turn: asyncio.Semaphore | None,
         on_started: Callable[[], None] | None,
         on_iteration: Callable[[Any], None] | None,
     ) -> Any:
-        async with self._semaphore:
+        async with contextlib.AsyncExitStack() as stack:
+            if turn is not None:
+                await stack.enter_async_context(turn)
+            await stack.enter_async_context(self._semaphore)
             if on_started is not None:
                 on_started()
             return await self._run_in_process(function, args, on_iteration)

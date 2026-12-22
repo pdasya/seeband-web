@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from log_records import recorded_logs
 from running_server import read_events
 from seeband_api.app.main import create_app
 
@@ -293,3 +294,24 @@ def test_migrated_hall_curves_follow_confirmed_mass_convention(
         np.testing.assert_allclose(
             migrated.json()["curves"][curve], historic.json()["curves"][curve], rtol=1e-6, atol=0
         )
+
+
+def test_a_point_with_no_explicit_density_answers_a_fixed_message(client):
+    request = dict(
+        parameters={"m_eff": 1.8, "band_gap": 600, "fermi_energy": 1e308},
+        m1=1.2,
+        band_1_degeneracy=1,
+        band_2_degeneracy=1,
+    )
+    with recorded_logs() as records:
+        response = client.post("/api/dpb/migrate", json=request)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "invalid_legacy_bands",
+        "message": "These bands have no explicit density to convert to",
+        "details": [],
+    }
+    failures = [r for r in records if r.getMessage() == "calculation_failed"]
+    assert len(failures) == 1
+    assert "1e+308" not in str(vars(failures[0]))

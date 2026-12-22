@@ -1,7 +1,7 @@
 """What runs in a worker process for `POST /api/parse`. It holds no state between calls."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from seeband_core.data_parser import (
     LoadedQuantity,
@@ -18,6 +18,11 @@ from seeband_core.interpolation import (
     interpolate,
 )
 from seeband_core.model_interface import Quantity
+
+# The core gives a warning per line of text before a table. A response lists this many, and only
+# these leave the worker: half a million of them took 0.3 s to send back, much of it in the API's
+# own process, which holds up every request meanwhile.
+MAX_PREAMBLE_WARNINGS = 100
 
 
 class UnknownColumn(Exception):
@@ -40,6 +45,16 @@ class ParseOutcome:
     interpolation_failed: tuple[Quantity, ...]
     failure_types: tuple[str, ...] = ()
     failure_reasons: Mapping[Quantity, InterpolationFailure] = field(default_factory=dict)
+    preamble_omitted: int = 0
+
+
+def _with_few_preamble_warnings(table: ParsedTable) -> tuple[ParsedTable, int]:
+    preamble = [issue for issue in table.warnings if issue.code == "preamble_skipped"]
+    if len(preamble) <= MAX_PREAMBLE_WARNINGS:
+        return table, 0
+    others = [issue for issue in table.warnings if issue.code != "preamble_skipped"]
+    kept = (*others, *preamble[:MAX_PREAMBLE_WARNINGS])
+    return replace(table, warnings=kept), len(preamble) - MAX_PREAMBLE_WARNINGS
 
 
 def _read(
@@ -73,7 +88,7 @@ def parse(
 
     One quantity failing leaves the others, as a fit may not use it.
     """
-    table = _read(text, expected, mapping, units)
+    table, preamble_omitted = _with_few_preamble_warnings(_read(text, expected, mapping, units))
     interpolated: dict[Quantity, InterpolatedData] = {}
     failed: list[Quantity] = []
     failure_types: list[str] = []
@@ -90,4 +105,11 @@ def parse(
                 failure_reasons[quantity] = (
                     error.reason if isinstance(error, InterpolationRefused) else "fit_failed"
                 )
-    return ParseOutcome(table, interpolated, tuple(failed), tuple(failure_types), failure_reasons)
+    return ParseOutcome(
+        table,
+        interpolated,
+        tuple(failed),
+        tuple(failure_types),
+        failure_reasons,
+        preamble_omitted,
+    )

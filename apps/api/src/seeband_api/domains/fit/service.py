@@ -563,7 +563,9 @@ def last_event(
         )
 
 
-async def find_start(body: StartRequest, runner: FitRunner, max_points: int) -> StartResponse:
+async def find_start(
+    body: StartRequest, runner: FitRunner, max_points: int, client: str
+) -> StartResponse:
     if body.hall_check is not None and len(body.hall_check.temperature_k) > max_points:
         raise refuse([too_many_points(max_points, ["hall_check"])])
     model_id, request = to_core_request(body, max_points)
@@ -572,7 +574,8 @@ async def find_start(body: StartRequest, runner: FitRunner, max_points: int) -> 
         hall = to_measurements({"hall": body.hall_check})["hall"]
         inside = in_fit_range(hall, body.min_temperature_k, body.max_temperature_k)
         hall_check = inside if inside.temperature_k.size else None
-    found = await runner.run(run_start, model_id, request, hall_check)
+    # A fit's place, counted with the client's fits.
+    found = await runner.run(run_start, model_id, request, hall_check, client=client)
     return StartResponse(
         values=found.values,
         source=found.source,
