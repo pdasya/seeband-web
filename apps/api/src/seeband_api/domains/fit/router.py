@@ -14,13 +14,14 @@ start it was sent (`seeband_core.smart_start`).
 from collections.abc import AsyncIterable
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.sse import EventSourceResponse
 
 from seeband_api.domains.fit.runner import FitRunnerDep
 from seeband_api.domains.fit.schemas import STREAM_EXAMPLES, FitEvent, StartRequest, StartResponse
 from seeband_api.domains.fit.service import AcceptedFit, accept_fit, find_start, last_event
 from seeband_api.shared.request_checks import MaxPointsDep
+from seeband_api.shared.request_limits import client_key
 from seeband_api.shared.routing import api_router, too_many_requests
 
 router = api_router("fit")
@@ -63,6 +64,8 @@ start_router = api_router("start")
     responses={429: too_many_requests(("fit_queue_full", "client_fit_limit", "rate_limited"))},
 )
 async def post_start(
-    body: StartRequest, runner: FitRunnerDep, max_points: MaxPointsDep
+    body: StartRequest, request: Request, runner: FitRunnerDep, max_points: MaxPointsDep
 ) -> StartResponse:
-    return await find_start(body, runner, max_points)
+    return await find_start(
+        body, runner, max_points, client_key(request.scope), request.is_disconnected
+    )

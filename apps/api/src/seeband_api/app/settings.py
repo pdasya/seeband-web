@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # ends as `budget_reached` with its best point, not as `fit_timeout`.
     fit_timeout_s: float = Field(default=300.0, gt=0)
     fit_max_per_client: int = Field(default=2, ge=1)
+    # Fits of one client running at once. Unset, one fewer than `fit_max_running`, so that a
+    # client with two fits leaves a slot to another client's waiting fit.
+    fit_max_running_per_client: int | None = Field(default=None, ge=1)
     # A file's text is limited to 2000000 characters, which UTF-8 holds in at most 8 MB. This is
     # the limit of `POST /api/parse` and of any route not in `max_json_body_bytes`.
     max_body_bytes: int = Field(default=10_000_000, ge=1)

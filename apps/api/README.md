@@ -17,16 +17,17 @@ uv run python -m seeband_api
 | `SEEBAND_API_CALC_TIMEOUT_S`              | `30`                             | how long a calculation, parse or guess can run once a worker has it                                                  |
 | `SEEBAND_API_CALC_MAX_WAITING`            | `8`                              | jobs waiting for a worker, beyond one for each                                                                       |
 | `SEEBAND_API_CALC_WAIT_TIMEOUT_S`         | `10`                             | how long a job may wait for a worker                                                                                 |
-| `SEEBAND_API_CALC_MAX_PER_CLIENT`         | `4`                              | calc, parse and guess requests of one client at once, counted before their body is read                              |
+| `SEEBAND_API_CALC_MAX_PER_CLIENT`         | `4`                              | calc, batch, doping-sweep, parse and guess requests of one client at once, counted before their body is read         |
 | `SEEBAND_API_CALC_MAX_RUNNING_PER_CLIENT` | workers − 1                      | jobs of one client running at once, so another client always has a worker                                            |
 | `SEEBAND_API_BODY_TIMEOUT_S`              | `60`                             | how long a request's body may take to arrive in all                                                                  |
 | `SEEBAND_API_BODY_IDLE_TIMEOUT_S`         | `10`                             | how long a request's body may pause                                                                                  |
 | `SEEBAND_API_MAX_CONCURRENT_REQUESTS`     | `100`                            | requests at once, past which 503 `server_busy`; `/api/health` is never refused                                       |
 | `SEEBAND_API_LIMIT_CONCURRENCY`           | `1000`                           | uvicorn's own cap, a backstop: its 503 is plain text and refuses health too; `python -m seeband_api` only            |
-| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once, in each server process                                                                                 |
+| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once                                                                                                         |
 | `SEEBAND_API_FIT_MAX_WAITING`             | `4`                              | fits waiting, before a 429                                                                                           |
 | `SEEBAND_API_FIT_TIMEOUT_S`               | `300`                            | how long one fit can run                                                                                             |
 | `SEEBAND_API_FIT_MAX_PER_CLIENT`          | `2`                              | fits running or waiting for one client                                                                               |
+| `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`  | fits − 1                         | fits of one client running at once, so another client's waiting fit always has a slot                                |
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
 | `SEEBAND_API_MAX_JSON_BODY_BYTES`         | 1 MB, or what `max_points` needs | size of a request to calc, fit, guess and band-diagram; set below what `max_points` needs, the server warns at start |
 | `SEEBAND_API_MAX_POINTS`                  | `2000`                           | points of a quantity, or rows of a text                                                                              |
@@ -105,7 +106,7 @@ These are fixed by the contract instead of a setting: 2000000 characters of `tex
 - **The rate** is a bucket that refills steadily and holds a minute's requests, so a client can spend them at once. 600 curves a minute allow 10 a second for a slider, and FS6 and FS12 should check that. A refused request takes nothing from the bucket, and one that a route refuses does.
 - **Refusals come early:** rate and size are checked before the body is read or parsed. A row count needs the text to be read first, which for 2000000 characters takes about 0.5 s, or about 1.4 s for very short rows.
 - **A client is an address**, or one /64 for IPv6, as one user usually holds a whole /64. So users behind one router share a limit. The addresses stay only in memory, and are not logged. While requests keep coming, one is dropped within about 2 minutes of its client's last request. With no requests at all, it stays until the next one.
-- **Limits are per server process**, so `--workers 2` doubles them.
+- **Limits are per server process.** `python -m seeband_api` always runs one, whatever `WEB_CONCURRENCY` says, as the queue and the fits live in its memory. Plain `uvicorn --workers 2` would double every limit and start a pool in each.
 - **Behind a proxy, set `SEEBAND_API_TRUSTED_PROXIES` to its address,** in Compose the network of the proxy's container, never `*` on a reachable port. Otherwise every user counts as the proxy's one address, and the per-client limits act as limits for all. The server then takes the client's address from `X-Forwarded-For`, from the right, skipping trusted addresses, so a client cannot choose its own. Without this, the proxy is the only client, and all users share one limit. [I1](https://github.com/pdasya/seeband-web/issues/53) must set it, and must not expose the API directly if it trusts `*`. Plain `uvicorn` uses its own `FORWARDED_ALLOW_IPS` instead.
 
 ## Model descriptions
@@ -156,6 +157,7 @@ Refusals come before the stream, as plain errors in JSON:
 | 422 `invalid_fit`       | the request does not fit this mode. See `details`                             |
 | 409 `fit_mode_disabled` | the mode is disabled, and no process starts                                   |
 | 429 `fit_queue_full`    | 2 fits running and 4 waiting by default. It comes at once, with `Retry-After` |
+| 429 `client_fit_limit`  | this client has 2 fits running or waiting, a `/api/start` included            |
 
 So a 200 only means that the fit has a place. A waiting client has its 200 and no event until `started`. These come afterwards, as the code of an `error` event:
 

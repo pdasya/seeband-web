@@ -4,6 +4,7 @@ from seeband_core.model_interface import REFERENCE_TEMPERATURE_K, BandConfigurat
 
 from seeband_api.domains.migration.schemas import ConvertedDpbPoint, LegacyDpbPoint
 from seeband_api.shared.errors import ApiError
+from seeband_api.shared.request_logging import log_calculation_failure
 
 
 def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
@@ -34,7 +35,11 @@ def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
             body.band_2_degeneracy,
         )
     except (ValueError, ArithmeticError) as exc:
-        raise ApiError(422, "invalid_legacy_bands", str(exc)) from exc
+        # The core's text can quote the values sent, so only its type goes to the log.
+        log_calculation_failure(type(exc).__name__)
+        raise ApiError(
+            422, "invalid_legacy_bands", "These bands have no explicit density to convert to"
+        ) from exc
     return ConvertedDpbPoint(
         band_configuration=config,
         net_electron_density_per_m3=density,

@@ -85,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.fit_max_waiting,
             settings.fit_timeout_s,
             settings.fit_max_per_client,
+            settings.fit_max_running_per_client,
         )
         yield
         app.state.fit_runner.close()

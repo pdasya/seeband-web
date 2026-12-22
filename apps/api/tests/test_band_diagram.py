@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from log_records import recorded_logs
 from seeband_api.app.main import create_app
 from seeband_core.diagram_window import MIN_MARGIN_K
 from seeband_core.model_catalog import registry
@@ -140,3 +141,31 @@ def test_spb_hall_mode_serves_its_band_diagram(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "band_1_energy_k" in response.json()["curves"]
+
+
+def test_a_diagram_the_core_cannot_draw_answers_a_fixed_message(client: TestClient) -> None:
+    models = client.get("/api/models?parameterization=explicit_fermi_v1").json()["models"]
+    dpb = next(model for model in models if model["id"] == "dpb")
+    mode = next(mode for mode in dpb["fit_modes"] if mode["id"] == "dpb_s")
+    parameters = {p["name"]: p["core_range"]["default"] for p in mode["parameters"]}
+    body = {
+        "model": "dpb",
+        "parameterization": "explicit_fermi_v1",
+        "band_configuration": "vb_cb",
+        "fit_mode": "dpb_s",
+        "parameters": parameters | {"fermi_energy": 1e308},
+        "band_1_degeneracy": 1,
+        "band_2_degeneracy": 1,
+    }
+    with recorded_logs() as records:
+        response = client.post("/api/band-diagram", json=body)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "invalid_band_diagram",
+        "message": "The core cannot draw these bands",
+        "details": [],
+    }
+    failures = [r for r in records if r.getMessage() == "calculation_failed"]
+    assert len(failures) == 1
+    assert "1e+308" not in str(vars(failures[0]))
