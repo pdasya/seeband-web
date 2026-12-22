@@ -515,7 +515,7 @@ test("needs no script but the header's and the feedback panel's, none inline, an
     );
     assert.match(html, /<div id="sb-feedback" class="feedback-slot"><\/div>/);
     assert.doesNotMatch(html, /plotly|pyodide/i, relative(outDir, path));
-    assert.doesNotMatch(html, / on[a-z]+="/, relative(outDir, path));
+    assert.doesNotMatch(html, /<[^>]+\son[a-z]+=/, relative(outDir, path));
   }
 });
 

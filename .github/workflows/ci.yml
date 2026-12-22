@@ -266,11 +266,19 @@ jobs:
           curl -fsSI "$base/fit" | grep -qi "x-robots-tag: noindex"
           # Pages get the Content-Security-Policy and every answer HSTS; the API's own docs page,
           # which loads Swagger from a CDN, gets no policy.
-          for page in / /fit /guide/ /nope; do
-            curl -sSI "$base$page" | grep -qi "^content-security-policy: default-src 'self'; script-src 'self';"
-            curl -sSI "$base$page" | grep -qi "^strict-transport-security: max-age="
+          # The whole policy as the Caddyfile writes it, so a later change to it shows here.
+          policy=$(sed -n 's/^\theader Content-Security-Policy "\(.*\)"$/\1/p' deploy/Caddyfile)
+          test -n "$policy"
+          asset=$(curl -fsS "$base/fit" | grep -o '/assets/[^"]*\.js' | head -n 1)
+          for page in / /fit /guide/ /nope "$asset" /feedback/widget.js /licenses/geist-ofl.txt; do
+            headers=$(curl -sS -o /dev/null -D - "$base$page")
+            grep -Fqi "content-security-policy: $policy" <<<"$headers"
+            grep -qi "^strict-transport-security: max-age=" <<<"$headers"
           done
-          if curl -sSI "$base/api/docs" | grep -qi "^content-security-policy"; then exit 1; fi
+          # The API's answers get HSTS but no policy, as its docs page loads Swagger from a CDN.
+          headers=$(curl -fsS -o /dev/null -D - "$base/api/docs")
+          if grep -qi "^content-security-policy" <<<"$headers"; then exit 1; fi
+          grep -qi "^strict-transport-security: max-age=" <<<"$headers"
           # Built for no public address, every answer keeps search engines out.
           curl -fsSI "$base/" | grep -qi "x-robots-tag: noindex"
           curl -sI "$base/nope" | grep -qi "^HTTP/1.1 404"

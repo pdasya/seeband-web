@@ -45,9 +45,10 @@
 
 (security_headers) {
 	header {
-		# HTTPS only, for a year: a browser that has been here once never asks over HTTP again.
-		# Over plain HTTP, as locally, browsers ignore it.
-		Strict-Transport-Security "max-age=31536000"
+		# HTTPS only: a browser that has been here once asks over HTTP no more for a day. A day while
+		# the name may still move (I6), as a browser cannot be told to forget it; then a year, with
+		# no includeSubDomains or preload. Over plain HTTP, as locally, browsers ignore it.
+		Strict-Transport-Security "max-age=86400"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin

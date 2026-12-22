@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Deploy: every answer asks browsers to use HTTPS only, for a year (HSTS),
+- Deploy: every answer asks browsers to use HTTPS only, for a day for now (HSTS),
   and the site's and the app's pages carry a Content-Security-Policy that
   allows scripts, data and fonts from the site itself only. The site's
   header script is now a file of its own rather than inline.
