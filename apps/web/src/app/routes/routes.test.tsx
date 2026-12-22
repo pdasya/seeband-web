@@ -63,10 +63,12 @@ test.each([
     APP_SHELL_STRINGS.navigation.results,
     SESSION_STRINGS.results.title,
   ],
-])("%s has its heading and marks its link", (path, link, heading) => {
+])("%s has its heading and marks its link", async (path, link, heading) => {
   renderAt(path);
 
-  expect(screen.getByRole("heading", { level: 1, name: heading })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: heading }),
+  ).toBeTruthy();
   expect(currentLink()).toEqual([link]);
 });
 
@@ -195,13 +197,13 @@ test("a move inside the app takes focus to the content, and the first page leave
 
   await act(() => router.navigate("/results"));
 
-  expect(document.activeElement).toBe(main);
   expect(
-    screen.getByRole("heading", {
+    await screen.findByRole("heading", {
       level: 1,
       name: SESSION_STRINGS.results.title,
     }),
   ).toBeTruthy();
+  expect(document.activeElement).toBe(main);
 });
 
 test.each(Object.keys(SHARED_STRINGS.status) as FitStatus[])(

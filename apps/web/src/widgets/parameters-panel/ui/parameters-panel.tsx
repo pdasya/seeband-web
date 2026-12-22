@@ -133,7 +133,7 @@ const ParameterList = ({
 };
 
 const ParametersPanelView = () => {
-  const { data } = useModels();
+  const { data, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const saved = useSessionStore((state) => state.parameters);
   const customBounds = useSessionStore((state) => state.customBounds);
@@ -160,6 +160,13 @@ const ParametersPanelView = () => {
         )
       }
     >
+      {/* The default model's controls, which arrive with the models: the space is kept for them,
+          so that the panels below do not move when they come. */}
+      {mode === undefined &&
+        !isError &&
+        (isPending || selection.model === null) && (
+          <div aria-hidden="true" className="h-[427px]" />
+        )}
       {mode !== undefined && (
         <ParameterList
           mode={mode}

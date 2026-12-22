@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Deploy: Caddy compresses the API's JSON answers (zstd or gzip), so the two
+  models' lists the fit screen loads first shrink from 188 KB to 9 KB (zstd;
+  10 KB with gzip), and still revalidate with a 304. A fit's event stream stays
+  uncompressed, so its events still arrive one by one; CI checks all three.
+
+- Model fit opens sooner and stays still while it loads: the model lists and
+  the charts' library start loading with the app, the charts' library holds
+  only the scatter trace they draw, the results page and the ZIP code leave
+  the first download, and the panels keep their height until the models
+  arrive, so nothing moves. Nothing the app shows or calculates changes.
+
 - The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
   and a filling given by the chemical potential at 300 K, `parameterization:
 "explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a

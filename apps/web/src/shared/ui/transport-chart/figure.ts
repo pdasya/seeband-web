@@ -532,18 +532,22 @@ const axisFonts = (theme: ChartTheme) => ({
   titleFont: { size: 12, color: theme.titleText, family: theme.fontFamily },
 });
 
-const xAxisRange = (input: FigureInput, maxK: number): number[] =>
-  input.xAxisSpan == null
-    ? [0, maxK]
-    : input.xAxisLog === true
-      ? input.xAxisSpan.map((value) => Math.log10(value))
-      : [...input.xAxisSpan];
+const xAxisRange = (input: FigureInput, maxK: number): [number, number] => {
+  if (input.xAxisSpan == null) {
+    return [0, maxK];
+  }
+  const [from, to] = input.xAxisSpan;
+
+  return input.xAxisLog === true
+    ? [Math.log10(from), Math.log10(to)]
+    : [from, to];
+};
 
 const xAxis = (
   input: FigureInput,
   theme: ChartTheme,
   maxK: number,
-): Layout["xaxis"] => {
+): NonNullable<Layout["xaxis"]> => {
   const { tickFont, titleFont } = axisFonts(theme);
 
   return {
@@ -570,7 +574,10 @@ const xAxis = (
   };
 };
 
-const yAxis = (input: FigureInput, theme: ChartTheme): Layout["yaxis"] => {
+const yAxis = (
+  input: FigureInput,
+  theme: ChartTheme,
+): NonNullable<Layout["yaxis"]> => {
   const { tickFont, titleFont } = axisFonts(theme);
 
   return {
@@ -632,7 +639,7 @@ const annotationX = (input: FigureInput, line: ReferenceLine) => {
 const figureAnnotations = (
   input: FigureInput,
   theme: ChartTheme,
-): Layout["annotations"] =>
+): NonNullable<Layout["annotations"]> =>
   input.referenceLines
     .filter((line) => !(line.curve !== undefined && line.inLegend === true))
     .map((line) => ({
