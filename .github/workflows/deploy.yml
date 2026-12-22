@@ -1,7 +1,8 @@
 # Builds the images of each merge to main for amd64 and arm64, pushes them to GHCR, and deploys
 # them over SSH, once CI has passed on that commit and only if it is still main's newest, as a
-# deploy ends the fits running on the host. A run by hand deploys a tag the registry already holds, which is also how to roll
-# back. A pull request that changes the deployment builds both architectures and pushes nothing.
+# deploy ends the fits running on the host. A run by hand deploys a tag the registry already
+# holds, which is also how to roll back. A pull request that changes the deployment builds both
+# architectures and pushes nothing.
 #
 # Deploying needs, in the "production" environment of the repository's settings, limited to main:
 #   secrets  DEPLOY_SSH_KEY     a private key used only for deploying
@@ -38,8 +39,14 @@ permissions:
   contents: read
 
 # One deploy at a time, and never cancelled halfway; a pull request's build only within its own.
+# A run after a CI run that will not deploy, failed or not a push, gets a group of its own: in the
+# deploy group it would replace a deploy waiting there, and then skip itself.
 concurrency:
-  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: >-
+    deploy-${{ github.event_name == 'pull_request' && github.ref
+    || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success'
+    || github.event.workflow_run.event != 'push')) && format('skip-{0}', github.run_id)
+    || 'main' }}
   cancel-in-progress: false
 
 env:
@@ -121,6 +128,7 @@ jobs:
     name: Deploy
     needs: images
     # After the images, or alone for a tag given by hand; only from main, once a host is configured.
+    # After CI, `github.ref` is always main; the `newest` job is what admits a commit.
     if: >-
       ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       && (needs.images.result == 'success' || (needs.images.result == 'skipped' && inputs.tag != ''))

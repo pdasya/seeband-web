@@ -103,7 +103,8 @@ that they oversubscribe such a machine under mixed load, so measure them on the 
 A deploy recreates the containers, which ends the fits running then; their streams end with no
 last event, which the app shows as a lost connection. So the workflow runs only once CI has
 passed on a push to main, and only if that commit is still main's newest, as CI of an older
-commit can end after a newer one's. A scheduled run of CI deploys nothing.
+commit can end after a newer one's. A CI run that is not a push to main, scheduled, by hand or
+of a pull request, deploys nothing.
 
 `.github/workflows/deploy.yml` builds both images of each merge to main, pushes them to GHCR as
 `ghcr.io/pdasya/seeband-api` and `-web` with the tag `sha-<first 12 characters of the commit>`,
