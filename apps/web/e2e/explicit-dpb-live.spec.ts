@@ -236,9 +236,10 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   const massLock = page.getByRole("button", {
     name: "Hold m₁ at its value in a fit",
   });
-  await expect(massLock).toHaveAttribute("aria-pressed", "true");
-  await massLock.click();
+  // m₁ is fitted by default in S + ρ + RH (#387), and the file held only B.
   await expect(massLock).toHaveAttribute("aria-pressed", "false");
+  await massLock.click();
+  await expect(massLock).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const sample of [
@@ -434,10 +435,16 @@ test("mixed transport drafts and locks survive S-only and session export", async
     });
   expect((await prediction).ok()).toBe(true);
   await page.getByRole("radio", { name: "S", exact: true }).click();
-  for (const name of ["A", "B", "C", "D"]) {
-    await expect(page.getByRole("textbox", { name, exact: true })).toHaveCount(
-      0,
-    );
+  await expect(
+    page.getByRole("textbox", { name: "A", exact: true }),
+  ).toHaveCount(0);
+  // S-only holds B, C and D at the entered values rather than fitting them (#393).
+  await expect(c).toHaveValue("1,2");
+  await expect(d).toHaveValue("1,4");
+  for (const name of ["B", "C", "D"]) {
+    await expect(
+      page.getByRole("button", { name: `${name}: set manually in this mode` }),
+    ).toBeDisabled();
   }
   await expect(
     page.getByRole("combobox", { name: "Scattering" }),
