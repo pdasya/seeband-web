@@ -118,3 +118,12 @@ def test_b_is_kept_free_only_on_a_closed_profile():
     assert fit.b.free == closed
     assert ("B" in fit.result.free) == fit.b.free
     assert bool(fit.b_sensitivity) != fit.b.free
+
+
+def test_a_capped_b_profile_is_incomplete_and_keeps_b0():
+    view = build_structure_view(_data(np.linspace(100.0, 600.0, 10)), MU, "acPh", START)
+    near = [Candidate("near", TRUTH)]
+    fit = fit_structure(view, near, SearchSettings(b_starts=False, profile_evaluations=5))
+    assert not fit.b.free and fit.b.reason == "B profile incomplete"
+    assert fit.result.values["B"] == START["B"]
+    assert [r.value for r in fit.b_sensitivity] == [0.5, 2.0]

@@ -721,6 +721,9 @@ class SearchSettings:
     refine_evaluations: int = 2000
     from_current: bool = False
     b_starts: bool = True  # B at its lower bound, geometric centre and upper bound, where free
+    # Model evaluations allowed to the profiles and bound checks of one assessment; None leaves
+    # them only the run's budget. A profile cut short is incomplete, so B is not kept free.
+    profile_evaluations: int | None = None
 
 
 DEFAULT_SETTINGS = SearchSettings()
@@ -755,7 +758,7 @@ def refine_structure(
     nu = view.points - len(view.free)
     restarts = 0
     while True:
-        assessment, improved = _assess(search, nu, profiles)
+        assessment, improved = _assess(search, nu, profiles, settings.profile_evaluations)
         if improved is None:
             break
         try:
@@ -850,10 +853,28 @@ def _refine_pool(
 
 
 def _assess(
-    search: _Search, nu: int, profiles: bool | Collection[str]
+    search: _Search, nu: int, profiles: bool | Collection[str], cap: int | None = None
 ) -> tuple[_Assessment, Solution | None]:
     """The window and, within it, the profile and bound check of every free parameter (or of
-    those named in `profiles`); or a lower Q found on the way."""
+    those named in `profiles`), within `cap` evaluations if given; or a lower Q found on the
+    way."""
+    if cap is None or not profiles:
+        return _assess_in(search, nu, profiles, search.budget)
+    run = search.budget
+    elapsed = perf_counter() - run._started
+    left_s = None if run.seconds is None else max(run.seconds - elapsed, 0.0)
+    capped = Budget(min(cap, max(run.evaluations - run.used, 0)), left_s)
+    try:
+        return _assess_in(search, nu, profiles, capped)
+    finally:
+        run.used += capped.used
+        if capped.stopped_by == "time_limit":
+            run.stopped_by = "time_limit"
+
+
+def _assess_in(
+    search: _Search, nu: int, profiles: bool | Collection[str], budget: Budget
+) -> tuple[_Assessment, Solution | None]:
     branches = _branches(search.coords, search.ends)
     q_min = branches[0].q
     delta = WINDOW_FACTOR * max(1.0, q_min / nu) if nu > 0 else None
@@ -868,11 +889,11 @@ def _assess(
     for i, name in enumerate(search.coords.names):
         if name not in wanted:
             continue
-        walk = profile(search.problem, centers, i, q_min, delta, search.budget)
+        walk = profile(search.problem, centers, i, q_min, delta, budget)
         if walk.improved is not None:
             return assessment, walk.improved
         assessment.ranges[name] = _natural_range(search.coords, name, walk.intervals)
-        check, better = bound_check(search.problem, best_u, q_min, i, search.budget)
+        check, better = bound_check(search.problem, best_u, q_min, i, budget)
         if better is not None:
             return assessment, better
         assessment.checks[name] = check
@@ -885,7 +906,7 @@ def _assess(
         best_u,
         q_min,
         delta,
-        search.budget,
+        budget,
         assessment.ranges,
         assessment.checks,
     )
