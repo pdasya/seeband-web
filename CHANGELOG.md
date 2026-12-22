@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fit screen: within a model, the last value, bounds, hold or release you set
+  on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
+  in every fit mode that has the parameter and takes that setting (a value
+  within its range, bounds where they can be set, a hold where it is fitted),
+  whatever modes you pass through; a fit changes no bounds or holds. After a
+  fit in S + ρ, S + ρ + R_H had kept its old values, also when reached through
+  S. Explicit DPB S + ρ with C and D held, then S, then S + ρ, had lost both
+  holds and C's bounds, and A set in S + ρ + R_H, then S, which has no A, then
+  S + ρ, showed the old A. Reset in one mode also clears its parameters'
+  settings in the others. A Kane or Kane + parabolic mode keeps its default
+  hold of the Kane gap when a hold first reaches it. Converted DPB sessions
+  keep each mode's archived A–D; a change of model carries as before. No
+  calculated number changes.
+
 - Deploy: Caddy compresses the API's JSON answers (zstd or gzip), so the two
   models' lists the fit screen loads first shrink from 188 KB to 9 KB (zstd;
   10 KB with gzip), and still revalidate with a 304. A fit's event stream stays

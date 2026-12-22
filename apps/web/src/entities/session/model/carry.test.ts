@@ -320,3 +320,137 @@ test("explicit ionized B carries with its override range, also from S-only", () 
     undefined,
   );
 });
+
+describe("holds and bounds across a mode that sets the parameter", () => {
+  // As explicit DPB: S-only takes B, C and D as fixed inputs, S + ρ and S + ρ + R_H fit them, and
+  // only S + ρ + R_H fits m₁.
+  const fixed = (value: number): Spec => ({
+    value,
+    role: "fixed",
+    editable: false,
+  });
+  const sOnly = mode("dpb_s", {
+    fermi_energy: -100,
+    B: fixed(1),
+    C: fixed(0),
+    D: fixed(0),
+    m1: fixed(1),
+  });
+  const rho = mode("dpb_s_rho", {
+    fermi_energy: -100,
+    A: 4e4,
+    B: 1,
+    C: 0,
+    D: 0,
+    m1: fixed(1),
+  });
+  const hall = mode("dpb_s_rho_rh", {
+    fermi_energy: -100,
+    A: 4e4,
+    B: 1,
+    C: 0,
+    D: 0,
+    m1: 1,
+  });
+  type State = Parameters<typeof carryParameters>[0];
+  const through = (state: State, ...modes: Schema<"FitModeResponse">[]) =>
+    modes.slice(1).reduce<State>((current, to, i) => {
+      const from = modes[i];
+
+      return from === undefined
+        ? current
+        : { ...current, ...carryParameters(current, from, to) };
+    }, state);
+
+  test("survive S + ρ → S → S + ρ", () => {
+    const state = {
+      ...EMPTY,
+      parameters: { dpb_s_rho: { C: 1.2, D: 1.4 } },
+      customBounds: { dpb_s_rho: { C: { lower: 1, upper: 2 } } },
+      held: { dpb_s_rho: ["C", "D"] },
+    };
+    const back = through(state, rho, sOnly, rho);
+
+    expect(back.held.dpb_s_rho).toEqual(["C", "D"]);
+    expect(back.customBounds.dpb_s_rho).toEqual({
+      C: { lower: 1, upper: 2 },
+    });
+    expect(back.held.dpb_s ?? []).toEqual([]);
+    expect(back.parameters.dpb_s_rho).toMatchObject({ C: 1.2, D: 1.4 });
+  });
+
+  test("survive S + ρ + R_H → S → S + ρ + R_H, m₁ among them", () => {
+    const state = { ...EMPTY, held: { dpb_s_rho_rh: ["B", "m1"] } };
+
+    expect(through(state, hall, sOnly, hall).held.dpb_s_rho_rh).toEqual([
+      "B",
+      "m1",
+    ]);
+    // S + ρ sets m₁ too, and takes the hold of B, which it fits.
+    const viaRho = through(state, hall, rho, hall);
+    expect(viaRho.held.dpb_s_rho).toEqual(["B"]);
+    expect(viaRho.held.dpb_s_rho_rh).toEqual(["B", "m1"]);
+  });
+
+  test("survive SPB S + ρ + R_H → S + ρ → S + ρ + R_H for the mass S + ρ sets", () => {
+    const hallSpb = mode("spb_s_rho_rh", {
+      band_mass: 1,
+      fermi_energy: -100,
+      A: 4e4,
+    });
+    const state = { ...EMPTY, held: { spb_s_rho_rh: ["band_mass", "A"] } };
+    const back = through(state, hallSpb, S_RHO, hallSpb);
+
+    expect(back.held.spb_s_rho).toEqual(["A"]);
+    expect(back.held.spb_s_rho_rh).toEqual(["band_mass", "A"]);
+  });
+
+  test("a hold, or its release, in a mode that fits the parameter still carries", () => {
+    expect(
+      through({ ...EMPTY, held: { dpb_s_rho: ["C", "D"] } }, rho, hall).held
+        .dpb_s_rho_rh,
+    ).toEqual(["C", "D"]);
+    // C released in S + ρ + R_H is released in S + ρ too.
+    expect(
+      through(
+        { ...EMPTY, held: { dpb_s_rho: ["C", "D"], dpb_s_rho_rh: ["D"] } },
+        hall,
+        rho,
+      ).held.dpb_s_rho,
+    ).toEqual(["D"]);
+  });
+
+  test("hold nothing the user did not hold", () => {
+    const back = through(
+      { ...EMPTY, held: { dpb_s_rho: ["C"] } },
+      rho,
+      sOnly,
+      hall,
+      sOnly,
+      rho,
+    );
+
+    expect(back.held.dpb_s_rho).toEqual(["C"]);
+    expect(back.held.dpb_s_rho_rh ?? []).toEqual([]);
+    expect(back.held.dpb_s ?? []).toEqual([]);
+    expect(through(EMPTY, rho, sOnly, hall, rho).held).toEqual({});
+  });
+});
+
+test("a mode with no holds of its own keeps its default holds when a hold carries in", () => {
+  const kane = mode("kane_s_rho", { kane_gap: 0.3, A: 4e4 });
+  const [gap] = kane.parameters;
+
+  if (gap === undefined) {
+    throw new Error("Missing the Kane gap");
+  }
+  kane.parameters[0] = { ...gap, held_by_default: true };
+  const spb = mode("spb_s_rho", { A: 4e4 });
+
+  expect(
+    carryParameters({ ...EMPTY, held: { spb_s_rho: ["A"] } }, spb, kane).held
+      .kane_s_rho,
+  ).toEqual(["kane_gap", "A"]);
+  // Defaults alone carry nothing new, so nothing is written.
+  expect(carryParameters(EMPTY, kane, spb).held).toEqual({});
+});

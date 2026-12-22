@@ -70,19 +70,21 @@ const keptRuns = (
     : state.runs;
 };
 
+type FitTracker = Pick<SessionTracker, "fitMode" | "modes" | "inputs">;
+
 export const afterFitEvent = (
   state: SessionState,
-  tracker: Pick<SessionTracker, "fitMode" | "inputs">,
+  tracker: FitTracker,
   event: FitEvent,
 ): Partial<SessionState> => {
-  const parameters = withFitValues(state.parameters, tracker.fitMode, event);
+  const parameters = withFitValues(state, tracker, event);
   const fit = afterEvent(state.fit, event);
   const runs = keptRuns(state, tracker, event, parameters);
 
   return {
     fit,
     parameters,
-    guessedParameters: withFitGuesses(state, parameters, tracker.fitMode),
+    guessedParameters: withFitGuesses(state, parameters),
     parameterEdits:
       parameters === state.parameters
         ? state.parameterEdits
@@ -96,7 +98,7 @@ type RunningFit = Extract<SessionState["fit"], { status: "running" }>;
 const stoppedRunning = (
   state: SessionState,
   fit: RunningFit,
-  fitMode: string | null,
+  tracker: FitTracker,
 ): Partial<SessionState> => {
   const trace = fit.trace ?? [];
   const kept = bestSoFar(trace);
@@ -106,7 +108,7 @@ const stoppedRunning = (
     return { fit: { ...fit, status: "stopped" } };
   }
   // The engine sends starts worse than an earlier one too: a stop keeps the best so far.
-  const parameters = withFitValues(state.parameters, fitMode, {
+  const parameters = withFitValues(state, tracker, {
     type: "iteration",
     iteration: point.iteration,
     parameters: point.parameters,
@@ -120,6 +122,7 @@ const stoppedRunning = (
       kept,
     },
     parameters,
+    guessedParameters: withFitGuesses(state, parameters),
     parameterEdits:
       parameters === state.parameters
         ? state.parameterEdits
@@ -129,7 +132,7 @@ const stoppedRunning = (
 
 export const stoppedFit = (
   state: SessionState,
-  fitMode: string | null,
+  tracker: FitTracker,
 ): SessionState | Partial<SessionState> => {
   if (state.fit.status === "waiting") {
     return {
@@ -143,6 +146,6 @@ export const stoppedFit = (
   }
 
   return state.fit.status === "running"
-    ? stoppedRunning(state, state.fit, fitMode)
+    ? stoppedRunning(state, state.fit, tracker)
     : state;
 };

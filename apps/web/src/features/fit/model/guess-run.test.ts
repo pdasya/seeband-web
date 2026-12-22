@@ -139,7 +139,7 @@ describe("runGuess", () => {
   });
 
   test("the sign of a fixed one-band mass follows the answer, its size stays", async () => {
-    state().setParameter("spb_s", "band_mass", 2.5);
+    state().setParameter("spb_s", "band_mass", 2.5, []);
     vi.spyOn(apiClient, "POST").mockReturnValue(
       answered({
         ...ANSWER,
@@ -153,7 +153,7 @@ describe("runGuess", () => {
   });
 
   test("an automatic estimate holds what the user set and leaves it", async () => {
-    state().setParameter("spb_s", "fermi_energy", 777);
+    state().setParameter("spb_s", "fermi_energy", 777, []);
     const post = vi.spyOn(apiClient, "POST").mockReturnValue(answered(ANSWER));
 
     await runGuess(spb, models, S, "automatic");
@@ -171,8 +171,8 @@ describe("runGuess", () => {
         hall: entry(rows(-1e-7, -1e-7, -1e-7, -1e-7, -1e-7)),
       } as never,
     });
-    state().setParameter("spb_s_rho_rh", "A", 5);
-    state().setHeld("spb_s_rho_rh", "A", true);
+    state().setParameter("spb_s_rho_rh", "A", 5, []);
+    state().setHeld("spb_s_rho_rh", "A", true, []);
     const post = vi.spyOn(apiClient, "POST").mockReturnValue(
       answered({
         ...ANSWER,
@@ -236,7 +236,7 @@ describe("startRequest", () => {
     useSessionStore.setState({ data: { seebeck: entry(S) } as never });
     useSessionStore
       .getState()
-      .setParameter("spb_s_rho_rh", "fermi_energy", 777);
+      .setParameter("spb_s_rho_rh", "fermi_energy", 777, []);
     const state = useSessionStore.getState();
     expect(startRequest(state, models, "requested")?.start.fermi_energy).toBe(
       777,

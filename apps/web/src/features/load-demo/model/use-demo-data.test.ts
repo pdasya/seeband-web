@@ -145,7 +145,9 @@ describe("explicit synthetic demo initialization", () => {
       );
       const hydration = applyDemo(DEMO, models);
       await vi.waitFor(() => expect(convert).toHaveBeenCalledTimes(2));
-      useSessionStore.getState().setParameter(DEMO.fit_mode, "mass_ratio", 2.3);
+      useSessionStore
+        .getState()
+        .setParameter(DEMO.fit_mode, "mass_ratio", 2.3, []);
       deliver({
         parameterization: "explicit_density_v1",
         band_configuration: "vb_cb",

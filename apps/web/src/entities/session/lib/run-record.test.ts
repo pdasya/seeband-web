@@ -223,7 +223,9 @@ test("completed records use the submitted constraints even after settings change
     customBounds: initial.customBounds,
     held: initial.held,
   });
-  const run = store.getState().fitRequested(MODE.id, {});
+  const run = store
+    .getState()
+    .fitRequested({ fitMode: MODE.id, modes: [], start: {} });
   store.getState().fitEvent(run, { type: "done", result: RESULT });
   const state = store.getState();
   const lines = runLines(

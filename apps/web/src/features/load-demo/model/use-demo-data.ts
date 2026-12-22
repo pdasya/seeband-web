@@ -159,16 +159,22 @@ const setConvertedParameters = (
   model: Schema<"ModelResponse">,
   { mass, fermiEnergy }: ConvertedSource,
 ): void => {
+  // Each mode gets its values here, so none is shared from another.
   for (const mode of model.fit_modes) {
-    state.setParameters(mode.id, {
-      ...Object.fromEntries(
-        Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
-          mode.parameters.some((parameter) => parameter.name === name),
+    state.setParameters(
+      mode.id,
+      {
+        ...Object.fromEntries(
+          Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
+            mode.parameters.some((parameter) => parameter.name === name),
+          ),
         ),
-      ),
-      m1: mass,
-      fermi_energy: fermiEnergy,
-    });
+        m1: mass,
+        fermi_energy: fermiEnergy,
+      },
+      [],
+      [],
+    );
   }
 };
 

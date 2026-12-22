@@ -1,7 +1,6 @@
 import { memo, useMemo } from "react";
 
 import {
-  defaultHeld,
   FIT_MODEL_STRINGS,
   fitModeOf,
   heldForFit,
@@ -54,6 +53,7 @@ const fitRangesOf = ({
 const heldControl = ({
   parameter,
   mode,
+  modes,
   selection,
   held,
   setHeld,
@@ -61,6 +61,7 @@ const heldControl = ({
 }: {
   parameter: Schema<"ParameterResponse">;
   mode: Mode;
+  modes: readonly Mode[];
   selection: Selection;
   held: Store["held"];
   setHeld: Store["setHeld"];
@@ -80,19 +81,19 @@ const heldControl = ({
           ) {
             setSelection({ fitAbsoluteMass: !next });
           }
-          setHeld(mode.id, parameter.name, next, defaultHeld(mode));
+          setHeld(mode.id, parameter.name, next, modes);
         },
       }
     : undefined;
 
 const ParameterList = ({
   mode,
-  modelId,
+  model,
   shownValues,
   fitRanges,
 }: {
   mode: Mode;
-  modelId: string | undefined;
+  model: Schema<"ModelResponse"> | undefined;
   shownValues: Readonly<Record<string, number>>;
   fitRanges: ReturnType<typeof fitRangesOf>;
 }) => {
@@ -111,16 +112,22 @@ const ParameterList = ({
           key={`${mode.id}:${parameter.name}:${String(resets)}`}
           disabled={active}
           parameter={withCustomRange(parameter, fitRanges.get(parameter.name))}
-          model={modelId}
+          model={model?.id}
           law={selection.scattering ?? mode.default_scattering ?? null}
           offered={mode.scattering}
           value={shownValues[parameter.name] ?? parameter.core_range.default}
           onChange={(value) => {
-            setParameter(mode.id, parameter.name, value);
+            setParameter(
+              mode.id,
+              parameter.name,
+              value,
+              model?.fit_modes ?? [],
+            );
           }}
           held={heldControl({
             parameter,
             mode,
+            modes: model?.fit_modes ?? [],
             selection,
             held,
             setHeld,
@@ -170,7 +177,7 @@ const ParametersPanelView = () => {
       {mode !== undefined && (
         <ParameterList
           mode={mode}
-          modelId={model?.id}
+          model={model}
           shownValues={shownValues}
           fitRanges={fitRanges}
         />

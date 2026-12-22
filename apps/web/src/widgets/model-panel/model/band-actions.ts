@@ -37,7 +37,10 @@ export interface PendingEdit {
   edit: BandEdit;
 }
 
-export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
+export const applyEdit = (
+  { models, switchTo }: Pick<BandContext, "models" | "switchTo">,
+  edit: BandEdit,
+) => {
   const before = useSessionStore.getState();
   const typed =
     before.selection.fitMode === null
@@ -67,6 +70,7 @@ export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
     fitMode,
     values,
     Object.keys(values).filter((name) => !typed.has(name)),
+    models.find(({ id }) => id === state.selection.model)?.fit_modes ?? [],
   );
 };
 
@@ -81,6 +85,7 @@ const currentModeValues = (models: Models) => {
     : {
         state,
         mode,
+        modes: current?.fit_modes ?? [],
         values: parameterValues(
           mode,
           state.parameters[mode.id],
@@ -99,13 +104,13 @@ const applySingleType = (models: Models, type: BandType | null) => {
   if (current === undefined) {
     return;
   }
-  const { state, mode, values } = current;
+  const { state, mode, modes, values } = current;
   for (const [name, value] of Object.entries(flippedForType(values, type))) {
-    state.setParameter(mode.id, name, value);
+    state.setParameter(mode.id, name, value, modes);
     const bounds = state.customBounds[mode.id]?.[name];
 
     if (bounds !== undefined) {
-      state.setCustomBounds(mode.id, name, mirroredBounds(bounds));
+      state.setCustomBounds(mode.id, name, mirroredBounds(bounds), modes);
     }
   }
 };
@@ -143,12 +148,22 @@ const fillOneType = (models: Models, next: readonly CompositionBand[]) => {
   if (current === undefined || fillsBand(first.type, current.values)) {
     return;
   }
-  const { state, mode, values } = current;
-  state.setParameter(mode.id, "fermi_energy", -(values.fermi_energy ?? 0));
+  const { state, mode, modes, values } = current;
+  state.setParameter(
+    mode.id,
+    "fermi_energy",
+    -(values.fermi_energy ?? 0),
+    modes,
+  );
   const bounds = state.customBounds[mode.id]?.fermi_energy;
 
   if (bounds !== undefined) {
-    state.setCustomBounds(mode.id, "fermi_energy", mirroredBounds(bounds));
+    state.setCustomBounds(
+      mode.id,
+      "fermi_energy",
+      mirroredBounds(bounds),
+      modes,
+    );
   }
 };
 
@@ -239,7 +254,7 @@ export const addOneBand = (context: BandContext) => {
   if (edit === null) {
     addKeptBand(context);
   } else {
-    applyEdit(context.switchTo, edit);
+    applyEdit(context, edit);
   }
 };
 
@@ -313,7 +328,7 @@ export const removeBandAt = (
   }
 
   if (edit.newReference === null) {
-    applyEdit(switchTo, edit);
+    applyEdit(context, edit);
 
     return null;
   }

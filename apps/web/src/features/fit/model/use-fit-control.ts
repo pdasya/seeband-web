@@ -38,10 +38,8 @@ const fitBlocker = (
 /** Run after the review, from the store as it is now, so that a bound committed as focus left it counts. */
 const acceptNowAndRun = (models: Models): void => {
   const now = useSessionStore.getState();
-  const nowMode = fitModeOf(
-    models?.find(({ id }) => id === now.selection.model),
-    now.selection.fitMode,
-  );
+  const nowModel = models?.find(({ id }) => id === now.selection.model);
+  const nowMode = fitModeOf(nowModel, now.selection.fitMode);
 
   if (nowMode === undefined) {
     return;
@@ -63,7 +61,7 @@ const acceptNowAndRun = (models: Models): void => {
       0
   ) {
     dropGuess();
-    void runFit(built.request);
+    void runFit(built.request, nowModel?.fit_modes ?? []);
   }
 };
 
@@ -152,10 +150,8 @@ export const useFitControl = () => {
   const accepted = useSessionStore((state) => state.acceptedAssumptions);
   const [reviewing, setReviewing] = useState(false);
 
-  const mode = fitModeOf(
-    models?.models.find(({ id }) => id === selection.model),
-    selection.fitMode,
-  );
+  const model = models?.models.find(({ id }) => id === selection.model);
+  const mode = fitModeOf(model, selection.fitMode);
   const request = "request" in prepared ? prepared.request : null;
   const assumptions = useMemo(
     () =>
@@ -199,7 +195,7 @@ export const useFitControl = () => {
         return;
       }
       dropGuess();
-      void runFit(request);
+      void runFit(request, model?.fit_modes ?? []);
     },
     acceptAndRun: () => {
       setReviewing(false);
@@ -215,7 +211,7 @@ export const useFitControl = () => {
       }
 
       if (mode !== undefined) {
-        resetParameters(mode.id);
+        resetParameters(mode.id, model?.fit_modes ?? []);
       }
     },
   };
