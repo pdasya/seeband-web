@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fit screen: with more than 500 points of a loaded quantity the charts draw
+  each new curve at once instead of gliding to it, as redrawing thousands of
+  points about 30 times a second kept a slower computer from following the
+  slider. Fewer points glide as before.
 - Deploy: every answer asks browsers to use HTTPS only, for a day for now (HSTS),
   and the site's and the app's pages carry a Content-Security-Policy that
   allows scripts, data and fonts from the site itself only. The site's
