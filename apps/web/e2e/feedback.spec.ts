@@ -174,6 +174,13 @@ test("says why a report was not sent", async ({ page }) => {
   await expect(panel.getByRole("alert")).toContainText(
     "This server does not take feedback yet",
   );
+  // What to do next: the text stays, and an issue can be opened by hand.
+  await expect(panel.getByRole("alert")).toContainText(
+    "What you wrote stays in the form",
+  );
+  await expect(
+    panel.getByRole("link", { name: "open an issue on GitHub" }),
+  ).toHaveAttribute("href", "https://github.com/pdasya/seeband-web/issues/new");
   await expect(panel.getByLabel("Title")).toHaveValue("T");
 });
 
