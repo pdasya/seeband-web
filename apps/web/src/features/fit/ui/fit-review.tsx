@@ -158,7 +158,8 @@ const EditableBoundsRow = ({
   onValidity: Dispatch<SetStateAction<ReadonlySet<string>>>;
 }) => {
   const setBounds = useSessionStore((state) => state.setCustomBounds);
-  const modes = useModelModes();
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <BoundsRow

@@ -38,10 +38,8 @@ const fitBlocker = (
 /** Run after the review, from the store as it is now, so that a bound committed as focus left it counts. */
 const acceptNowAndRun = (models: Models): void => {
   const now = useSessionStore.getState();
-  const nowMode = fitModeOf(
-    models?.find(({ id }) => id === now.selection.model),
-    now.selection.fitMode,
-  );
+  const nowModel = models?.find(({ id }) => id === now.selection.model);
+  const nowMode = fitModeOf(nowModel, now.selection.fitMode);
 
   if (nowMode === undefined) {
     return;
@@ -63,7 +61,7 @@ const acceptNowAndRun = (models: Models): void => {
       0
   ) {
     dropGuess();
-    void runFit(built.request);
+    void runFit(built.request, nowModel?.fit_modes ?? []);
   }
 };
 
@@ -197,7 +195,7 @@ export const useFitControl = () => {
         return;
       }
       dropGuess();
-      void runFit(request);
+      void runFit(request, model?.fit_modes ?? []);
     },
     acceptAndRun: () => {
       setReviewing(false);
@@ -213,7 +211,7 @@ export const useFitControl = () => {
       }
 
       if (mode !== undefined) {
-        resetParameters(mode.id, model?.fit_modes);
+        resetParameters(mode.id, model?.fit_modes ?? []);
       }
     },
   };

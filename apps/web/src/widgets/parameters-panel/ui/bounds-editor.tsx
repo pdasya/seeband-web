@@ -85,7 +85,8 @@ const BoundsRows = ({
   const custom = useSessionStore((state) => state.customBounds[mode.id]);
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
-  const modes = useModelModes();
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <div className="flex flex-col gap-2">
@@ -148,7 +149,8 @@ const BoundsFooter = ({
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const clearBounds = useSessionStore((state) => state.clearCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
-  const modes = useModelModes();
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <DialogFooter>

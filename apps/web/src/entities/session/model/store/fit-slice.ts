@@ -11,7 +11,13 @@ import {
 } from "./fit-updates";
 import { isFitActive } from "./helpers";
 import type { SessionTracker } from "./tracker";
-import type { FitFailure, FitRun, FitState, SessionState } from "./types";
+import type {
+  FitFailure,
+  FitRun,
+  FitState,
+  Modes,
+  SessionState,
+} from "./types";
 
 export interface FitSlice {
   fit: FitState;
@@ -23,7 +29,12 @@ export interface FitSlice {
   runs: readonly FitRun[];
 
   clearResults: () => void;
-  fitRequested: (fitMode?: string, start?: Record<string, number>) => number;
+  /** `modes`: those of the fit's model, which its values reach (`setParameter`). */
+  fitRequested: (request?: {
+    fitMode: string;
+    modes: Modes;
+    start?: Record<string, number>;
+  }) => number;
   fitEvent: (run: number, event: FitEvent) => void;
   fitStopped: (run: number) => void;
   fitFailed: (run: number, failure: FitFailure) => void;
@@ -45,13 +56,14 @@ export const createFitSlice =
         restored: null,
       }));
     },
-    fitRequested: (fitMode, start) => {
+    fitRequested: (request) => {
       tracker.run += 1;
-      tracker.fitMode = fitMode ?? null;
+      tracker.fitMode = request?.fitMode ?? null;
+      tracker.modes = request?.modes ?? [];
       set((state) => {
-        tracker.inputs = fitInputs(state, fitMode, start);
+        tracker.inputs = fitInputs(state, request?.fitMode, request?.start);
 
-        return requestedFit(state, start);
+        return requestedFit(state, request?.start);
       });
 
       return tracker.run;
@@ -66,7 +78,7 @@ export const createFitSlice =
     },
     fitStopped: (run) => {
       set((state) =>
-        run !== tracker.run ? state : stoppedFit(state, tracker.fitMode),
+        run !== tracker.run ? state : stoppedFit(state, tracker),
       );
     },
     fitFailed: (run, failure) => {

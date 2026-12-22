@@ -11,16 +11,17 @@ import {
   carryParameters,
   isFitted,
   modesSharing,
+  modesTakingValue,
   type ParameterChange,
   shownParameters,
   takesBounds,
+  takesValue,
 } from "../carry";
 import { noticeOf, withoutMode, withoutOldResult } from "./helpers";
-import type { FitBounds, SessionState } from "./types";
+import type { FitBounds, Modes, SessionState } from "./types";
 
-/** The fit modes of the chosen model, which a change of the user reaches where they take it. */
-export type Modes = readonly Schema<"FitModeResponse">[];
 type Parameter = Schema<"ParameterResponse">;
+type ModeOf = Omit<ParameterChange, "name">;
 
 const idsOf = (modes: Modes): string[] => modes.map(({ id }) => id);
 
@@ -106,15 +107,19 @@ export const modelChosen = (
   };
 };
 
+/**
+ * The mode's whole map of values; each value the call changes also reaches the other modes that take
+ * it, open to an estimate there as here when named `replaceable`.
+ */
 export const parametersSet = (
   state: SessionState,
-  fitMode: string,
+  { fitMode, modes }: ModeOf,
   values: Record<string, number>,
   replaceable: readonly string[],
-): Partial<SessionState> => ({
-  parameters: { ...state.parameters, [fitMode]: values },
-  parameterEdits: state.parameterEdits + 1,
-  guessedParameters:
+): Partial<SessionState> => {
+  const before = state.parameters[fitMode] ?? {};
+  let parameters = { ...state.parameters, [fitMode]: values };
+  let guessedParameters =
     replaceable.length === 0
       ? withoutMode(state.guessedParameters, fitMode)
       : {
@@ -124,9 +129,32 @@ export const parametersSet = (
               values[name] === undefined ? [] : [[name, values[name]]],
             ),
           ),
-        },
-  fit: withoutOldResult(state.fit),
-});
+        };
+  for (const [name, value] of Object.entries(values)) {
+    if (before[name] === value) {
+      continue;
+    }
+    const others = idsOf(
+      modesSharing(state, { modes, fitMode, name }, takesValue(value)),
+    );
+    parameters = changed(parameters, others, (entry) => ({
+      ...entry,
+      [name]: value,
+    }));
+    guessedParameters = changed(guessedParameters, others, (entry) =>
+      replaceable.includes(name)
+        ? { ...entry, [name]: value }
+        : withoutIfThere(entry, name),
+    );
+  }
+
+  return {
+    parameters,
+    parameterEdits: state.parameterEdits + 1,
+    guessedParameters,
+    fit: withoutOldResult(state.fit),
+  };
+};
 
 export const parameterSet = (
   state: SessionState,
@@ -134,17 +162,7 @@ export const parameterSet = (
   value: number,
 ): Partial<SessionState> => {
   const { fitMode, name } = change;
-  const ids = [
-    fitMode,
-    ...idsOf(
-      modesSharing(
-        state,
-        change,
-        ({ core_range }) =>
-          value >= core_range.minimum && value <= core_range.maximum,
-      ),
-    ),
-  ];
+  const ids = modesTakingValue(state, change, value);
 
   return {
     guessedParameters: changed(state.guessedParameters, ids, (entry, id) =>
@@ -181,42 +199,62 @@ export const customBoundsSet = (
   };
 };
 
+/** Each parameter `fitMode` shows that `takes` the change, with the other modes it reaches. */
+const reach = (
+  state: SessionState,
+  { fitMode, modes }: ModeOf,
+  takes: (parameter: Parameter) => boolean,
+): { name: string; others: Modes }[] => {
+  const mode = modes.find(({ id }) => id === fitMode);
+
+  return (mode === undefined ? [] : shownParameters(state, mode))
+    .filter(takes)
+    .map(({ name }) => ({
+      name,
+      others: modesSharing(state, { modes, fitMode, name }, takes),
+    }));
+};
+
+/** Without `fitMode`'s entry, and without its parameters that `takes` the change in the others. */
+const clearedFrom = <T>(
+  map: Record<string, Record<string, T>>,
+  state: SessionState,
+  mode: ModeOf,
+  takes: (parameter: Parameter) => boolean,
+): Record<string, Record<string, T>> =>
+  reach(state, mode, takes).reduce(
+    (next, { name, others }) =>
+      changed(next, idsOf(others), (entry) => withoutIfThere(entry, name)),
+    withoutMode(map, mode.fitMode),
+  );
+
+/** Without `fitMode`'s holds, so it starts from its defaults, and each other mode back to its own. */
+const holdsReset = (state: SessionState, mode: ModeOf): SessionState["held"] =>
+  reach(state, mode, isFitted).reduce(
+    (next, { name, others }) => {
+      const byDefault = new Set(
+        idsOf(others.filter((other) => defaultHeld(other).includes(name))),
+      );
+
+      return changed(next, idsOf(others), (entry, id) =>
+        entry === undefined
+          ? undefined
+          : [
+              ...entry.filter((held) => held !== name),
+              ...(byDefault.has(id) ? [name] : []),
+            ],
+      );
+    },
+    withoutMode(state.held, mode.fitMode),
+  );
+
 export const customBoundsCleared = (
   state: SessionState,
-  fitMode: string,
-  modes: Modes,
-): Partial<SessionState> => {
-  const mode = modes.find(({ id }) => id === fitMode);
-  const names =
-    mode === undefined
-      ? []
-      : shownParameters(state, mode)
-          .filter(takesBounds)
-          .map(({ name }) => name);
-
-  return {
-    customBounds: names.reduce(
-      (bounds, name) =>
-        changed(
-          bounds,
-          idsOf(modesSharing(state, { modes, fitMode, name }, takesBounds)),
-          (entry) => withoutIfThere(entry, name),
-        ),
-      withoutMode(state.customBounds, fitMode),
-    ),
-    fit: withoutOldResult(state.fit),
-  };
-};
-
-const heldFrom = (
-  state: SessionState,
-  modes: Modes,
-  id: string,
-): readonly string[] => {
-  const mode = modes.find((candidate) => candidate.id === id);
-
-  return mode === undefined ? (state.held[id] ?? []) : heldOf(state.held, mode);
-};
+  mode: ModeOf,
+): Partial<SessionState> => ({
+  customBounds: clearedFrom(state.customBounds, state, mode, takesBounds),
+  fit: withoutOldResult(state.fit),
+});
 
 export const heldSet = (
   state: SessionState,
@@ -240,10 +278,12 @@ export const heldSet = (
         modesSharing(state, { modes, fitMode, name: parameter }, isFitted),
       ),
     ],
-    (_, id) => {
-      const kept = heldFrom(state, modes, id).filter(
-        (name) => name !== parameter,
-      );
+    (entry, id) => {
+      // A mode with no holds of its own shows its defaults, which the change keeps.
+      const mode = modes.find((candidate) => candidate.id === id);
+      const kept = (
+        mode === undefined ? (entry ?? []) : heldOf(state.held, mode)
+      ).filter((name) => name !== parameter);
 
       return held ? [...kept, parameter] : kept;
     },
@@ -252,68 +292,19 @@ export const heldSet = (
 });
 
 /** What Reset clears in the mode, it clears in every other mode that takes that change. */
-const resetElsewhere = (
-  state: SessionState,
-  fitMode: string,
-  modes: Modes,
-  cleared: Pick<
-    SessionState,
-    "parameters" | "guessedParameters" | "customBounds" | "held"
-  >,
-) => {
-  const mode = modes.find(({ id }) => id === fitMode);
-
-  return (mode === undefined ? [] : shownParameters(state, mode)).reduce(
-    (next, parameter) => {
-      const { name } = parameter;
-      const sharing = (takes: (parameter: Parameter) => boolean) =>
-        takes(parameter)
-          ? idsOf(modesSharing(state, { modes, fitMode, name }, takes))
-          : [];
-      const anywhere = sharing(() => true);
-      const defaultFor = (id: string) =>
-        modes.some(
-          (candidate) =>
-            candidate.id === id && defaultHeld(candidate).includes(name),
-        );
-
-      return {
-        parameters: changed(next.parameters, anywhere, (entry) =>
-          withoutIfThere(entry, name),
-        ),
-        guessedParameters: changed(next.guessedParameters, anywhere, (entry) =>
-          withoutIfThere(entry, name),
-        ),
-        customBounds: changed(
-          next.customBounds,
-          sharing(takesBounds),
-          (entry) => withoutIfThere(entry, name),
-        ),
-        held: changed(next.held, sharing(isFitted), (entry, id) =>
-          entry === undefined
-            ? undefined
-            : [
-                ...entry.filter((held) => held !== name),
-                ...(defaultFor(id) ? [name] : []),
-              ],
-        ),
-      };
-    },
-    cleared,
-  );
-};
-
 export const parametersReset = (
   state: SessionState,
-  fitMode: string,
-  modes: Modes,
+  mode: ModeOf,
 ): Partial<SessionState> => ({
-  ...resetElsewhere(state, fitMode, modes, {
-    guessedParameters: withoutMode(state.guessedParameters, fitMode),
-    customBounds: withoutMode(state.customBounds, fitMode),
-    held: withoutMode(state.held, fitMode),
-    parameters: withoutMode(state.parameters, fitMode),
-  }),
+  parameters: clearedFrom(state.parameters, state, mode, () => true),
+  guessedParameters: clearedFrom(
+    state.guessedParameters,
+    state,
+    mode,
+    () => true,
+  ),
+  customBounds: clearedFrom(state.customBounds, state, mode, takesBounds),
+  held: holdsReset(state, mode),
   parameterResets: state.parameterResets + 1,
   parameterEdits: state.parameterEdits + 1,
   carryNotice: null,

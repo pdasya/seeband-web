@@ -394,7 +394,7 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
       };
     };
     const state = useSessionStore.getState();
-    state.setParameter("dpb_s_rho", "band_gap", 1000.0000000000001);
+    state.setParameter("dpb_s_rho", "band_gap", 1000.0000000000001, []);
     state.fitEvent(state.fitRequested(), {
       type: "done",
       result: {

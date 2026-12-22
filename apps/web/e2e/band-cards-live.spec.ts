@@ -39,7 +39,7 @@ const setValues = (page: Page, values: Record<string, number>) =>
     const state = useSessionStore.getState();
     const mode = state.selection.fitMode ?? "";
     for (const [name, value] of entries) {
-      state.setParameter(mode, name, value);
+      state.setParameter(mode, name, value, []);
     }
   }, Object.entries(values));
 

@@ -356,7 +356,9 @@ const setStoredBounds = (page: Page, bounds: object) =>
         };
       };
     };
-    useSessionStore.getState().setCustomBounds("dpb_s_rho", "band_gap", value);
+    useSessionStore
+      .getState()
+      .setCustomBounds("dpb_s_rho", "band_gap", value, []);
   }, bounds);
 
 test("an end left as it is keeps its exact value, and the check uses that", async ({
@@ -385,7 +387,7 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
         };
       };
     };
-    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005);
+    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005, []);
   });
   await clickRun(page);
   expect((await fitBodies(page))[0]?.bounds).toEqual({

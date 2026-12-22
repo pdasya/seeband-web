@@ -117,7 +117,12 @@ const ParameterList = ({
           offered={mode.scattering}
           value={shownValues[parameter.name] ?? parameter.core_range.default}
           onChange={(value) => {
-            setParameter(mode.id, parameter.name, value, model?.fit_modes);
+            setParameter(
+              mode.id,
+              parameter.name,
+              value,
+              model?.fit_modes ?? [],
+            );
           }}
           held={heldControl({
             parameter,

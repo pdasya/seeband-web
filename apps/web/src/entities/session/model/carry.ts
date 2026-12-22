@@ -78,6 +78,43 @@ export const modesSharing = (
     return there !== undefined && takes(there);
   });
 
+export const takesValue =
+  (value: number) =>
+  ({ core_range }: Parameter): boolean =>
+    value >= core_range.minimum && value <= core_range.maximum;
+
+/** `change.fitMode`, and each other mode that shows the parameter and takes `value` in its range. */
+export const modesTakingValue = (
+  state: CarryState,
+  change: ParameterChange,
+  value: number,
+): string[] => [
+  change.fitMode,
+  ...modesSharing(state, change, takesValue(value)).map(({ id }) => id),
+];
+
+/**
+ * Each of `values` in `fitMode` and, as a typed value would be, in each other mode that takes it; a
+ * mode whose range leaves it out keeps what it had.
+ */
+export const withValuesShared = (
+  state: CarryState,
+  { modes, fitMode }: Omit<ParameterChange, "name">,
+  values: Readonly<Record<string, number>>,
+): SessionState["parameters"] => {
+  const next = {
+    ...state.parameters,
+    [fitMode]: { ...state.parameters[fitMode] },
+  };
+  for (const [name, value] of Object.entries(values)) {
+    for (const id of modesTakingValue(state, { modes, fitMode, name }, value)) {
+      next[id] = { ...next[id], [name]: value };
+    }
+  }
+
+  return next;
+};
+
 const sameEntries = <T>(
   a: Readonly<Record<string, T>> | undefined,
   b: Readonly<Record<string, T>>,
