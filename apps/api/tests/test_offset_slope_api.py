@@ -113,7 +113,7 @@ def test_a_potential_that_leaves_no_carriers_says_so(client: TestClient) -> None
     body = _calc(parameters=PARAMETERS | {"mu_300_k": 30.0 * K_PER_EV})
     response = client.post("/api/calc", json=body)
     assert response.status_code == 422
-    assert "two bands of one type without carriers" in response.text
+    assert response.json()["details"][0]["code"] == "chemical_potential_unoccupied_bands"
 
 
 def test_the_band_diagram_and_the_doping_sweep_take_the_slope(client: TestClient) -> None:
@@ -165,9 +165,19 @@ def test_a_fit_recovers_the_offset_at_300_k_with_the_slope_held(client: TestClie
     response = client.post("/api/fit", json=_fit(client, SLOPE_EV_PER_K))
     assert response.status_code == 200, response.text
     data = [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
-    found = json.loads(data[-1])["result"]["parameters"]
+    result = json.loads(data[-1])["result"]
+    assert result["accepted"]["band_offset_slope_ev_per_k"] == SLOPE_EV_PER_K
+    found = result["parameters"]
     assert found["band_offset_k"] == pytest.approx(PARAMETERS["band_offset_k"], rel=0.01)
     assert found["mu_300_k"] == pytest.approx(PARAMETERS["mu_300_k"], rel=0.02)
+
+
+def test_only_the_engine_fits_the_potential_at_300_k(client: TestClient) -> None:
+    body = _fit(client, 0.0)
+    body = {k: v for k, v in body.items() if k not in ("algorithm", "starts", "seed")}
+    response = client.post("/api/fit", json=body)
+    assert response.status_code == 422
+    assert response.json()["details"][0]["code"] == "unsupported_algorithm"
 
 
 def test_start_values_come_with_the_potential_at_300_k(client: TestClient) -> None:

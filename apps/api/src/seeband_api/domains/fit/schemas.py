@@ -71,8 +71,9 @@ class FitApiRequest(BandInputs):
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
-    DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with
-    `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
+    DPB with the first only, and DPB filled by the chemical potential at 300 K
+    (`explicit_potential_v1`) with `fit-engine-v1` only. Three bands, `model` `tpb` with
+    `band_composition_v1`, fit with `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
     the mode, each residual divided by the stated error of its point. The error is relative by
     default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature
     to an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude
@@ -175,6 +176,7 @@ class AcceptedAssumptions(BaseModel):
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
+    `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -185,6 +187,7 @@ class AcceptedAssumptions(BaseModel):
     bounds: dict[str, BoundsResponse]
     band_1_degeneracy: float | None = None
     band_2_degeneracy: float | None = None
+    band_offset_slope_ev_per_k: float | None = None
     error_scales: dict[Quantity, float] | None = None
     error_model: Literal["relative", "absolute"] | None = None
     errors: dict[Quantity, float] | None = None

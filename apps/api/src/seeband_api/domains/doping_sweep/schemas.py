@@ -18,10 +18,11 @@ SweepPoints = Annotated[int, Field(ge=11, le=401, strict=True)]
 class DopingSweepRequest(BandInputs):
     """The model at one temperature as in `POST /api/calc`, with the doping swept.
 
-    `parameters` holds every parameter of the mode in core units. The doping coordinate is the
-    0 K Fermi energy `fermi_energy`, or for explicit DPB bands with a fixed density their net
-    electron density, on a grid the core chooses. `measurements`, when sent, give the sample's
-    own point at `temperature_k`, interpolated between the nearest measured temperatures.
+    `parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K
+    Fermi energy `fermi_energy`, or for explicit DPB bands filled by a fixed density or by the
+    chemical potential at 300 K their net electron density, on a grid the core chooses.
+    `measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between
+    the nearest measured temperatures.
     """
 
     model_config = ConfigDict(

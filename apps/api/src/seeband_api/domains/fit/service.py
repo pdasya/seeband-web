@@ -239,7 +239,11 @@ def _finite(parameters: Mapping[str, float]) -> dict[str, float | None]:
 
 
 def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
+    bands = request.explicit_bands
     return AcceptedAssumptions(
+        band_offset_slope_ev_per_k=(
+            None if bands is None or bands.uses_fermi_energy else bands.band_offset_slope_ev_per_k
+        ),
         bounds={
             name: BoundsResponse(lower=bounds.lower, upper=bounds.upper)
             for name, bounds in request.bounds.items()
@@ -316,6 +320,14 @@ def _algorithm_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDeta
         # The staged algorithm's stages hold no grain-boundary parameter: it would leave them.
         return [
             invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
+        ]
+    if body.algorithm != "fit-engine-v1" and body.parameterization == "explicit_potential_v1":
+        return [
+            invalid(
+                "unsupported_algorithm",
+                "The chemical potential at 300 K is fitted by fit-engine-v1",
+                ["algorithm"],
+            )
         ]
     if (
         body.algorithm == "fit-engine-v1"

@@ -218,7 +218,7 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
         and {"m1", "mass_ratio", "band_offset_k", settings.filling_parameter} <= values.keys()
     ):
         from seeband_core.explicit_transport import density_settings
-        from seeband_core.math_module import NoFiniteChemicalPotentialError
+        from seeband_core.math_module import NoCarriersError, NoFiniteChemicalPotentialError
 
         try:
             density_settings(
@@ -231,6 +231,13 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
             if exc.code is None:
                 raise
             raise PydanticCustomError(exc.code, exc.reason) from exc
+        except NoCarriersError as exc:
+            if settings.uses_fermi_energy:
+                raise
+            raise PydanticCustomError(
+                "chemical_potential_unoccupied_bands",
+                "The chemical potential at 300 K leaves the bands without a usable number of carriers",
+            ) from exc
 
 
 class MeasurementInput(BaseModel):
