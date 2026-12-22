@@ -175,4 +175,34 @@ describe("useChartMotion", () => {
     rerender();
     expect(result.current).toBe(false);
   });
+
+  it("counts interpolated values too", () => {
+    withPoints(10);
+    const { result, rerender } = renderHook(() => useChartMotion());
+    expect(result.current).toBe(true);
+
+    const temperatureK = Array.from(
+      { length: MAX_GLIDE_POINTS + 1 },
+      (_, i) => 100 + i,
+    );
+    act(() => {
+      useSessionStore.setState((state) => ({
+        interpolation: {
+          ...state.interpolation,
+          values: {
+            seebeck: {
+              temperature_k: temperatureK,
+              values: temperatureK.map(() => 1e-4),
+              extrapolated: false,
+              range_limited: false,
+              measured_points_in_range: 10,
+              underdetermined: false,
+            },
+          },
+        },
+      }));
+    });
+    rerender();
+    expect(result.current).toBe(false);
+  });
 });
