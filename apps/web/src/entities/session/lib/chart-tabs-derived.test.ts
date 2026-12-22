@@ -251,6 +251,59 @@ describe("Pisarenko and Jonker", () => {
     expect(jonker.measurements?.temperatureK).toEqual([3e4]);
   });
 
+  const lowDoped = (
+    pointPerCm3: number,
+    density = [1e11, 1e14, 1e16, 1e18],
+  ): Schema<"DopingSweepResponse"> => ({
+    ...SWEEP,
+    curves: {
+      seebeck_v_per_k: [1.7e-3, 1.2e-3, 8e-4, 3e-4],
+      electrical_conductivity_s_per_m: [1e-3, 1, 1e2, 1e4],
+      hall_concentration_per_cm3: density,
+    },
+    spb: {
+      spb_seebeck_v_per_k: [6e-4, 4e-4],
+      spb_hall_concentration_per_cm3: [1e12, 1e17],
+    },
+    point: {
+      seebeck_v_per_k: 1.5e-4,
+      electrical_conductivity_s_per_m: 3e4,
+      hall_concentration_per_cm3: pointPerCm3,
+    },
+  });
+  const viewOf = (
+    tab: "pisarenko" | "jonker",
+    sweep: Schema<"DopingSweepResponse">,
+  ) => chartTabView(tab, mode("dpb_s_rho_rh"), STATE, null, null, null, sweep);
+
+  test("the Pisarenko axes leave out n_H below 10¹⁵ cm⁻³, the curve and its CSV do not", () => {
+    const view = viewOf("pisarenko", lowDoped(1e17));
+    expect(view.xAxis?.span?.[0]).toBe(1e15);
+    expect(view.yLimit?.min).toBeCloseTo(300, 9);
+    // Halfway in decades from 1200 µV/K at 10¹⁴ to 800 at 10¹⁶, where the drawn line is cut.
+    expect(view.yLimit?.max).toBeCloseTo(1000, 9);
+    expect(view.curves[0]?.temperatureK).toEqual([1e11, 1e14, 1e16, 1e18]);
+    expect(chartCsv(view, "n_H, cm⁻³")).toContain(
+      '"Model, doping varied",100000000000,1700',
+    );
+  });
+
+  test("a data point below 10¹⁵ cm⁻³ is still in view, with the model around it", () => {
+    const view = viewOf("pisarenko", lowDoped(5e13));
+    expect(view.xAxis?.span?.[0]).toBeCloseTo(5e13 / 1.5, -6);
+    // From 1700 µV/K at 10¹¹ to 1200 at 10¹⁴, cut just below the data point's n_H.
+    const share = Math.log10(5e13 / 1.5 / 1e11) / 3;
+    expect(view.yLimit?.max).toBeCloseTo(1700 - 500 * share, 9);
+  });
+
+  test("a model wholly below 10¹⁵ cm⁻³ is drawn whole, as is every Jonker curve", () => {
+    const low = viewOf("pisarenko", lowDoped(1e17, [1e11, 1e12, 1e13, 1e14]));
+    expect(low.xAxis?.span?.[0]).toBeCloseTo(1e11 / 1.5, -3);
+    const jonker = viewOf("jonker", lowDoped(1e17));
+    expect(jonker.xAxis?.span?.[0]).toBeCloseTo(1e-3 / 1.5, 9);
+    expect(jonker.yLimit).toEqual(viewOf("jonker", SWEEP).yLimit);
+  });
+
   test("Pisarenko needs R_H and Jonker ρ", () => {
     expect(
       chartTabView("pisarenko", mode("dpb_s_rho"), STATE, null, null).empty,
