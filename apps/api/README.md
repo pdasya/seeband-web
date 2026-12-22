@@ -23,11 +23,11 @@ uv run python -m seeband_api
 | `SEEBAND_API_BODY_IDLE_TIMEOUT_S`         | `10`                             | how long a request's body may pause                                                                                  |
 | `SEEBAND_API_MAX_CONCURRENT_REQUESTS`     | `100`                            | requests at once, past which 503 `server_busy`; `/api/health` is never refused                                       |
 | `SEEBAND_API_LIMIT_CONCURRENCY`           | `1000`                           | uvicorn's own cap, a backstop: its 503 is plain text and refuses health too; `python -m seeband_api` only            |
-| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once, in each server process                                                                                 |
+| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once                                                                                                         |
 | `SEEBAND_API_FIT_MAX_WAITING`             | `4`                              | fits waiting, before a 429                                                                                           |
 | `SEEBAND_API_FIT_TIMEOUT_S`               | `180`                            | how long one fit can run                                                                                             |
 | `SEEBAND_API_FIT_MAX_PER_CLIENT`          | `2`                              | fits running or waiting for one client                                                                               |
-| `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`  | fits − 1                         | fits of one client running at once, so another client's waiting fit always has a slot; `/api/start` counts as one    |
+| `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`  | fits − 1                         | fits of one client running at once, so another client's waiting fit always has a slot                                |
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
 | `SEEBAND_API_MAX_JSON_BODY_BYTES`         | 1 MB, or what `max_points` needs | size of a request to calc, fit, guess and band-diagram; set below what `max_points` needs, the server warns at start |
 | `SEEBAND_API_MAX_POINTS`                  | `2000`                           | points of a quantity, or rows of a text                                                                              |
@@ -157,7 +157,7 @@ Refusals come before the stream, as plain errors in JSON:
 | 422 `invalid_fit`       | the request does not fit this mode. See `details`                             |
 | 409 `fit_mode_disabled` | the mode is disabled, and no process starts                                   |
 | 429 `fit_queue_full`    | 2 fits running and 4 waiting by default. It comes at once, with `Retry-After` |
-| 429 `client_fit_limit`  | this client has 2 fits running or waiting, `/api/start` included              |
+| 429 `client_fit_limit`  | this client has 2 fits running or waiting, a `/api/start` included            |
 
 So a 200 only means that the fit has a place. A waiting client has its 200 and no event until `started`. These come afterwards, as the code of an `error` event:
 

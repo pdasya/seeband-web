@@ -1,7 +1,7 @@
 """Checks a fit request, converts it to the core's, and runs it in its own process."""
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -70,6 +70,9 @@ from seeband_api.shared.request_limits import client_key
 from seeband_api.shared.request_logging import log_unhandled_exception
 from seeband_api.shared.schemas import BoundsResponse
 
+_DISCONNECT_POLL_S = 0.1
+# Nobody reads it; it keeps a start whose client left apart from a failure in the log.
+_CLIENT_CLOSED_REQUEST = 499
 _THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
 
 
@@ -564,7 +567,11 @@ def last_event(
 
 
 async def find_start(
-    body: StartRequest, runner: FitRunner, max_points: int, client: str
+    body: StartRequest,
+    runner: FitRunner,
+    max_points: int,
+    client: str,
+    is_disconnected: Callable[[], Awaitable[bool]],
 ) -> StartResponse:
     if body.hall_check is not None and len(body.hall_check.temperature_k) > max_points:
         raise refuse([too_many_points(max_points, ["hall_check"])])
@@ -574,8 +581,18 @@ async def find_start(
         hall = to_measurements({"hall": body.hall_check})["hall"]
         inside = in_fit_range(hall, body.min_temperature_k, body.max_temperature_k)
         hall_check = inside if inside.temperature_k.size else None
-    # A fit's place, counted with the client's fits.
-    found = await runner.run(run_start, model_id, request, hall_check, client=client)
+    # A place counted with the client's fits, though not behind them, as it takes seconds. A
+    # browser drops a start it no longer needs, so one whose client has gone ends at once.
+    task = runner.submit(run_start, model_id, request, hall_check, client=client, takes_turn=False)
+    try:
+        while not task.done():
+            await asyncio.wait([task], timeout=_DISCONNECT_POLL_S)
+            if not task.done() and await is_disconnected():
+                raise ApiError(_CLIENT_CLOSED_REQUEST, "start_abandoned", "The client went away")
+        found = task.result()
+    finally:
+        task.cancel()
+        await asyncio.wait([task])
     return StartResponse(
         values=found.values,
         source=found.source,

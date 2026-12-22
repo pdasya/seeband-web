@@ -5,8 +5,9 @@
 - API: one client runs at most one fit fewer than the server's fit slots,
   `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`, so a client with two fits leaves
   a slot to another client's waiting fit; its second fit waits for its first.
-  `POST /api/start` now counts as a fit of its client, and can answer the
-  `client_fit_limit` its contract already listed. `python -m seeband_api` runs
+  `POST /api/start` now counts as a fit of its client, without waiting behind
+  that client's running fit, can answer the `client_fit_limit` its contract
+  already listed, and ends its process at once when its client leaves. `python -m seeband_api` runs
   one process whatever `WEB_CONCURRENCY` says. Band diagram and DPB migration
   errors from the core answer a fixed message and log only the exception's
   type. A text of hundreds of thousands of lines before its table no longer

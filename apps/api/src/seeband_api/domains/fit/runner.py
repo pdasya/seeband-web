@@ -133,7 +133,8 @@ class FitRunner:
         self._max_per_client = max_per_client
         self._by_client: Counter[str] = Counter()
         self._max_running_per_client = max_running_per_client or max(1, max_running - 1)
-        # A client's fits wait here before the shared queue, so they do not hold its places.
+        # A client's fits wait here before the shared queue, so a client's second fit does not
+        # stand in that queue ahead of another client's. They still count as admitted.
         self._client_turns: dict[str, asyncio.Semaphore] = {}
         self._timeout_s = timeout_s
         self._semaphore = asyncio.Semaphore(max_running)
@@ -152,12 +153,14 @@ class FitRunner:
         client: str | None = None,
         on_started: Callable[[], None] | None = None,
         on_iteration: Callable[[Any], None] | None = None,
+        takes_turn: bool = True,
     ) -> asyncio.Task[T]:
         """Takes a place at once, or refuses, and returns a task that runs the fit.
 
         The task runs `function(*args, send_iteration)` in a new process. `on_started` is called
         when the fit stops waiting. Cancelling the task ends the fit, and ends once its process has.
-        `client` says whose place this is, for the limit per client.
+        `client` says whose place this is, for the limit per client. A job with `takes_turn` False,
+        as a few seconds' start, counts there but does not wait for the client's running fits.
         """
         if self._admitted >= self._max_admitted:
             raise ApiError(
@@ -182,7 +185,7 @@ class FitRunner:
             self._by_client[client] += 1
         turn = (
             None
-            if client is None
+            if client is None or not takes_turn
             else self._client_turns.setdefault(
                 client, asyncio.Semaphore(self._max_running_per_client)
             )

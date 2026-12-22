@@ -66,4 +66,6 @@ start_router = api_router("start")
 async def post_start(
     body: StartRequest, request: Request, runner: FitRunnerDep, max_points: MaxPointsDep
 ) -> StartResponse:
-    return await find_start(body, runner, max_points, client_key(request.scope))
+    return await find_start(
+        body, runner, max_points, client_key(request.scope), request.is_disconnected
+    )
