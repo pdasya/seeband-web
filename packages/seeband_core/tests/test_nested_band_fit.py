@@ -183,6 +183,46 @@ def test_a_refinement_follows_a_valley_past_its_grid_cell():
     assert result.parameters["m1"] == pytest.approx(truth["m1"], rel=0.02)
 
 
+@pytest.mark.parametrize("level", ["fermi_energy", "mu_300_k"])
+def test_a_refinement_that_ends_worse_than_its_grid_point_moves_on_to_the_next_point(level):
+    # The demo data, S + ρ with the app's bounds. The best grid point (0.1 eV x 4) rests on B at its
+    # bound, and its refinement, which starts at equal weights, ends far above it. From μ(300 K) the
+    # fit used to return that point, with a χ² of S of 149; the minimum is next to 0.1 eV x 2.
+    from seeband_core.demo_dataset import load_demo_dataset
+
+    demo = load_demo_dataset()
+    start = {
+        "mass_ratio": 1.2,
+        "band_offset_k": 800.0,
+        level: {"fermi_energy": -150.0, "mu_300_k": 200.0}[level],
+        "A": 6e4,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "m1": 1.4,
+        "F": 1000.0,
+        "G": 1.0,
+    }
+    bounds = dict(BOUNDS)
+    bounds[level] = bounds.pop("fermi_energy")
+    request = FitRequest(
+        "dpb_s_rho",
+        {q: demo.measurements[q] for q in ("seebeck", "resistivity")},
+        start,
+        bounds,
+        "acPh",
+        explicit_bands=ExplicitBands("vb_cb", uses_chemical_potential=level == "mu_300_k"),
+        algorithm="fit-engine-v1",
+        band_parameters_from="nested",
+    )
+    result = registry.get("dpb").fit(request)
+    truth = demo.true_parameters
+    assert result.status == "converged", result.message
+    assert result.parameters["mass_ratio"] == pytest.approx(truth["m_eff"], rel=0.02)
+    assert result.parameters["band_offset_k"] == pytest.approx(truth["band_gap"], rel=0.02)
+    assert result.parameters["B"] == pytest.approx(truth["B"], rel=0.02)
+
+
 def test_a_minimum_left_on_a_cell_side_is_not_determined(monkeypatch):
     # With no moves, the demo's refinement stops on the side of its grid cell (0.06 eV x 2):
     # that is not a minimum, so the offset and the ratio are not determined.

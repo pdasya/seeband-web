@@ -43,6 +43,7 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.nested_grid import (
+    EXPLORE_WIDTHS,
     FAR_EV,
     GAPS_EV,
     K_PER_EV,
@@ -51,6 +52,7 @@ from seeband_core.nested_grid import (
     RATIOS,
     REFINE_MOVES,
     REFINE_STARTS,
+    REFINED_VALLEYS,
     SHIFTS_EV,
     BandFit,
     adaptive_grid,
@@ -551,8 +553,8 @@ class _NestedDpbRun:
         refined_count = 0
         if best is not None:
             index = {(offsets.index(r[0]), ratios.index(r[1])): r for r in rows}
-            valleys = [index[point] for point in grid_valleys(by_point, dof)]
-            for valley in valleys:
+            valleys = grid_valleys(by_point, dof)
+            for valley in (index[point] for point in valleys):
                 refined = self.refine(valley[3], valley[0], valley[1])
                 if refined is None or not math.isfinite(grid_score(refined)):
                     continue
@@ -560,6 +562,11 @@ class _NestedDpbRun:
                 self.report(refined, grid_score(refined), "refined")
                 if refined_best is None or grid_score(refined) < grid_score(refined_best):
                     refined_best = refined
+            if refined_best is None or grid_score(refined_best) > best[2]:
+                others = {p: r for p, r in index.items() if p not in valleys}
+                found, count = self.refine_next_points(by_point, others, best[2], dof)
+                refined_count += count
+                refined_best = refined_best if found is None else found
             # A refined minimum below every grid point may lie in a cell whose grid corners the
             # search never visited (after a move): visit them, so that the χ² window of step 5 is
             # bracketed by evaluated points, not assumed.
@@ -575,6 +582,32 @@ class _NestedDpbRun:
                     by_point[(i, j)] = score if math.isfinite(score) else math.inf
                 best = min(rows, key=lambda r: r[2])
         return best, refined_best, refined_count
+
+    def refine_next_points(
+        self,
+        by_point: Mapping[tuple[int, int], float],
+        others: Mapping[tuple[int, int], Row],
+        best_score: float,
+        dof: int,
+    ) -> tuple[FitResult | None, int]:
+        """The first refinement of `others`, the best grid points first, to end below the best
+        grid point, and how many gave a minimum.
+
+        A refinement can end above its own grid point: its S step takes B as 1, and the point may
+        rest on a B far from it. The minimum can then be next to a neighbour that is no valley."""
+        near = [p for p in others if by_point[p] <= score_window(best_score, dof, EXPLORE_WIDTHS)]
+        count = 0
+        for point in sorted(near, key=lambda p: by_point[p])[:REFINED_VALLEYS]:
+            offset, ratio, _, result = others[point]
+            self.moves_left = REFINE_MOVES
+            refined = self.refine(result, offset, ratio)
+            if refined is None or not math.isfinite(grid_score(refined)):
+                continue
+            count += 1
+            self.report(refined, grid_score(refined), "refined")
+            if grid_score(refined) < best_score:
+                return refined, count
+        return None, count
 
     def window_statuses(
         self,
