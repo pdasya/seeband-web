@@ -261,7 +261,9 @@ test("a restored fit that no longer matches its inputs goes, and says so", async
 
 test("a new fit replaces what the file said of its fit", async () => {
   const store = restoredInto(await opened(await saved()));
-  store.getState().fitRequested("dpb_s", { m_eff: 1 });
+  store
+    .getState()
+    .fitRequested({ fitMode: "dpb_s", modes: [], start: { m_eff: 1 } });
   expect(store.getState().restored).toBeNull();
 });
 

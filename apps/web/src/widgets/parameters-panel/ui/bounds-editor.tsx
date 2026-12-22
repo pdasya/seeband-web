@@ -8,7 +8,7 @@ import {
   parameterValues,
   takesOffsetSlope,
 } from "@entities/fit-model";
-import { isFitActive, useSessionStore } from "@entities/session";
+import { isFitActive, useModelModes, useSessionStore } from "@entities/session";
 import type { Schema } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
@@ -106,6 +106,8 @@ const BoundsRows = ({
   const slopeTaken = useSessionStore((state) =>
     takesOffsetSlope(state.selection),
   );
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <div className="flex flex-col gap-2">
@@ -121,7 +123,12 @@ const BoundsRows = ({
           bounds={custom?.[parameter.name] ?? defaults}
           disabled={active}
           onChange={(bounds) => {
-            setBounds(mode.id, parameter.name, storedBounds(bounds, defaults));
+            setBounds(
+              mode.id,
+              parameter.name,
+              storedBounds(bounds, defaults),
+              modes,
+            );
           }}
           onValidity={(invalid) => {
             setInvalidRows(withRow(parameter.name, invalid));
@@ -161,6 +168,8 @@ const BoundsFooter = ({
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const clearBounds = useSessionStore((state) => state.clearCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <DialogFooter>
@@ -175,6 +184,7 @@ const BoundsFooter = ({
                 mode.id,
                 parameter.name,
                 storedBounds(preset, defaults),
+                modes,
               );
             }
             restart();
@@ -188,7 +198,7 @@ const BoundsFooter = ({
           variant="ghost"
           disabled={active}
           onClick={() => {
-            clearBounds(mode.id);
+            clearBounds(mode.id, modes);
             // This button goes away now, and focus must not go with it.
             restart();
           }}

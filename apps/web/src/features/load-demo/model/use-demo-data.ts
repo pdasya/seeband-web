@@ -155,16 +155,22 @@ const setConvertedParameters = (
   model: Schema<"ModelResponse">,
   { mass, mu300K }: ConvertedSource,
 ): void => {
+  // Each mode gets its values here, so none is shared from another.
   for (const mode of model.fit_modes) {
-    state.setParameters(mode.id, {
-      ...Object.fromEntries(
-        Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
-          mode.parameters.some((parameter) => parameter.name === name),
+    state.setParameters(
+      mode.id,
+      {
+        ...Object.fromEntries(
+          Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
+            mode.parameters.some((parameter) => parameter.name === name),
+          ),
         ),
-      ),
-      m1: mass,
-      mu_300_k: mu300K,
-    });
+        m1: mass,
+        mu_300_k: mu300K,
+      },
+      [],
+      [],
+    );
   }
 };
 

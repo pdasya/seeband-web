@@ -655,7 +655,9 @@ test("export names the method of the fit that ran", () => {
 
 test("a stopped fit names the method the app asked for", () => {
   const store = createSessionStore();
-  const run = store.getState().fitRequested("dpb_s", { m_eff: 1 });
+  const run = store
+    .getState()
+    .fitRequested({ fitMode: "dpb_s", modes: [], start: { m_eff: 1 } });
   store.getState().fitEvent(run, { type: "started" });
   store.getState().fitStopped(run);
   expect(exportHeader({ ...CONTEXT, fit: store.getState().fit })).toContain(
@@ -665,7 +667,9 @@ test("a stopped fit names the method the app asked for", () => {
 
 test("a stopped three-band fit names the joint method", () => {
   const store = createSessionStore();
-  const run = store.getState().fitRequested("tpb_s", {});
+  const run = store
+    .getState()
+    .fitRequested({ fitMode: "tpb_s", modes: [], start: {} });
   store.getState().fitEvent(run, { type: "started" });
   store.getState().fitStopped(run);
   const selection = { ...CONTEXT.selection, model: "tpb" };
