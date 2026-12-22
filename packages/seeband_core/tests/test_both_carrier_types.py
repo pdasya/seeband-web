@@ -1,11 +1,12 @@
 """VB + CB fits that try the other carrier type where the gap opens with temperature."""
 
 import dataclasses
+import time
 from typing import Any
 
 import numpy as np
 import pytest
-from seeband_core import both_carrier_types
+from seeband_core import band_models, both_carrier_types
 from seeband_core.band_models import DpbModel
 from seeband_core.both_carrier_types import fit_both_types, sign_may_mislead
 from seeband_core.carrier_type import carrier_type_from_measurements
@@ -22,6 +23,7 @@ from seeband_core.model_interface import (
     Measurement,
     Quantity,
 )
+from seeband_core.smart_start import prefit
 
 K_PER_EV = 11604.518
 MODE = "dpb_s_rho_rh"
@@ -270,25 +272,39 @@ def test_both_fits_share_one_time_limit(
     assert [r.budget_s for r in nested.asked] == [8.0, 8.0]
 
 
+def test_the_quick_fit_for_start_values_keeps_the_type_read_from_s(
+    request_with_misleading_sign: FitRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object) -> FitResult:
+        pytest.fail("both types were fitted")
+
+    monkeypatch.setattr(band_models, "fit_both_types", refuse)
+    start = dict(request_with_misleading_sign.start)
+    assert prefit("dpb", request_with_misleading_sign, start).keys() == start.keys()
+
+
+@pytest.mark.parametrize("limit", [-1.0, 0.5])
 def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
     request_with_misleading_sign: FitRequest,
     solution: FitResult,
     monkeypatch: pytest.MonkeyPatch,
+    limit: float,
 ) -> None:
-    monkeypatch.setattr(both_carrier_types, "_NESTED_LIMIT_S", 0.0)
+    monkeypatch.setattr(both_carrier_types, "_NESTED_LIMIT_S", limit)
     asked: list[FitRequest] = []
 
     def fit(request: FitRequest, callback: IterationCallback | None = None) -> FitResult:
         asked.append(request)
         if len(asked) == 2:
             assert callback is not None
+            time.sleep(limit)
             callback(IterationUpdate(1, {}))
             pytest.fail("the second fit went on")
         return solution
 
     nested = dataclasses.replace(request_with_misleading_sign, band_parameters_from="nested")
     result = fit_both_types(nested, fit, None)
-    assert len(asked) == 2 and result.parameters == solution.parameters
+    assert len(asked) == (2 if limit > 0 else 1) and result.parameters == solution.parameters
     assert result.message is not None and "did not finish" in result.message
 
 

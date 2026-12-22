@@ -92,8 +92,10 @@ def _better(
         explicit_bands=replace(request.explicit_bands, carrier_type=other),
         budget_s=request.budget_s if nested else max(budget - feed.elapsed(), 0.05 * budget),
     )
+    limit = _NESTED_LIMIT_S if nested and request.wall_clock_limits else None
+    if limit is not None and feed.elapsed() > limit:
+        return _not_compared(first, other)
     try:
-        limit = _NESTED_LIMIT_S if nested and request.wall_clock_limits else None
         second = fit(asked, feed.step(limit))
     except _OutOfTimeError:
         return _not_compared(first, other)
@@ -107,7 +109,7 @@ def _chosen(
     request: FitRequest, first: FitResult, second: FitResult, other: CarrierType
 ) -> FitResult:
     if second.status == "failed":
-        return _noted(first, f"the fit for carrier type {other} had no result")
+        return _not_compared(first, other, "had no result")
     if first.status == "failed":
         return _noted(second, f"carrier type {other}: the fit for the one S names had no result")
     for score, dof in _scores(request, first, second):
@@ -150,11 +152,13 @@ def _type_of(result: FitResult) -> CarrierType | None:
     return None if not density else ("n" if density > 0 else "p")
 
 
-def _not_compared(first: FitResult, other: CarrierType) -> FitResult:
-    note = f"The fit for carrier type {other} did not finish, so the type rests on the sign of S"
+def _not_compared(
+    first: FitResult, other: CarrierType, reason: str = "did not finish"
+) -> FitResult:
+    note = f"The fit for carrier type {other} {reason}, so the type rests on the sign of S"
     return _noted(
         replace(first, message=f"{first.message}. {note}" if first.message else note),
-        f"carrier type {other} not fitted to the end",
+        f"the fit for carrier type {other} {reason}",
     )
 
 
