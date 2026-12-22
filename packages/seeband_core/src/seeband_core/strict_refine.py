@@ -724,6 +724,9 @@ class SearchSettings:
     # Model evaluations allowed to the profiles and bound checks of one assessment; None leaves
     # them only the run's budget. A profile cut short is incomplete, so B is not kept free.
     profile_evaluations: int | None = None
+    # The same cap for the B profile of `fit_structure`; None turns it off. 3000 brought the
+    # p95 of 138 real fits from 154 s to 78 s and changed no B decision and no result.
+    b_profile_evaluations: int | None = 3000
 
 
 DEFAULT_SETTINGS = SearchSettings()
@@ -1302,7 +1305,8 @@ def fit_structure(
         result = refine_structure(view, candidates, settings, profiles=False)
         return StructureFit(result, BDecision("user", False, "held by the request", n_hall))
     if view.b_rule == "data":
-        free = refine_structure(view, candidates, settings, profiles=("B",))
+        capped = replace(settings, profile_evaluations=settings.b_profile_evaluations)
+        free = refine_structure(view, candidates, capped, profiles=("B",))
         b_range = free.ranges.get("B")
         reason = _b_closed(free, b_range)
         if reason is None:
