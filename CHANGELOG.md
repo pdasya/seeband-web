@@ -6,6 +6,13 @@
   a rollback by tag, from the workflow or by hand, runs it as it was rather
   than with the newest file, and the rollback inside a failed deploy pulls
   nothing, as its images are still on the machine.
+- Explicit DPB, S + ρ and S + ρ + R_H: the grid fit no longer stops at a grid point when a
+  neighbouring one leads to a better fit. The refinement of the best grid point can end worse
+  than the point itself, as it starts from equal band weights; the fit then returned the bare
+  grid point. It now refines up to three next best grid points and keeps the first that beats
+  it. Of 96 made-up samples this happened in 20: 3 of them now fit S better with E_F and 4
+  with μ at 300 K, and none worse. Fits whose first refinement succeeds do not change; the
+  others take up to about half as long again. No formula, weight or bound changes.
 
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
