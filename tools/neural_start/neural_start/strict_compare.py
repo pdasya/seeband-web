@@ -27,7 +27,7 @@ import numpy as np
 SEARCH = {"refine": 3, "evaluations": 20_000, "refine_evaluations": 2000, "b_starts": True}
 
 
-def _view_of(w):
+def _view_of(w, hall: bool = True):
     from seeband_core.model_interface import ExplicitBands, Measurement
     from seeband_core.structure_view import build_structure_view
 
@@ -42,25 +42,34 @@ def _view_of(w):
         band_offset_slope_source=None if status == "zero" else "synthetic window",
     )
     start = to_reference_potential(w, app_start(w))
-    data = {q: Measurement(np.array(t), np.array(v)) for q, (t, v) in w.measurements.items()}
+    data = {
+        q: Measurement(np.array(t), np.array(v))
+        for q, (t, v) in w.measurements.items()
+        if hall or q != "hall"
+    }
     return build_structure_view(data, settings, "acPh", start, n1=w.n1, n2=w.n2)
 
 
 def _one(job) -> dict[str, object]:
-    w, net_dir, k, seed = job
+    w, net_dir, k, seed, hall = job
     from seeband_core.strict_refine import SearchSettings, refine_structure
 
     from neural_start.strict_bridge import candidates_for, load_checkpoint
 
     out: dict[str, object] = {"key": w.key, "configuration": w.configuration, "alpha": w.alpha}
     try:
-        view = _view_of(w)
+        view = _view_of(w, hall)
     except Exception as error:
         return out | {"refused": f"{type(error).__name__}: {error}"}
     out["nu"] = view.points - len(view.free)
     search = SearchSettings(**SEARCH)
     cp = load_checkpoint(Path(net_dir))
     arms = {"physical": (), "flow_c": candidates_for(view, checkpoint=cp, seed=seed, k=k)}
+    if not view.uses_hall:
+        # The route holds B without R_H: the net told that B, or left to sample B itself.
+        arms["flow_c_b_free"] = candidates_for(
+            view, checkpoint=cp, seed=seed, k=k, held_b_as_condition=False
+        )
     for name, cands in arms.items():
         t0 = time.perf_counter()
         try:
@@ -103,9 +112,23 @@ def _windows(run: Path, count: int, seed: int):
     return [keep[i] for i in pick]
 
 
+def _errors(rows: list[dict], arm: str) -> tuple[float, float]:
+    """Median error of the arm's best vector against the truth: band offset (eV), log10 ratio."""
+    from neural_start.priors import K_PER_EV
+
+    off, rat = [], []
+    for r in rows:
+        v, t = r[arm].get("values"), r["truth"]
+        if not v:
+            continue
+        off.append(abs(v["band_offset_k"] - t["band_offset_k"]) / K_PER_EV)
+        rat.append(abs(math.log10(v["mass_ratio"] / t["mass_ratio"])))
+    return (float(np.median(off)), float(np.median(rat))) if off else (math.nan, math.nan)
+
+
 def summarise(rows: list[dict]) -> str:
     done = [r for r in rows if "refused" not in r]
-    ok = {"physical": 0, "flow_c": 0}
+    ok = {a: 0 for a in ("physical", "flow_c", "flow_c_b_free") if done and a in done[0]}
     for r in done:
         ref = min(r[a]["q"] for a in ok)
         nu = max(1, int(r.get("nu", 1)))
@@ -115,13 +138,16 @@ def summarise(rows: list[dict]) -> str:
     lines = [
         f"Windows: {len(rows)}, refused {len(rows) - len(done)}. Search: {SEARCH}.",
         "",
-        "| arm | best-known Q reached | median s |",
-        "|---|---|---|",
+        "| arm | best-known Q reached | median s | median offset error, eV "
+        "| median log ratio error |",
+        "|---|---|---|---|---|",
     ]
     for a in ok:
         secs = [r[a].get("seconds", math.nan) for r in done]
+        off, rat = _errors(done, a)
         lines.append(
-            f"| {a} | {ok[a]}/{len(done)} | {np.nanmedian(secs) if secs else math.nan:.1f} |"
+            f"| {a} | {ok[a]}/{len(done)} | {np.nanmedian(secs) if secs else math.nan:.1f} | "
+            f"{off:.3f} | {rat:.3f} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -134,9 +160,10 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=32)
     parser.add_argument("--processes", type=int, default=4)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--no-hall", action="store_true", help="drop R_H: the route holds B")
     args = parser.parse_args()
     windows = _windows(args.run, args.windows, 11)
-    jobs = [(w, str(args.net), args.k, 3) for w in windows]
+    jobs = [(w, str(args.net), args.k, 3, not args.no_hall) for w in windows]
     with mp.get_context("spawn").Pool(args.processes) as pool:
         rows = list(pool.imap(_one, jobs))
     out = args.out or args.run / "strict_compare"

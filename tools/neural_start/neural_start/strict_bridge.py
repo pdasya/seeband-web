@@ -88,8 +88,11 @@ class NetCandidate(Candidate):
     conditions: dict[str, str] = field(default_factory=dict)
 
 
-def net_conditions(view: StructureView, checkpoint: Checkpoint) -> dict[str, object]:
-    """What the net is given for this view: α where known (and read), the held B, the law."""
+def net_conditions(
+    view: StructureView, checkpoint: Checkpoint, held_b_as_condition: bool = True
+) -> dict[str, object]:
+    """What the net is given for this view: α where known (and read), the held B (unless
+    `held_b_as_condition` is off: the net then samples B as if it were free), the law."""
     s = view.settings
     known = s.band_offset_slope_status in KNOWN_SLOPE_STATUSES
     alpha = float(s.band_offset_slope_ev_per_k) if known else None
@@ -99,13 +102,19 @@ def net_conditions(view: StructureView, checkpoint: Checkpoint) -> dict[str, obj
         alpha_note = f"given {alpha:g} eV/K ({s.band_offset_slope_status})"
     else:
         alpha_note = "not given (slope status unknown)"
-    shape = None if "B" in view.free else float(view.values["B"])
+    shape = None if "B" in view.free or not held_b_as_condition else float(view.values["B"])
     return {
         "alpha": alpha,
         "log10_shape": None if shape is None else math.log10(shape),
         "notes": {
             "alpha": alpha_note,
-            "B": "free" if shape is None else f"given {shape:g} (held)",
+            "B": (
+                f"given {shape:g} (held)"
+                if shape is not None
+                else "free"
+                if "B" in view.free
+                else "held, not given to the net"
+            ),
             "hall": "used" if view.uses_hall else f"not used ({view.hall_reason})",
             "rho": "never read",
         },
@@ -192,13 +201,18 @@ def structural_values(
 
 
 def candidates_for(
-    view: StructureView, *, checkpoint: Checkpoint, seed: int, k: int
+    view: StructureView,
+    *,
+    checkpoint: Checkpoint,
+    seed: int,
+    k: int,
+    held_b_as_condition: bool = True,
 ) -> tuple[NetCandidate, ...]:
     """k net samples for the view (one torch seed), each in the likelier discrete branch and,
     while the net is unsure, the first `BRANCH_SAMPLES` also in the other one. Order: sample,
     then branch; deterministic for a seed. Values are raw (not placed inside the bounds: the
     strict step places and records that)."""
-    given = net_conditions(view, checkpoint)
+    given = net_conditions(view, checkpoint, held_b_as_condition)
     samples, probs = _samples(view, checkpoint, seed, k, given)
     branches = _branches(view.settings.band_configuration, probs)
     filling = "mu_300_k" if view.settings.uses_chemical_potential else "fixed n − p"

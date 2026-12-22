@@ -66,35 +66,60 @@ def _view(settings, data=None, **kwargs):
     return build_structure_view(data or _data(settings), settings, "acPh", START, **kwargs)
 
 
-def test_rho_never_reaches_the_candidates_or_the_result(tmp_path) -> None:
-    cp = load_checkpoint(_checkpoint(tmp_path))
-    settings = _bands("from_source")
-    data = _data(settings)
+SCENARIOS = {
+    "known α": ("from_source", frozenset(), False),
+    "hidden α": ("unknown", frozenset(), False),
+    "held B": ("from_source", frozenset({"B"}), False),
+    "from current fields": ("from_source", frozenset(), True),
+}
+
+
+def _rho_variants(data):
     rho = data["resistivity"]
-    variants = {
+    return {
         "as measured": data,
         "removed": {q: v for q, v in data.items() if q != "resistivity"},
         "scaled": data | {"resistivity": Measurement(rho.temperature_k, rho.values * 1e3)},
         "other T": data | {"resistivity": Measurement(rho.temperature_k[:3] + 7.0, rho.values[:3])},
     }
-    search = SearchSettings(refine=2, evaluations=4000, b_starts=False)
+
+
+def _record(view, cands, result):
+    """Everything the plan asks to compare: input, candidates before the bounds, starts after
+    them (placed, start Q, repeats), ends, branches, ranges and statuses."""
+    return (
+        view.fingerprint(),
+        [(c.label, sorted(c.values.items())) for c in cands],
+        [
+            (a.source, a.start_q, a.placed, a.duplicate_of, a.refined, a.end_q, a.status)
+            for a in result.attempts
+        ],
+        result.route,
+        result.q,
+        dict(result.values),
+        [(b.role, b.q, sorted(b.values.items()), b.status) for b in result.branches],
+        sorted((k, r.intervals, r.complete) for k, r in result.ranges.items()),
+        sorted(result.statuses.items()),
+        result.complete,
+        result.stopped_by,
+    )
+
+
+@pytest.mark.parametrize("scenario", list(SCENARIOS))
+def test_rho_never_reaches_the_candidates_or_the_result(tmp_path, scenario) -> None:
+    status, held, from_current = SCENARIOS[scenario]
+    cp = load_checkpoint(_checkpoint(tmp_path))
+    settings = _bands(status)
+    search = SearchSettings(refine=2, evaluations=6000, b_starts=False, from_current=from_current)
     outs = []
-    for data_v in variants.values():
-        view = _view(settings, data_v)
+    for data in _rho_variants(_data(settings)).values():
+        view = _view(settings, data, held=held, start_uses_rho=from_current)
         cands = candidates_for(view, checkpoint=cp, seed=3, k=6)
-        result = refine_structure(view, cands, search, profiles=False)
-        outs.append(
-            (
-                view.fingerprint(),
-                [(c.label, sorted(c.values.items())) for c in cands],
-                result.q,
-                result.values,
-                [(b.role, sorted(b.values.items())) for b in result.branches],
-                result.complete,
-                result.stopped_by,
-            )
-        )
+        result = refine_structure(view, cands, search, profiles=scenario == "held B")
+        outs.append(_record(view, cands, result))
     assert all(o == outs[0] for o in outs[1:])
+    if from_current:
+        assert outs[0][3] == "from_current"
 
 
 def test_same_seed_same_candidates_other_seed_others(tmp_path) -> None:
@@ -180,3 +205,14 @@ def test_candidates_keep_the_view_filling(tmp_path) -> None:
     cands = candidates_for(view, checkpoint=cp, seed=4, k=3)
     assert cands and all("mu_300_k" not in c.values for c in cands)
     assert all(c.filling == "fixed n − p" for c in cands)
+
+
+def test_a_held_b_can_be_left_out_of_the_net(tmp_path) -> None:
+    cp = load_checkpoint(_checkpoint(tmp_path))
+    view = _view(_bands("from_source"), held=frozenset({"B"}))
+    assert net_conditions(view, cp, held_b_as_condition=False)["log10_shape"] is None
+    told = candidates_for(view, checkpoint=cp, seed=2, k=3)
+    free = candidates_for(view, checkpoint=cp, seed=2, k=3, held_b_as_condition=False)
+    assert [c.values for c in told] != [c.values for c in free]
+    assert all("B" not in c.values for c in free)
+    assert free[0].conditions["B"] == "held, not given to the net"
