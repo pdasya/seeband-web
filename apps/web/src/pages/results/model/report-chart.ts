@@ -87,7 +87,7 @@ const reportView = ({
     {
       data,
       interpolation,
-      bandGapK: bandGapForTab(tab, mode, parameters),
+      bandGapK: bandGapForTab(tab, mode, parameters, selection),
       energy,
       fitRange: rangeOf(selection.minTemperatureK, selection.maxTemperatureK),
     },

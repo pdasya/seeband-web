@@ -197,7 +197,7 @@ the original upper bound is retained.
 
 The 800 K fit takes 2.4 s on the demo's 31 points and 115 s on the same
 curve interpolated to 2000 points, the API's largest, against 228 s before
-and the API's fit limit of 180 s.
+and the API's fit limit of 180 s at the time.
 
 The derivative check can still fail explicitly, with the held Fermi energy
 10⁻⁶ K below the bound. The fit then says so; it does not guess. With 10⁻⁴ and 10⁻⁵ K

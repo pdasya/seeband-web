@@ -360,6 +360,19 @@ jobs:
           grep -q "Rolled back to $good" rollback.log
           test "$(cat .deployed-tag)" = "$good"
           curl -fsS http://localhost:8080/api/ready | grep -q '"ready"'
+          # A tag deployed again runs with its own Compose file, not a newer one beside it, as in a
+          # rollback by the workflow, which copies the newest file.
+          test -f ".compose-$good.yaml"
+          sed 's/mem_limit: ${SEEBAND_MEM_LIMIT_API:-3g}/mem_limit: 1m/' compose.yaml > compose.yaml.new
+          bash deploy.sh "$good" "$health"
+          test ! -f compose.yaml.new
+          git diff --exit-code -- compose.yaml
+          # A rollback pulls nothing, as its images are on the machine: the bad tag's pull fails, and
+          # a pull of the good tag, which exists only here, would fail the rollback too.
+          if SEEBAND_DEPLOY_PULL=1 bash deploy.sh "$bad" "$health" 2>rollback.log; then exit 1; fi
+          grep -q "Rolled back to $good" rollback.log
+          test "$(cat .deployed-tag)" = "$good"
+          curl -fsS http://localhost:8080/api/ready | grep -q '"ready"'
           git checkout -- compose.yaml
       - name: Logs
         if: always()

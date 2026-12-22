@@ -391,6 +391,17 @@ def test_many_preamble_warnings_are_cut_and_hide_nothing_else(client: TestClient
     assert "expected_not_found" in codes
 
 
+def test_the_worker_sends_back_only_the_preamble_warnings_a_response_lists() -> None:
+    text = "x y\n" * 150 + "T (K)\tS (nV/K)\n300\t1\n100\t2\n100\t3\n"
+
+    outcome = parse_worker.parse(text, "seebeck", None, None)
+
+    preamble = [i for i in outcome.table.warnings if i.code == "preamble_skipped"]
+    assert len(preamble) == parse_worker.MAX_PREAMBLE_WARNINGS
+    assert outcome.preamble_omitted == 150 - parse_worker.MAX_PREAMBLE_WARNINGS
+    assert "unit_differs" in {issue.code for issue in outcome.table.warnings}
+
+
 def test_a_choice_of_columns_is_kept_while_rows_have_errors(client: TestClient) -> None:
     mapping = [{"column": 0, "role": "temperature"}, {"column": 2, "role": "hall"}]
 

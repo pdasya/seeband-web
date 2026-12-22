@@ -26,6 +26,10 @@ def main() -> None:
         # A backstop past the app's own `max_concurrent_requests`, whose 503 is JSON and spares
         # health.
         limit_concurrency=settings.limit_concurrency,
+        # One process: the rate limits, the calculation queue and the fits live in its memory, so
+        # a second would double every limit and start its own pool. Set here so that uvicorn does
+        # not take WEB_CONCURRENCY from the environment.
+        workers=1,
     )
 
 

@@ -1,4 +1,4 @@
-// Steps the E_F slider on the running fit screen and times how long a user waits for the charts
+// Steps the μ slider on the running fit screen and times how long a user waits for the charts
 // (FS12, #56): from the change of the values to the first frame after the last chart drew them.
 // The app must run with `?timing`, which turns on its User Timing entries. Needs Chrome.
 //   node apps/web/scripts/measure-latency.mjs --app https://seeband.example --label home
@@ -47,14 +47,14 @@ for (const mode of MODES) {
 }
 
 const DEFAULT_MODEL_LABEL = "DPB";
-const UI = { fermiSlider: "EF" };
+const UI = { levelSlider: "μ" };
 const ENTRY_PREFIX = "seeband:";
 const PAINT_SUFFIX = ":change-to-paint";
 const FAILED_SUFFIX = ":failed";
 const PAINT_ENTRY = new RegExp(`^${ENTRY_PREFIX}(chart:[^:]+)${PAINT_SUFFIX}$`);
 const FIRST_DRAW_WAIT_MS = 3000;
 const SETTLE_POLL_MS = 20;
-// Up and back, so that E_F stays near its start.
+// Up and back, so that μ stays near its start.
 const STEPS_EACH_WAY = 10;
 const MEDIAN = 50;
 const P95 = 95;
@@ -158,7 +158,7 @@ try {
   };
   for (const mode of MODES) {
     const page = await openFitScreen(browser, mode);
-    const slider = page.getByRole("slider", { name: UI.fermiSlider });
+    const slider = page.getByRole("slider", { name: UI.levelSlider });
     await slider.waitFor();
     const charts = await chartsOnScreen(page, slider);
     const { settleMs, failedRequests } = await measure(

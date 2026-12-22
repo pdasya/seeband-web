@@ -906,6 +906,7 @@ export interface components {
          * ConvertedDpbPoint
          * @example {
          *       "band_configuration": "vb_cb",
+         *       "mu_300_k": 152.23066229502982,
          *       "net_electron_density_per_m3": 0,
          *       "parameterization": "explicit_density_v1",
          *       "parameters": {
@@ -933,6 +934,11 @@ export interface components {
             parameters: {
                 [key: string]: number;
             };
+            /**
+             * Mu 300 K
+             * @description The chemical potential at 300 K of the same bands and density, in K from band 1's edge: the filling of `explicit_potential_v1`.
+             */
+            mu_300_k: number;
         };
         /**
          * CurveAvailabilityResponse

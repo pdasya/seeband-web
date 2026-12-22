@@ -59,7 +59,7 @@ describe("demoEntries", () => {
 });
 
 describe("explicit synthetic demo initialization", () => {
-  test("opens a Fermi-energy session with the synthetic reference filling and mass", async () => {
+  test("opens a session filled by μ at 300 K with the synthetic reference filling and mass", async () => {
     const { applyDemo } = await import("./use-demo-data");
     const { apiClient } = await import("@shared/api");
     const { useSessionStore } = await import("@entities/session");
@@ -97,6 +97,7 @@ describe("explicit synthetic demo initialization", () => {
         band_configuration: "vb_cb",
         net_electron_density_per_m3: -3e24,
         parameters: { m1: 1.4, mass_ratio: 1.2, band_offset_k: 800 },
+        mu_300_k: -61,
       }),
     );
     try {
@@ -107,6 +108,7 @@ describe("explicit synthetic demo initialization", () => {
           parameterization: "explicit_density_v1",
           netElectronDensityPerM3: -2e24,
           legacySource: "Archived fit",
+          bandOffsetSlopeEvPerK: 2e-4,
         },
       });
       await applyDemo(DEMO, models);
@@ -120,15 +122,16 @@ describe("explicit synthetic demo initialization", () => {
         signal: null,
       });
       expect(state.selection).toMatchObject({
-        parameterization: "explicit_fermi_v1",
+        parameterization: "explicit_potential_v1",
         bandConfiguration: "vb_cb",
       });
       expect(state.selection.netElectronDensityPerM3).toBeUndefined();
       expect(state.selection.carrierType).toBeUndefined();
       expect(state.selection.legacySource).toBeUndefined();
+      expect(state.selection.bandOffsetSlopeEvPerK).toBeUndefined();
       expect(state.parameters[DEMO.fit_mode]).toEqual({
         m1: 1.4,
-        fermi_energy: DEMO.true_parameters.fermi_energy,
+        mu_300_k: -61,
       });
       expect(state.guessedParameters).toEqual({});
       expect(state.data.seebeck?.source.kind).toBe("demo");
@@ -153,6 +156,7 @@ describe("explicit synthetic demo initialization", () => {
         band_configuration: "vb_cb",
         net_electron_density_per_m3: -3e24,
         parameters: { m1: 1.4 },
+        mu_300_k: -61,
       });
       await hydration;
       expect(

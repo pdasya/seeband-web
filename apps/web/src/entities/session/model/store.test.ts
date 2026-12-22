@@ -747,6 +747,17 @@ describe("resetting parameters", () => {
   });
 });
 
+describe("the slope of the band offset", () => {
+  test("stays in another fit mode, and Reset clears it", () => {
+    state().setSelection({ bandOffsetSlopeEvPerK: 2e-4 });
+    state().setSelection({ fitMode: "dpb_s_rho" });
+    expect(state().selection.bandOffsetSlopeEvPerK).toBe(2e-4);
+
+    state().resetParameters("dpb_s_rho", []);
+    expect(state().selection.bandOffsetSlopeEvPerK).toBeUndefined();
+  });
+});
+
 describe("choosing a model", () => {
   const DPB = {
     fitMode: "dpb_s",

@@ -7,9 +7,11 @@ from seeband_api.domains.band_diagram.schemas import BandDiagramRequest, BandDia
 from seeband_api.shared.errors import ApiError
 from seeband_api.shared.json_values import finite_or_none
 from seeband_api.shared.request_checks import check_degeneracy, check_parameter_names, find_mode
+from seeband_api.shared.request_logging import log_calculation_failure
 
 ERROR_CODE = "invalid_band_diagram"
 ERROR_MESSAGE = "Invalid band diagram"
+NO_DIAGRAM_MESSAGE = "The core cannot draw these bands"
 
 
 def draw_band_diagram(body: BandDiagramRequest) -> BandDiagramResponse:
@@ -34,7 +36,9 @@ def draw_band_diagram(body: BandDiagramRequest) -> BandDiagramResponse:
             )
         )
     except (ValueError, ArithmeticError) as exc:
-        raise ApiError(422, ERROR_CODE, str(exc)) from exc
+        # The core's text can quote the values sent, so only its type goes to the log.
+        log_calculation_failure(type(exc).__name__)
+        raise ApiError(422, ERROR_CODE, NO_DIAGRAM_MESSAGE) from exc
     if result.energy_window_k is None:
         raise RuntimeError(f"{description.id} drew a band diagram without its energy window")
     return BandDiagramResponse(
