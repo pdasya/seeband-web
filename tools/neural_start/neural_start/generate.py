@@ -225,12 +225,17 @@ def generate(
     progress: bool = True,
     slope: bool = True,
 ) -> dict[str, object]:
+    """Structures 0 … count−1 into `out_dir`. A folder that already holds the first ones (same
+    seed, generator and slope) is extended: only the new indices are generated, as new shards,
+    so a larger set keeps the smaller one as its prefix."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    old = _previous(out_dir, seed, slope, count)
+    first = int(old["count"]) if old else 0
     chunk = 25
-    tasks = [(seed, lo, min(lo + chunk, count), slope) for lo in range(0, count, chunk)]
+    tasks = [(seed, lo, min(lo + chunk, count), slope) for lo in range(first, count, chunk)]
     start = time.perf_counter()
     buffer: list[Generated] = []
-    shards: list[dict[str, object]] = []
+    shards: list[dict[str, object]] = list(old["shards"]) if old else []
     done = 0
 
     def flush() -> None:
@@ -252,9 +257,10 @@ def generate(
             if progress:
                 elapsed = time.perf_counter() - start
                 rate = done / elapsed
-                eta = (count - done) / rate if rate > 0 else float("inf")
+                eta = (count - first - done) / rate if rate > 0 else float("inf")
                 print(
-                    f"\r  {done}/{count} structures, {rate:.1f}/s, ~{eta / 60:.0f} min left   ",
+                    f"\r  {first + done}/{count} structures, {rate:.1f}/s, "
+                    f"~{eta / 60:.0f} min left   ",
                     end="",
                     flush=True,
                 )
@@ -285,9 +291,24 @@ def generate(
             "status": STATUS,
         },
         "shards": shards,
+        "extended_from": ([*old.get("extended_from", []), int(old["count"])] if old else []),
     }
     (out_dir / "index.json").write_text(json.dumps(index, indent=2))
     return index
+
+
+def _previous(out_dir: Path, seed: int, slope: bool, count: int) -> dict[str, object] | None:
+    path = out_dir / "index.json"
+    if not path.exists():
+        return None
+    old = json.loads(path.read_text())
+    found = (old["seed"], old["generator_version"], old.get("slope", False))
+    if found != (seed, GENERATOR_VERSION, slope) or old["count"] > count:
+        raise SystemExit(
+            f"{out_dir} holds {old['count']} structures of (seed, generator, slope) {found}; "
+            f"it can only be extended to more structures of {(seed, GENERATOR_VERSION, slope)}"
+        )
+    return old
 
 
 def load(out_dir: Path) -> dict[str, np.ndarray]:

@@ -2,7 +2,15 @@
 
 import numpy as np
 from neural_start import evaluation
-from neural_start.fitcheck import Window, _fit, to_fermi_energy, to_reference_potential, truth_start
+from neural_start.fitcheck import (
+    Window,
+    _fit,
+    _project,
+    arm_alpha,
+    to_fermi_energy,
+    to_reference_potential,
+    truth_start,
+)
 from neural_start.priors import K_PER_EV
 from seeband_core.explicit_transport import density_settings, explicit_curves
 from seeband_core.model_interface import ExplicitBands
@@ -127,3 +135,20 @@ def test_held_slope_truth_refine_stays_at_the_truth() -> None:
     assert a["alpha"] == ALPHA
     score = evaluation.score(w, a["values"], evaluation.sigma(w.measurements), ALPHA)
     assert score["metrics"]["all"] < 1e-6
+
+
+def test_scale_projection_uses_the_arm_slope() -> None:
+    w = _sloped_window()
+    start = truth_start(w) | {"A": 1.0e4, "m1": 0.5}
+    held = _project(w, _project(w, start, "m1", "hall", ALPHA), "A", "resistivity", ALPHA)
+    assert abs(held["m1"] / TRUTH["m1"] - 1) < 1e-3
+    assert abs(held["A"] / TRUTH["A"] - 1) < 1e-3
+    constant = _project(w, start, "m1", "hall")
+    assert abs(constant["m1"] / TRUTH["m1"] - 1) > 1e-3
+
+
+def test_unknown_slope_arm_never_sees_the_true_slope() -> None:
+    w = _sloped_window()
+    assert arm_alpha(w, "flow_c") == ALPHA
+    assert arm_alpha(w, "flow_c_unknown") == 0.0
+    assert arm_alpha(Window(**(w.__dict__ | {"held": False})), "flow_c") == 0.0

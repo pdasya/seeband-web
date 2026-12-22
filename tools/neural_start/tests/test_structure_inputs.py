@@ -284,9 +284,14 @@ def test_batches_read_rows_without_copying_the_split(tmp_path) -> None:
     ]
     assert all(torch.equal(a, b) for a, b in zip(sorted_rows(got), sorted_rows(whole), strict=True))
     summary = tr.train(
-        ex, index, np.array([0, 2]), tr.TrainConfig(variant="flow", batch=2, max_epochs=1), tmp_path
+        ex,
+        index,
+        np.array([0, 2]),
+        tr.TrainConfig(variant="flow", batch=2, max_epochs=1, snapshots_min=(0.0,)),
+        tmp_path,
     )
     assert summary["epochs"] == 1 and (tmp_path / "net.pt").exists()
+    assert tr.load_net(tmp_path / "snapshots" / "0min")[3]["variant"] == "flow"
 
 
 def sorted_rows(data):

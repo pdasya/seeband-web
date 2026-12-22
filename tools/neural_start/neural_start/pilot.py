@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import math
 import multiprocessing as mp
+import sys
 import time
 from pathlib import Path
 
@@ -55,10 +56,13 @@ def _say(text: str) -> None:
 
 
 def _dataset(path: Path, count: int, seed: int, processes: int) -> dict[str, np.ndarray]:
-    if not (path / "index.json").exists():
-        _say(f"Generating {count} structures (seed {seed}) on {processes} processes")
+    index_path = path / "index.json"
+    have = json.loads(index_path.read_text())["count"] if index_path.exists() else 0
+    if have < count:
+        # A smaller set of the same seed and generator is extended, not regenerated.
+        _say(f"Generating structures {have}…{count - 1} (seed {seed}) on {processes} processes")
         generate(path, count, seed, processes)
-    index = json.loads((path / "index.json").read_text())
+    index = json.loads(index_path.read_text())
     found = (index["count"], index["seed"], index["generator_version"])
     if found != (count, seed, GENERATOR_VERSION):
         raise SystemExit(
@@ -66,6 +70,32 @@ def _dataset(path: Path, count: int, seed: int, processes: int) -> dict[str, np.
             f"{(count, seed, GENERATOR_VERSION)}. Use another folder."
         )
     return load(path)
+
+
+def _resources(out: Path, stage: str) -> None:
+    """Peak memory of this process and of its finished workers, and the folder's disk use, logged
+    after each stage into resources.json (pilot 3 asks for measured, not estimated, needs)."""
+    import resource
+
+    own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    workers = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    # ru_maxrss is in kB on Linux and in bytes on macOS.
+    unit = 1e3 if sys.platform == "darwin" else 1.0
+    disk = sum(f.stat().st_size for f in out.rglob("*") if f.is_file() and not f.is_symlink())
+    entry = {
+        "stage": stage,
+        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "peak_ram_gb": own / unit / 1e6,
+        "peak_worker_ram_gb": workers / unit / 1e6,
+        "disk_gb": disk / 1e9,
+    }
+    path = out / "resources.json"
+    log = json.loads(path.read_text()) if path.exists() else []
+    path.write_text(json.dumps([*log, entry], indent=2))
+    _say(
+        f"Resources after {stage}: RAM peak {entry['peak_ram_gb']:.1f} GB "
+        f"(one worker {entry['peak_worker_ram_gb']:.1f} GB), disk {entry['disk_gb']:.1f} GB"
+    )
 
 
 def _manifest(out: Path, settings: dict[str, object]) -> None:
@@ -146,6 +176,9 @@ def _a_fit_nets(largest: int, variant_size: int) -> dict[str, str]:
     return fit_nets
 
 
+SNAPSHOTS_MIN = (30.0, 40.0, 60.0, 80.0, 100.0)
+
+
 def _c_runs(
     sizes: list[int], budgets: dict[int, float], big_budget: float, alpha: bool = False
 ) -> list[dict]:
@@ -159,6 +192,9 @@ def _c_runs(
             "size": s,
             "budget": budgets.get(s, big_budget),
             "alpha": alpha,
+            # The largest net keeps its best weights so far at these minutes: 30 as pilot 2's
+            # budget, 40 as the 1.2M net's, then towards its own budget (Illia, 22.12).
+            "snapshots": list(SNAPSHOTS_MIN) if s == max(sizes) else [],
         }
         for s in sorted(sizes)
     ]
@@ -302,11 +338,12 @@ def run(
     # had loaded torch ran at the speed of one process on the Linux box (pilot 17.12).
     train_data = _dataset(out / "data_train", train_count, TRAIN_SEED, processes)
     test_data = _dataset(out / "data_test", test_count, TEST_SEED, processes)
+    _resources(out, "data")
 
     import torch
 
     from neural_start import evaluate
-    from neural_start.fitcheck import physical_values
+    from neural_start.fitcheck import arm_alpha, physical_values
     from neural_start.train import TrainConfig, load_net, train
 
     _say(
@@ -325,6 +362,7 @@ def run(
     sloped = "structure_alpha_ev_per_k" in train_data
     # The raw training set (~14 GB at 3M structures) is not needed past this point.
     del train_data
+    _resources(out, "examples")
 
     variant_size = min(variant_size or max(sizes), max(sizes))
     runs = (
@@ -349,11 +387,13 @@ def run(
                     budget_min=float(spec["budget"]),
                     batch=1024,
                     alpha_condition=bool(spec.get("alpha", False)),
+                    snapshots_min=tuple(spec.get("snapshots", ())),
                 ),
                 net_dir,
             )
         summaries[spec["name"]] = json.loads((net_dir / "train.json").read_text())
 
+    _resources(out, "training")
     _say("Evaluating structure recovery on the test windows")
     test_index = np.arange(len(tex["a"].structure))
     noisy = evaluate.noisy_points(tex["a"], test_index)
@@ -374,6 +414,10 @@ def run(
             samples, probs = evaluate.predict(net, mean, std, hidden, test_index, noisy)
             recovery[name + UNKNOWN_SLOPE] = evaluate.metrics(hidden, test_index, samples, probs)
             predictions[name + UNKNOWN_SLOPE] = (samples, probs)
+        for snap in sorted((out / "nets" / name / "snapshots").glob("*min")):
+            s_net, s_mean, s_std, _ = load_net(snap)
+            samples, probs = evaluate.predict(s_net, s_mean, s_std, te, test_index, noisy)
+            recovery[f"{name}@{snap.name}"] = evaluate.metrics(te, test_index, samples, probs)
         if spec["variant"] == "flow_c":
             rho_check[name] = _rho_invariance(net, te, noisy)
             _say(f"{name}: encoder drops ρ, samples bit for bit the same: {rho_check[name]}")
@@ -414,7 +458,7 @@ def run(
                 for b, (zd, zg) in enumerate(branches):
                     if b and j >= BRANCH_SAMPLES:
                         break
-                    v = physical_values(w, s[j], zd, zg, filling)
+                    v = physical_values(w, s[j], zd, zg, filling, arm_alpha(w, label))
                     if v:
                         cands.append(v)
             w.candidates[label] = cands
@@ -425,7 +469,9 @@ def run(
             fit_results.append(r)
             if (i + 1) % 20 == 0:
                 _say(f"  {i + 1}/{len(windows)} windows, {(time.time() - t0) / 60:.1f} min")
+    _classes(fit_results, test_data)
     (out / "fits.json").write_text(json.dumps(fit_results, default=float))
+    _resources(out, "fits")
 
     report = _report(out, runs, summaries, recovery, tex["a"], test_data, fit_results, started)
     for k, v in rho_check.items():
@@ -442,6 +488,26 @@ def run(
         )
     (out / "report.md").write_text(report)
     _say(f"Report: {out / 'report.md'}")
+
+
+def _classes(fits: list[dict], test: dict[str, np.ndarray]) -> None:
+    """Label each fit window with its slope, gap/offset and filling class, for the group tables:
+    α = 0 / α ≠ 0, overlap (semimetal), touch, wide gap, exact compensation (D = 0) …"""
+    from neural_start.generate import FILL_NAMES
+
+    row_of = {int(i): r for r, i in enumerate(test["structure_index"].astype(np.int64))}
+    alpha = test.get("structure_alpha_ev_per_k")
+    for f in fits:
+        if "structure" not in f:
+            continue
+        r = row_of[int(f["structure"])]
+        labels = [
+            f"offset: {OFFSET_CLASSES[int(test['structure_offset_class'][r])]}",
+            f"filling: {FILL_NAMES[int(test['structure_fill_class'][r])]}",
+        ]
+        if alpha is not None:
+            labels.append("α = 0" if alpha[r] == 0.0 else "α ≠ 0")
+        f["classes"] = labels
 
 
 def _alpha_hidden(te: Examples) -> Examples:
@@ -528,15 +594,36 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
         "",
         "## Training",
         "",
-        "| net | windows | epochs | min | best val loss | parameters | device |",
-        "|---|---|---|---|---|---|---|",
+        "| net | windows | epochs | steps | min | best val loss | parameters | device | GPU GB |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for spec in runs:
         s = summaries[spec["name"]]
+        gpu = s.get("peak_gpu_memory_gb")
         lines.append(
-            f"| {spec['name']} | {s['train_examples']} | {s['epochs']} | {s['minutes']:.1f} | "
-            f"{s['best_val']:.4f} | {s['parameters']} | {s['device']} |"
+            f"| {spec['name']} | {s['train_examples']} | {s['epochs']} | "
+            f"{s.get('optimizer_steps', '-')} | {s['minutes']:.1f} | {s['best_val']:.4f} | "
+            f"{s['parameters']} | {s['device']} | {'-' if gpu is None else f'{gpu:.2f}'} |"
         )
+    lines += ["", "## Data and resources", ""]
+    for name in ("data_train", "data_test"):
+        index_path = out / name / "index.json"
+        if index_path.exists():
+            index = json.loads(index_path.read_text())
+            made = index["count"] - ([0, *index.get("extended_from", [])])[-1]
+            lines.append(
+                f"- {name}: {index['count']} structures, generator {index['generator_version']}, "
+                f"{made / max(index['seconds'], 1e-9):.0f} structures/s on "
+                f"{index['processes']} processes (extended from {index.get('extended_from', [])})"
+            )
+    resources = out / "resources.json"
+    if resources.exists():
+        lines += ["", "| after | RAM peak GB | one worker GB | disk GB |", "|---|---|---|---|"]
+        lines += [
+            f"| {r['stage']} | {r['peak_ram_gb']:.1f} | {r['peak_worker_ram_gb']:.1f} | "
+            f"{r['disk_gb']:.1f} |"
+            for r in json.loads(resources.read_text())
+        ]
     lines += [
         "",
         "## Structure recovery (median |error| of the median sample)",
@@ -547,7 +634,11 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
         "",
     ]
     names = [
-        n for s in runs for n in (str(s["name"]), str(s["name"]) + UNKNOWN_SLOPE) if n in recovery
+        n
+        for s in runs
+        for n in (str(s["name"]), str(s["name"]) + UNKNOWN_SLOPE)
+        + tuple(sorted(k for k in recovery if k.startswith(str(s["name"]) + "@")))
+        if n in recovery
     ]
     summary_rows = [
         "| net | offset | log ratio | filling | in90 offset | in90 ratio | in90 filling | best8 "
@@ -570,20 +661,24 @@ def _report(out, runs, summaries, recovery, te, test_data, fits, started) -> str
         (n for n in names if n == f"flow_a_{big // 1000}k"),
         next((n for n in names if n == f"flow_c_{big // 1000}k"), names[0]),
     )
-    m = recovery[main]
-    values = {
-        "offset eV": m["error"][:, 0],
-        "log ratio": m["error"][:, 1],
-        "filling": m["error"][:, 2],
-        "best8": m["best8"],
-    }
-    for title, keys in (
-        ("configuration", config),
-        ("gap/offset class", offset),
-        ("filling class", fill),
-        ("mode", mode),
-    ):
-        lines += ["", f"### {main} by {title}", "", _group_table(keys, values, list(values))]
+    # All test windows, by class, for the main net and its controls: the overlap (semimetal),
+    # wide-gap and compensated windows are all there, not only the 480 fitted ones.
+    shown = [main, main + UNKNOWN_SLOPE, "flow_c_1200k", "flow_c_old"]
+    for name in dict.fromkeys(n for n in shown if n in recovery):
+        m = recovery[name]
+        values = {
+            "offset eV": m["error"][:, 0],
+            "log ratio": m["error"][:, 1],
+            "filling": m["error"][:, 2],
+            "best8": m["best8"],
+        }
+        for title, keys in (
+            ("configuration", config),
+            ("gap/offset class", offset),
+            ("filling class", fill),
+            ("mode", mode),
+        ):
+            lines += ["", f"### {name} by {title}", "", _group_table(keys, values, list(values))]
     if "structure_alpha_ev_per_k" in test_data:
         slope = np.where(test_data["structure_alpha_ev_per_k"][rows] == 0.0, "α = 0", "α ≠ 0")
         lines += ["", "### Recovery by band offset slope (median |error|)", ""]

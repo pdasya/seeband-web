@@ -27,6 +27,9 @@ class TrainConfig:
     seed: int = 0
     # flow_c with the band offset slope as a condition (sets generated with α).
     alpha_condition: bool = False
+    # Minutes at which the best weights so far are also kept (snapshots/<m>min/net.pt), to tell
+    # the effect of training time from that of the data size.
+    snapshots_min: tuple[float, ...] = ()
 
 
 def device() -> torch.device:
@@ -111,6 +114,10 @@ def train(
     best = math.inf
     best_state = None
     stale = 0
+    steps = 0
+    taken: set[float] = set()
+    if dev.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(dev)
     for epoch in range(config.max_epochs):
         net.train()
         total, count = 0.0, 0
@@ -126,6 +133,7 @@ def train(
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 5.0)
             optimizer.step()
+            steps += 1
             total += loss.item() * points.shape[0]
             count += points.shape[0]
         net.eval()
@@ -160,6 +168,13 @@ def train(
             best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
         else:
             stale += 1
+        for m in config.snapshots_min:
+            if elapsed >= m and m not in taken and best_state is not None:
+                taken.add(m)
+                snap = out / "snapshots" / f"{m:g}min"
+                snap.mkdir(parents=True, exist_ok=True)
+                saved = {"state": best_state, "config": asdict(config), "mean": mean, "std": std}
+                torch.save(saved | {"minutes": elapsed, "best_val": best}, snap / "net.pt")
         if stale >= config.patience or elapsed >= config.budget_min:
             break
     out.mkdir(parents=True, exist_ok=True)
@@ -174,6 +189,10 @@ def train(
         "val_examples": int(len(val_index)),
         "best_val": best,
         "epochs": len(history),
+        "optimizer_steps": steps,
+        "peak_gpu_memory_gb": (
+            torch.cuda.max_memory_allocated(dev) / 1e9 if dev.type == "cuda" else None
+        ),
         "minutes": history[-1]["minutes"] if history else 0.0,
         "parameters": sum(p.numel() for p in net.parameters()),
         "history": history,

@@ -131,10 +131,14 @@ def _clip(w: Window, values: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def _score(w: Window, values: dict[str, float] | None) -> dict[str, object]:
-    """Score of a net-arm vector: under the window's slope where it is held."""
-    alpha = w.alpha if w.held else 0.0
+def _score(w: Window, values: dict[str, float] | None, alpha: float) -> dict[str, object]:
     return evaluation.score(w, values, evaluation.sigma(w.measurements), alpha)
+
+
+def arm_alpha(w: Window, name: str) -> float:
+    """The slope a net arm fits with: the window's where it is held, 0 for an `*_unknown` net,
+    whose user gives none (so the true α must not reach its screening or projections either)."""
+    return w.alpha if w.held and not name.endswith(UNKNOWN_SLOPE) else 0.0
 
 
 def _band_part(values: dict[str, float]) -> dict[str, float]:
@@ -172,9 +176,9 @@ def to_fermi_energy(
     return out | {"fermi_energy": fermi}
 
 
-def _screen(w: Window, values: dict[str, float]) -> float:
-    """S (+ R_H) metric used to pick which candidates get a Refine."""
-    m = _score(w, values)["metrics"]
+def _screen(w: Window, values: dict[str, float], alpha: float) -> float:
+    """S (+ R_H) metric used to pick which candidates get a Refine, under the arm's slope."""
+    m = _score(w, values, alpha)["metrics"]
     v = m["s_hall"] if w.mode == "dpb_s_rho_rh" else m["s"]
     return v if math.isfinite(v) else math.inf
 
@@ -262,13 +266,17 @@ def _fit(
     return record
 
 
-def _curve_at_unit_scale(w: Window, values: dict[str, float], quantity: str) -> np.ndarray:
+def _curve_at_unit_scale(
+    w: Window, values: dict[str, float], quantity: str, alpha: float = 0.0
+) -> np.ndarray:
     t = np.array(w.measurements[quantity][0])
     p = {k: values[k] for k in values}
     settings = ExplicitBands(w.configuration, carrier_type=None)
     from seeband_core.explicit_transport import density_settings
 
     settings = density_settings(settings, p, float(w.n1), float(w.n2))
+    if alpha:
+        settings = replace(settings, band_offset_slope_ev_per_k=alpha)
     curves = explicit_curves(
         settings,
         w.mode,
@@ -282,15 +290,18 @@ def _curve_at_unit_scale(w: Window, values: dict[str, float], quantity: str) -> 
     return np.asarray(curves[CURVE_NAMES[quantity]])
 
 
-def _project(w: Window, values: dict[str, float], name: str, quantity: str) -> dict[str, float]:
+def _project(
+    w: Window, values: dict[str, float], name: str, quantity: str, alpha: float = 0.0
+) -> dict[str, float]:
     """The scale `name` (A, F or m1) that best matches `quantity` in log space, with the exponent
-    measured, not assumed: y ∝ name^k at fixed E_F (plan section 1)."""
+    measured, not assumed: y ∝ name^k at fixed E_F (plan section 1), under the slope `alpha` the
+    vector will be fitted with."""
     if quantity not in w.measurements or name not in values:
         return values
     data = np.array(w.measurements[quantity][1])
     try:
-        y1 = _curve_at_unit_scale(w, values | {name: 1.0}, quantity)
-        y2 = _curve_at_unit_scale(w, values | {name: 2.0}, quantity)
+        y1 = _curve_at_unit_scale(w, values | {name: 1.0}, quantity, alpha)
+        y2 = _curve_at_unit_scale(w, values | {name: 2.0}, quantity, alpha)
     except Exception:
         return values
     # Signs compared, not products: products of large curves overflowed (review 21.12).
@@ -311,9 +322,15 @@ def _project(w: Window, values: dict[str, float], name: str, quantity: str) -> d
 
 
 def physical_values(
-    w: Window, theta: np.ndarray, zero_density: bool, zero_gap: bool, filling: str
+    w: Window,
+    theta: np.ndarray,
+    zero_density: bool,
+    zero_gap: bool,
+    filling: str,
+    alpha: float = 0.0,
 ) -> dict[str, float] | None:
-    """Net targets -> app parameters: band offset, mass ratio, E_F(0), shape; scales projected."""
+    """Net targets -> app parameters: band offset, mass ratio, E_F(0), shape; scales projected
+    under the slope `alpha` of the arm (`arm_alpha`)."""
     cfg = w.configuration
     deeper = -1.0 if cfg == "vb_vb" else 1.0
     offset = 0.0 if zero_gap else float(theta[0]) * deeper * K_PER_EV
@@ -351,9 +368,9 @@ def physical_values(
             values["C"] = 10.0 ** float(theta[4])
             values["D"] = 10.0 ** float(theta[5])
     if w.mode == "dpb_s_rho_rh":
-        values = _project(w, values, "m1", "hall")
+        values = _project(w, values, "m1", "hall", alpha)
     if w.mode != "dpb_s":
-        values = _project(w, values, "F" if w.scattering == "dis" else "A", "resistivity")
+        values = _project(w, values, "F" if w.scattering == "dis" else "A", "resistivity", alpha)
     return _clip(w, values)
 
 
@@ -396,6 +413,8 @@ def one_band(w: Window, values: dict[str, float]) -> dict[str, float] | None:
 
 def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict[str, object]:
     t0 = time.perf_counter()
+    alpha = arm_alpha(w, name)
+    held = w.held and not name.endswith(UNKNOWN_SLOPE)
     pool: list[dict[str, float]] = [c for c in w.candidates.get(name, []) if c]
     extra: list[tuple[str, dict[str, float]]] = []
     if pool:
@@ -415,7 +434,7 @@ def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict
                 pass
     extra += [(f"app_start_{i}", _clip(w, s)) for i, s in enumerate(app_starts)]
     labelled = [(f"net_{i}", c) for i, c in enumerate(pool)] + extra
-    scored = sorted(((_screen(w, c), lab, c) for lab, c in labelled), key=lambda x: x[0])
+    scored = sorted(((_screen(w, c, alpha), lab, c) for lab, c in labelled), key=lambda x: x[0])
     chosen: list[tuple[str, dict[str, float], float]] = []
     for chi2, lab, c in scored:
         if math.isfinite(chi2) and all(_distinct(c, o) for _, o, _ in chosen):
@@ -437,7 +456,7 @@ def net_method(w: Window, name: str, app_starts: list[dict[str, float]]) -> dict
     how = "seebeck" if _two_step(w.mode) else "joint"
     attempts = []
     for lab, c, _ in chosen:
-        a = _fit(w, c, how, 0, w.held and not name.endswith(UNKNOWN_SLOPE))
+        a = _fit(w, c, how, 0, held)
         a["label"] = lab
         attempts.append(a)
     out["attempts"] = attempts

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Neural start, pilot 3: generator with the band offset slope α, flow_c on 300k / 1.2M / 3M
-# structures on the GPU, the pilot 2 flow_c as the equal-size control without α, fits, offline.
+# structures (15/40/100 min, snapshots of the 3M net every 30 min) on the GPU, the pilot 2 flow_c as the equal-size control without α, fits, offline.
 # Usage:  bash train.sh        (continues where a stopped run ended)
 set -euo pipefail
 
@@ -68,7 +68,7 @@ set +e
 CHECK=${PIPESTATUS[0]}
 if [ "$CHECK" -eq 0 ]; then
   "$PY" -m neural_start pilot --out "$OUT" --train-count 3000000 --test-count 3000 \
-    --sizes 300000,1200000,3000000 --budgets 15,30 --big-budget 60 \
+    --sizes 300000,1200000,3000000 --budgets 15,40 --big-budget 100 \
     --fit-windows 480 --ladder c 2>&1 | tee -a "$LOG"
   STATUS=${PIPESTATUS[0]}
 else

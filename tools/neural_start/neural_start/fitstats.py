@@ -71,6 +71,12 @@ def group_of(f: dict) -> str:
     return f["mode"]
 
 
+def _labels(f: dict) -> tuple[str, ...]:
+    """Every group a window counts in: mode, configuration and its classes (slope, gap/offset,
+    filling) where the run recorded them."""
+    return (group_of(f), f["configuration"], *f.get("classes", []))
+
+
 def methods_of(f: dict) -> list[str]:
     return sorted(k for k, v in f.items() if isinstance(v, dict) and "attempts" in v)
 
@@ -168,10 +174,12 @@ def section(fits: list[dict]) -> list[str]:
         ]
         for m in methods:
             groups = sorted(
-                {group_of(r["f"]) for r in rows} | {r["f"]["configuration"] for r in rows}
+                {group_of(r["f"]) for r in rows}
+                | {r["f"]["configuration"] for r in rows}
+                | {c for r in rows for c in r["f"].get("classes", [])}
             )
             for g in ["all", *groups]:
-                sel = [r for r in rows if g in ("all", group_of(r["f"]), r["f"]["configuration"])]
+                sel = [r for r in rows if g in ("all", *_labels(r["f"]))]
                 if not sel:
                     continue
                 k = sum(r["ok"].get(m, False) for r in sel)
