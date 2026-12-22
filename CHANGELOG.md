@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fit screen: the tab's copy of the session holds each set of data once, so
+  ten earlier runs on three files of 2000 rows take 0.63 M characters of the
+  browser's 5.2 M rather than 4.6 M, and a reload keeps them. While the model
+  descriptions have not loaded, nothing is kept, and a reload with files
+  loaded now asks first.
+
 - Explicit DPB, S + ρ and S + ρ + R_H: the grid fit no longer stops at a grid point when a
   neighbouring one leads to a better fit. The refinement of the best grid point can end worse
   than the point itself, as it starts from equal band weights; the fit then returned the bare

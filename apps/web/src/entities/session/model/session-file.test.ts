@@ -180,6 +180,38 @@ test("every run of the session is saved and opens again, to compare on Results",
   );
 });
 
+test("runs fitted to the loaded data, or to the same data, share them again when opened", async () => {
+  const base = session();
+  const other = { seebeck: { ...SEEBECK, text: "T S\n300 2e-4\n" } };
+  const run = (number: number, data: FitRun["data"]): FitRun => ({
+    number,
+    finishedAt: "2026-12-13T10:00:00.000Z",
+    selection: base.selection,
+    parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+    start: null,
+    customBounds: {},
+    held: [],
+    data,
+    interpolation: base.interpolation,
+    result: RESULT,
+  });
+  const runs = [
+    run(1, base.data),
+    run(2, other),
+    run(3, { ...other }),
+    run(4, base.data),
+  ];
+  const after = restoredInto(
+    await opened(await saved({ ...base, runs })),
+  ).getState();
+
+  expect(after.runs[0]?.data).toBe(after.data);
+  expect(after.runs[3]?.data).toBe(after.data);
+  expect(after.runs[2]?.data).toBe(after.runs[1]?.data);
+  expect(after.runs[1]?.data).not.toBe(after.data);
+  expect(after.runs[1]?.data).toEqual(other);
+});
+
 test("a session without runs saves no runs, and an older file opens with none", async () => {
   const file = await opened(await saved());
   expect(file.content).not.toHaveProperty("runs");
