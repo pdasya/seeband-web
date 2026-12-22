@@ -154,11 +154,13 @@ const reportRequest = ({
 export const useFeedbackForm = ({
   page,
   state,
+  openAtStart = false,
 }: {
   page: string;
   state: () => object;
+  openAtStart?: boolean | undefined;
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openAtStart);
   const [kind, setKind] = useState<Kind>("bug");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");

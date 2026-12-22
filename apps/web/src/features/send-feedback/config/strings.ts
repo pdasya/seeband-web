@@ -1,6 +1,8 @@
+import { SHARED_STRINGS } from "@shared/config";
+
 export const FEEDBACK_STRINGS = {
   feedback: {
-    button: "Feedback",
+    button: SHARED_STRINGS.feedbackButton,
     title: "Send feedback",
     description:
       "Report a problem or suggest an idea. It becomes an issue in the project's GitHub repository.",

@@ -31,6 +31,8 @@ export interface FeedbackPanelProps {
   /** What the app's state says about the problem, read when the report is sent. */
   state: () => object;
   container?: HTMLElement | null;
+  /** Open as it appears, as on the site, where a first click loads the panel. */
+  openAtStart?: boolean;
 }
 
 const FeedbackSent = ({
@@ -100,9 +102,10 @@ export const FeedbackPanel = ({
   page,
   state,
   container,
+  openAtStart,
 }: FeedbackPanelProps) => {
   const id = useId();
-  const { fileInput, ...form } = useFeedbackForm({ page, state });
+  const { fileInput, ...form } = useFeedbackForm({ page, state, openAtStart });
 
   return (
     <Sheet open={form.open} onOpenChange={form.setOpen}>
