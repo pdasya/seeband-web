@@ -440,7 +440,7 @@ class ChargeBalance:
         excess: float,
         target_log: float,
         intrinsic: bool,
-        center: float,
+        center: float | np.ndarray,
     ) -> None:
         self.composition = composition
         self.temperatures = temperatures
@@ -569,6 +569,8 @@ class ChargeBalance:
         The balance is strictly increasing in μ, with d log nᵢ/dμ = sᵢ F₋½(ηᵢ) / (2 T F½(ηᵢ)).
         Each temperature keeps a bracket from the signs met and bisects when a step leaves it.
         None (any temperature unconverged, or a result `solve` would reject) means: use `solve`.
+        Here the edges may hold one row, and the center one value, per temperature (explicit DPB
+        with a band offset slope); `solve` takes one set of edges for all of them.
         """
         t, edges, signs = self.temperatures, self.edges, self.signs
         count = len(t)
@@ -583,7 +585,7 @@ class ChargeBalance:
         done = np.zeros(count, dtype=bool)
         polish = np.zeros(count, dtype=int)
         positive, negative = signs > 0, signs < 0
-        logs = np.zeros((count, len(edges)))
+        logs = np.zeros((count, len(signs)))
         for _ in range(80):
             offsets = mu[:, None] - edges
             eta = signs * offsets / t[:, None]

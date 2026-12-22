@@ -13,6 +13,72 @@
   the first download, and the panels keep their height until the models
   arrive, so nothing moves. Nothing the app shows or calculates changes.
 
+- The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
+  and a filling given by the chemical potential at 300 K, `parameterization:
+"explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a
+  fixed n − p; a fit holds it. All requests without them are unchanged, and the app does not
+  send them yet.
+
+- Valence + conduction band with a gap that opens with temperature (α > 0) and the
+  chemical potential given: with no carrier type chosen, the fit now runs for both types.
+  The type read from the sign of S in the coolest third can be wrong there, as the lighter
+  band can give the sign, and the fit then converged in the wrong half (19 of 150 made-up
+  samples whose edges cross within the data). χ² decides; where both types fit about
+  equally well, the result says so and is not determined. Such a fit takes two to three
+  times as long, within the same time limit. A chosen carrier type and all other fits are unchanged.
+
+- Fits of TPB and Kane + parabolic with grain boundaries run. Every one, S + ρ and
+  S + ρ + R_H, ended with an internal error, as the check of parameter names left out
+  the G and E_b that the scattering law brings. The two also count now when a fit with
+  as many parameters as points is marked not assessed. S and ρ often leave G and E_b
+  poorly determined; the fit then says so.
+
+- The Pisarenko chart's axis no longer reaches below n_H = 10¹⁵ cm⁻³, except to show
+  the data point or a model wholly below it. A wide-gap model ran on to 10¹⁰ cm⁻³,
+  which squeezed the part real samples reach. The cut is by the Hall density, not by
+  n − p, and only the view is cut: the calculation and the saved CSV keep every point.
+
+- Two-step fits (S + ρ, S + ρ + R_H on the engine): bounds you widen on a band
+  parameter now hold in the second step too. That step holds the S-step values
+  and checked them against the default bounds, so an SPB fit with the Fermi
+  level bound widened past ±3000 K (a metal-like degenerate band) failed with
+  "The start values do not fit the bounds" whenever S put E_F past 3000 K. The
+  S step likewise checked the start of a held parameter, such as A past its
+  default 10⁷ S/m, against the defaults instead of your bounds. With default
+  bounds nothing changes.
+
+- Fits with E_F(0) held (explicit DPB, TPB and Kane + parabolic, S + ρ and
+  S + ρ + R_H) keep it. The grid fit these use placed E_F at the majority band's
+  edge at every grid point, a held one too, and still reported it as held: 0.31 eV
+  could come back as 2.31 eV. With the filling level held there is now no grid;
+  the two-step fit runs instead, or one fit of all the data where one of its steps
+  has nothing to fit. `diagnostics.engine` and the message say which. S with equal
+  band weights then sets the free band parameters (ρ and R_H choose only between
+  solutions S fits about equally well), where the grid of an S + ρ + R_H fit used
+  R_H too, and their ± no longer come from the grid. Iterations still stream and the fit can be
+  stopped. The core treats a held μ(300 K) the same way instead of refusing it.
+  No number changes with the level free; a TPB fit with a held offset that already
+  ran in two steps now streams its iterations too.
+
+- Core, experimental: explicit DPB takes a held temperature slope of its band
+  offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,
+  0 by default, never fitted), with a status (unknown, zero or from a source) that
+  the fit result repeats. It needs a new way to give the filling, the chemical
+  potential at 300 K (`uses_chemical_potential`, parameter `mu_300_k`), or a fixed
+  n − p, because E_F(0) needs the edges at 0 K, where a linear law does not hold.
+  A fit in `mu_300_k` reports the physical μ and its n − p. The app and the API do
+  not offer either, and every result without them is unchanged.
+  Follow-ups: smart start and the nested fit's first start stay within the bounds
+  of μ(300 K); bounds that rule out the chosen carrier type for every allowed band
+  layout are refused with that reason; bounds that leave no one-band fit send a
+  nested fit to the two-step one, as nothing then says whether band 2 is needed;
+  a slope must be a real number.
+- Core: a fit at a fixed n − p returns it and the μ(300 K) it gives
+  (`FitResult.derived_mu_300_k`, neither fitted nor held). Fitted values are
+  unchanged.
+- Nested DPB fits: a grid start no longer falls outside bounds narrower than 2 K
+  of E_F or μ(300 K), or 2 % of m₁. Fits with wider bounds are unchanged.
+
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
   and an item per kind with what `POST /api/calc` answers for it, so one kind

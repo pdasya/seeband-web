@@ -194,6 +194,28 @@ def test_a_fit_runs_the_engine_and_recovers_the_parameters(client: TestClient) -
     assert result["parameter_status"]["kane_gap_ev"] == "held"
 
 
+def test_a_fit_with_grain_boundaries_ends_with_a_result(client: TestClient) -> None:
+    boundary = {"gb_ratio": 1.0, "gb_barrier_k": 500.0}
+    boundary_bounds = {
+        "gb_ratio": {"lower": 0.01, "upper": 100.0},
+        "gb_barrier_k": {"lower": 0.0, "upper": 3000.0},
+    }
+    base = fit()
+    response = client.post(
+        "/api/fit",
+        json=fit(
+            scattering="acPhGB",
+            start=base["start"] | boundary,
+            bounds=FIT_BOUNDS | boundary_bounds,
+        ),
+    )
+    assert response.status_code == 200, response.text
+    lines = [line for line in response.text.splitlines() if line.startswith("data: ")]
+    last = json.loads(lines[-1].removeprefix("data: "))
+    assert last["type"] == "done", last
+    assert set(boundary) <= set(last["result"]["parameters"])
+
+
 @pytest.mark.parametrize(
     "changes, code",
     [

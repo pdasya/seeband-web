@@ -20,7 +20,12 @@ from seeband_core import math_module as mm
 from seeband_core.band_composition import less_than, log_fhalf_array, logsumexp_rows
 from seeband_core.fermi_integrals import scaled_fermi_integral
 from seeband_core.lane_roots import brentq_lanes
-from seeband_core.model_interface import BandDiagramResult, CurveKind, ExplicitBands
+from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
+    BandDiagramResult,
+    CurveKind,
+    ExplicitBands,
+)
 from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 _SIGNS = {"vb_vb": (-1, -1), "vb_cb": (-1, 1), "cb_cb": (1, 1)}
@@ -76,6 +81,15 @@ def _bands(
     return _SIGNS[configuration], mass, valleys, edges
 
 
+def _edges_at(settings: ExplicitBands, edges: np.ndarray, temperatures: np.ndarray) -> np.ndarray:
+    """The two edges in K, or with a band offset slope one row of them per temperature."""
+    if settings.band_offset_slope_ev_per_k == 0 or len(temperatures) == 0:
+        return edges
+    rows = np.tile(edges, (len(temperatures), 1))
+    rows[:, 1] += settings.band_offset_shift_k(temperatures)
+    return rows
+
+
 def _log_prefactors(masses: np.ndarray, valleys: np.ndarray) -> np.ndarray:
     # Spin-2 DOS C_i sqrt(epsilon): energies in kelvin, density in m^-3.
     return np.log(valleys / (2 * pi**2)) + 1.5 * np.log(2 * masses * mm.me * mm.kB / mm.hbar**2)
@@ -100,8 +114,16 @@ def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; sp
     """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3.
 
     One temperature after another: the reference for `_solve_potentials`, which solves them all
-    at once to the same bits, and its fallback.
+    at once to the same bits, and its fallback. `edges` holds the two edges, or one row per
+    temperature.
     """
+    if edges.ndim == 2:
+        solved = [
+            _solve_potentials_one(settings, masses, valleys, row, np.array([temperature]))
+            for row, temperature in zip(edges, temperatures, strict=True)
+        ]
+        mu, offsets_k, densities = (np.concatenate(parts) for parts in zip(*solved, strict=True))
+        return mu, offsets_k, densities
     signs = np.asarray(_SIGNS[settings.band_configuration])
     doping = settings.net_electron_density_per_m3
     assert doping is not None
@@ -292,7 +314,8 @@ class _LaneBalance:
         signs: np.ndarray,
         doping: float,
     ) -> None:
-        self.edges = edges
+        # One row of edges per temperature.
+        self.edges = np.broadcast_to(edges, (len(temperatures), 2))
         self.t = temperatures
         self.signs = signs
         self.doping = doping
@@ -300,7 +323,7 @@ class _LaneBalance:
         self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
         self.target_log = log(abs(doping)) if doping else -np.inf
         self.intrinsic = settings.band_configuration == "vb_cb" and doping == 0
-        self.midpoint = float(edges[1] / 2) if self.intrinsic else 0.0
+        self.midpoint = self.edges[:, 1] / 2 if self.intrinsic else np.zeros(len(temperatures))
 
     def log_populations(self, offsets: np.ndarray, lanes: np.ndarray) -> np.ndarray:
         eta = self.signs * offsets / self.t[lanes, None]
@@ -327,10 +350,10 @@ class _LaneBalance:
     ) -> tuple[np.ndarray, ...]:
         """`solve_about` at each lane. Returns the solved lanes' positions, residuals, offsets,
         roots and unrepresentable flags; a lane that fails raises `_Fallback`."""
-        edges = self.edges
+        edges, midpoint = self.edges[lanes], self.midpoint[lanes]
 
         def offsets_at(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
-            return np.asarray((origin[index, None] - edges) + shift[:, None], dtype=float)
+            return np.asarray((origin[index, None] - edges[index]) + shift[:, None], dtype=float)
 
         def shifted(shift: np.ndarray, index: np.ndarray) -> np.ndarray:
             return self.balance(offsets_at(shift, index), lanes[index])
@@ -373,10 +396,10 @@ class _LaneBalance:
         below, above = np.nextafter(shift, -np.inf), np.nextafter(shift, np.inf)
         candidates = [shift, below, above]
         if self.intrinsic:
-            candidates.append(self.midpoint - origin)
+            candidates.append(midpoint - origin)
         values = [shifted(candidate, index) for candidate in candidates]
         keys = [
-            (np.abs(value), np.abs(origin + candidate - self.midpoint), candidate)
+            (np.abs(value), np.abs(origin + candidate - midpoint), candidate)
             for value, candidate in zip(values, candidates, strict=True)
         ]
         best_key = keys[0]
@@ -390,12 +413,12 @@ class _LaneBalance:
         return residual, offsets_at(best, index), origin + best, unrepresentable
 
     def solve(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        t, edge = self.t, float(self.edges[1])
+        t, edge = self.t, self.edges[:, 1]
         count = len(t)
         lanes = np.arange(count)
-        width = np.maximum(np.maximum(1.0, t), abs(edge))
+        width = np.maximum(np.maximum(1.0, t), np.abs(edge))
         residual, offsets, root, unrepresentable = self.solve_about(
-            lanes, np.full(count, self.midpoint), width, np.zeros(count)
+            lanes, self.midpoint, width, np.zeros(count)
         )
         if not self.intrinsic:
             closer = np.flatnonzero(np.abs(root - edge) < np.abs(root))
@@ -420,17 +443,16 @@ class _LaneBalance:
         return np.asarray(root, dtype=float), offsets.reshape(-1, 2), populations.reshape(-1, 2)
 
     def _near(
-        self, closer: np.ndarray, root: np.ndarray, edge: float
+        self, closer: np.ndarray, root: np.ndarray, edge: np.ndarray
     ) -> list[tuple[int, tuple[float, np.ndarray, float, bool]]]:
-        origin = np.full(len(self.t), edge)
         width = np.full(len(self.t), np.nan)
         guess = np.full(len(self.t), np.nan)
-        width[closer] = 4 * np.spacing(np.maximum(np.abs(root[closer]), abs(edge)))
-        guess[closer] = root[closer] - edge
+        width[closer] = 4 * np.spacing(np.maximum(np.abs(root[closer]), np.abs(edge[closer])))
+        guess[closer] = root[closer] - edge[closer]
         try:
             sub = _LaneSubset(self, closer)
             residual, offsets, near_root, unrepresentable = sub.solve_about(
-                np.arange(len(closer)), origin[closer], width[closer], guess[closer]
+                np.arange(len(closer)), edge[closer], width[closer], guess[closer]
             )
         except _Fallback:
             results = []
@@ -438,7 +460,7 @@ class _LaneBalance:
                 try:
                     one = _LaneSubset(self, np.array([position])).solve_about(
                         np.zeros(1, dtype=int),
-                        origin[[position]],
+                        edge[[position]],
                         width[[position]],
                         guess[[position]],
                     )
@@ -464,6 +486,7 @@ class _LaneSubset(_LaneBalance):
     def __init__(self, parent: _LaneBalance, lanes: np.ndarray) -> None:
         self.__dict__.update(parent.__dict__)
         self.t = parent.t[lanes]
+        self.edges, self.midpoint = parent.edges[lanes], parent.midpoint[lanes]
         self.log_temperature = parent.log_temperature[lanes]
 
 
@@ -481,12 +504,15 @@ def _potentials(
         *masses,
         *valleys,
         *edges,
+        settings.band_offset_slope_ev_per_k,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
         mu, offsets, populations = cache[key]
         return mu.copy(), offsets.copy(), populations.copy()
-    mu, offsets, populations = _solve_potentials(settings, masses, valleys, edges, temperatures)
+    mu, offsets, populations = _solve_potentials(
+        settings, masses, valleys, _edges_at(settings, edges, temperatures), temperatures
+    )
     if cache is not None:
         if len(cache) >= 32:
             cache.pop(next(iter(cache)))
@@ -538,6 +564,8 @@ def density_at_potential(
 ) -> float:
     """Signed n - p in m^-3 of both bands at chemical potential `mu_k` (K, from band 1's edge).
 
+    `parameters` holds the band offset at `temperature_k` itself: no slope is applied here.
+
     With `resolve_compensation` (VB + CB), an n - p within `_compensation_resolution` is exactly 0.
     The float intrinsic root leaves n and p a few roundings apart (up to ~3e-15 of the larger
     population); read as doping, that residue moved E_F(0) from midgap onto a band edge and flipped
@@ -585,7 +613,9 @@ def potential_at_density(
     n1: float,
     n2: float,
 ) -> float:
-    """The chemical potential in K at `temperature_k` of the fixed excess `density`."""
+    """The chemical potential in K at `temperature_k` of the fixed excess `density`.
+
+    `parameters` holds the band offset at `temperature_k` itself: no slope is applied here."""
     _, masses, valleys, edges = _bands(configuration, parameters, n1, n2)
     settings = ExplicitBands(configuration, float(density))  # type: ignore[arg-type]
     with independent_explicit_potentials():
@@ -637,11 +667,13 @@ def fermi_energy_at_density(
 def density_settings(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> ExplicitBands:
-    """Resolve each EF trial to its fixed n-p target; carrier type selects its sign.
+    """Resolve each trial of the filling to its fixed n-p target; carrier type selects its sign.
 
     EF is the signed T=0 chemical potential relative to band 1, including overlaps.
     At compensation D=0 either carrier selection gives the same intrinsic state.
     """
+    if settings.uses_chemical_potential:
+        return _density_from_reference_potential(settings, parameters, n1, n2)
     if not settings.uses_fermi_energy:
         return settings
     density = zero_temperature_density(
@@ -668,7 +700,51 @@ def density_settings(
             "valence-band edge for VB+VB or above the lower conduction-band edge for CB+CB",
             code="fermi_energy_unoccupied_bands",
         )
-    return ExplicitBands(settings.band_configuration, density)
+    return settings.with_density(density)
+
+
+def _density_from_reference_potential(
+    settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
+) -> ExplicitBands:
+    """`density_settings` of μ at 300 K. The edges there are the parameters' own, whatever the
+    slope, so n − p does not depend on it."""
+    density = density_at_potential(
+        settings.band_configuration,
+        parameters,
+        parameters["mu_300_k"],
+        REFERENCE_TEMPERATURE_K,
+        n1,
+        n2,
+        resolve_compensation=True,
+    )
+    if (settings.carrier_type == "n" and density < 0) or (
+        settings.carrier_type == "p" and density > 0
+    ):
+        raise mm.NoFiniteChemicalPotentialError(
+            REFERENCE_TEMPERATURE_K,
+            "The chemical potential at 300 K gives a carrier excess opposite to carrier_type; "
+            "change it or select the matching carrier type",
+            code="chemical_potential_carrier_mismatch",
+        )
+    if settings.band_configuration != "vb_cb" and density == 0:
+        raise mm.NoCarriersError(
+            None, "the chemical potential at 300 K leaves two bands of one type without carriers"
+        )
+    return settings.with_density(density)
+
+
+def potentials_from_edges(
+    settings: ExplicitBands,
+    parameters: Mapping[str, float],
+    temperatures: np.ndarray,
+    n1: float,
+    n2: float,
+) -> np.ndarray:
+    """μ − Eᵢ in K at each temperature (rows) of both bands (columns)."""
+    settings = density_settings(settings, parameters, n1, n2)
+    _, masses, valleys, edges = _bands(settings.band_configuration, parameters, n1, n2)
+    _, offsets, _ = _potentials(settings, masses, valleys, edges, temperatures)
+    return offsets
 
 
 def explicit_curves(
@@ -734,6 +810,7 @@ def _fast_potentials(
         *masses,
         *valleys,
         *edges,
+        settings.band_offset_slope_ev_per_k,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
@@ -766,14 +843,15 @@ def _fast_potentials_uncached(
     ):
         return _potentials(settings, masses, valleys, edges, temperatures)
     intrinsic = settings.band_configuration == "vb_cb" and doping == 0
+    rows = _edges_at(settings, edges, temperatures)
     balance = ChargeBalance(
-        _SignsAndEdges(signs, edges),  # type: ignore[arg-type]
+        _SignsAndEdges(signs, rows),  # type: ignore[arg-type]
         temperatures,
         _log_prefactors(masses, valleys),
         doping,
         log(abs(doping)) if doping else -np.inf,
         intrinsic,
-        float(edges[1] / 2) if intrinsic else 0.0,
+        rows[..., 1] / 2 if intrinsic else 0.0,
     )
     with np.errstate(all="ignore"):
         solved = balance.solve_newton(guess_k)
@@ -787,7 +865,7 @@ class _SignsAndEdges:
 
     def __init__(self, signs: np.ndarray, edges: np.ndarray) -> None:
         self.signs, self.edges_k = signs, edges
-        self.kane_gaps_k = np.zeros_like(edges)
+        self.kane_gaps_k = np.zeros(len(signs))
 
 
 def _explicit_curves(
@@ -1072,11 +1150,26 @@ def _curves_from_potentials(
 def explicit_diagram(
     settings: ExplicitBands, parameters: Mapping[str, float], n1: float, n2: float
 ) -> BandDiagramResult:
-    """Physical k in inverse angstroms, single-valley masses and T=0 root/interval."""
+    """Physical k in inverse angstroms, single-valley masses and T=0 root/interval.
+
+    Bands filled by μ at 300 K, or with a band offset slope, are drawn at 300 K instead: the edges
+    and μ there (`mu_300_k`), also at compensation."""
     supplied_ef = parameters["fermi_energy"] if settings.uses_fermi_energy else None
     signs, masses, _, edges = _bands(settings.band_configuration, parameters, n1, n2)
     doping = settings.net_electron_density_per_m3
-    if supplied_ef is not None:
+    at_reference = settings.uses_chemical_potential or settings.band_offset_slope_ev_per_k != 0
+    if at_reference:
+        density = density_settings(settings, parameters, n1, n2).net_electron_density_per_m3
+        assert density is not None
+        # A given μ is drawn as given.
+        ef = (
+            parameters["mu_300_k"]
+            if settings.uses_chemical_potential
+            else potential_at_density(
+                settings.band_configuration, parameters, density, REFERENCE_TEMPERATURE_K, n1, n2
+            )
+        )
+    elif supplied_ef is not None:
         if not isfinite(supplied_ef):
             raise ValueError("Zero-temperature Fermi energy must be finite")
         ef = supplied_ef
@@ -1103,7 +1196,7 @@ def explicit_diagram(
         curves["fermi_energy_lower_k"] = np.full_like(k, 0.0)
         curves["fermi_energy_upper_k"] = np.full_like(k, edges[1])
     if ef is not None:
-        curves["fermi_energy_k"] = np.full_like(k, ef)
+        curves["mu_300_k" if at_reference else "fermi_energy_k"] = np.full_like(k, ef)
     return BandDiagramResult(
         k * 10.0, curves, energy_window_k=diagram_window.energy_window_k(levels)
     )

@@ -137,10 +137,10 @@ def _spb_dpb_rmse(
     from seeband_core.spb_dpb_evaluation import evaluate
 
     if explicit_bands is not None:
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
         # Explicit bands have their own laws, such as grain boundaries.
-        mode = explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
+        mode = explicit_mode_description(explicit_bands).fit_mode(fit_mode)
     else:
         mode = model.describe().fit_mode(fit_mode)
     if scattering is None and mode.scattering and not mode.id.endswith("_s"):

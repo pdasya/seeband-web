@@ -270,9 +270,9 @@ def weighted_mobility(model: Model, calc: CurveFunction, request: CurveRequest) 
 def _fit_mode(model: Model, request: CurveRequest) -> FitMode:
     explicit = request.explicit_bands
     if explicit is not None:
-        from seeband_core.model_descriptions import explicit_dpb_description
+        from seeband_core.model_descriptions import explicit_mode_description
 
-        return explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(request.fit_mode)
+        return explicit_mode_description(explicit).fit_mode(request.fit_mode)
     return model.describe().fit_mode(request.fit_mode)
 
 

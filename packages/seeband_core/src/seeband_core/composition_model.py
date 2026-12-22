@@ -216,7 +216,9 @@ def _free_names(
     missing = [name for name in active if name not in start]
     if missing:
         raise ValueError(f"Start values are missing for {missing}")
-    unknown = [name for name in start if name not in {s.name for s in fit_mode.parameters}]
+    # A scattering law can bring parameters the mode does not list, as grain boundaries do G, E_b.
+    known = {spec.name for spec in fit_mode.parameters} | set(active)
+    unknown = [name for name in start if name not in known]
     if unknown:
         raise ValueError(f"Fit mode {fit_mode.id} has no parameters {unknown}")
     fitted = [name for name, spec in active.items() if spec.role == "fitted"]
