@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Feedback: the report's record of recent requests now holds their bodies,
+  which it had left out for most requests, but without the measured values:
+  each list holding a number is replaced by its count, and a file's text, its
+  column names and a doping sweep's sample point are left out. When a report cannot be sent, the panel says that the text stays in
+  the form and links to opening a GitHub issue by hand; a lost connection and
+  a report too large have their own messages.
+
 - Results: Earlier runs asks for the second run's curve once the first has
   its answer, so with the page's own curves it stays within the four
   calculations a client may have at once, and it no longer repeats a refused
