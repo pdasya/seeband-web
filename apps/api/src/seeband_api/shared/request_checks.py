@@ -236,7 +236,7 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
                 raise
             raise PydanticCustomError(
                 "chemical_potential_unoccupied_bands",
-                "The chemical potential at 300 K leaves the bands without a usable number of carriers",
+                "The chemical potential at 300 K leaves the bands no usable number of carriers",
             ) from exc
 
 
