@@ -33,7 +33,7 @@ on this Q and no other, so a range is the set the window admits under the Q that
   claiming a range or that no alternative exists.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from math import exp, inf, isfinite, log
 from time import perf_counter
@@ -90,7 +90,7 @@ class Budget:
     seconds: float | None = None
     used: int = 0
     stopped_by: str | None = None
-    _started: float = field(default_factory=perf_counter, repr=False)
+    _started: float = field(default_factory=lambda: perf_counter(), repr=False)
 
     def spend(self) -> None:
         if self.used >= self.evaluations:
@@ -731,7 +731,7 @@ def refine_structure(
     candidates: Sequence[Candidate] = (),
     settings: SearchSettings = DEFAULT_SETTINGS,
     *,
-    profiles: bool = True,
+    profiles: bool | Collection[str] = True,
 ) -> StrictResult:
     """The structure step from the view's own values (the start) and `candidates`.
     See the module docstring and `SearchSettings`."""
@@ -849,9 +849,11 @@ def _refine_pool(
             return
 
 
-def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solution | None]:
-    """The window and, within it, every free parameter's profile and bound check; or a lower Q
-    found on the way."""
+def _assess(
+    search: _Search, nu: int, profiles: bool | Collection[str]
+) -> tuple[_Assessment, Solution | None]:
+    """The window and, within it, the profile and bound check of every free parameter (or of
+    those named in `profiles`); or a lower Q found on the way."""
     branches = _branches(search.coords, search.ends)
     q_min = branches[0].q
     delta = WINDOW_FACTOR * max(1.0, q_min / nu) if nu > 0 else None
@@ -862,7 +864,10 @@ def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solu
     # the range that no in-window branch reaches.
     centers = [(b.u, b.q) for b in branches]
     best_u = branches[0].u
+    wanted = set(search.view.free) if profiles is True else set(profiles)
     for i, name in enumerate(search.coords.names):
+        if name not in wanted:
+            continue
         walk = profile(search.problem, centers, i, q_min, delta, search.budget)
         if walk.improved is not None:
             return assessment, walk.improved
@@ -871,7 +876,7 @@ def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solu
         if better is not None:
             return assessment, better
         assessment.checks[name] = check
-    if not search.coords.project:
+    if not search.coords.project or "m1" not in wanted:
         return assessment, None
     return assessment, _profile_projected_m1(
         search.view,
@@ -1225,10 +1230,82 @@ def sensitivity(
     return tuple(rows)
 
 
-def _with_held(view: StructureView, name: str, value: float) -> StructureView:
+def _with_held(
+    view: StructureView, name: str, value: float, reason: str = "sensitivity variant"
+) -> StructureView:
+    """The view with `name` held at `value`: an assumption of the route, out of the search."""
     values = {**view.values, name: value}
+    if name in view.free:
+        assumptions = (*view.assumptions, Assumption(name, value, "", "route", reason))
+        free = tuple(n for n in view.free if n != name)
+        bounds = {n: b for n, b in view.bounds.items() if n != name}
+        return replace(view, values=values, free=free, bounds=bounds, assumptions=assumptions)
     assumptions = tuple(
-        replace(a, value=value, reason=f"{a.reason}; sensitivity variant") if a.name == name else a
+        replace(a, value=value, reason=f"{a.reason}; {reason}") if a.name == name else a
         for a in view.assumptions
     )
     return replace(view, values=values, assumptions=assumptions)
+
+
+@dataclass(frozen=True)
+class BDecision:
+    """How B was set for this step, and why (`structure_view.B_RULES`)."""
+
+    rule: str
+    free: bool
+    reason: str
+    hall_temperatures: int
+    b_range: Range | None = None  # the profile the decision rested on, where one was made
+
+
+@dataclass(frozen=True)
+class StructureFit:
+    result: StrictResult
+    b: BDecision
+    b_sensitivity: tuple[SensitivityRow, ...] = ()
+
+
+def fit_structure(
+    view: StructureView,
+    candidates: Sequence[Candidate] = (),
+    settings: SearchSettings = DEFAULT_SETTINGS,
+) -> StructureFit:
+    """The main structure result under the rule for B, without the other profiles.
+
+    With R_H at two or more distinct temperatures B is fitted and profiled on S + R_H; it stays
+    free only if that profile is complete and closed on both sides inside the bounds. Otherwise,
+    and where the route holds B (no R_H, one temperature), the result is at B₀, refit at B₀/2
+    and 2B₀ within the bounds of B and kept apart from it. A user's hold always wins."""
+    n_hall = view.hall_temperatures
+    if view.b_rule == "user":
+        result = refine_structure(view, candidates, settings, profiles=False)
+        return StructureFit(result, BDecision("user", False, "held by the request", n_hall))
+    if view.b_rule == "data":
+        free = refine_structure(view, candidates, settings, profiles=("B",))
+        b_range = free.ranges.get("B")
+        reason = _b_closed(free, b_range)
+        if reason is None:
+            return StructureFit(
+                free, BDecision("data", True, "B profile closed in the bounds", n_hall, b_range)
+            )
+        view = _with_held(view, "B", view.values["B"], f"B profile {reason}")
+        decision = BDecision("data", False, f"B profile {reason}", n_hall, b_range)
+    else:
+        reason = "no usable R_H" if view.b_rule == "no_hall" else "R_H at one temperature"
+        decision = BDecision(view.b_rule, False, reason, n_hall)
+    result = refine_structure(view, candidates, settings, profiles=False)
+    rows: tuple[SensitivityRow, ...] = ()
+    if view.b_bounds is not None:
+        rows = sensitivity(b_variants(view, view.b_bounds), lambda v: candidates, settings)
+    return StructureFit(result, decision, rows)
+
+
+def _b_closed(result: StrictResult, b_range: Range | None) -> str | None:
+    """Why a B profile does not keep B free, or None where it does."""
+    if result.delta is None:
+        return "not assessed: ν ≤ 0"
+    if b_range is None or not b_range.complete or not result.complete:
+        return "incomplete"
+    if any(lo_open or hi_open for _, _, lo_open, hi_open in b_range.intervals):
+        return "open at a bound"
+    return None

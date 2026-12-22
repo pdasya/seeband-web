@@ -33,6 +33,10 @@ LOG_PARAMETERS = frozenset({"mass_ratio", "m1", "B"})
 # Energies in K are energy / k_B.
 PARAMETER_UNITS = {"band_offset_k": "K", "mass_ratio": "", "mu_300_k": "K", "m1": "m_e", "B": ""}
 SUPPORTED_SCATTERING = ("acPh",)
+# user: held by the request; no_hall / one_temperature: held by the route at B₀; data: free,
+# kept free only if its profile on S + R_H is closed on both sides within the bounds
+# (`strict_refine.fit_structure`), else refit at B₀.
+B_RULES = ("user", "no_hall", "one_temperature", "data")
 
 
 class StructureRefusal(ValueError):
@@ -86,6 +90,15 @@ class StructureView:
     # The start came from a step that used ρ (Smart start, an earlier fit with ρ); the strict
     # path then takes nothing from it.
     start_uses_rho: bool = False
+    # How B is set (`B_RULES`), one decision for screening, projection, refinement, profiles
+    # and ν; and the bounds of B from the request, kept when B is held.
+    b_rule: str = "data"
+    b_bounds: Bounds | None = None
+
+    @property
+    def hall_temperatures(self) -> int:
+        """Distinct R_H temperatures: a repeated temperature is not new information on T."""
+        return 0 if self.hall is None else int(np.unique(self.hall.temperature_k).size)
 
     @property
     def uses_hall(self) -> bool:
@@ -122,6 +135,8 @@ class StructureView:
                     sorted((k, (b.lower, b.upper)) for k, b in self.bounds.items()),
                     self.assumptions,
                     self.start_uses_rho,
+                    self.b_rule,
+                    self.b_bounds,
                 )
             ).encode()
         )
@@ -197,6 +212,14 @@ def build_structure_view(
     route_held, assumptions = _route_assumptions(
         settings, values, held, hall is not None, start_uses_rho
     )
+    b_rule = _b_rule(held, hall)
+    if b_rule == "one_temperature":
+        route_held.add("B")
+        assumptions.append(Assumption("B", values["B"], "", "route", "R_H at one temperature only"))
+    b_bounds = {**default_bounds(settings), **(bounds or {})}.get("B")
+    if b_rule != "user" and b_bounds is not None:
+        if not b_bounds.lower <= values["B"] <= b_bounds.upper:
+            raise StructureRefusal("b0_outside_bounds", "B₀ is outside the bounds of B")
     assumptions += [
         Assumption(n, values[n], PARAMETER_UNITS[n], "user", "held by the request")
         for n in sorted(set(held) & set(names) - route_held)
@@ -219,7 +242,17 @@ def build_structure_view(
         bounds=_free_bounds(settings, free, bounds),
         assumptions=tuple(assumptions),
         start_uses_rho=start_uses_rho,
+        b_rule=b_rule,
+        b_bounds=b_bounds,
     )
+
+
+def _b_rule(held: frozenset[str], hall: Channel | None) -> str:
+    if "B" in held:
+        return "user"
+    if hall is None:
+        return "no_hall"
+    return "one_temperature" if np.unique(hall.temperature_k).size < 2 else "data"
 
 
 def _check_scope(
