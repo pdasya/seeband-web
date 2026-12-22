@@ -1,9 +1,5 @@
 import { FIT_MODEL_STRINGS } from "@entities/fit-model";
-import {
-  type HallMassConvention,
-  SESSION_STRINGS,
-  type SessionFile,
-} from "@entities/session";
+import { SESSION_STRINGS, type SessionFile } from "@entities/session";
 import { formatNumber } from "@shared/lib/numbers";
 import { Button } from "@shared/ui/button";
 import {
@@ -15,6 +11,7 @@ import {
 } from "@shared/ui/dialog";
 import { Input } from "@shared/ui/input";
 
+import { type HallMassConvention } from "../lib/legacy-dpb";
 import { useMigrationForm } from "../model/use-migration-form";
 
 const text = FIT_MODEL_STRINGS.explicitDpb;

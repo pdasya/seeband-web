@@ -2,16 +2,15 @@ import { DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import type { RefObject } from "react";
 
 import {
-  chartCsv,
   type ChartTab,
   type chartTabView,
-  hasNumbers,
   type LiveCalc,
   type resultIssues,
   SESSION_STRINGS,
   SWEEP_TABS,
 } from "@entities/session";
 import type { useExport } from "@features/export";
+import { chartCsv, hasNumbers } from "@features/export";
 import type { Schema } from "@shared/api";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Badge } from "@shared/ui/badge";

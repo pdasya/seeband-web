@@ -2,11 +2,15 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
+import {
+  createSessionStore,
+  readSessionFile,
+  restoredSession,
+  sessionFile,
+} from "@entities/session";
 import type { Schema } from "@shared/api";
 
 import { convertedSession, legacyVector } from "./legacy-dpb";
-import { readSessionFile, restoredSession, sessionFile } from "./session-file";
-import { createSessionStore } from "./store";
 
 test("conversion keeps historical bounds and results as provenance, with fresh explicit fit controls", async () => {
   const store = createSessionStore();
