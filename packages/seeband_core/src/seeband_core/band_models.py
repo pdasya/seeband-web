@@ -902,7 +902,7 @@ class DpbModel(_BandModel):
             return fit_nested(
                 request,
                 fit_mode.id,
-                lambda step: self.fit(step),
+                self.fit,
                 on_iteration,
             )
         if request.band_parameters_from == "seebeck":

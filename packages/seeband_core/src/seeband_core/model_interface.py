@@ -462,7 +462,8 @@ class FitRequest:
     the absolute error of one point in the SI unit of each quantity (V/K, Ω·m, m³/C); for
     `fit-engine-v1` it selects the absolute error model and must name every quantity.
     `band_parameters_from` "seebeck" fits S first, then the rest with the band parameters held
-    (`two_step_fit`); "nested" is experimental (`nested_band_fit`); other fits take "joint" only.
+    (`two_step_fit`); "nested" is experimental (`nested_band_fit`) and becomes "seebeck" when the
+    filling level is held; other fits take "joint" only.
     With interpolated data, `measured_points` makes each quantity count as its measured points, as
     interpolated ones are not independent measurements. `wall_clock_limits` False runs
     `fit-engine-v1` with no wall-clock cut-off (`budget_s` is then not enforced), so that a result
