@@ -147,6 +147,7 @@ const explicitSelection = (converted: ConvertedSource | null) =>
         band1Degeneracy: converted.band1,
         band2Degeneracy: converted.band2,
         fitAbsoluteMass: undefined,
+        bandOffsetSlopeEvPerK: undefined,
       }
     : {};
 

@@ -186,7 +186,11 @@ export const setBandType = (
         : configurationOf(first, type);
 
     if (configuration !== null) {
-      setSelection({ bandConfiguration: configuration });
+      setSelection({
+        bandConfiguration: configuration,
+        // It belongs to the pair of bands it was set for.
+        bandOffsetSlopeEvPerK: undefined,
+      });
     }
   } else {
     const next = composition.map((band, at) =>

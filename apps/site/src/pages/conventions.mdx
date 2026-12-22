@@ -30,7 +30,9 @@ and both positive integer valley multiplicities (excluding spin). The model coun
 occupied states to determine the excess $n-p$ at that trial point. It then
 solves for the chemical potential that preserves this excess at each
 temperature. A mixed pair permits either sign. Within an intrinsic gap,
-all Fermi energies between the band edges give the same transport curves.
+all Fermi energies at 0 K between the band edges give the same transport curves.
+The chemical potential at 300 K does not work that way: each value in the gap
+sets its own $n-p$.
 
 The total Seebeck coefficient is conductivity-weighted and each weak-field
 Hall contribution is weighted by the square of its conductivity fraction.
@@ -70,8 +72,9 @@ $$
 with $\Delta = E_2 - E_1$ the electron energy of band 2 above band 1 and
 $\Delta_{300}$ the parameter `band_offset_k`. The slope α, in eV/K, is a value
 the researcher gives, 0 by default, and a fit never changes it: every fitted
-value and error is conditional on it. The result says whether α is unknown, a
-deliberate zero or taken from a named source. An α above 2 × 10⁻³ in size is
+value and error is conditional on it. The core's result says whether α is
+unknown, a deliberate zero or taken from a named source; the app does not record
+its source. An α above 2 × 10⁻³ in size is
 refused as a slip of units; that limit is no range of validity.
 
 α > 0 raises band 2. So a valence–conduction gap that closes on heating has

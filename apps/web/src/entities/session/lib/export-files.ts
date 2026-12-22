@@ -218,10 +218,19 @@ const dpbIdentity = (selection: Selection): string[] => {
     : [FIT_MODEL_STRINGS.explicitDpb.identity(bandConfiguration, density)];
 };
 
+const slopeIdentity = (selection: Selection): string[] => {
+  const slope = offsetSlope(selection);
+
+  return slope === 0
+    ? []
+    : [FIT_MODEL_STRINGS.explicitDpb.slopeIdentity(numberText(slope))];
+};
+
 const identityLines = ({ selection }: ExportContext): string[] =>
   selection.model === "dpb"
     ? [
         ...dpbIdentity(selection),
+        ...slopeIdentity(selection),
         ...(selection.legacySource
           ? [
               FIT_MODEL_STRINGS.explicitDpb.legacyResult,

@@ -108,6 +108,7 @@ describe("explicit synthetic demo initialization", () => {
           parameterization: "explicit_density_v1",
           netElectronDensityPerM3: -2e24,
           legacySource: "Archived fit",
+          bandOffsetSlopeEvPerK: 2e-4,
         },
       });
       await applyDemo(DEMO, models);
@@ -127,6 +128,7 @@ describe("explicit synthetic demo initialization", () => {
       expect(state.selection.netElectronDensityPerM3).toBeUndefined();
       expect(state.selection.carrierType).toBeUndefined();
       expect(state.selection.legacySource).toBeUndefined();
+      expect(state.selection.bandOffsetSlopeEvPerK).toBeUndefined();
       expect(state.parameters[DEMO.fit_mode]).toEqual({
         m1: 1.4,
         mu_300_k: -61,

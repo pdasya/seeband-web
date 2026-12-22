@@ -9,9 +9,8 @@
 - The gear of the DPB parameters has a new field, dΔ/dT, a temperature slope of the band
   offset, 0 by default. A fit never changes it. While it is not 0 it also shows under Δ, in
   the results and in the exported files, and the μ(T) chart draws band 2's edge as a curve.
-  It goes back to 0 with another number of bands or a Kane band.
-- The Result block says when n-type and p-type fit the data equally well.
-
+  It goes back to 0 with another number or type of bands.
+- The Result block says when n-type and p-type fit the data about equally well.
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value

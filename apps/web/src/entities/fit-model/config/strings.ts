@@ -19,7 +19,10 @@ export const FIT_MODEL_STRINGS = {
     ) =>
       `Parameterization: ${parameterization}; configuration: ${configuration}${carrier === undefined ? "" : `; carrier type: ${carrier}`}`,
     slopeSymbol: "dΔ/dT",
-    slopeMeaning: "Change of the band offset Δ with temperature, never fitted",
+    slopeMeaning:
+      "Temperature slope of the band offset: Δ(T) = Δ + dΔ/dT · (T − 300 K); never fitted",
+    slopeIdentity: (slope: string) =>
+      `Band offset: Δ(T) = Δ + dΔ/dT · (T − 300 K); dΔ/dT = ${slope} eV/K, not fitted`,
     // As written in exported files, in plain ASCII.
     slopeUnitPlain: "eV/K",
     slopeUnit: "× 10⁻⁴ eV/K",
