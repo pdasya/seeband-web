@@ -19,7 +19,13 @@
 from collections.abc import Collection, Mapping
 
 from seeband_core.known_issues import fermi_energy_in_gap
-from seeband_core.model_interface import FitMode, FitStatus, ParameterStatus, Quantity
+from seeband_core.model_interface import (
+    FitMode,
+    FitStatus,
+    ParameterSpec,
+    ParameterStatus,
+    Quantity,
+)
 
 # A value closer than this to its start, relative to the larger of |start| and 1, did not move.
 DID_NOT_MOVE_TOLERANCE = 1e-9
@@ -42,14 +48,15 @@ def parameter_statuses(
     fermi_energy_in_gap_of_bands: bool = False,
 ) -> dict[str, ParameterStatus]:
     """The status of each parameter in `parameters`. `reached` None means every fitted one."""
-    active = {spec.name for spec in fit_mode.parameters_for(scattering)}
-    unassessed = set(unassessed) | _without_spare_points(fit_mode, active, held, points)
+    law_specs = fit_mode.parameters_for(scattering)
+    active = {spec.name for spec in law_specs}
+    unassessed = set(unassessed) | _without_spare_points(fit_mode, law_specs, held, points)
     in_gap = fermi_energy_in_gap_of_bands or (
         fit_mode.id.startswith("dpb_") and fermi_energy_in_gap(parameters)
     )
     statuses: dict[str, ParameterStatus] = {}
     specs = {spec.name: spec for spec in fit_mode.parameters}
-    specs.update((spec.name, spec) for spec in fit_mode.parameters_for(scattering))
+    specs.update((spec.name, spec) for spec in law_specs)
     for spec in specs.values():
         name = spec.name
         if name not in parameters:
@@ -94,7 +101,7 @@ def _assessed_status(
 
 def _without_spare_points(
     fit_mode: FitMode,
-    active: Collection[str],
+    law_specs: Collection[ParameterSpec],
     held: Collection[str],
     points: Mapping[Quantity, int],
 ) -> set[str]:
@@ -106,14 +113,11 @@ def _without_spare_points(
     found: set[str] = set()
     if not fit_mode.stages:
         # A joint fit (three bands) has no stages: all its points fit all its free parameters.
-        free = [
-            spec.name
-            for spec in fit_mode.parameters
-            if spec.role == "fitted" and spec.name in active and spec.name not in held
-        ]
+        free = [spec.name for spec in law_specs if spec.role == "fitted" and spec.name not in held]
         if free and sum(points.values()) <= len(free):
             found.update(free)
         return found
+    active = {spec.name for spec in law_specs}
     for stage in fit_mode.stages:
         free = [name for name in stage.parameters if name in active and name not in held]
         if free and points.get(stage.quantity, 0) <= len(free):
