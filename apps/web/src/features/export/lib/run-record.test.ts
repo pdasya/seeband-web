@@ -2,10 +2,10 @@
 import { expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type { SessionData } from "@entities/measurement/@x/session";
+import type { SessionData } from "@entities/measurement";
+import { createSessionStore, type SessionState } from "@entities/session";
 import type { Schema } from "@shared/api";
 
-import { createSessionStore, type SessionState } from "../model/store";
 import { exportHeader } from "./export-files";
 import { runLines, unitSummary } from "./run-record";
 

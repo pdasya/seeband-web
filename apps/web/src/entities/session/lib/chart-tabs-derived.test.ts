@@ -3,9 +3,10 @@ import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
 import type { SessionData } from "@entities/measurement/@x/session";
+// The CSV of a chart is the export feature's; these tests build its views here.
+import { chartCsv } from "@features/export";
 import type { Schema } from "@shared/api";
 
-import { chartCsv } from "./chart-data";
 import { chartTabView, SWEEP_TABS } from "./chart-tabs";
 
 const modes = (MODELS.models as Schema<"ModelResponse">[]).flatMap(

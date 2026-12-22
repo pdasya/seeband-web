@@ -6,11 +6,11 @@ export {
 export { useModelModes, useModels, useModelsOf } from "./api/use-models";
 export { SESSION_STRINGS } from "./config/strings";
 export { rmseIssueText } from "./lib/calc-issues";
-export { chartCsv, hasNumbers } from "./lib/chart-data";
 export {
   bandGapForTab,
   CHART_ONLY_KINDS,
   CHART_TABS,
+  type ChartTabView,
   chartTabView,
   compositionEdgesForTab,
   DERIVED_KINDS_ASKED,
@@ -18,10 +18,12 @@ export {
   derivedKind,
   drawsMeasuredCurves,
   ENERGY_IN_K,
+  type EnergyDisplay,
   isQuantityTab,
   kindTakesScattering,
   PAIRED_POINT_TABS,
   quantityChart,
+  quantityCurve,
   SWEEP_TABS,
 } from "./lib/chart-tabs";
 export {
@@ -34,23 +36,6 @@ export {
   uncertainties,
 } from "./lib/engine-summary";
 export {
-  coreVersionLines,
-  csvFile,
-  dataFile,
-  derivedColumns,
-  derivedRows,
-  exportHeader,
-  exportShortHeader,
-  graphFile,
-  modeLabel,
-  parametersCsv,
-  parametersFile,
-  type ParametersOfFile,
-  shortCsvFile,
-  shortDataFile,
-  zipEntries,
-} from "./lib/export-files";
-export {
   assumptionsKey,
   type FitAssumptions,
   fitAssumptions,
@@ -58,6 +43,7 @@ export {
 export { fitLog, type LogStep } from "./lib/fit-log";
 export {
   countsIterations,
+  fitAlgorithm,
   type FitBlocker,
   fitInputsKey,
   fitRequest,
@@ -79,10 +65,12 @@ export {
   dopingSweepRequest,
   rmseGaps,
 } from "./lib/live-curves";
+export { modeLabel } from "./lib/mode-label";
 export {
   fitEndNote,
   fitIterations,
   type FoundStatus,
+  foundStatus,
   hasFittedValues,
   type ParameterRow,
   parameterRows,
@@ -93,26 +81,16 @@ export {
   rmseSymbol,
   rmseText,
 } from "./lib/result-summary";
-export {
-  interpolationLines,
-  recordedHolds,
-  rmseLines,
-  runLines,
-  unitSummary,
-} from "./lib/run-record";
-export {
-  convertedSession,
-  type HallMassConvention,
-  historicalSource,
-  legacyVector,
-  withoutLegacyDpb,
-} from "./model/legacy-dpb";
+export { archivedDpbControls } from "./model/carry";
 export {
   canonical,
   checksum,
+  currentSelection,
+  historicalIonizedControls,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
+  type SessionContent,
   type SessionFile,
   sessionFile,
   type SessionFileProblem,

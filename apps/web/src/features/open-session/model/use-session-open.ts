@@ -2,9 +2,6 @@ import { useState } from "react";
 
 import { NEW_DPB, offersExplicitDpb } from "@entities/fit-model";
 import {
-  convertedSession,
-  type HallMassConvention,
-  legacyVector,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
@@ -15,6 +12,11 @@ import {
 } from "@entities/session";
 import { apiClient, type Schema, unwrap } from "@shared/api";
 
+import {
+  convertedSession,
+  type HallMassConvention,
+  legacyVector,
+} from "../lib/legacy-dpb";
 import {
   holdsDormantDpb,
   isLegacyDpbFile,

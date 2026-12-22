@@ -2,25 +2,27 @@ import { useState } from "react";
 
 import { defaultHeld } from "@entities/fit-model";
 import {
+  ENERGY_IN_K,
+  SESSION_STRINGS,
+  type SessionState,
+  useModels,
+  useSessionStore,
+} from "@entities/session";
+import type { Schema } from "@shared/api";
+
+import {
   csvFile,
   dataFile,
   derivedColumns,
   derivedRows,
-  ENERGY_IN_K,
   graphFile,
   parametersCsv,
   parametersFile,
-  recordedHolds,
-  SESSION_STRINGS,
-  type SessionState,
   shortCsvFile,
   shortDataFile,
-  useModels,
-  useSessionStore,
   zipEntries,
-} from "@entities/session";
-import type { Schema } from "@shared/api";
-
+} from "../lib/export-files";
+import { recordedHolds } from "../lib/run-record";
 import { type ExportContents, exportContents } from "./export-contents";
 import {
   calcOf,

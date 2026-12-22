@@ -1,8 +1,6 @@
-import {
-  historicalSource,
-  type SessionFile,
-  withoutLegacyDpb,
-} from "@entities/session";
+import { type SessionFile } from "@entities/session";
+
+import { historicalSource, withoutLegacyDpb } from "./legacy-dpb";
 
 type Content = SessionFile["content"];
 
