@@ -9,6 +9,7 @@ import {
 import {
   type LiveCalc,
   type LiveCurves,
+  type SessionState,
   useSessionStore,
 } from "@entities/session";
 import type { Schema } from "@shared/api";
@@ -101,8 +102,36 @@ export const useFitMotion = ({
   return (running || (withTail && tail)) && !reduced;
 };
 
-/** Always but with reduced motion, as answers come only every few hundred ms or per iteration. */
-export const useChartMotion = (): boolean => !useReducedMotion();
+/**
+ * Plotly draws every point again in each frame of a glide. With 2000 measured points of a quantity
+ * a frame took up to 50 ms, and 210 ms at four times slower CPU, where the page then spent most of
+ * a drag in long tasks. Past this many points of one quantity, each answer is drawn once.
+ */
+export const MAX_GLIDE_POINTS = 500;
+
+const mostPoints = (state: SessionState): number =>
+  Math.max(
+    0,
+    ...Object.values(state.data).map(
+      (entry) => entry?.measurement.temperature_k.length ?? 0,
+    ),
+    ...Object.values(state.interpolation.values).map(
+      (values) => values?.temperature_k.length ?? 0,
+    ),
+  );
+
+/**
+ * But with reduced motion or many points, as answers come only every few hundred ms or per
+ * iteration.
+ */
+export const useChartMotion = (): boolean => {
+  const reduced = useReducedMotion();
+  const dense = useSessionStore(
+    (state) => mostPoints(state) > MAX_GLIDE_POINTS,
+  );
+
+  return !reduced && !dense;
+};
 
 const useGlide = <T>(
   target: T,

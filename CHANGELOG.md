@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fit screen: with more than 500 points of a loaded quantity the charts draw
+  each new curve at once instead of gliding to it, as redrawing thousands of
+  points about 30 times a second kept a slower computer from following the
+  slider. Fewer points glide as before.
+
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
   in every fit mode that has the parameter and takes that setting (a value
