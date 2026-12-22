@@ -1,4 +1,4 @@
-declare module "plotly.js-basic-dist-min" {
+declare module "plotly.js/lib/core" {
   import Plotly from "plotly.js";
   export default Plotly;
 }

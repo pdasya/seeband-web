@@ -5,3 +5,4 @@ packages:
   - "packages/api-client"
 allowBuilds:
   "@scarf/scarf": false
+  es5-ext: false
