@@ -197,13 +197,18 @@ def minimize(
         q = _q(problem, u, budget)
     except (OutsideDomain, BudgetSpent):
         return Solution(best_u, best_q, "budget_reached", budget.used - start_used)
-    if q <= best_q:
-        return Solution(u, q, status, budget.used - start_used)
-    # The best probe, not the end, is kept. An end above it by more than finite-difference
-    # noise did not converge to it: no claim of convergence then.
-    if q > best_q + _CONVERGED_SPREAD * (1.0 + best_q):
+    return _settle(Solution(u, q, status, budget.used - start_used), best_u, best_q)
+
+
+def _settle(end: Solution, best_u: np.ndarray, best_q: float) -> Solution:
+    """The end of a solve, or the best probe where that is lower. An end above it by more than
+    finite-difference noise did not converge to it: no claim of convergence then."""
+    if end.q <= best_q:
+        return end
+    status = end.status
+    if end.q > best_q + _CONVERGED_SPREAD * (1.0 + best_q):
         status = "best_probe"
-    return Solution(best_u, best_q, status, budget.used - start_used)
+    return Solution(best_u, best_q, status, end.evaluations)
 
 
 @dataclass(frozen=True)
