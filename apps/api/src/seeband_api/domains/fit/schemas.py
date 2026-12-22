@@ -37,10 +37,11 @@ MAX_HELD = 20
 # fit-engine-v1: the starts stay a number one budget can refine.
 MAX_BUDGET_S = 170.0
 # A fit whose carrier type from S gives no result is fitted again with at least a quarter of the
-# budget (`spb_dpb_engine.py`), so the engine can run 1.25 times its budget before the final
-# assessment, which has no deadline of its own.
+# budget (`spb_dpb_engine.py`), so the engine can search for 1.25 times its budget. The final
+# assessment, the process's start and its events come on top with no deadline of their own; the
+# margin for them is a generous guess, not a measurement.
 ENGINE_BUDGET_ALLOWANCE = 1.25
-FINAL_ASSESSMENT_MARGIN_S = 25.0
+FINAL_ASSESSMENT_MARGIN_S = 60.0
 LONGEST_ENGINE_FIT_S = ENGINE_BUDGET_ALLOWANCE * MAX_BUDGET_S + FINAL_ASSESSMENT_MARGIN_S
 MAX_STARTS = 64
 

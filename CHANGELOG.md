@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-- API: a fit may run 240 s by default, up from 180 s, as a `fit-engine-v1`
-  fit fitted again without the carrier type from S may take 1.25 times its
-  budget, at most 212.5 s, and then assesses its result. Such a fit now ends
-  as `budget_reached` with its best point rather than as `fit_timeout`. The
-  server warns at start when `SEEBAND_API_FIT_TIMEOUT_S` is set below that. No
-  calculated number changes.
+- API: a fit may run 300 s by default, up from 180 s, as a `fit-engine-v1`
+  fit fitted again without the carrier type from S may search for 1.25 times
+  its budget, 212.5 s at the largest, and then assesses its result. Such a fit
+  now ends as `budget_reached` with its best point rather than as
+  `fit_timeout`. The server warns at start when `SEEBAND_API_FIT_TIMEOUT_S` is
+  below 272.5 s. No calculated number changes.
 
 - Fit screen: within a model, the last value, bounds, hold or release you set
   on a parameter, a fit's values (also those a Stop keeps), and Reset, apply

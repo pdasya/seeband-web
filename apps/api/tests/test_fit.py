@@ -16,9 +16,7 @@ from running_server import read_events
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
 from seeband_api.domains.fit.schemas import (
-    ENGINE_BUDGET_ALLOWANCE,
     LONGEST_ENGINE_FIT_S,
-    MAX_BUDGET_S,
     STREAM_EXAMPLES,
     FitApiRequest,
     FitResponse,
@@ -749,19 +747,26 @@ def test_settings_reach_the_runner() -> None:
     assert (runner._semaphore._value, runner._max_admitted, runner._timeout_s) == (3, 10, 9.0)
 
 
-def test_the_default_fit_timeout_outlasts_the_engine_at_its_largest_budget() -> None:
+def test_the_default_fit_timeout_outlasts_the_engine_at_its_largest_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SEEBAND_API_FIT_TIMEOUT_S", raising=False)
+
     assert Settings().fit_timeout_s >= LONGEST_ENGINE_FIT_S
-    assert LONGEST_ENGINE_FIT_S > ENGINE_BUDGET_ALLOWANCE * MAX_BUDGET_S
 
 
 def test_a_fit_timeout_below_the_engine_allowance_is_warned_of_at_start() -> None:
+    below = LONGEST_ENGINE_FIT_S - 1
     records: list[logging.LogRecord] = []
 
     class Recorder(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
             records.append(record)
 
-    apps = [create_app(Settings(fit_timeout_s=180.0)), create_app(Settings())]
+    apps = [
+        create_app(Settings(fit_timeout_s=below)),
+        create_app(Settings(fit_timeout_s=LONGEST_ENGINE_FIT_S)),
+    ]
     recorder = Recorder()
     logging.getLogger("seeband_api").addHandler(recorder)
     try:
