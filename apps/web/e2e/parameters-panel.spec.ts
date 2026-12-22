@@ -389,7 +389,12 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
         getState: () => {
           fitRequested: () => number;
           fitEvent: (run: number, event: object) => void;
-          setParameter: (mode: string, name: string, value: number) => void;
+          setParameter: (
+            mode: string,
+            name: string,
+            value: number,
+            modes: never[],
+          ) => void;
         };
       };
     };

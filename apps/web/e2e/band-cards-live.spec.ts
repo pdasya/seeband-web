@@ -14,7 +14,12 @@ interface Store {
   getState: () => {
     selection: { fitMode: string | null };
     parameters: Record<string, Record<string, number> | undefined>;
-    setParameter: (mode: string, name: string, value: number) => void;
+    setParameter: (
+      mode: string,
+      name: string,
+      value: number,
+      modes: never[],
+    ) => void;
   };
 }
 

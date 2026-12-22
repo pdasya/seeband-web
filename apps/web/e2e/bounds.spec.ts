@@ -352,7 +352,12 @@ const setStoredBounds = (page: Page, bounds: object) =>
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
-          setCustomBounds: (mode: string, name: string, bounds: object) => void;
+          setCustomBounds: (
+            mode: string,
+            name: string,
+            bounds: object,
+            modes: never[],
+          ) => void;
         };
       };
     };
@@ -383,7 +388,12 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
-          setParameter: (mode: string, name: string, value: number) => void;
+          setParameter: (
+            mode: string,
+            name: string,
+            value: number,
+            modes: never[],
+          ) => void;
         };
       };
     };
