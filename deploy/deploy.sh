@@ -26,6 +26,12 @@ current=$(cat .deployed-tag 2>/dev/null || true)
 
 kept_compose() { echo ".compose-$1.yaml"; }
 
+# Through a temporary name, so a reboot in the middle never leaves a tag a cut file.
+keep_compose() {
+  cp compose.yaml "$(kept_compose "$1").tmp"
+  mv "$(kept_compose "$1").tmp" "$(kept_compose "$1")"
+}
+
 # What runs now, for a rollback: the running tag's own file, or, for a tag deployed before files
 # were kept per tag, compose.yaml as it is.
 rollback_file=compose.yaml
@@ -109,7 +115,7 @@ if up "$tag" compose.yaml && healthy "$tag"; then
     echo "$previous" >.previous-tag
   fi
   echo "$tag" >.deployed-tag
-  cp compose.yaml "$(kept_compose "$tag")"
+  keep_compose "$tag"
   prune "$tag" "$previous"
   echo "Deployed $tag"
   exit 0
@@ -121,8 +127,10 @@ if [[ -n $current && $current != "$tag" ]]; then
   # Its images stay on the machine, so a registry that cannot be reached does not stop it.
   if up "$current" "$rollback_file" 0 && healthy "$current"; then
     # compose.yaml again describes what runs, for the next deploy and its rollback.
-    cp "$rollback_file" compose.yaml
-    cp compose.yaml "$(kept_compose "$current")"
+    if [[ $rollback_file != compose.yaml ]]; then
+      cp "$rollback_file" compose.yaml
+    fi
+    keep_compose "$current"
     rm -f .previous-compose.yaml
     echo "Rolled back to $current" >&2
   else

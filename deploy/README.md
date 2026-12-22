@@ -324,7 +324,9 @@ reading the alert mails, an occasional Docker upgrade, and a look at `df -h` and
   `deploy.sh` and checks that images of other tags were removed. It then deploys a tag whose API
   reports another commit, and checks that the script went back to the first tag and that this
   rollback passed its own check. Last, it deploys that tag with a new Compose file under which the
-  API cannot start, and checks that the rollback used the Compose file before it. Locally, with
+  API cannot start, and checks that the rollback used the Compose file before it. It then deploys
+  the good tag again with a broken new file beside it, which must be ignored for the tag's own,
+  and a tag whose pull fails, whose rollback must pull nothing. Locally, with
   stand-ins for Docker and curl, it also kept a good tag, recorded the previous one, rolled back
   from a tag whose API reported another commit, and failed plainly when the rollback failed too.
 - **On the prototype host, 2026-11-21.** The Deploy workflow built both architectures and deployed

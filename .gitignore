@@ -22,6 +22,7 @@ deploy/.deployed-tag
 deploy/.previous-tag
 deploy/.previous-compose.yaml
 deploy/.compose-*.yaml
+deploy/.compose-*.yaml.tmp
 deploy/compose.yaml.new
 
 # Claude Code: machine-specific link and personal settings
