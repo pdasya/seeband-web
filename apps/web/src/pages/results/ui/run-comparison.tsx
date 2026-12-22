@@ -1,9 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { fitModeOf } from "@entities/fit-model";
 import {
-  calcRequest,
   type FitRun,
   modeLabel,
   type ParameterRow,
@@ -14,7 +11,7 @@ import {
   useModels,
   useSessionStore,
 } from "@entities/session";
-import { apiClient, type Quantity, type Schema, unwrap } from "@shared/api";
+import type { Quantity, Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Panel } from "@shared/ui/layout";
@@ -37,22 +34,10 @@ import { TransportChart } from "@shared/ui/transport-chart";
 
 import { RESULTS_STRINGS } from "../config/strings";
 import { type RunFact, runFacts, scatteringName } from "../lib/run-facts";
+import { modeOf, runKey, useRunCurves } from "../model/use-run-curves";
 
 const text = RESULTS_STRINGS.runs;
 const { data: dataText } = SHARED_STRINGS;
-
-/** Its end time and number, as numbering starts again with a restored session. */
-const runKey = (run: FitRun): string =>
-  `${run.finishedAt}#${String(run.number)}`;
-
-const modeOf = (
-  run: FitRun,
-  models: readonly Schema<"ModelResponse">[] | undefined,
-) =>
-  fitModeOf(
-    models?.find(({ id }) => id === run.selection.model),
-    run.selection.fitMode,
-  );
 
 const runName = (
   run: FitRun,
@@ -72,49 +57,6 @@ const runName = (
       .join(", "),
     run.result === current,
   );
-
-const requestOf = (
-  run: FitRun | undefined,
-  models: readonly Schema<"ModelResponse">[] | undefined,
-): Schema<"CalcRequest"> | null => {
-  const mode = run === undefined ? undefined : modeOf(run, models);
-
-  return run === undefined || mode === undefined
-    ? null
-    : calcRequest(
-        {
-          selection: run.selection,
-          parameters: { [mode.id]: run.parameters },
-          data: run.data,
-          interpolation: run.interpolation,
-        },
-        models,
-      );
-};
-
-/** Asked once: a run never changes, so neither does its answer. */
-const useRunCurve = (
-  request: Schema<"CalcRequest"> | null,
-  run: FitRun | undefined,
-) =>
-  useQuery({
-    queryKey: ["run-curve", run === undefined ? null : runKey(run)],
-    queryFn: () =>
-      request === null
-        ? Promise.resolve(null)
-        : unwrap(apiClient.POST("/api/calc", { body: request })),
-    enabled: request !== null,
-    staleTime: Number.POSITIVE_INFINITY,
-    retry: 1,
-  });
-
-const samePoints = (
-  a: Schema<"CalcRequest"> | null,
-  b: Schema<"CalcRequest"> | null,
-): boolean =>
-  a !== null &&
-  b !== null &&
-  JSON.stringify(a.measurements) === JSON.stringify(b.measurements);
 
 const RunSelect = ({
   label,
@@ -183,6 +125,7 @@ const QuantityChart = ({
   nameB,
   requestA,
   requestB,
+  samePoints: own,
   curveA,
   curveB,
 }: {
@@ -191,6 +134,7 @@ const QuantityChart = ({
   nameB: string;
   requestA: Schema<"CalcRequest"> | null;
   requestB: Schema<"CalcRequest"> | null;
+  samePoints: boolean;
   curveA: Schema<"CalcResponse"> | null | undefined;
   curveB: Schema<"CalcResponse"> | null | undefined;
 }) => {
@@ -228,7 +172,6 @@ const QuantityChart = ({
           },
         ];
   };
-  const own = samePoints(requestA, requestB);
 
   return (
     <figure className="m-0 min-w-0 flex-[1_1_320px]">
@@ -344,6 +287,7 @@ interface Compared {
   models: Models;
   requestA: Schema<"CalcRequest"> | null;
   requestB: Schema<"CalcRequest"> | null;
+  samePoints: boolean;
   curveA: { data: Curve; isError: boolean };
   curveB: { data: Curve; isError: boolean };
 }
@@ -358,6 +302,7 @@ const Comparison = ({
   models,
   requestA,
   requestB,
+  samePoints,
   curveA,
   curveB,
 }: Compared) => {
@@ -396,10 +341,7 @@ const Comparison = ({
           onChange={setB}
         />
       </div>
-      <PointsNote
-        same={a === b}
-        otherPoints={!samePoints(requestA, requestB)}
-      />
+      <PointsNote same={a === b} otherPoints={!samePoints} />
       <ComparisonTable
         nameA={nameA}
         nameB={nameB}
@@ -421,6 +363,7 @@ const Comparison = ({
             nameB={nameB}
             requestA={requestA}
             requestB={requestB}
+            samePoints={samePoints}
             curveA={curveA.data}
             curveB={curveB.data}
           />
@@ -448,21 +391,24 @@ const runNames = (
 /** The other runs are earlier fits, never the result of the current values. Not printed. */
 export const RunComparison = () => {
   const runs = useSessionStore((state) => state.runs);
-  const fit = useSessionStore((state) => state.fit);
+  // Only the finished result, so that a fit's iterations on another screen render nothing here.
+  const current = useSessionStore((state) =>
+    state.fit.status === "done" ? state.fit.result : null,
+  );
   const models = useModels().data?.models;
   const [chosenA, setA] = useState<string | null>(null);
   const [chosenB, setB] = useState<string | null>(null);
   const a = chosenRun(runs, chosenA, -2);
   const b = chosenRun(runs, chosenB, -1);
-  const requestA = requestOf(a, models);
-  const requestB = requestOf(b, models);
-  const curveA = useRunCurve(requestA, a);
-  const curveB = useRunCurve(requestB, b);
+  const { requestA, requestB, curveA, curveB, samePoints } = useRunCurves(
+    a,
+    b,
+    models,
+  );
 
   if (runs.length === 0) {
     return null;
   }
-  const current = fit.status === "done" ? fit.result : null;
   const names = runNames(runs, models, current);
   const subtitle = runs.length < 2 ? text.oneRun : text.subtitle(runs.length);
   const compared = a !== undefined && b !== undefined && runs.length >= 2;
@@ -482,6 +428,7 @@ export const RunComparison = () => {
             models={models}
             requestA={requestA}
             requestB={requestB}
+            samePoints={samePoints}
             curveA={curveA}
             curveB={curveB}
           />

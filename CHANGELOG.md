@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Results: Earlier runs asks for the second run's curve once the first has
+  its answer, so with the page's own curves it stays within the four
+  calculations a client may have at once, and it no longer repeats a refused
+  request at once; a fit running elsewhere no longer recomputes it.
+
 - Explicit DPB, S + ρ and S + ρ + R_H: the grid fit no longer stops at a grid point when a
   neighbouring one leads to a better fit. The refinement of the best grid point can end worse
   than the point itself, as it starts from equal band weights; the fit then returned the bare
