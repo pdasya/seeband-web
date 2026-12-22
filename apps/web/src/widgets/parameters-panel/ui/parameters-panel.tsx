@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
 
 import {
   FIT_MODEL_STRINGS,
@@ -22,6 +22,7 @@ import type { Schema } from "@shared/api";
 import { Panel } from "@shared/ui/layout";
 
 import { BoundsEditor } from "./bounds-editor";
+import { OffsetSlopeRow } from "./offset-slope";
 import { ParameterControl } from "./parameter-control";
 
 const { parameters: text } = FIT_MODEL_STRINGS;
@@ -108,32 +109,37 @@ const ParameterList = ({
   return (
     <div className="mt-2 flex flex-col gap-3">
       {visibleParameters(mode, selection.scattering).map((parameter) => (
-        <ParameterControl
-          key={`${mode.id}:${parameter.name}:${String(resets)}`}
-          disabled={active}
-          parameter={withCustomRange(parameter, fitRanges.get(parameter.name))}
-          model={model?.id}
-          law={selection.scattering ?? mode.default_scattering ?? null}
-          offered={mode.scattering}
-          value={shownValues[parameter.name] ?? parameter.core_range.default}
-          onChange={(value) => {
-            setParameter(
-              mode.id,
-              parameter.name,
-              value,
-              model?.fit_modes ?? [],
-            );
-          }}
-          held={heldControl({
-            parameter,
-            mode,
-            modes: model?.fit_modes ?? [],
-            selection,
-            held,
-            setHeld,
-            setSelection,
-          })}
-        />
+        <Fragment key={`${mode.id}:${parameter.name}:${String(resets)}`}>
+          <ParameterControl
+            disabled={active}
+            parameter={withCustomRange(
+              parameter,
+              fitRanges.get(parameter.name),
+            )}
+            model={model?.id}
+            law={selection.scattering ?? mode.default_scattering ?? null}
+            offered={mode.scattering}
+            value={shownValues[parameter.name] ?? parameter.core_range.default}
+            onChange={(value) => {
+              setParameter(
+                mode.id,
+                parameter.name,
+                value,
+                model?.fit_modes ?? [],
+              );
+            }}
+            held={heldControl({
+              parameter,
+              mode,
+              modes: model?.fit_modes ?? [],
+              selection,
+              held,
+              setHeld,
+              setSelection,
+            })}
+          />
+          {parameter.name === "band_offset_k" && <OffsetSlopeRow />}
+        </Fragment>
       ))}
     </div>
   );

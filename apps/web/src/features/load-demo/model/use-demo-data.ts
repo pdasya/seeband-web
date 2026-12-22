@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
+  NEW_DPB,
   offersExplicitDpb,
   parameterValues,
   settingsFor,
@@ -54,7 +55,7 @@ export const demoEntries = (
 interface ConvertedSource {
   configuration: Schema<"ConvertedDpbPoint">["band_configuration"];
   mass: number;
-  fermiEnergy: number;
+  mu300K: number;
   band1: number;
   band2: number;
 }
@@ -72,13 +73,8 @@ const sourceValues = (
   if (mass === undefined || mass <= 0) {
     throw new Error("Synthetic source mass unavailable");
   }
-  const fermiEnergy = values.fermi_energy;
 
-  if (fermiEnergy === undefined) {
-    throw new Error("Synthetic source Fermi energy unavailable");
-  }
-
-  return { values, mass, fermiEnergy };
+  return { values, mass };
 };
 
 /** This project-owned synthetic source supplies its absolute scale; measurements never do. */
@@ -96,7 +92,7 @@ const convertedSource = async (
   if (!mode) {
     throw new Error("Synthetic source mode unavailable");
   }
-  const { values, mass, fermiEnergy } = sourceValues(mode, demo);
+  const { values, mass } = sourceValues(mode, demo);
   const band1 = mode.degeneracy?.band_1_default ?? 1;
   const band2 = mode.degeneracy?.band_2_default ?? 1;
   const point = await unwrap(
@@ -118,7 +114,7 @@ const convertedSource = async (
   return {
     configuration: point.band_configuration,
     mass: point.parameters.m1,
-    fermiEnergy,
+    mu300K: point.mu_300_k,
     band1,
     band2,
   };
@@ -143,7 +139,7 @@ const changedMeanwhile = (
 const explicitSelection = (converted: ConvertedSource | null) =>
   converted
     ? {
-        parameterization: "explicit_fermi_v1" as const,
+        parameterization: NEW_DPB,
         bandConfiguration: converted.configuration,
         netElectronDensityPerM3: undefined,
         carrierType: undefined,
@@ -151,13 +147,14 @@ const explicitSelection = (converted: ConvertedSource | null) =>
         band1Degeneracy: converted.band1,
         band2Degeneracy: converted.band2,
         fitAbsoluteMass: undefined,
+        bandOffsetSlopeEvPerK: undefined,
       }
     : {};
 
 const setConvertedParameters = (
   state: SessionState,
   model: Schema<"ModelResponse">,
-  { mass, fermiEnergy }: ConvertedSource,
+  { mass, mu300K }: ConvertedSource,
 ): void => {
   // Each mode gets its values here, so none is shared from another.
   for (const mode of model.fit_modes) {
@@ -170,7 +167,7 @@ const setConvertedParameters = (
           ),
         ),
         m1: mass,
-        fermi_energy: fermiEnergy,
+        mu_300_k: mu300K,
       },
       [],
       [],

@@ -735,6 +735,22 @@ test("explicit parameter CSV carries typed density identity, and SPB exports omi
   ).not.toContain("historic DPB snapshot");
 });
 
+test("every header names a slope of the band offset that is not 0", () => {
+  const header = (bandOffsetSlopeEvPerK: number) =>
+    exportHeader({
+      ...CONTEXT,
+      selection: {
+        ...SELECTION,
+        model: "dpb",
+        parameterization: "explicit_potential_v1",
+        bandOffsetSlopeEvPerK,
+      },
+    }).join("\n");
+
+  expect(header(-2.2e-4)).toContain("dΔ/dT = -0.00022 eV/K, not fitted");
+  expect(header(0)).not.toContain("dΔ/dT");
+});
+
 test("Fermi exports keep E_F without a carrier-sign constraint", () => {
   const selection = {
     ...SELECTION,

@@ -42,7 +42,8 @@ describe("removeBand", () => {
       model: "dpb",
       bands: [band("vb", 2), band("vb", 4)],
       values: {
-        fermi_energy: 200,
+        // DPB takes the level as its μ at 300 K, a start for the next fit.
+        mu_300_k: 200,
         // Band 1 stays, and so does its channel's scale.
         A: 4e4,
         m1: 0.5,
@@ -99,7 +100,7 @@ describe("removeBand", () => {
     expect(edit?.bands).toEqual([band("vb", 1), band("cb", 3)]);
     expect(edit?.values).toEqual({
       // E_F and band 3's edge from band 2's edge, 1000 K above band 1's.
-      fermi_energy: 200 - 1000,
+      mu_300_k: 200 - 1000,
       band_offset_k: -1400 - 1000,
       // Band 2's own mass, 2 × 0,5, and band 3's over it.
       m1: 1,
@@ -124,7 +125,7 @@ describe("removeBand", () => {
     expect(edit?.newReference).toBe(3);
     expect(edit?.bands).toEqual([band("vb", 4), band("cb", 1)]);
     expect(edit?.values).toMatchObject({
-      fermi_energy: 200 + 1400,
+      mu_300_k: 200 + 1400,
       band_offset_k: 1000 + 1400,
       m1: 0.5 * 4,
       mass_ratio: 2 / 4,
@@ -150,7 +151,8 @@ describe("removeBand", () => {
     });
     expect(edit?.model).toBe("spb");
     expect(edit?.newReference).toBe(2);
-    expect(edit?.values.fermi_energy).toBe(-950);
+    // 950 K below the CB left there are no carriers at 0 K, so E_F starts just inside it.
+    expect(edit?.values.fermi_energy).toBe(100);
     // m₂ = 1 mₑ, with N₂ = 8 valleys: 8^(2/3) = 4.
     expect(edit?.values.band_mass).toBeCloseTo(4, 12);
     const valence = removeBand({
@@ -184,7 +186,19 @@ describe("removeBand", () => {
       index: 0,
     });
     expect(edit?.model).toBe("spb");
-    expect(edit?.values).toEqual({ fermi_energy: 100, band_mass: -0.6 });
+    // 100 K above the VB left, E_F would leave it without carriers.
+    expect(edit?.values).toEqual({ fermi_energy: -100, band_mass: -0.6 });
+  });
+
+  test("DPB filled by μ at 300 K hands it on as E_F", () => {
+    const edit = removeBand({
+      model: "dpb",
+      bands: [band("vb"), band("cb")],
+      values: { mu_300_k: -70, m1: 0.5, mass_ratio: 2, band_offset_k: 900 },
+      scattering: "acPh",
+      index: 1,
+    });
+    expect(edit?.values).toEqual({ fermi_energy: -70, band_mass: -0.5 });
   });
 
   test("the last band cannot go", () => {
@@ -211,7 +225,7 @@ describe("addBand", () => {
     expect(edit).toEqual({
       model: "dpb",
       bands: [band("vb"), band("cb")],
-      values: { fermi_energy: -30, m1: 0.7, C: 2 },
+      values: { mu_300_k: -30, m1: 0.7, C: 2 },
       newReference: null,
       // Band 2 starts from DPB's defaults, not from what DPB held before.
       fresh: ["mass_ratio", "band_offset_k", "B", "D"],

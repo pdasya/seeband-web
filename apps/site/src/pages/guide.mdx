@@ -90,7 +90,7 @@ a parabolic band) or TPB. Energies and masses are measured from band 1;
 removing band 1 makes another band the reference and asks first.
 
 - **Fit mode** chooses the data a fit uses: S, S + ρ or S + ρ + $R_H$. S
-  constrains $E_F$, the band offsets and the mass ratios, often not uniquely;
+  constrains the band filling, the band offsets and the mass ratios, often not uniquely;
   ρ adds the conductivity scale; only $R_H$ sets the absolute mass.
 - **Scattering** is acoustic phonons, alloy disorder, both together, or
   ionized impurities, over the whole range. In the modes with ρ, the
@@ -112,8 +112,14 @@ each. The curves follow every change, before any fit, and the Result block
 gives their RMSE against the data.
 
 - The **padlock** holds a parameter at its value in a fit.
+- The filling of the bands is $E_F$, the Fermi energy at 0 K. DPB takes μ, the
+  chemical potential at 300 K, in its place: μ and the band offset Δ are then
+  the values at 300 K, both from band 1's edge.
 - The **gear** sets the bounds a fit may search. With more than one band,
-  $E_F$ and the band offsets span ±3 eV by default.
+  $E_F$ or μ and the band offsets span ±3 eV by default. For DPB it also takes
+  dΔ/dT, how fast Δ changes with temperature, 0 by default. Enter a published
+  value; a fit never changes it, and the other parameters depend on it
+  ([Conventions](/conventions/#temperature-slope-of-the-band-offset)).
 - **Initial guess** proposes start values from the data. It does not change
   held parameters or bounds.
 
@@ -180,8 +186,9 @@ where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 
 
 With a valence band 1 and a conduction band 2 (DPB), the fit mode
 S + ρ + $R_H$, acoustic phonons, 50–800 K and $m_1$ free to fit, the fit ends
-**Numerically settled**. Band 2 lies 0,05 eV above band 1 and $E_F$ = 0,11 eV,
-inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
+**Numerically settled**. This run gave the filling as the Fermi energy at 0 K,
+where the app now shows μ at 300 K. Band 2 lies 0,05 eV above band 1 and
+$E_F$ = 0,11 eV, inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
 sets $m_1$, and the model misses $R_H$, so $m_1$ holds only as far as this model
 does. S + ρ + $R_H$ fits $m_1$ by default and S and S + ρ hold it; a value at
 its bound is not a mass, and Results then leaves out the DOS mass derived
