@@ -15,7 +15,7 @@ from seeband_core import grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.explicit_transport import explicit_curves
 from seeband_core.fit_quality import CURVE_NAMES
-from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
+from seeband_core.model_descriptions import explicit_mode_description, load_desktop_descriptions
 from seeband_core.model_interface import ExplicitBands, Quantity
 from seeband_core.transport import ionized_transport
 
@@ -232,7 +232,7 @@ def evaluate(
     if model_id not in ("spb", "dpb") or not fit_mode.startswith(model_id + "_"):
         raise ValueError("Unknown built-in model")
     mode = (
-        explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
+        explicit_mode_description(explicit_bands).fit_mode(fit_mode)
         if explicit_bands is not None and model_id == "dpb"
         else load_desktop_descriptions()[model_id].fit_mode(fit_mode)
     )

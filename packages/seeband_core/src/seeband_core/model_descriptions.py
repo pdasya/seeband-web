@@ -12,6 +12,7 @@ from seeband_core.model_interface import (
     Bounds,
     CurveKind,
     Degeneracy,
+    ExplicitBands,
     FitMode,
     FitStage,
     ModelDescription,
@@ -169,6 +170,7 @@ EXPLORATION_BOUNDS: dict[str, Bounds] = {
     "band_gap": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
     "band_offset_k": Bounds(-5 * _EV_IN_K, 5 * _EV_IN_K),
     "fermi_energy": Bounds(-8 * _EV_IN_K, 8 * _EV_IN_K),
+    "mu_300_k": Bounds(-8 * _EV_IN_K, 8 * _EV_IN_K),
     # Magnitudes in m_e, on the branch of the start's sign for a signed mass.
     "band_mass": Bounds(0.005, 100),
     "m1": Bounds(0.005, 100),
@@ -362,15 +364,36 @@ def _explicit_parameter(p: ParameterSpec, fermi_energy: bool) -> ParameterSpec |
     return p
 
 
+def _reference_potential(p: ParameterSpec) -> ParameterSpec:
+    """μ at 300 K in place of the explicit E_F(0) `p`, with its range: a fit in E_F(0) already
+    searches μ(300 K) within these bounds (`spb_dpb_engine`)."""
+    return replace(
+        p, name="mu_300_k", meaning="Chemical potential at 300 K relative to band 1's edge"
+    )
+
+
+def explicit_mode_description(bands: ExplicitBands) -> ModelDescription:
+    """Explicit DPB with the parameters of the way `bands` gives its filling."""
+    return explicit_dpb_description(bands.uses_fermi_energy, bands.uses_chemical_potential)
+
+
 @cache
-def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
+def explicit_dpb_description(
+    fermi_energy: bool = False, chemical_potential: bool = False
+) -> ModelDescription:
+    """Explicit DPB filled by E_F(0), by μ at 300 K, or with neither by a fixed n − p."""
+    if fermi_energy and chemical_potential:
+        raise ValueError("The filling is E_F(0) or the chemical potential at 300 K, not both")
+    filling = ("fermi_energy",) if fermi_energy else ("mu_300_k",) if chemical_potential else ()
     desktop = load_desktop_descriptions()["dpb"]
     hall_mass = next(p for p in desktop.fit_mode("dpb_s_rho_rh").parameters if p.name == "m1")
     modes = []
     for mode in desktop.fit_modes:
         parameters = []
         for p in mode.parameters:
-            explicit = _explicit_parameter(p, fermi_energy)
+            explicit = _explicit_parameter(p, bool(filling))
+            if explicit is not None and p.name == "fermi_energy" and chemical_potential:
+                explicit = _reference_potential(explicit)
             if explicit is not None:
                 parameters.append(explicit)
         if "hall" not in mode.quantities:
@@ -457,8 +480,7 @@ def explicit_dpb_description(fermi_energy: bool = False) -> ModelDescription:
                     stages=tuple(
                         replace(
                             stage,
-                            parameters=("mass_ratio", "band_offset_k")
-                            + (("fermi_energy",) if fermi_energy else ()),
+                            parameters=("mass_ratio", "band_offset_k", *filling),
                         )
                         if stage.quantity == "seebeck"
                         else replace(stage, repeats=mode.iterative)

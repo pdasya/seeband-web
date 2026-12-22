@@ -14,10 +14,13 @@ from typing import Literal
 
 import numpy as np
 
+from seeband_core.band_models import DpbModel
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.engine_search import error_model
+from seeband_core.explicit_transport import density_at_potential
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
     CarrierType,
     CurveRequest,
     FitRequest,
@@ -150,7 +153,9 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
     if "band_mass" in start:
         return _one_band_placed(start, request.held, sign)
     bands = _band_signs_and_edges(request, start)
-    if bands is None or "fermi_energy" not in start or "fermi_energy" in request.held:
+    # E_F(0), or explicit DPB's μ at 300 K, which starts on the same side of the same edges.
+    level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"
+    if bands is None or level not in start or level in request.held:
         return start
     signs, edges = bands
     own = [edge for s, edge in zip(signs, edges, strict=True) if s == sign]
@@ -159,15 +164,44 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         return start
     # n: above the lowest CB edge and every VB edge, so that at T = 0 only CBs hold carriers, even
     # where bands overlap; p: below the highest VB edge and every CB edge.
+    given = start[level]
     if carrier == "n":
         limit = max([min(own), *other])
-        if start["fermi_energy"] <= limit:
-            start["fermi_energy"] = limit + PLACEMENT_K
+        if start[level] <= limit:
+            start[level] = limit + PLACEMENT_K
     else:
         limit = min([max(own), *other])
-        if start["fermi_energy"] >= limit:
-            start["fermi_energy"] = limit - PLACEMENT_K
+        if start[level] >= limit:
+            start[level] = limit - PLACEMENT_K
+    if level == "mu_300_k" and start[level] != given:
+        start[level] = _checked_potential(request, start, sign, given)
     return start
+
+
+def _checked_potential(
+    request: FitRequest, start: Mapping[str, float], sign: float, given: float
+) -> float:
+    """The placed μ(300 K) of `start` moved into its bounds, or the `given` one where that has no
+    net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed in.
+    E_F(0) needs neither: its sign is that of T = 0, and the engine clips it."""
+    limits = request.bounds.get("mu_300_k")
+    mu = start["mu_300_k"]
+    if limits is not None:
+        mu = min(max(mu, limits.lower), limits.upper)
+    assert request.explicit_bands is not None
+    try:
+        excess = density_at_potential(
+            request.explicit_bands.band_configuration,
+            start,
+            mu,
+            REFERENCE_TEMPERATURE_K,
+            request.band_1_degeneracy,
+            request.band_2_degeneracy,
+            resolve_compensation=True,
+        )
+    except (ArithmeticError, ValueError):
+        return given
+    return mu if sign * excess > 0 else given
 
 
 def _thinned(measurement: Measurement, count: int) -> Measurement:
@@ -236,7 +270,9 @@ def prefit(model_id: str, request: FitRequest, start: Mapping[str, float]) -> di
         extrapolated=False,
         band_parameters_from="seebeck" if two_step_mode(request.fit_mode) else "joint",
     )
-    result = registry.get(model_id).fit(quick)
+    model = registry.get(model_id)
+    # The type S names is enough for a start, and is the one shown with it; the fit tries both.
+    result = model.fit_one_type(quick) if isinstance(model, DpbModel) else model.fit(quick)
     if result.status == "failed":
         raise ValueError("The pre-fit failed")
     values = {name: float(value) for name, value in result.parameters.items()}
