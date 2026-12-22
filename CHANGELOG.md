@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fits of TPB and Kane + parabolic with grain boundaries run. Every one, S + ρ and
+  S + ρ + R_H, ended with an internal error, as the check of parameter names left out
+  the G and E_b that the scattering law brings. The two also count now when a fit with
+  as many parameters as points is marked not assessed. S and ρ often leave G and E_b
+  poorly determined; the fit then says so.
+
 - Two-step fits (S + ρ, S + ρ + R_H on the engine): bounds you widen on a band
   parameter now hold in the second step too. That step holds the S-step values
   and checked them against the default bounds, so an SPB fit with the Fermi
