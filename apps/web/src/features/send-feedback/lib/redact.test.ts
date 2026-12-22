@@ -46,10 +46,26 @@ describe("a body in a report", () => {
 
     expect(JSON.parse(redactBody(JSON.stringify(parsed)))).toEqual({
       text: "[23 characters omitted]",
-      headers: ["T [K]", "S [V/K]"],
+      headers: "[omitted]",
       preview: "[2 values omitted]",
       preview_text: "[omitted]",
       errors: [{ code: "few_rows", line: null }],
+    });
+  });
+
+  test("leaves out a sweep's sample point and any list holding a number", () => {
+    const body = {
+      point: { seebeck_v_per_k: 1e-4, hall_concentration_per_cm3: 2e19 },
+      mixed: [1, "a"],
+      names: ["a", "b"],
+      min_temperature_k: 50,
+    };
+
+    expect(JSON.parse(redactBody(JSON.stringify(body)))).toEqual({
+      point: "[omitted]",
+      mixed: "[2 values omitted]",
+      names: ["a", "b"],
+      min_temperature_k: 50,
     });
   });
 

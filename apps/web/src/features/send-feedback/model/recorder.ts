@@ -122,8 +122,11 @@ const consoleEntry = (
   message: truncated(values.map(describe).join(" "), MAX_MESSAGE_CHARACTERS),
 });
 
+// A body over the limit is not parsed on the page's thread, and is kept as its length.
 const keptBody = (body: string): string =>
-  truncated(redactBody(body), MAX_BODY_CHARACTERS);
+  body.length > MAX_READ_BYTES
+    ? `[over ${String(MAX_READ_BYTES)} characters, omitted]`
+    : truncated(redactBody(body), MAX_BODY_CHARACTERS);
 
 /**
  * openapi-fetch sends a `Request`, whose body is not in `init`: read from a copy, so the app's own
@@ -141,8 +144,14 @@ const keepRequestBody = (
   ) {
     return;
   }
-  input
-    .clone()
+  let copy: Request;
+  try {
+    // A body already read cannot be copied, and the app's own request must still go.
+    copy = input.clone();
+  } catch {
+    return;
+  }
+  copy
     .text()
     .then((text) => {
       entry.requestBody = keptBody(text);

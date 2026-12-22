@@ -19,7 +19,7 @@ export const FEEDBACK_STRINGS = {
     chooseFiles: "Choose files",
     removeFile: (name: string) => `Remove ${name}`,
     attachedHint:
-      "The report also holds the app's state, its recent requests to the server without your measured values, and recent console errors, so that the problem can be traced.",
+      "The report also holds the app's state, its recent requests to the server without your measured values or column names, and recent console errors, so that the problem can be traced.",
     send: "Send",
     sending: "Sending…",
     sent: "Thank you. Your feedback is issue",

@@ -4,8 +4,8 @@
 
 - Feedback: the report's record of recent requests now holds their bodies,
   which it had left out for most requests, but without the measured values:
-  each list of numbers is replaced by its count, and a file's text by its
-  length. When a report cannot be sent, the panel says that the text stays in
+  each list holding a number is replaced by its count, and a file's text, its
+  column names and a doping sweep's sample point are left out. When a report cannot be sent, the panel says that the text stays in
   the form and links to opening a GitHub issue by hand; a lost connection and
   a report too large have their own messages.
 
