@@ -335,7 +335,7 @@ describe("curves with the RMSE of an answer at rest", () => {
     const curves = answer(1, [curveIssue] as Schema<"CalcResponse">["issues"]);
     const rested = answer(2, [rmseIssue] as Schema<"CalcResponse">["issues"]);
 
-    const merged = withRmseOf(calc(curves), calc(rested));
+    const merged = withRmseOf(calc(curves), calc(rested), false);
 
     expect(merged.result?.curves).toBe(curves.curves);
     expect(merged.result?.rmse).toBe(rested.rmse);
@@ -345,13 +345,25 @@ describe("curves with the RMSE of an answer at rest", () => {
   });
 
   test("says the RMSE is not current while its answer is on the way", () => {
-    const merged = withRmseOf(calc(answer(1, [])), calc(answer(2, []), true));
+    const merged = withRmseOf(
+      calc(answer(1, [])),
+      calc(answer(2, []), true),
+      false,
+    );
 
     expect(merged.stale).toBe(true);
     expect(merged.busy).toBe(false);
   });
 
+  test("says so at once when the values have not rested", () => {
+    expect(
+      withRmseOf(calc(answer(1, [])), calc(answer(2, [])), true).stale,
+    ).toBe(true);
+  });
+
   test("has no result without curves", () => {
-    expect(withRmseOf(calc(null), calc(answer(2, []))).result).toBeNull();
+    expect(
+      withRmseOf(calc(null), calc(answer(2, [])), false).result,
+    ).toBeNull();
   });
 });

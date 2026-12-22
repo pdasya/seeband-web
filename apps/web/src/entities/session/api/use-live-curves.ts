@@ -733,33 +733,42 @@ const useRested = (body: string | null, ms: number): boolean => {
   return rested === body;
 };
 
-/** The curves of one answer with the RMSE, and the points made from the data, of another. */
-export const withRmseOf = (curves: LiveCalc, rmse: LiveCalc): LiveCalc => {
-  const result =
-    curves.result === null
-      ? null
-      : {
-          ...curves.result,
-          rmse: rmse.result?.rmse ?? {},
-          ...(rmse.result?.measured_points === undefined
-            ? {}
-            : { measured_points: rmse.result.measured_points }),
-          issues: [
-            ...(curves.result.issues ?? []).filter(
-              (issue) => issue.scope !== "rmse",
-            ),
-            ...(rmse.result?.issues ?? []).filter(
-              (issue) => issue.scope === "rmse",
-            ),
-          ],
-        };
+type CalcResult = LiveCalc["result"];
 
+/** The curves of one answer with the RMSE, and the points made from the data, of another. */
+const mergedResult = (curves: CalcResult, rmse: CalcResult): CalcResult =>
+  curves === null
+    ? null
+    : {
+        ...curves,
+        rmse: rmse?.rmse ?? {},
+        ...(rmse?.measured_points === undefined
+          ? {}
+          : { measured_points: rmse.measured_points }),
+        issues: [
+          ...(curves.issues ?? []).filter((issue) => issue.scope !== "rmse"),
+          ...(rmse?.issues ?? []).filter((issue) => issue.scope === "rmse"),
+        ],
+      };
+
+/**
+ * `result`, when given, is the merged result already made, so that the charts, which redraw for a
+ * new result, do not redraw when only whether the RMSE is current changes.
+ */
+export const withRmseOf = (
+  curves: LiveCalc,
+  rmse: LiveCalc,
+  rmseWaits: boolean,
+  result: CalcResult = mergedResult(curves.result, rmse.result),
+): LiveCalc => {
   return {
     ...curves,
     result,
+    // At once, not after the usual pause before a busy request shows: a change of values makes
+    // the RMSE shown that of earlier values.
     stale:
       curves.stale === true ||
-      (result !== null && (rmse.busy || rmse.stale === true)),
+      (result !== null && (rmseWaits || rmse.busy || rmse.stale === true)),
     error: curves.error ?? rmse.error,
   };
 };
@@ -774,20 +783,36 @@ const useMeasuredCurves = (
   waiting: boolean,
 ): LiveCalc => {
   const dense = light.body !== null;
-  const rested = useRested(measured.body, RMSE_REST_MS);
-  const full = useSentRmse(
+  // One sender for what the charts draw, which also takes the RMSE with fewer points, so its
+  // answer stays across a change between the two; the other only for the RMSE of many points.
+  const curves = useSentRmse(
     useLatest(CALC, {
-      ...measured,
-      waiting: waiting || (dense && !rested),
-      timing: dense ? "measured_rmse" : "measured",
+      ...(dense ? light : measured),
+      waiting,
+      timing: "measured",
     }),
     measured.body,
   );
-  const curves = useLatest(CALC, { ...light, waiting, timing: "measured" });
+  const held = dense ? measured.body : null;
+  const rested = useRested(held, RMSE_REST_MS);
+  const rmse = useSentRmse(
+    useLatest(CALC, {
+      body: held,
+      scope: dense ? measured.scope : null,
+      waiting: waiting || !rested,
+      timing: "measured_rmse",
+    }),
+    measured.body,
+  );
+  const rmseWaits = dense && (!rested || rmse.result === null);
+  const result = useMemo(
+    () => mergedResult(curves.result, rmse.result),
+    [curves.result, rmse.result],
+  );
 
   return useMemo(
-    () => (dense ? withRmseOf(curves, full) : full),
-    [dense, curves, full],
+    () => (dense ? withRmseOf(curves, rmse, rmseWaits, result) : curves),
+    [dense, curves, rmse, rmseWaits, result],
   );
 };
 
