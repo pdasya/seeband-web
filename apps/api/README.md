@@ -462,6 +462,13 @@ includes the detail code `fermi_energy_unoccupied_bands` for a same-type
 pair with zero carrier population, or `fermi_energy_carrier_mismatch` when
 the mixed-band excess conflicts with a supplied historical carrier type.
 
+With `parameterization: "explicit_potential_v1"` the filling is `mu_300_k` instead of
+`fermi_energy`: the chemical potential at 300 K, in kelvin from the first band's edge at 300 K.
+This and the fixed density take `band_offset_slope_ev_per_k`, the change of the band offset
+E₂ − E₁ with temperature, 0 by default and at most 0.002 eV/K in size. `band_offset_k` is then
+the offset at 300 K. A fit holds the slope. E_F at 0 K takes none, as a linear law does not hold
+down to 0 K.
+
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send
 `model: "dpb"`, `parameterization: "explicit_density_v1"`, `band_configuration`

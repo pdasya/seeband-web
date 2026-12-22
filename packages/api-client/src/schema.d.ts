@@ -305,13 +305,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -491,13 +496,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -691,13 +701,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -1059,13 +1074,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -1527,13 +1547,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -2017,13 +2042,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Scattering */
@@ -2751,13 +2781,18 @@ export interface components {
              * @default legacy_fermi
              * @enum {string}
              */
-            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             /** Band Configuration */
             band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
             /** Net Electron Density Per M3 */
             net_electron_density_per_m3?: number | null;
             /** Carrier Type */
             carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
             /** Bands */
             bands?: components["schemas"]["BandInput"][] | null;
             /** Fit Mode */
@@ -3029,7 +3064,7 @@ export interface operations {
     get_models: {
         parameters: {
             query?: {
-                parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "band_composition_v1";
+                parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
             };
             header?: {
                 "if-none-match"?: string | null;

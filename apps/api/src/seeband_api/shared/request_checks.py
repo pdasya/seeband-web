@@ -10,7 +10,7 @@ from pydantic import BaseModel, BeforeValidator, Field, model_validator
 from pydantic_core import PydanticCustomError
 from seeband_core.grain_boundary import GB_BARRIER, GB_RATIO, GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
-from seeband_core.model_descriptions import explicit_dpb_description
+from seeband_core.model_descriptions import explicit_mode_description
 from seeband_core.model_interface import (
     BandConfiguration,
     BandStructure,
@@ -68,9 +68,13 @@ ValueList = Annotated[list[FiniteFloat], *bounded(MAX_LISTED_POINTS, min_length=
 ParameterValues = Annotated[dict[str, FiniteFloat], *bounded(MAX_PARAMETERS)]
 
 
-# The parameterizations of a request: DPB's three, and explicit bands of a composition (#282).
+# The parameterizations of a request: DPB's four, and explicit bands of a composition (#282).
 Parameterization = Literal[
-    "legacy_fermi", "explicit_density_v1", "explicit_fermi_v1", "band_composition_v1"
+    "legacy_fermi",
+    "explicit_density_v1",
+    "explicit_fermi_v1",
+    "explicit_potential_v1",
+    "band_composition_v1",
 ]
 assert set(get_args(DpbParameterization)) < set(get_args(Parameterization))
 # The model that takes `band_composition_v1`, and how many bands it has.
@@ -95,7 +99,13 @@ class BandInput(BaseModel):
 class BandInputs(BaseModel):
     """`bands` gives the type and valley count of each band of `band_composition_v1`, which only
     the three-band model takes, in the order of its parameters b1, b2 and b3. A fit never changes a
-    type or a valley count."""
+    type or a valley count.
+
+    Explicit DPB has three ways to give its filling: E_F at 0 K (`explicit_fermi_v1`), the chemical
+    potential at 300 K, the parameter `mu_300_k` (`explicit_potential_v1`), or a fixed n − p
+    (`explicit_density_v1`). The last two take `band_offset_slope_ev_per_k`, the change of the band
+    offset E₂ − E₁ with temperature, at most 0.002 eV/K in size; `band_offset_k` is then the offset
+    at 300 K. A fit never changes the slope."""
 
     requires_transport_fermi: ClassVar[bool] = True
 
@@ -104,6 +114,7 @@ class BandInputs(BaseModel):
     band_configuration: BandConfiguration | None = None
     net_electron_density_per_m3: FiniteFloat | None = None
     carrier_type: CarrierType | None = None
+    band_offset_slope_ev_per_k: FiniteFloat = 0.0
     bands: Annotated[list[BandInput], *bounded(THREE_BANDS)] | None = None
 
     def band_structure(self) -> BandStructure | None:
@@ -127,13 +138,23 @@ class BandInputs(BaseModel):
             return None
         if self.model != "dpb" or self.band_configuration is None:
             raise ValueError("Explicit DPB needs a band configuration")
-        if self.parameterization == "explicit_fermi_v1":
-            if self.net_electron_density_per_m3 is not None:
-                raise ValueError("Fermi-energy DPB requires no fixed density")
-            return ExplicitBands(self.band_configuration, carrier_type=self.carrier_type)
-        if self.net_electron_density_per_m3 is None or self.carrier_type is not None:
-            raise ValueError("Density DPB needs signed density in m⁻³ and no carrier_type")
-        return ExplicitBands(self.band_configuration, self.net_electron_density_per_m3)
+        slope = self.band_offset_slope_ev_per_k
+        if self.parameterization == "explicit_density_v1":
+            if self.net_electron_density_per_m3 is None or self.carrier_type is not None:
+                raise ValueError("Density DPB needs signed density in m⁻³ and no carrier_type")
+            return ExplicitBands(
+                self.band_configuration,
+                self.net_electron_density_per_m3,
+                band_offset_slope_ev_per_k=slope,
+            )
+        if self.net_electron_density_per_m3 is not None:
+            raise ValueError("Only density DPB takes a fixed density")
+        return ExplicitBands(
+            self.band_configuration,
+            carrier_type=self.carrier_type,
+            uses_chemical_potential=self.parameterization == "explicit_potential_v1",
+            band_offset_slope_ev_per_k=slope,
+        )
 
     @model_validator(mode="after")
     def _check_band_inputs(self) -> Self:
@@ -145,7 +166,7 @@ class BandInputs(BaseModel):
 
 
 def _has_dpb_inputs(inputs: BandInputs) -> bool:
-    return any(
+    return inputs.band_offset_slope_ev_per_k != 0 or any(
         value is not None
         for value in (
             inputs.band_configuration,
@@ -193,8 +214,8 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
             raise ValueError(f"{name} must be positive in explicit DPB")
     if (
         inputs.requires_transport_fermi
-        and settings.uses_fermi_energy
-        and {"m1", "mass_ratio", "band_offset_k", "fermi_energy"} <= values.keys()
+        and settings.filling_parameter is not None
+        and {"m1", "mass_ratio", "band_offset_k", settings.filling_parameter} <= values.keys()
     ):
         from seeband_core.explicit_transport import density_settings
         from seeband_core.math_module import NoFiniteChemicalPotentialError
@@ -270,7 +291,7 @@ def find_mode(
         detail = invalid("unknown_model", "This model does not exist", ["model"])
         raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
     if explicit is not None:
-        description = explicit_dpb_description(explicit.uses_fermi_energy)
+        description = explicit_mode_description(explicit)
     try:
         fit_mode = description.fit_mode(fit_mode_id)
     except KeyError:

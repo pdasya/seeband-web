@@ -548,6 +548,7 @@
                 "legacy_fermi",
                 "explicit_density_v1",
                 "explicit_fermi_v1",
+                "explicit_potential_v1",
                 "band_composition_v1"
               ],
               "type": "string",
@@ -16038,6 +16039,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -16084,6 +16086,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -16360,6 +16367,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -16406,6 +16414,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -16731,6 +16744,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -16777,6 +16791,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -17598,6 +17617,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -17644,6 +17664,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -18393,6 +18418,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -18439,6 +18465,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -19516,6 +19547,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -19562,6 +19594,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [
@@ -21150,6 +21187,7 @@
               "legacy_fermi",
               "explicit_density_v1",
               "explicit_fermi_v1",
+              "explicit_potential_v1",
               "band_composition_v1"
             ],
             "title": "Parameterization",
@@ -21196,6 +21234,11 @@
               }
             ],
             "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
           },
           "bands": {
             "anyOf": [

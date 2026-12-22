@@ -166,7 +166,10 @@ def registry_response(parameterization: Parameterization = "legacy_fermi") -> Mo
             d for d in registry.descriptions() if d.id in COMPOSITION_BANDS
         )
     return build_models_response(
-        explicit_dpb_description(parameterization == "explicit_fermi_v1")
+        explicit_dpb_description(
+            fermi_energy=parameterization == "explicit_fermi_v1",
+            chemical_potential=parameterization == "explicit_potential_v1",
+        )
         if d.id == "dpb" and parameterization != "legacy_fermi"
         else d
         for d in registry.descriptions()

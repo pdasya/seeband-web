@@ -43,6 +43,18 @@ SETUPS: dict[str, tuple[str, dict[str, Any]]] = {
             "net_electron_density_per_m3": -1.0e26,
         },
     ),
+    "dpb_explicit_potential": (
+        "dpb",
+        {"parameterization": "explicit_potential_v1", "band_configuration": "vb_cb"},
+    ),
+    "dpb_explicit_slope": (
+        "dpb",
+        {
+            "parameterization": "explicit_potential_v1",
+            "band_configuration": "vb_cb",
+            "band_offset_slope_ev_per_k": -3.0e-4,
+        },
+    ),
     "tpb": (
         "tpb",
         _COMPOSITION
