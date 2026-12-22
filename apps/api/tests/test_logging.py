@@ -514,6 +514,8 @@ def test_entry_point_passes_its_settings_to_the_server(
     monkeypatch.setattr("uvicorn.run", lambda _, **options: calls.append(options))
     monkeypatch.setenv("SEEBAND_API_HOST", "0.0.0.0")
     monkeypatch.setenv("SEEBAND_API_PORT", "9123")
+    # Uvicorn would read it when no worker count is given.
+    monkeypatch.setenv("WEB_CONCURRENCY", "4")
 
     entry_point()
 
@@ -527,6 +529,7 @@ def test_entry_point_passes_its_settings_to_the_server(
             "ws": "none",
             "timeout_graceful_shutdown": 5,
             "limit_concurrency": 1000,
+            "workers": 1,
         }
     ]
 

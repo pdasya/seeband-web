@@ -3,6 +3,7 @@ import {
   isComposition,
   isExplicitDpb,
   isKaneParabolic,
+  MAX_OFFSET_SLOPE_EV_PER_K,
   type ModelSettings,
   type Selection,
 } from "@entities/fit-model/@x/session";
@@ -26,11 +27,12 @@ import {
  * Nothing is stored on the server: the user keeps this file. Loading it gives the same session
  * back, and a fit it holds is shown as it was, never run again by a newer model. Versions 1 and 2
  * remain readable. Version 4 marks explicit DPB sessions with user B inputs, so older clients
- * reject them rather than reinterpret their physical inputs.
+ * reject them rather than reinterpret their physical inputs. Version 5 marks bands filled by μ at
+ * 300 K, which older clients do not know.
  */
 const SESSION_FORMAT = "seeband-session";
 // Version 3 is reserved for composition sessions.
-export const SESSION_VERSION = 4;
+export const SESSION_VERSION = 5;
 /** Room for three 2 MB data files, their tables and a fit, in bytes and characters alike. */
 export const MAX_SESSION_BYTES = 50_000_000;
 /** The most points of one quantity, far above the API's own limit, so a file cannot freeze the page. */
@@ -73,7 +75,7 @@ export interface SessionContent {
 /** Version 3 holds three bands by composition; versions 2 and 4 require explicit DPB identity. */
 export interface SessionFile {
   format: typeof SESSION_FORMAT;
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   saved: string;
   appVersion: string;
   apiVersion: string | null;
@@ -209,9 +211,11 @@ const savedVersion = (
 ): SessionFile["version"] =>
   isComposition(selection)
     ? 3
-    : selection.parameterization !== undefined
-      ? 4
-      : 1;
+    : selection.parameterization === "explicit_potential_v1"
+      ? 5
+      : selection.parameterization !== undefined
+        ? 4
+        : 1;
 
 /** Without the async checksum, as a page about to go must write the tab's copy at once. */
 export const uncheckedSessionFile = (
@@ -353,7 +357,13 @@ const isSingleFile = orNull(
 );
 
 const isSelection = shape({
-  parameterization: optional(oneOf("explicit_density_v1", "explicit_fermi_v1")),
+  parameterization: optional(
+    oneOf("explicit_density_v1", "explicit_fermi_v1", "explicit_potential_v1"),
+  ),
+  bandOffsetSlopeEvPerK: optional(
+    (value) =>
+      isNumber(value) && Math.abs(value as number) <= MAX_OFFSET_SLOPE_EV_PER_K,
+  ),
   bands: optional(
     arrayOf(
       shape({
@@ -537,7 +547,7 @@ const parsedSessionFile = (
     return { problem: "newer_version" };
   }
 
-  if (![1, 2, 3, 4].includes(file.version as number)) {
+  if (![1, 2, 3, 4, 5].includes(file.version as number)) {
     return { problem: "invalid" };
   }
 
@@ -566,18 +576,21 @@ const explicitVersionAgrees = (
 ): boolean => {
   const explicit = selected.parameterization !== undefined;
 
+  if (version === 5) {
+    return selected.parameterization === "explicit_potential_v1";
+  }
+
   return !(
     (version === 1 && explicit) ||
-    ((version === 2 || version === 4) && selected.model === "dpb" && !explicit)
+    ((version === 2 || version === 4) &&
+      ((selected.model === "dpb" && !explicit) ||
+        selected.parameterization === "explicit_potential_v1"))
   );
 };
 
-/** What each version may hold: ionized B inputs from 3 on, explicit DPB in 2 and 4 only. */
+/** What each version may hold: ionized B inputs from 3 on, explicit DPB in 2, 4 and 5 only. */
 const versionAgrees = (session: SessionFile): boolean => {
-  if (
-    (session.version === 3 || session.version === 4) !==
-    (session.content.ionizedBInputs === true)
-  ) {
+  if (session.version >= 3 !== (session.content.ionizedBInputs === true)) {
     return false;
   }
   const selected = session.content.selection;

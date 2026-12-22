@@ -446,6 +446,54 @@ test("version 2 requires a coherent explicit representation and rejects v1 expli
   });
 });
 
+test("DPB filled by μ at 300 K saves as version 5, with its slope", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    parameterization: "explicit_potential_v1",
+    bandConfiguration: "vb_vb",
+    bandOffsetSlopeEvPerK: 2.2e-4,
+  };
+  state.parameters = { dpb_s: { mu_300_k: -61, band_offset_k: -900 } };
+  const file = await opened(await saved(state));
+  expect(file.version).toBe(5);
+  const { selection, parameters } = restoredInto(file).getState();
+  expect(selection).toMatchObject({
+    parameterization: "explicit_potential_v1",
+    bandOffsetSlopeEvPerK: 2.2e-4,
+  });
+  expect(parameters.dpb_s).toEqual({ mu_300_k: -61, band_offset_k: -900 });
+});
+
+test("an older session filled by E_F keeps E_F at 0 K when it opens", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    parameterization: "explicit_fermi_v1",
+    bandConfiguration: "vb_cb",
+  };
+  state.parameters = { dpb_s: { fermi_energy: -50, band_offset_k: 900 } };
+  const file = await opened(await saved(state));
+  expect(file.version).toBe(4);
+  const { selection, parameters } = restoredInto(file).getState();
+  expect(selection.parameterization).toBe("explicit_fermi_v1");
+  expect(selection.bandOffsetSlopeEvPerK).toBeUndefined();
+  expect(parameters.dpb_s).toEqual({ fermi_energy: -50, band_offset_k: 900 });
+});
+
+test("a slope past what the server takes is refused", async () => {
+  const state = session();
+  state.selection = {
+    ...state.selection,
+    parameterization: "explicit_potential_v1",
+    bandConfiguration: "vb_vb",
+    bandOffsetSlopeEvPerK: 0.2,
+  };
+  expect(await readSessionFile(await saved(state))).toEqual({
+    problem: "invalid",
+  });
+});
+
 test("explicit DPB identity survives saving while SPB is selected", async () => {
   const state = session();
   state.selection = {
