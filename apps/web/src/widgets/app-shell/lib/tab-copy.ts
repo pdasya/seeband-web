@@ -82,8 +82,7 @@ export const unpackFile = (packed: PackedFile): SessionFile | null => {
   };
   const data = resolve(file.content.data);
   const { otherSource } = file.content;
-  const otherData =
-    otherSource == null ? undefined : resolve(otherSource.data);
+  const otherData = otherSource == null ? undefined : resolve(otherSource.data);
   const runs = file.content.runs?.map((run) => ({
     ...run,
     data: resolve(run.data),
