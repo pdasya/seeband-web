@@ -44,12 +44,22 @@ export const packFile = (file: SessionFile): PackedFile => {
     return { dataSet: index };
   };
 
+  const { otherSource } = file.content;
+
   return {
     file: {
       ...file,
       content: {
         ...file.content,
         data: shared(file.content.data) as unknown as SessionData,
+        // The other way of loading keeps its data here, and runs fitted with them point to them.
+        otherSource:
+          otherSource == null
+            ? otherSource
+            : {
+                ...otherSource,
+                data: shared(otherSource.data) as unknown as SessionData,
+              },
         runs: runs.map((run) => ({
           ...run,
           data: shared(run.data) as unknown as SessionData,
@@ -71,12 +81,19 @@ export const unpackFile = (packed: PackedFile): SessionFile | null => {
     return dataSets[value.dataSet] ?? null;
   };
   const data = resolve(file.content.data);
+  const { otherSource } = file.content;
+  const otherData =
+    otherSource == null ? undefined : resolve(otherSource.data);
   const runs = file.content.runs?.map((run) => ({
     ...run,
     data: resolve(run.data),
   }));
 
-  if (data === null || runs?.some((run) => run.data === null) === true) {
+  if (
+    data === null ||
+    otherData === null ||
+    runs?.some((run) => run.data === null) === true
+  ) {
     return null;
   }
 
@@ -85,6 +102,10 @@ export const unpackFile = (packed: PackedFile): SessionFile | null => {
     content: {
       ...file.content,
       data,
+      otherSource:
+        otherSource == null || otherData === undefined
+          ? otherSource
+          : { ...otherSource, data: otherData },
       ...(runs === undefined
         ? {}
         : { runs: runs as NonNullable<SessionFile["content"]["runs"]> }),
