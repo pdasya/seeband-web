@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model";
 import {
@@ -93,10 +93,14 @@ const requestOf = (
       );
 };
 
-/** Asked once: a run never changes, so neither does its answer. */
+/**
+ * Asked once: a run never changes, so neither does its answer. With the shared rule for retries,
+ * which leaves a 429 to its own Retry-After rather than repeating it at once.
+ */
 const useRunCurve = (
   request: Schema<"CalcRequest"> | null,
   run: FitRun | undefined,
+  enabled: boolean,
 ) =>
   useQuery({
     queryKey: ["run-curve", run === undefined ? null : runKey(run)],
@@ -104,9 +108,8 @@ const useRunCurve = (
       request === null
         ? Promise.resolve(null)
         : unwrap(apiClient.POST("/api/calc", { body: request })),
-    enabled: request !== null,
+    enabled: enabled && request !== null,
     staleTime: Number.POSITIVE_INFINITY,
-    retry: 1,
   });
 
 const samePoints = (
@@ -469,28 +472,42 @@ const runNames = (
   new Map(runs.map((run) => [run, runName(run, modeOf(run, models), current)]));
 
 /** The run on one side of the comparison, with the descriptions of its own model and its curves. */
-const useComparedRun = (runs: readonly FitRun[], fromEnd: number) => {
+const useComparedRun = (
+  runs: readonly FitRun[],
+  fromEnd: number,
+  asks: boolean,
+) => {
   const session = useSessionStore((state) => state.selection);
   const [chosen, setRun] = useState<string | null>(null);
   const run = chosenRun(runs, chosen, fromEnd);
   const models = useModelsOf(run?.selection ?? session).data?.models;
-  const request = requestOf(run, models);
+  const request = useMemo(() => requestOf(run, models), [run, models]);
 
-  return { run, models, request, curve: useRunCurve(request, run), setRun };
+  return {
+    run,
+    models,
+    request,
+    curve: useRunCurve(request, run, asks),
+    setRun,
+  };
 };
 
 /** The other runs are earlier fits, never the result of the current values. Not printed. */
 export const RunComparison = () => {
   const runs = useSessionStore((state) => state.runs);
-  const fit = useSessionStore((state) => state.fit);
+  // Only the finished result, so that a fit's iterations on another screen render nothing here.
+  const current = useSessionStore((state) =>
+    state.fit.status === "done" ? state.fit.result : null,
+  );
   const models = useModels().data?.models;
-  const a = useComparedRun(runs, -2);
-  const b = useComparedRun(runs, -1);
+  const a = useComparedRun(runs, -2, true);
+  // Results already asks for its measured curves, its derived curves and a sweep, and a client
+  // may have four calculations at once, so the second run's curve waits for the first's answer.
+  const b = useComparedRun(runs, -1, a.request === null || !a.curve.isPending);
 
   if (runs.length === 0) {
     return null;
   }
-  const current = fit.status === "done" ? fit.result : null;
   const names = runNames(runs, models, current);
   const subtitle = runs.length < 2 ? text.oneRun : text.subtitle(runs.length);
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Results: Earlier runs asks for the second run's curve once the first has
+  its answer, so with the page's own curves it stays within the four
+  calculations a client may have at once, and it no longer repeats a refused
+  request at once; a fit running elsewhere no longer recomputes it.
+
 - Fit screen: the tab's copy of the session holds each set of data once, so
   ten earlier runs on three files of 2000 rows take 0.63 M characters of the
   browser's 5.2 M rather than 4.6 M, and a reload keeps them. While the model
