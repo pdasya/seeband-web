@@ -1,4 +1,4 @@
-"""Strict structure step of explicit DPB, offline prototype (design v3.2, owner 22.12.2026).
+"""Strict structure step of explicit DPB (acPh, no grain boundaries), offline.
 
 The band structure (band offset, mass ratio, filling, m1 and B) comes from S and R_H alone
 (`structure_view.StructureView`); ρ then sets only the amplitude A, which leaves S and R_H
@@ -11,9 +11,9 @@ on this Q and no other, so a range is the set the window admits under the Q that
 * Starts: the view's own values and the candidates given (a network's samples, simple physical
   ones; with B free, B at its bounds and their geometric centre), each placed inside the bounds
   and scored. Sorted by Q, a start within `SAME_ENERGY_K` and `SAME_LOG` of a better one in every
-  coordinate, B included, is its repeat. The best `Protocol.refine` distinct starts are refined
-  locally (trust-region least squares in unit coordinates: linear for energies, log for m1, the
-  mass ratio and B). Starts that ρ took part in are left out of the strict path.
+  coordinate, B included, is its repeat. The best `SearchSettings.refine` distinct starts are
+  refined locally (trust-region least squares in unit coordinates: linear for energies, log for
+  m1, the mass ratio and B). Starts that ρ took part in are left out of the strict path.
 * At a fitted μ(300 K) a common mass scale leaves S unchanged and scales R_H as m1^(−3/2); m1 is
   then solved in closed form at each trial (variable projection), with its bound applied:
   t = m1^(−3/2) minimises |t·a − b|² with a = R_H(m1 = 1)/σ and b = R_H,data/σ, computed after
@@ -23,8 +23,9 @@ on this Q and no other, so a range is the set the window admits under the Q that
 * Branches: refined ends within the same tolerances are one. Branches within Δ are
   alternatives, the rest competitors; ρ never chooses between them.
 * Ranges: for each free parameter, its profile Q_p(u) = min Q at p = u over every other free
-  coordinate, walked outward from every branch, the crossing of Q_min + Δ bisected to a share
-  of Δ. Several branches give several intervals, kept apart where they do not overlap. A
+  coordinate, walked outward from every branch within the window, the crossing of Q_min + Δ
+  bisected to a share of Δ; from a competitor the profile only seeks a lower Q or a way into
+  the window. Several branches give several intervals, kept apart where they do not overlap. A
   profile point below Q_min restarts the search from it. A range is the set compatible with the
   heuristic window, not a confidence interval.
 * Work is counted in model evaluations (`Budget`), so a repeated run does the same work; a time
@@ -34,7 +35,7 @@ on this Q and no other, so a range is the set the window admits under the Q that
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from math import exp, inf, log
+from math import exp, inf, isfinite, log
 from time import perf_counter
 
 import numpy as np
@@ -63,9 +64,10 @@ _EDGE_Q_SHARE = 0.05
 _EDGE_UNIT = 1e-7
 _MAX_STEP_UNIT = 0.05
 _MAX_RESTARTS = 3
+_CONVERGED_SPREAD = 1e-4
 _PROFILE_EVALUATIONS = 800
 # A profile point needs Q_p to a small share of Δ (≥ 4), not to rounding.
-_PROFILE_TOLERANCE = 1e-9
+_PROFILE_TOLERANCE = 1e-6
 _BOUND_STEPS = (1e-2, 1e-3, 1e-4)
 _AT_BOUND_UNIT = 1e-6
 _LOG_FLOAT_MAX = log(np.finfo(float).max)
@@ -98,9 +100,6 @@ class Budget:
             self.stopped_by = "time_limit"
             raise BudgetSpent
         self.used += 1
-
-
-# --- a problem in unit coordinates -------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -143,6 +142,7 @@ def minimize(
     fixed: Mapping[int, float] | None = None,
     max_evaluations: int = 2000,
     tolerance: float = 1e-12,
+    method: str = "trf",
 ) -> Solution:
     """Local least squares from `u0` with the coordinates in `fixed` held; raises OutsideDomain
     where `u0` itself has no result."""
@@ -179,12 +179,12 @@ def minimize(
             fun,
             u0[free],
             bounds=(0.0, 1.0),
-            method="trf",
+            method=method,
             diff_step=1e-7,
             xtol=tolerance,
             ftol=tolerance,
             gtol=tolerance,
-            # trf's max_nfev leaves out the finite-difference Jacobian's evaluations.
+            # max_nfev leaves out the finite-difference Jacobian's evaluations.
             max_nfev=max(1, max_evaluations // (1 + len(free))),
         )
         z = res.x
@@ -197,10 +197,13 @@ def minimize(
         q = _q(problem, u, budget)
     except (OutsideDomain, BudgetSpent):
         return Solution(best_u, best_q, "budget_reached", budget.used - start_used)
-    if q > best_q + IMPROVEMENT_TOLERANCE * (1.0 + best_q):
-        # The best probe, not the end, is kept; it gets no claim of convergence.
-        return Solution(best_u, best_q, "best_probe", budget.used - start_used)
-    return Solution(u, q, status, budget.used - start_used)
+    if q <= best_q:
+        return Solution(u, q, status, budget.used - start_used)
+    # The best probe, not the end, is kept. An end above it by more than finite-difference
+    # noise did not converge to it: no claim of convergence then.
+    if q > best_q + _CONVERGED_SPREAD * (1.0 + best_q):
+        status = "best_probe"
+    return Solution(best_u, best_q, status, budget.used - start_used)
 
 
 @dataclass(frozen=True)
@@ -228,11 +231,12 @@ def _walk(
     delta: float,
     budget: Budget,
     direction: int,
+    center_q: float,
 ) -> tuple[float, bool, bool, Solution | None]:
-    """How far from `center` along `index` (sign `direction`) Q_p stays within q_min + delta:
-    (edge, open, complete, improvement)."""
+    """How far from `center` (inside the window, Q_p = `center_q`) along `index` (sign
+    `direction`) Q_p stays within q_min + delta: (edge, open, complete, improvement)."""
     tolerance = IMPROVEMENT_TOLERANCE * (1.0 + q_min)
-    inside_u, inside_x, inside_q = float(center[index]), center.copy(), q_min
+    inside_u, inside_x, inside_q = float(center[index]), center.copy(), center_q
     step = _FIRST_STEP_UNIT
     try:
         while True:
@@ -271,7 +275,8 @@ def _profile_point(
     s = minimize(
         problem, start, budget, fixed=fixed, max_evaluations=_PROFILE_EVALUATIONS, tolerance=tol
     )
-    if s.status == "iteration_limit":
+    if s.status in ("iteration_limit", "best_probe"):
+        # trf crawls along a coordinate held on its bound; dogbox takes such steps directly.
         s = minimize(
             problem,
             s.u,
@@ -279,6 +284,7 @@ def _profile_point(
             fixed=fixed,
             max_evaluations=4 * _PROFILE_EVALUATIONS,
             tolerance=tol,
+            method="dogbox",
         )
     return s
 
@@ -286,7 +292,8 @@ def _profile_point(
 def _unreliable(s: Solution, limit: float) -> bool:
     """An unconverged solve can only overstate Q_p: it still proves a point inside the window,
     but not one outside it."""
-    return s.status == "budget_reached" or (s.status == "iteration_limit" and s.q > limit)
+    unconverged = s.status in ("iteration_limit", "best_probe")
+    return s.status == "budget_reached" or (unconverged and s.q > limit)
 
 
 def _bisect(
@@ -324,23 +331,64 @@ def _bisect(
 
 def profile(
     problem: Problem,
-    centers: Sequence[np.ndarray],
+    centers: Sequence[tuple[np.ndarray, float]],
     index: int,
     q_min: float,
     delta: float,
     budget: Budget,
 ) -> ProfileWalk:
-    """The intervals of coordinate `index` within the window, walked from each of `centers`."""
+    """The intervals of coordinate `index` within the window, walked from each of `centers`
+    (point, Q). A center outside the window (a competitor) gives no interval of its own: from it
+    the profile only looks for a lower Q or a way into the window, and walks from there."""
     found: list[Interval] = []
-    for center in centers:
-        lower, open_lo, done_lo, better = _walk(problem, center, index, q_min, delta, budget, -1)
-        if better is not None:
-            return ProfileWalk(tuple(found), better)
-        upper, open_hi, done_hi, better = _walk(problem, center, index, q_min, delta, budget, 1)
-        if better is not None:
-            return ProfileWalk(tuple(found), better)
+    for center, center_q in centers:
+        if center_q > q_min + delta:
+            entry = _seek(problem, center, index, q_min, delta, budget)
+            if isinstance(entry, Solution):
+                return ProfileWalk(tuple(found), entry)
+            if entry is None:
+                continue
+            center, center_q = entry
+        walks = []
+        for direction in (-1, 1):
+            edge, is_open, done, better = _walk(
+                problem, center, index, q_min, delta, budget, direction, center_q
+            )
+            if better is not None:
+                return ProfileWalk(tuple(found), better)
+            walks.append((edge, is_open, done))
+        (lower, open_lo, done_lo), (upper, open_hi, done_hi) = walks
         found.append(Interval(lower, upper, open_lo, open_hi, done_lo and done_hi))
     return ProfileWalk(_merge(found), None)
+
+
+def _seek(
+    problem: Problem,
+    center: np.ndarray,
+    index: int,
+    q_min: float,
+    delta: float,
+    budget: Budget,
+) -> Solution | tuple[np.ndarray, float] | None:
+    """From a center outside the window, along `index` both ways: a profile point below q_min
+    (an improvement), else the first one inside the window (point, Q), else None."""
+    tolerance = IMPROVEMENT_TOLERANCE * (1.0 + q_min)
+    for direction in (-1, 1):
+        u, x = float(center[index]), center.copy()
+        try:
+            while (u > 0.0) if direction < 0 else (u < 1.0):
+                u = min(1.0, max(0.0, u + direction * _MAX_STEP_UNIT))
+                s = _profile_point(problem, x, index, u, budget)
+                if s.status == "budget_reached":
+                    return None
+                if s.q < q_min - tolerance:
+                    return s
+                if s.q <= q_min + delta:
+                    return s.u, s.q
+                x = s.u
+        except (BudgetSpent, OutsideDomain):
+            return None
+    return None
 
 
 def _merge(intervals: Sequence[Interval]) -> tuple[Interval, ...]:
@@ -397,9 +445,6 @@ def _slope_kind(slopes: Sequence[float], tolerance: float) -> str:
     return "unchecked"
 
 
-# --- explicit DPB structure -------------------------------------------------------------------
-
-
 class _Coordinates:
     def __init__(self, view: StructureView, project: bool) -> None:
         self.view = view
@@ -419,7 +464,9 @@ class _Coordinates:
         for i, n in enumerate(self.names):
             lo, hi = self._span(n)
             v = float(values[n])
-            x = log(v) if n in LOG_PARAMETERS and v > 0 else (lo if n in LOG_PARAMETERS else v)
+            if not isfinite(v) or (n in LOG_PARAMETERS and v <= 0):
+                raise ValueError(f"{n} = {v} is not a usable start")
+            x = log(v) if n in LOG_PARAMETERS else v
             raw = (x - lo) / (hi - lo)
             u[i] = min(1.0, max(0.0, raw))
             moved |= abs(u[i] - raw) > 1e-12
@@ -440,6 +487,7 @@ _ERRORS = (
     mm.NoFiniteChemicalPotentialError,
     ValueError,
     ArithmeticError,
+    RuntimeError,
 )
 
 
@@ -555,9 +603,6 @@ def _residuals(
     return np.concatenate([r_s, r_hall]), values
 
 
-# --- the step ----------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Attempt:
     source: str
@@ -592,10 +637,12 @@ class Range:
 @dataclass(frozen=True)
 class RhoStep:
     status: str  # fitted | evaluated | failed | not_measured
-    amplitude: float | None = None
+    amplitude: float | None = None  # A in the model's normalisation
     chi2: float | None = None
     points: int = 0
     reason: str | None = None
+    at_bound: str | None = None  # "lower" or "upper" where A was placed on its bound
+    dropped: int = 0  # points not finite or at T ≤ 0
 
 
 @dataclass(frozen=True)
@@ -603,7 +650,7 @@ class StrictResult:
     route: str
     view_fingerprint: str
     values: Mapping[str, float]
-    q: float  # with the exact curves
+    q: float | None  # with the exact curves; None where they failed
     q_search: float  # with the fast curves the search used, which set the window
     points: int
     free: tuple[str, ...]
@@ -654,11 +701,12 @@ class _Assessment:
 
 
 @dataclass(frozen=True)
-class Protocol:
+class SearchSettings:
     """How a structure step searches; scenarios that are compared share one.
 
     `refine` is M, the most distinct starts refined. The strict path (default) leaves out every
-    start that ρ took part in, and fills what a partial start lacks from the middle of the
+    start that ρ took part in (the view's own start where `StructureView.start_uses_rho`), and
+    fills what a partial start lacks from the middle of the
     bounds rather than from such a start. `from_current` is the separate Refine from the user's
     current values: those starts are used, and the result says so (route "from_current")."""
 
@@ -666,31 +714,30 @@ class Protocol:
     evaluations: int = 60_000
     seconds: float | None = None
     refine_evaluations: int = 2000
-    start_uses_rho: bool = False
     from_current: bool = False
     b_starts: bool = True  # B at its lower bound, geometric centre and upper bound, where free
 
 
-DEFAULT_PROTOCOL = Protocol()
+DEFAULT_SETTINGS = SearchSettings()
 
 
 def refine_structure(
     view: StructureView,
     candidates: Sequence[Candidate] = (),
-    protocol: Protocol = DEFAULT_PROTOCOL,
+    settings: SearchSettings = DEFAULT_SETTINGS,
     *,
     profiles: bool = True,
 ) -> StrictResult:
     """The structure step from the view's own values (the start) and `candidates`.
-    See the module docstring and `Protocol`."""
+    See the module docstring and `SearchSettings`."""
     coords = _Coordinates(view, view.projects_m1)
     search = _Search(
-        view, coords, _problem(view, coords), Budget(protocol.evaluations, protocol.seconds)
+        view, coords, _problem(view, coords), Budget(settings.evaluations, settings.seconds)
     )
-    trusted = not protocol.start_uses_rho or protocol.from_current
+    trusted = not view.start_uses_rho or settings.from_current
     fill = dict(view.values) if trusted else coords.to_values(np.full(len(coords.names), 0.5))
-    starts = [Candidate("start", view.values, protocol.start_uses_rho), *candidates]
-    if protocol.b_starts and "B" in coords.names:
+    starts = [Candidate("start", view.values, view.start_uses_rho), *candidates]
+    if settings.b_starts and "B" in coords.names:
         b = view.bounds["B"]
         for label, value in (
             ("B lower bound", b.lower),
@@ -698,15 +745,18 @@ def refine_structure(
             ("B upper bound", b.upper),
         ):
             starts.append(Candidate(label, {**fill, "B": value}))
-    pool = _screen(search, starts, protocol.from_current, fill)
-    _refine_pool(search, pool[: protocol.refine], protocol.refine_evaluations)
+    pool = _screen(search, starts, settings.from_current, fill)
+    _refine_pool(search, pool[: settings.refine], settings.refine_evaluations)
     nu = view.points - len(view.free)
     restarts = 0
     while True:
         assessment, improved = _assess(search, nu, profiles)
         if improved is None:
             break
-        search.ends.append((-1, minimize(search.problem, improved.u, search.budget)))
+        try:
+            search.ends.append((-1, minimize(search.problem, improved.u, search.budget)))
+        except BudgetSpent:
+            search.ends.append((-1, improved))
         if restarts >= _MAX_RESTARTS:
             # The ranges were found against a Q_min now known to be too high.
             search.notes.append("restarts_exhausted: a lower Q was found after the last restart")
@@ -721,7 +771,7 @@ def refine_structure(
         search.complete = False
     return replace(
         _result(search, assessment, nu, restarts),
-        route="from_current" if protocol.from_current else "strict",
+        route="from_current" if settings.from_current else "strict",
         stopped_by=search.budget.stopped_by,
     )
 
@@ -743,7 +793,11 @@ def _screen(
             )
             continue
         values = {**fill, **{k: v for k, v in start.values.items() if k in names}}
-        u, placed = search.coords.to_unit(values)
+        try:
+            u, placed = search.coords.to_unit(values)
+        except ValueError:
+            search.attempts.append(Attempt(start.label, None, False, None, False, status="invalid"))
+            continue
         try:
             q0: float | None = _q(search.problem, u, search.budget)
         except OutsideDomain:
@@ -771,7 +825,11 @@ def _refine_pool(
 ) -> None:
     for idx, _, u in pool:
         began = perf_counter()
-        sol = minimize(search.problem, u, search.budget, max_evaluations=max_evaluations)
+        try:
+            sol = minimize(search.problem, u, search.budget, max_evaluations=max_evaluations)
+        except BudgetSpent:
+            search.complete = False
+            return
         search.attempts[idx] = replace(
             search.attempts[idx],
             refined=True,
@@ -797,7 +855,7 @@ def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solu
         return assessment, None
     # From every distinct minimum, competitors too: a valley between them can hold a part of
     # the range that no in-window branch reaches.
-    centers = [b.u for b in branches]
+    centers = [(b.u, b.q) for b in branches]
     best_u = branches[0].u
     for i, name in enumerate(search.coords.names):
         walk = profile(search.problem, centers, i, q_min, delta, search.budget)
@@ -839,13 +897,20 @@ def _result(search: _Search, assessment: _Assessment, nu: int, restarts: int) ->
             if idx >= 0:
                 search.attempts[idx] = replace(search.attempts[idx], branch=k)
     statuses = _statuses(view, assessment, branch_list, search.complete)
-    _, exact_values = _residuals(view, branch_list[0].values, project=coords.project, exact=True)
-    r_exact, _ = _residuals(view, exact_values, project=False, exact=True)
+    try:
+        _, exact_values = _residuals(
+            view, branch_list[0].values, project=coords.project, exact=True
+        )
+        r_exact, _ = _residuals(view, exact_values, project=False, exact=True)
+        q_exact: float | None = float(r_exact @ r_exact)
+    except OutsideDomain as error:
+        exact_values, q_exact = dict(branch_list[0].values), None
+        search.notes.append(f"exact curves failed at the best point: {error}")
     return StrictResult(
         route="strict",
         view_fingerprint=view.fingerprint(),
         values=exact_values,
-        q=float(r_exact @ r_exact),
+        q=q_exact,
         q_search=assessment.q_min,
         points=view.points,
         free=view.free,
@@ -867,7 +932,7 @@ def _result(search: _Search, assessment: _Assessment, nu: int, restarts: int) ->
 def _profile_projected_m1(
     view: StructureView,
     coords: _Coordinates,
-    centers: Sequence[np.ndarray],
+    centers: Sequence[tuple[np.ndarray, float]],
     best_u: np.ndarray,
     q_min: float,
     delta: float,
@@ -885,7 +950,7 @@ def _profile_projected_m1(
     def lift(u: np.ndarray) -> np.ndarray:
         return full.to_unit(_residuals(view, coords.to_values(u), project=True)[1])[0]
 
-    walk = profile(problem, [lift(u) for u in centers], index, q_min, delta, budget)
+    walk = profile(problem, [(lift(u), q) for u, q in centers], index, q_min, delta, budget)
     better = walk.improved
     if better is None:
         ranges["m1"] = _natural_range(full, "m1", walk.intervals)
@@ -979,9 +1044,6 @@ def _range_status(r: Range, in_window: Sequence[float]) -> str:
     return "split"
 
 
-# --- ρ: only the amplitude ---------------------------------------------------------------------
-
-
 def fit_amplitude(
     view: StructureView,
     structure: Mapping[str, float],
@@ -1001,13 +1063,16 @@ def fit_amplitude(
     t = np.asarray(resistivity.temperature_k, dtype=float)
     y = np.asarray(resistivity.values, dtype=float)
     keep = np.isfinite(t) & np.isfinite(y) & (t > 0)
+    dropped = int(keep.size - np.count_nonzero(keep))
     t, y = t[keep], y[keep]
     if y.size == 0:
-        return RhoStep("not_measured")
+        return RhoStep("not_measured", dropped=dropped)
+    if held is not None and not (np.isfinite(held) and held > 0):
+        raise ValueError("A held must be finite and positive")
     errors = error_model(
         ["resistivity"],
-        {"resistivity": relative_error} if relative_error else None,
-        {"resistivity": absolute_error_ohm_m} if absolute_error_ohm_m else None,
+        {"resistivity": relative_error} if relative_error is not None else None,
+        {"resistivity": absolute_error_ohm_m} if absolute_error_ohm_m is not None else None,
     )
     sigma = errors.sigma("resistivity", y, y)
     try:
@@ -1022,21 +1087,25 @@ def fit_amplitude(
             kind="measured",
         )
     except _ERRORS as error:
-        return RhoStep("failed", reason=str(error), points=int(y.size))
+        return RhoStep("failed", reason=str(error), points=int(y.size), dropped=dropped)
     h = np.asarray(curves["resistivity_ohm_m"], dtype=float)
     a, b = h / sigma, y / sigma
     if held is not None:
         r = a / held - b
-        return RhoStep("evaluated", held, float(r @ r), int(y.size))
+        return RhoStep("evaluated", held, float(r @ r), int(y.size), dropped=dropped)
     s = float(np.max(np.abs(a)))
     if not (np.isfinite(s) and s > 0):
-        return RhoStep("failed", reason="ρ at A = 1 is not usable", points=int(y.size))
+        return RhoStep(
+            "failed", reason="ρ at A = 1 is not usable", points=int(y.size), dropped=dropped
+        )
     an = a / s
     x_scaled = float(an @ b) / float(an @ an)
     x_lo, x_hi = 1.0 / bounds.upper, 1.0 / bounds.lower
     x = min(x_hi, max(x_lo, x_scaled / s)) if x_scaled > 0 else x_lo
     r = an * (x * s) - b
-    return RhoStep("fitted", 1.0 / x, float(r @ r), int(y.size))
+    # x = 1/A: its lower end is A's upper bound.
+    at_bound = "upper" if x == x_lo else "lower" if x == x_hi else None
+    return RhoStep("fitted", 1.0 / x, float(r @ r), int(y.size), None, at_bound, dropped)
 
 
 def amplitudes_by_branch(
@@ -1047,6 +1116,7 @@ def amplitudes_by_branch(
     bounds: Bounds,
     held: float | None = None,
     relative_error: float | None = None,
+    absolute_error_ohm_m: float | None = None,
 ) -> tuple[RhoStep, ...]:
     """A and χ²(ρ) for each branch with its structure frozen, for information: ρ never reorders
     the branches."""
@@ -1058,12 +1128,10 @@ def amplitudes_by_branch(
             bounds=bounds,
             held=held,
             relative_error=relative_error,
+            absolute_error_ohm_m=absolute_error_ohm_m,
         )
         for branch in result.branches
     )
-
-
-# --- sensitivity to what the structure is conditional on --------------------------------------
 
 
 @dataclass(frozen=True)
@@ -1127,16 +1195,16 @@ def s_variants(
 def sensitivity(
     variants: Sequence[Variant],
     candidates_for: Callable[[StructureView], Sequence[Candidate]] | None = None,
-    protocol: Protocol = DEFAULT_PROTOCOL,
+    settings: SearchSettings = DEFAULT_SETTINGS,
 ) -> tuple[SensitivityRow, ...]:
     """Each variant refit from its own starts (`candidates_for`, so that a network sees the
-    changed condition) under the same `protocol` as the main step, without profiles: how far
+    changed condition) under the same `settings` as the main step, without profiles: how far
     the best structure moves."""
     rows = []
     for variant in variants:
         cands = list(candidates_for(variant.view)) if candidates_for else []
         try:
-            r = refine_structure(variant.view, cands, protocol, profiles=False)
+            r = refine_structure(variant.view, cands, settings, profiles=False)
         except OutsideDomain as error:
             rows.append(
                 SensitivityRow(

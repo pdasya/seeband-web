@@ -1,4 +1,4 @@
-"""The inputs of the strict structure step: S and R_H alone, fixed before any search (design v3.2).
+"""The inputs of the strict structure step: S and R_H alone, fixed before any search.
 
 The strict structure step of explicit DPB (`strict_refine`) takes the band structure from S and
 R_H only. `StructureView` holds everything it may read: the measured points of those two
@@ -8,8 +8,8 @@ before any start is made, from the S and R_H measurements alone: a resistivity m
 never read, so no part of it (its values, its temperatures, its presence) can reach the
 structure. Removing ρ leaves R_H in use and B unchanged.
 
-Scope of the first version (owner, 22.12.2026): explicit DPB, acoustic phonons without grain
-boundaries, filled by μ at 300 K or by a fixed n − p. Anything else is refused with a reason, not
+Scope: explicit DPB, acoustic phonons without grain boundaries, filled by μ at 300 K or by a
+fixed n − p. Anything else is refused with a reason, not
 fitted another way.
 """
 
@@ -50,6 +50,7 @@ class Channel:
     temperature_k: np.ndarray
     values: np.ndarray
     sigma: np.ndarray
+    dropped: int = 0  # points not finite or at T ≤ 0
 
     @property
     def size(self) -> int:
@@ -82,6 +83,9 @@ class StructureView:
     free: tuple[str, ...]
     bounds: Mapping[str, Bounds]
     assumptions: tuple[Assumption, ...] = field(default=())
+    # The start came from a step that used ρ (Smart start, an earlier fit with ρ); the strict
+    # path then takes nothing from it.
+    start_uses_rho: bool = False
 
     @property
     def uses_hall(self) -> bool:
@@ -117,6 +121,7 @@ class StructureView:
                     self.free,
                     sorted((k, (b.lower, b.upper)) for k, b in self.bounds.items()),
                     self.assumptions,
+                    self.start_uses_rho,
                 )
             ).encode()
         )
@@ -139,6 +144,7 @@ def _channel(
     t = np.asarray(measurement.temperature_k, dtype=float)
     y = np.asarray(measurement.values, dtype=float)
     keep = np.isfinite(t) & np.isfinite(y) & (t > 0)
+    dropped = int(keep.size - np.count_nonzero(keep))
     t, y = t[keep], y[keep]
     if y.size == 0:
         return None, f"no usable {quantity} points"
@@ -147,7 +153,7 @@ def _channel(
     sigma = np.asarray(errors.sigma(quantity, y, y), dtype=float)
     if not (np.isfinite(sigma).all() and np.all(sigma > 0)):
         return None, f"no usable error scale for {quantity}"
-    return Channel(t, y, sigma), None
+    return Channel(t, y, sigma, dropped), None
 
 
 def build_structure_view(
@@ -212,6 +218,7 @@ def build_structure_view(
         free=free,
         bounds=_free_bounds(settings, free, bounds),
         assumptions=tuple(assumptions),
+        start_uses_rho=start_uses_rho,
     )
 
 

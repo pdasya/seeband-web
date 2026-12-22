@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from seeband_core import strict_refine
 from seeband_core.explicit_transport import explicit_curves
 from seeband_core.model_interface import Bounds, ExplicitBands, Measurement
 from seeband_core.strict_refine import (
@@ -9,7 +10,7 @@ from seeband_core.strict_refine import (
     Candidate,
     OutsideDomain,
     Problem,
-    Protocol,
+    SearchSettings,
     amplitudes_by_branch,
     b_variants,
     bound_check,
@@ -46,11 +47,13 @@ def _data(settings: ExplicitBands = MU, truth=TRUTH, t=T) -> dict[str, Measureme
     }
 
 
-def _refine(view, candidates=(), **protocol):
+def _refine(view, candidates=(), start_uses_rho=None, **settings):
+    if start_uses_rho is not None:
+        view = replace(view, start_uses_rho=start_uses_rho)
     return refine_structure(
         view,
         candidates,
-        Protocol(**{"evaluations": 6000, "b_starts": False, **protocol}),
+        SearchSettings(**{"evaluations": 6000, "b_starts": False, **settings}),
         profiles=False,
     )
 
@@ -136,7 +139,7 @@ def test_no_window_without_degrees_of_freedom():
     t = np.array([200.0, 400.0])
     data = _data(t=t)
     view = build_structure_view(data, MU, "acPh", START)
-    result = refine_structure(view, protocol=Protocol(evaluations=3000, b_starts=False))
+    result = refine_structure(view, settings=SearchSettings(evaluations=3000, b_starts=False))
     assert result.nu <= 0 and result.delta is None
     assert result.ranges == {}
     assert result.statuses["band_offset_k"] == "not_assessed"
@@ -188,7 +191,7 @@ def _lin(u, lo, hi):
 def test_profile_reoptimises_the_other_coordinates():
     # Q = (x − y)² + y²: profile Q_p(x) = x²/2, not the Q of the path through the minimum.
     problem = _box(lambda u: [_lin(u[0], -4, 4) - _lin(u[1], -4, 4), _lin(u[1], -4, 4)])
-    walk = profile(problem, [np.array([0.5, 0.5])], 0, 0.0, 4.0, Budget(20000))
+    walk = profile(problem, [(np.array([0.5, 0.5]), 0.0)], 0, 0.0, 4.0, Budget(20000))
     (iv,) = walk.intervals
     half = 8.0**0.5
     # The outer end of the final bracket: never inside the true edge, its Q_p within 5 % of Δ.
@@ -201,7 +204,7 @@ def test_profile_reoptimises_the_other_coordinates():
 def test_profile_keeps_two_branches_apart():
     # Q = 100(x² − 1)² + y²: two minima, two intervals around ±1.
     problem = _box(lambda u: [10 * (_lin(u[0], -2, 2) ** 2 - 1), _lin(u[1], -1, 1)])
-    centers = [np.array([0.25, 0.5]), np.array([0.75, 0.5])]
+    centers = [(np.array([0.25, 0.5]), 0.0), (np.array([0.75, 0.5]), 0.0)]
     walk = profile(problem, centers, 0, 0.0, 4.0, Budget(20000))
     assert len(walk.intervals) == 2
     lo, hi = walk.intervals
@@ -211,7 +214,7 @@ def test_profile_keeps_two_branches_apart():
 def test_profile_of_a_weak_direction_is_wide():
     # Q = x² + 0.01 y²: |y| ≤ 10·√Δ = 20, inside the box ±30.
     problem = _box(lambda u: [_lin(u[0], -1, 1), 0.1 * _lin(u[1], -30, 30)])
-    walk = profile(problem, [np.array([0.5, 0.5])], 1, 0.0, 4.0, Budget(20000))
+    walk = profile(problem, [(np.array([0.5, 0.5]), 0.0)], 1, 0.0, 4.0, Budget(20000))
     (iv,) = walk.intervals
     assert 20.0 <= _lin(iv.upper, -30, 30) <= 420**0.5
 
@@ -219,7 +222,7 @@ def test_profile_of_a_weak_direction_is_wide():
 def test_profile_reports_a_better_minimum():
     problem = _box(lambda u: [10 * (_lin(u[0], -2, 2) ** 2 - 1), _lin(u[1], -1, 1)])
     # A center beside the minimum at x = 1, with its Q (0.67) passed as the best.
-    walk = profile(problem, [np.array([0.76, 0.5])], 0, 0.67, 4.0, Budget(20000))
+    walk = profile(problem, [(np.array([0.76, 0.5]), 0.67)], 0, 0.67, 4.0, Budget(20000))
     assert walk.improved is not None and walk.improved.q < 0.5
 
 
@@ -264,9 +267,11 @@ def test_strict_path_leaves_out_starts_made_with_rho():
         _refine(view, start_uses_rho=True, b_starts=False)
 
 
-def test_a_time_limit_stops_and_says_so():
+def test_a_time_limit_stops_and_says_so(monkeypatch):
+    clock = iter(range(10**9))
+    monkeypatch.setattr(strict_refine, "perf_counter", lambda: float(next(clock)))
     view = build_structure_view(_data(), MU, "acPh", START)
-    result = refine_structure(view, protocol=Protocol(seconds=2.0))
+    result = refine_structure(view, settings=SearchSettings(seconds=200.0, b_starts=False))
     assert result.stopped_by == "time_limit" and not result.complete
 
 
@@ -274,9 +279,15 @@ def test_amplitude_for_every_branch_leaves_their_order():
     data = _data()
     view = build_structure_view(data, MU, "acPh", START)
     result = _refine(view)
+    order = [b.values for b in result.branches]
     steps = amplitudes_by_branch(view, result, data["resistivity"], bounds=Bounds(0.1, 1e7))
     assert len(steps) == len(result.branches)
-    assert [b.role for b in result.branches][0] == "best"
+    assert steps[0].amplitude == pytest.approx(30.0, rel=1e-6) and steps[0].at_bound is None
+    assert [b.values for b in result.branches] == order
+    clipped = amplitudes_by_branch(view, result, data["resistivity"], bounds=Bounds(0.1, 10.0))
+    assert clipped[0].amplitude == 10.0 and clipped[0].at_bound == "upper"
+    with pytest.raises(ValueError):
+        fit_amplitude(view, result.values, data["resistivity"], bounds=Bounds(0.1, 10.0), held=0.0)
 
 
 def test_b_without_hall_is_refit_at_half_and_double():
@@ -285,7 +296,7 @@ def test_b_without_hall_is_refit_at_half_and_double():
     variants = b_variants(view, Bounds(0.1, 10.0))
     assert [v.value for v in variants] == [0.5, 2.0]
     assert [v.value for v in b_variants(view, Bounds(0.1, 1.5))] == [0.5, 1.5]
-    rows = sensitivity(variants, protocol=Protocol(evaluations=3000))
+    rows = sensitivity(variants, settings=SearchSettings(evaluations=3000))
     assert all(r.values is not None and r.values["B"] == r.value for r in rows)
     with_hall = build_structure_view(data, MU, "acPh", START)
     assert b_variants(with_hall, Bounds(0.1, 10.0)) == []
@@ -361,3 +372,27 @@ def test_a_held_value_outside_its_bounds_is_refused():
             bounds={"B": Bounds(0.1, 10.0)},
         )
     assert error.value.code == "held_outside_bounds"
+
+
+def test_a_competitor_gives_no_interval_of_its_own():
+    # Minima at x = −1 (Q = 0) and x = +1 (Q = 18): only the first is in the window.
+    def residual(u):
+        x = _lin(u[0], -2, 2)
+        return [10 * (x * x - 1), 18**0.5 * (x > 0)]
+
+    problem = _box(residual, names=("x",))
+    centers = [(np.array([0.25]), 0.0), (np.array([0.75]), 18.0)]
+    walk = profile(problem, centers, 0, 0.0, 4.0, Budget(20000))
+    assert len(walk.intervals) == 1 and _lin(walk.intervals[0].upper, -2, 2) < 0
+
+
+def test_running_out_of_budget_while_refining_is_reported():
+    view = build_structure_view(_data(), MU, "acPh", START)
+    result = _refine(view, [Candidate("near", TRUTH)], evaluations=20)
+    assert not result.complete and result.stopped_by == "evaluations"
+
+
+def test_an_unusable_start_is_recorded_not_used():
+    view = build_structure_view(_data(), MU, "acPh", START)
+    result = _refine(view, [Candidate("bad", START | {"mass_ratio": -1.0})])
+    assert [a.status for a in result.attempts if a.source == "bad"] == ["invalid"]
