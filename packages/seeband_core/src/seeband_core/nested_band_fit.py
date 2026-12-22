@@ -11,12 +11,14 @@ S (and R_H) choose the band layout, ρ only the scattering. Band 2 is kept only 
 below the far fit's by more than 3 ln N (BIC for the offset, the ratio and B) times
 max(1, χ²/ν), the scale of the χ² window. The offset and ratio are `not_determined` when that
 window reaches an edge of the grid: the minimum is then not bracketed.
+
+A held E_F(0) or μ(300 K) is fitted without the grid (`fit_off_grid`).
 """
 
 import dataclasses
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -46,10 +48,13 @@ from seeband_core.nested_grid import (
     REFINE_MOVES,
     REFINE_STARTS,
     SHIFTS_EV,
+    BandFit,
     adaptive_grid,
+    fit_off_grid,
     grid_score,
     grid_valleys,
     grid_window,
+    held_level,
     points_of,
     score_window,
 )
@@ -62,23 +67,12 @@ NESTED_REFUSAL = (
 )
 
 
-# The far fit and the grid move the level with the majority band's edge, and that of a conduction
-# band 2 lies at the offset, so a level held against band 1's edge cannot follow it.
-NESTED_HELD_POTENTIAL = (
-    "The nested grid fit places the chemical potential at each band offset, so it cannot hold it:"
-    " fit it, or hold it in a fit that takes the band parameters from S or from all the data"
-)
-
-
 def _chosen_by(quantities: tuple[Quantity, ...]) -> str:
     return "S and R_H" if "hall" in quantities else "S"
 
 
 def _band_2_not_needed(quantities: tuple[Quantity, ...]) -> str:
     return f"Band 2 does not lower the χ² of {_chosen_by(quantities)} enough to be kept"
-
-
-TwoStepFit = Callable[[FitRequest], FitResult]
 
 
 def _points(configuration: str) -> tuple[list[float], float]:
@@ -130,7 +124,7 @@ def _bracket(grid: list[float], value: float) -> list[int]:
 def fit_nested(
     request: FitRequest,
     mode_id: str,
-    two_step: TwoStepFit,
+    two_step: BandFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
     bands = request.explicit_bands
@@ -141,8 +135,9 @@ def fit_nested(
         or bands.filling_parameter is None
     ):
         raise ValueError(NESTED_REFUSAL)
-    if bands.uses_chemical_potential and "mu_300_k" in request.held:
-        raise ValueError(NESTED_HELD_POTENTIAL)
+    level = held_level(request)
+    if level is not None:
+        return fit_off_grid(request, level, two_step, on_iteration)
     nested = _NestedDpbRun(request, bands, two_step, on_iteration)
 
     # 1. Band 2 far away: the one-band model inside DPB.
@@ -258,7 +253,7 @@ class _NestedDpbRun:
         self,
         request: FitRequest,
         bands: ExplicitBands,
-        two_step: TwoStepFit,
+        two_step: BandFit,
         on_iteration: IterationCallback | None,
     ) -> None:
         self.request, self.two_step, self.on_iteration = request, two_step, on_iteration

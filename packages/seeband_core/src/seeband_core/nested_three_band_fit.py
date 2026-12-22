@@ -12,14 +12,15 @@ KPB places its one other band the same way. Its E_K is not on a grid: it is held
 fitted from S at each grid point when freed, and is not determined when the Kane band is not kept.
 The searched offsets and ratios are reported free. When the anchor is not band 1, a user-held
 offset or ratio ties the two other bands together, which this search does not do; that request is
-fitted in two steps from S (`band_parameters_from` "seebeck").
+fitted in two steps from S (`band_parameters_from` "seebeck"), as is one with E_F(0) held
+(`fit_off_grid`).
 """
 
 import dataclasses
 import itertools
 import math
 import time
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Collection, Mapping
 
 import numpy as np
 
@@ -45,10 +46,13 @@ from seeband_core.nested_grid import (
     REFINE_MOVES,
     REFINE_STARTS,
     SHIFTS_EV,
+    BandFit,
     adaptive_grid,
+    fit_off_grid,
     grid_score,
     grid_valleys,
     grid_window,
+    held_level,
     points_of,
     score_window,
 )
@@ -62,7 +66,6 @@ NESTED_KANE_PARABOLIC_REFUSAL = (
 )
 # The Kane band's gap parameter (`kane_model.GAP`), named here to keep this module free of models.
 KANE_GAP = "kane_gap_ev"
-TwoStepFit = Callable[[FitRequest], FitResult]
 # A layout in the anchor's frame: each band's edge from the anchor's, K, and its single-valley mass
 # over the anchor's; the anchor is (0, 1).
 Layout = dict[int, tuple[float, float]]
@@ -166,7 +169,7 @@ class _Frame:
 def fit_nested_three_bands(
     request: FitRequest,
     mode_id: str,
-    two_step: TwoStepFit,
+    two_step: BandFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
     structure = request.band_structure
@@ -183,7 +186,7 @@ def fit_nested_three_bands(
 def fit_nested_kane_parabolic(
     request: FitRequest,
     mode_id: str,
-    two_step: TwoStepFit,
+    two_step: BandFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
     structure = request.band_structure
@@ -199,11 +202,14 @@ def fit_nested_kane_parabolic(
 
 def fit_nested_bands(
     request: FitRequest,
-    two_step: TwoStepFit,
+    two_step: BandFit,
     on_iteration: IterationCallback | None = None,
 ) -> FitResult:
     structure = request.band_structure
     assert structure is not None
+    level = held_level(request)
+    if level is not None:
+        return fit_off_grid(request, level, two_step, on_iteration)
     n_bands = len(structure.types)
     n_type = _majority_n_type(request)
     types = tuple(structure.types)
@@ -213,7 +219,7 @@ def fit_nested_bands(
     held_structural = structural & set(request.held)
     if anchor != 0 and held_structural:
         fallback = dataclasses.replace(request, band_parameters_from="seebeck")
-        return two_step(fallback)
+        return two_step(fallback, on_iteration)
     nested = _NestedRun(request, two_step, on_iteration, frame, structural)
 
     # 1. Both other bands far away: the one-band model inside TPB.
@@ -290,7 +296,7 @@ class _NestedRun:
     def __init__(
         self,
         request: FitRequest,
-        two_step: TwoStepFit,
+        two_step: BandFit,
         on_iteration: IterationCallback | None,
         frame: _Frame,
         structural: set[str],

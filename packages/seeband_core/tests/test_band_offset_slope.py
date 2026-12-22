@@ -508,15 +508,6 @@ def test_a_held_potential_is_kept_or_refused_but_never_moved():
     refused = DpbModel().fit(fit_request(chosen, truth, wrong_side, T_FIT, held=held))
     assert refused.status == "failed" and refused.parameters["mu_300_k"] == 0.05 * EV
     assert refused.message.startswith("The chemical potential at 300 K gives carriers of the other")
-    # The nested grid moves the level with the band offset.
-    full = truth | {"A": 2e5, "F": 1.0, "G": 1.0}
-    nested = fit_request(
-        *(bands, full, full, T_FIT, "dpb_s_rho"),
-        held=("mu_300_k",),
-        band_parameters_from="nested",
-    )
-    with pytest.raises(ValueError, match="so it cannot hold it"):
-        DpbModel().fit(nested)
 
 
 @pytest.mark.parametrize("ratio", [0.5, 2.4])

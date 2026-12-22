@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fits with E_F(0) held (explicit DPB, TPB and Kane + parabolic, S + ρ and
+  S + ρ + R_H) keep it. The grid fit these use placed E_F at the majority band's
+  edge at every grid point, a held one too, and still reported it as held: 0.31 eV
+  could come back as 2.31 eV. With the filling level held there is now no grid;
+  the two-step fit runs instead, or one fit of all the data where one of its steps
+  has nothing to fit. `diagnostics.engine` and the message say which. S alone then
+  chooses the free band parameters, where the grid also used R_H, and their ±
+  no longer come from the grid. Iterations still stream and the fit can be
+  stopped. The core treats a held μ(300 K) the same way instead of refusing it.
+  Fits with the level free are unchanged.
+
 - Core, experimental: explicit DPB takes a held temperature slope of its band
   offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,
   0 by default, never fitted), with a status (unknown, zero or from a source) that

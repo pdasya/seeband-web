@@ -419,7 +419,7 @@ class ThreeBandModel(CompositionModel):
     ) -> FitResult:
         from seeband_core.nested_three_band_fit import fit_nested_three_bands
 
-        return fit_nested_three_bands(request, mode_id, lambda step: self.fit(step), on_iteration)
+        return fit_nested_three_bands(request, mode_id, self.fit, on_iteration)
 
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult:
         fit_mode = self._description.fit_mode(request.fit_mode)
