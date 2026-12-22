@@ -7,6 +7,7 @@ Values in requests and results are in core units: the values the calculations ta
 from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
 from math import isfinite
+from numbers import Real
 from typing import Literal, Protocol, get_args, runtime_checkable
 
 import numpy as np
@@ -328,6 +329,9 @@ class ExplicitBands:
         if self.uses_chemical_potential and self.net_electron_density_per_m3 is not None:
             raise ValueError("Give either the chemical potential at 300 K or n − p, not both")
         slope, status = self.band_offset_slope_ev_per_k, self.band_offset_slope_status
+        # A bool is an int, so False would pass as a slope of 0.
+        if isinstance(slope, bool | np.bool_) or not isinstance(slope, Real):
+            raise ValueError("The band offset slope must be a number in eV/K")
         if not isfinite(slope) or abs(slope) > MAX_OFFSET_SLOPE_EV_PER_K:
             raise ValueError(
                 "The band offset slope must be finite and within "
@@ -337,7 +341,10 @@ class ExplicitBands:
             raise ValueError("The band offset slope status is unknown, zero or from_source")
         if status == "zero" and slope != 0:
             raise ValueError("A band offset slope with the status zero must be 0")
-        has_source = bool((self.band_offset_slope_source or "").strip())
+        source = self.band_offset_slope_source
+        if source is not None and not isinstance(source, str):
+            raise ValueError("The source of a band offset slope must be a text")
+        has_source = bool((source or "").strip())
         if has_source != (status == "from_source"):
             raise ValueError("A band offset slope has a source exactly with the status from_source")
         if slope != 0 and self.uses_fermi_energy:
@@ -845,10 +852,12 @@ class FitResult:
     parameters at bounds or held. `estimated` in `parameter_status` means only that no signal said
     otherwise.
 
-    `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k`. Keep it with the result: at
-    exact compensation it is 0, and a rounded μ stands for a small doping that can turn the sign of
-    S at low temperature. Without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is
-    set for explicit DPB.
+    `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k` or at a fixed n − p, and
+    `derived_mu_300_k` the μ(300 K) in K from band 1's edge that a fixed n − p gives with the
+    result's bands: neither fitted nor held. Keep n − p with the result: at exact compensation it is
+    0, and a rounded μ stands for a small doping that can turn the sign of S at low temperature. In
+    `mu_300_k` without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is set for
+    explicit DPB.
     """
 
     parameters: Mapping[str, float]
@@ -864,6 +873,7 @@ class FitResult:
     parameter_status: Mapping[str, ParameterStatus] = field(default_factory=dict)
     net_electron_density_per_m3: float | None = None
     band_offset_slope: BandOffsetSlope | None = None
+    derived_mu_300_k: float | None = None
 
 
 @dataclass(frozen=True)

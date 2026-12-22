@@ -130,7 +130,7 @@ def fit_on_engine(
     )
     step.apply(fit)
     try:
-        fit.check_held_potential()
+        fit.check_potential()
         return fit.run(on_iteration)
     except CallbackFailed as failed:
         # The callback's own error is the caller's, never a failed fit.
@@ -288,11 +288,44 @@ class _BandEngineFit(EngineFit):
                 mu = min(max(self.start[self.level], limits.lower), limits.upper)
                 self.start = dict(self.start) | {self.level: mu}
 
-    def check_held_potential(self) -> None:
-        """Refuse a held μ(300 K) whose carriers contradict the chosen carrier type at the start."""
-        if self.reports_potential and self.level in self.request.held:
-            assert self.explicit is not None
+    def check_potential(self) -> None:
+        """Refuse a μ(300 K) that contradicts the chosen carrier type: a held one at the start, a
+        free one where no value the bounds allow gives that type."""
+        if not self.reports_potential:
+            return
+        assert self.explicit is not None
+        if self.level in self.request.held:
             density_settings(self.explicit, self.request.start, *self._degeneracies())
+        elif not self.carrier_type_from_s and self._type_out_of_bounds():
+            raise mm.NoFiniteChemicalPotentialError(
+                REFERENCE_TEMPERATURE_K,
+                "the bounds of the chemical potential at 300 K leave out the carrier type",
+                code="chemical_potential_bounds_carrier_mismatch",
+            )
+
+    def _type_out_of_bounds(self) -> bool:
+        """Whether no bands and μ(300 K) within the bounds have the carrier type (VB + CB).
+
+        n − p rises with μ and m₂/m₁ and falls with the offset, and m₁ only scales it, so one corner
+        of the box is the most n-type and the opposite one the most p-type."""
+        if (
+            not self.potential_coordinate
+            or self.carrier_type is None
+            or self.explicit is None
+            or self.explicit.band_configuration != "vb_cb"
+        ):
+            return False
+        n_type = self.carrier_type == "n"
+        corner = dict(self.start)
+        for name, rises in (("band_offset_k", False), ("mass_ratio", True), (self.level, True)):
+            limits = self.bounds.get(name)
+            if limits is not None:
+                corner[name] = limits.upper if rises == n_type else limits.lower
+        try:
+            density = self._unfolded_excess(corner)
+        except (ValueError, ArithmeticError):
+            return False
+        return density < 0 if n_type else density > 0
 
     def _degeneracies(self) -> tuple[float, float]:
         return float(self.request.band_1_degeneracy), float(self.request.band_2_degeneracy)
@@ -580,6 +613,14 @@ class _BandEngineFit(EngineFit):
         except (ValueError, ArithmeticError):
             # A hint with no carrier excess of its own is no start for this search.
             self.hints = tuple(self.to_internal(h) for h in hints if self._convertible(h))
+        if self.carrier_type_from_s and self.reports_potential and self._type_out_of_bounds():
+            # The type S suggests never overrides the user's bounds.
+            outside = self.carrier_type
+            return self._noted(
+                self._run_without_inferred_type(began, on_iteration),
+                f"carrier type {outside} from the sign of S dropped: no chemical "
+                "potential within its bounds gives it",
+            )
         relay = None
         if on_iteration is not None:
             callback = on_iteration
@@ -602,12 +643,10 @@ class _BandEngineFit(EngineFit):
                 "excess",
             )
         if inferred is not None and self.reports_potential and result.status == "failed":
-            # The bounds of μ(300 K) can leave out every excess of the sign S gives; the type S
-            # suggests never overrides them.
             return self._noted(
                 self._run_without_inferred_type(began, on_iteration),
-                f"carrier type {inferred} from the sign of S dropped: no chemical potential within "
-                "its bounds gives it",
+                f"carrier type {inferred} from the sign of S dropped: the fit with it had no "
+                "result",
             )
         result = self._external_result(result)
         if inferred is not None:

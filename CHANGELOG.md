@@ -32,6 +32,16 @@
   n − p, because E_F(0) needs the edges at 0 K, where a linear law does not hold.
   A fit in `mu_300_k` reports the physical μ and its n − p. The app and the API do
   not offer either, and every result without them is unchanged.
+  Follow-ups: smart start and the nested fit's first start stay within the bounds
+  of μ(300 K); bounds that rule out the chosen carrier type for every allowed band
+  layout are refused with that reason; bounds that leave no one-band fit send a
+  nested fit to the two-step one, as nothing then says whether band 2 is needed;
+  a slope must be a real number.
+- Core: a fit at a fixed n − p returns it and the μ(300 K) it gives
+  (`FitResult.derived_mu_300_k`, neither fitted nor held). Fitted values are
+  unchanged.
+- Nested DPB fits: a grid start no longer falls outside bounds narrower than 2 K
+  of E_F or μ(300 K), or 2 % of m₁. Fits with wider bounds are unchanged.
 
 - API: `POST /api/calc/batch` answers several curve kinds of the same inputs
   in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,

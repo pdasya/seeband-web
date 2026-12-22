@@ -25,8 +25,12 @@ import numpy as np
 from seeband_core import math_module as mm
 from seeband_core.band_composition import DISTANT_BAND_REACH
 from seeband_core.carrier_type import carrier_type_from_seebeck
-from seeband_core.explicit_transport import independent_explicit_potentials
+from seeband_core.explicit_transport import (
+    density_at_potential,
+    independent_explicit_potentials,
+)
 from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
     Bounds,
     ExplicitBands,
     FitDiagnostics,
@@ -64,6 +68,13 @@ NESTED_REFUSAL = (
     "A nested band fit needs an explicit DPB S + ρ or S + ρ + R_H fit with the Fermi energy or the"
     " chemical potential at 300 K on"
     " fit-engine-v1"
+)
+
+
+# Without the one-band fit, nothing says whether band 2 is needed.
+FAR_OUT_OF_BOUNDS = (
+    "The bounds of the chemical potential at 300 K leave out the fit of one band that the grid is"
+    " compared with"
 )
 
 
@@ -108,6 +119,12 @@ def _inside(request: FitRequest, name: str, value: float) -> bool:
     return b is None or b.lower <= value <= b.upper
 
 
+def _clipped(value: float, low: float, high: float) -> float:
+    """`value` within `low` and `high`, bounds already moved inwards; their middle where the box is
+    too narrow for that and they have crossed."""
+    return (low + high) / 2 if low > high else float(np.clip(value, low, high))
+
+
 def _bracket(grid: list[float], value: float) -> list[int]:
     tolerance = 1e-6 * max(abs(value), 1.0)
     below = [k for k, g in enumerate(grid) if g < value - tolerance]
@@ -135,10 +152,12 @@ def fit_nested(
         or bands.filling_parameter is None
     ):
         raise ValueError(NESTED_REFUSAL)
-    level = held_level(request)
-    if level is not None:
-        return fit_off_grid(request, level, two_step, on_iteration)
+    held = held_level(request)
+    if held is not None:
+        return fit_off_grid(request, held, two_step, on_iteration)
     nested = _NestedDpbRun(request, bands, two_step, on_iteration)
+    if nested.far_type_out_of_bounds():
+        return fit_off_grid(request, FAR_OUT_OF_BOUNDS, two_step, on_iteration)
 
     # 1. Band 2 far away: the one-band model inside DPB.
     far_fit, far_score, far_on_bound = nested.far_fit()
@@ -426,16 +445,44 @@ class _NestedDpbRun:
                 )
             )
 
+    def _far_bands(self) -> dict[str, float]:
+        request = self.request
+        return {
+            "band_offset_k": request.start["band_offset_k"] if self.held_offset else self.far,
+            "mass_ratio": request.start["mass_ratio"] if self.held_ratio else 1.0,
+        }
+
+    def far_type_out_of_bounds(self) -> bool:
+        """Whether, with band 2 far away, no μ(300 K) within its bounds has the majority type."""
+        request = self.request
+        limits = request.bounds.get("mu_300_k")
+        if self.level != "mu_300_k" or limits is None:
+            return False
+        excess = density_at_potential(
+            self.configuration,
+            dict(request.start) | self._far_bands(),
+            limits.upper if self.n_type else limits.lower,
+            REFERENCE_TEMPERATURE_K,
+            self.n1,
+            self.n2,
+            resolve_compensation=True,
+        )
+        return excess <= 0 if self.n_type else excess >= 0
+
     def far_fit(self) -> tuple[FitResult, float, bool]:
         """Step 1: band 2 far away, the one-band model inside DPB. Its result, its score and
         whether it ended on a bound of E_F or m1; sets the grid points' seeds."""
         request, n_type, n1, n2 = self.request, self.n_type, self.n1, self.n2
-        far_offset = request.start["band_offset_k"] if self.held_offset else self.far
-        far_ratio = request.start["mass_ratio"] if self.held_ratio else 1.0
+        far = self._far_bands()
+        far_offset, far_ratio = far["band_offset_k"], far["mass_ratio"]
         band2_major, edge = _majority(self.configuration, n_type, far_offset)
-        start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
+        start = dict(request.start) | far
         step_e = abs(request.start.get(self.level, 100.0)) or 100.0
         start[self.level] = edge + (step_e if n_type else -step_e)
+        limits = request.bounds.get(self.level)
+        if self.level == "mu_300_k" and limits is not None:
+            # The engine clips an E_F(0) start itself, but refuses a μ(300 K) outside its bounds.
+            start[self.level] = _clipped(start[self.level], limits.lower, limits.upper)
         far_fit = self.run(start, None)
         far_score = grid_score(far_fit)
         self.report(far_fit, far_score, "far")
@@ -475,12 +522,10 @@ class _NestedDpbRun:
             if self.fitted_m1:
                 m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
                 lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
-                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+                start["m1"] = _clipped(m1, lo * 1.01, hi * 0.99)
             fb = request.bounds.get(self.level)
             if fb is not None:
-                start[self.level] = float(
-                    np.clip(start[self.level], fb.lower + 1.0, fb.upper - 1.0)
-                )
+                start[self.level] = _clipped(start[self.level], fb.lower + 1.0, fb.upper - 1.0)
             try:
                 result = self.run(start, POINT_STARTS)
             except ValueError:  # a start the model refuses, e.g. same-type bands left empty

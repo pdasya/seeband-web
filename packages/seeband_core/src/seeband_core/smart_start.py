@@ -16,8 +16,10 @@ import numpy as np
 
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.engine_search import error_model
+from seeband_core.explicit_transport import density_at_potential
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
     CarrierType,
     CurveRequest,
     FitRequest,
@@ -161,6 +163,7 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         return start
     # n: above the lowest CB edge and every VB edge, so that at T = 0 only CBs hold carriers, even
     # where bands overlap; p: below the highest VB edge and every CB edge.
+    given = start[level]
     if carrier == "n":
         limit = max([min(own), *other])
         if start[level] <= limit:
@@ -169,7 +172,35 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         limit = min([max(own), *other])
         if start[level] >= limit:
             start[level] = limit - PLACEMENT_K
+    if level == "mu_300_k" and start[level] != given:
+        start[level] = _checked_potential(request, start, sign, given)
     return start
+
+
+def _checked_potential(
+    request: FitRequest, start: Mapping[str, float], sign: float, given: float
+) -> float:
+    """The placed μ(300 K) of `start` moved into its bounds, or the `given` one where that has no
+    net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed in.
+    E_F(0) needs neither: its sign is that of T = 0, and the engine clips it."""
+    limits = request.bounds.get("mu_300_k")
+    mu = start["mu_300_k"]
+    if limits is not None:
+        mu = min(max(mu, limits.lower), limits.upper)
+    assert request.explicit_bands is not None
+    try:
+        excess = density_at_potential(
+            request.explicit_bands.band_configuration,
+            start,
+            mu,
+            REFERENCE_TEMPERATURE_K,
+            request.band_1_degeneracy,
+            request.band_2_degeneracy,
+            resolve_compensation=True,
+        )
+    except (ArithmeticError, ValueError):
+        return given
+    return mu if sign * excess > 0 else given
 
 
 def _thinned(measurement: Measurement, count: int) -> Measurement:
