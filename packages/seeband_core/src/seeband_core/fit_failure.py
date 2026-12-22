@@ -24,7 +24,8 @@ _NO_ROOT_FAILURES = {
         "which has no finite chemical potential."
     ),
     "chemical_potential_carrier_mismatch": (
-        "The chemical potential at 300 K gives carriers of the other type than the one chosen."
+        "The chemical potential at 300 K gives carriers of the other type than the one chosen, "
+        "with the bands of the start."
     ),
     "chemical_potential_bounds_carrier_mismatch": (
         "No chemical potential at 300 K within its bounds gives carriers of the type chosen."

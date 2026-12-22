@@ -48,16 +48,16 @@ class BandFit(Protocol):
 
 
 def held_level(request: FitRequest) -> str | None:
-    """The held parameter that sets the filling, if any. The far fit and every grid point place the
-    level at the majority band's edge, which moves with the grid, so the grid cannot hold it."""
-    return next((name for name in _LEVELS if name in request.held), None)
+    """That the request holds its filling level, in words, or None. The far fit and every grid point
+    place the level at the majority band's edge, which moves with the grid, so it cannot be held."""
+    return next((f"{text} is held" for name, text in _LEVELS.items() if name in request.held), None)
 
 
 def fit_off_grid(
-    request: FitRequest, level: str, fit: BandFit, on_iteration: IterationCallback | None
+    request: FitRequest, reason: str, fit: BandFit, on_iteration: IterationCallback | None
 ) -> FitResult:
-    """The request with its held `level` fitted without the grid: in two steps, or in one where
-    the two-step fit has nothing left for one of them. The message says which."""
+    """The request fitted without the grid, for a `reason` the message gives: in two steps, or in
+    one where the two-step fit has nothing left for one of them. The message says which."""
     result = fit(dataclasses.replace(request, band_parameters_from="seebeck"), on_iteration)
     engine = None if result.diagnostics is None else result.diagnostics.engine
     if result.status == "failed" or engine is None:
@@ -67,7 +67,7 @@ def fit_off_grid(
         if engine.band_parameters_from == "joint"
         else "a two-step fit, its band parameters from S with equal band weights"
     )
-    note = f"{_LEVELS[level]} is held, so the bands were not searched on a grid: {how}"
+    note = f"{reason}, so the bands were not searched on a grid: {how}"
     message = f"{result.message}. {note}" if result.message else note
     return dataclasses.replace(result, message=message)
 

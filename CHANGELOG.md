@@ -25,7 +25,9 @@
   not offer either, and every result without them is unchanged.
   Follow-ups: smart start and the nested fit's first start stay within the bounds
   of μ(300 K); bounds that rule out the chosen carrier type for every allowed band
-  layout are refused with that reason; a slope must be a real number.
+  layout are refused with that reason; bounds that leave no one-band fit send a
+  nested fit to the two-step one, as nothing then says whether band 2 is needed;
+  a slope must be a real number.
 - Core: a fit at a fixed n − p returns it and the μ(300 K) it gives
   (`FitResult.derived_mu_300_k`, neither fitted nor held). Fitted values are
   unchanged.

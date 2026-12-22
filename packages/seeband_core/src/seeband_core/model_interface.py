@@ -855,8 +855,9 @@ class FitResult:
     `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k` or at a fixed n − p, and
     `derived_mu_300_k` the μ(300 K) in K from band 1's edge that a fixed n − p gives with the
     result's bands: neither fitted nor held. Keep n − p with the result: at exact compensation it is
-    0, and a rounded μ stands for a small doping that can turn the sign of S at low temperature.
-    Without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is set for explicit DPB.
+    0, and a rounded μ stands for a small doping that can turn the sign of S at low temperature. In
+    `mu_300_k` without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is set for
+    explicit DPB.
     """
 
     parameters: Mapping[str, float]

@@ -173,19 +173,20 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         if start[level] >= limit:
             start[level] = limit - PLACEMENT_K
     if level == "mu_300_k" and start[level] != given:
-        start[level] = _potential_in_bounds(request, start, sign, given)
+        start[level] = _checked_potential(request, start, sign, given)
     return start
 
 
-def _potential_in_bounds(
+def _checked_potential(
     request: FitRequest, start: Mapping[str, float], sign: float, given: float
 ) -> float:
-    """The placed μ(300 K) of `start` moved into its bounds, or the `given` one where the bounds
-    then leave no carriers of the `sign`. E_F(0) needs neither: the engine clips it."""
+    """The placed μ(300 K) of `start` moved into its bounds, or the `given` one where that has no
+    net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed in.
+    E_F(0) needs neither: its sign is that of T = 0, and the engine clips it."""
     limits = request.bounds.get("mu_300_k")
-    if limits is None or limits.lower <= start["mu_300_k"] <= limits.upper:
-        return start["mu_300_k"]
-    mu = min(max(start["mu_300_k"], limits.lower), limits.upper)
+    mu = start["mu_300_k"]
+    if limits is not None:
+        mu = min(max(mu, limits.lower), limits.upper)
     assert request.explicit_bands is not None
     try:
         excess = density_at_potential(

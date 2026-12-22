@@ -679,3 +679,45 @@ def test_the_old_algorithm_refuses_the_potential():
     request = fit_request(ExplicitBands("vb_cb", uses_chemical_potential=True), truth, truth, T_FIT)
     with pytest.raises(ValueError, match="fit-engine-v1 only"):
         DpbModel().fit(dataclasses.replace(request, algorithm="verified-sequential-v2"))
+
+
+@pytest.mark.parametrize("limits_ev, searched", [((-3.0, 3.0), True), ((-0.5, 0.6), False)])
+def test_a_grid_needs_the_one_band_fit_within_the_bounds(limits_ev, searched):
+    # n-type: with band 2 at 2 eV, no μ below 0.6 eV has net electrons, so there is no one-band fit
+    # to say whether band 2 is needed.
+    truth = {"m1": 0.5, "mass_ratio": 1.5, "band_offset_k": 0.3 * EV, "mu_300_k": 0.32 * EV}
+    truth |= {"A": 2e5, "B": 1.0, "F": 1.0, "G": 1.0}
+    bands = ExplicitBands("vb_cb", carrier_type="n", uses_chemical_potential=True)
+    request = fit_request(
+        *(bands, truth, truth, T_FIT, "dpb_s_rho"),
+        held=("mass_ratio",),
+        bounds={"mu_300_k": Bounds(*(v * EV for v in limits_ev))},
+        band_parameters_from="nested",
+    )
+    result = DpbModel().fit(request)
+    assert (result.diagnostics.engine.nested is not None) == searched
+    assert ("leave out the fit of one band" in (result.message or "")) != searched
+
+
+def test_a_nested_fit_with_impossible_bounds_says_so():
+    truth = {"m1": 1.0, "mass_ratio": 1.5, "band_offset_k": 0.1 * EV, "mu_300_k": 0.05 * EV}
+    truth |= {"A": 2e5, "B": 1.0, "F": 1.0, "G": 1.0}
+    bands = ExplicitBands("vb_cb", carrier_type="p", uses_chemical_potential=True)
+    request = fit_request(
+        *(bands, truth, truth, T_FIT, "dpb_s_rho"),
+        held=("mass_ratio", "band_offset_k"),
+        bounds={"mu_300_k": Bounds(0.03 * EV, 0.06 * EV)},
+        band_parameters_from="nested",
+    )
+    result = DpbModel().fit(request)
+    assert result.status == "failed" and result.parameters["mu_300_k"] == truth["mu_300_k"]
+    assert result.message.startswith("No chemical potential at 300 K within its bounds")
+
+
+@pytest.mark.parametrize("ratio, carrier, stays", [(0.05, "n", True), (3.0, "n", False)])
+def test_a_placed_potential_has_the_carriers_of_its_type_at_300_k(ratio, carrier, stays):
+    # 100 K above both edges, a valence band 90 times heavier still holds more holes.
+    bands = ExplicitBands("vb_cb", uses_chemical_potential=True)
+    start = {"m1": 1.0, "mass_ratio": ratio, "band_offset_k": 0.0, "mu_300_k": -0.1 * EV, "B": 1.0}
+    placed = placed_start(fit_request(bands, start, start, T_FIT), carrier)
+    assert (placed["mu_300_k"] == start["mu_300_k"]) == stays
