@@ -267,6 +267,14 @@ class EngineFit:
         del values
         return identifiability
 
+    def folds(self) -> bool:
+        """Whether the model folds a part of the search box onto the rest (`unfolded`)."""
+        return False
+
+    def unfolded(self, values: Mapping[str, float]) -> Mapping[str, float]:
+        """`values`, or the point off the fold with the same curves."""
+        return values
+
     def canonical_labelling(self) -> bool:
         return False
 
@@ -371,6 +379,7 @@ class EngineFit:
             temperatures={q: t for q, (t, _) in self.data.items()},
             predict=self.predict,
             canonical=self.canonical if self.canonical_labelling() else None,
+            unfolded=self.unfolded if self.folds() else None,
             measured=self.request.measured_points,
             fine_tolerance=self.fine_tolerance,
             hints=hints,
@@ -901,8 +910,8 @@ class EngineFit:
 
     def profiled(self) -> tuple[str, ...]:
         """The parameters whose χ² profile a fit reports where they are not fully identified: the
-        band offsets, the energies other than E_F."""
-        return tuple(n for n in self.energies if n != "fermi_energy")
+        band offsets, the energies other than E_F or μ."""
+        return tuple(n for n in self.energies if n not in ("fermi_energy", "mu_300_k"))
 
     def _profile(  # noqa: C901, PLR0915 - one profile-likelihood loop; splitting it would reorder floating-point steps
         self,

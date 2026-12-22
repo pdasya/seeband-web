@@ -29,12 +29,14 @@ from seeband_core.model_descriptions import (
     SPB_SCATTERING as _SPB_SCATTERING,
 )
 from seeband_core.model_descriptions import (
-    explicit_dpb_description,
+    explicit_mode_description,
     load_desktop_descriptions,
 )
 from seeband_core.model_interface import (
+    REFERENCE_TEMPERATURE_K,
     BandDiagramRequest,
     BandDiagramResult,
+    BandOffsetSlope,
     CurveKind,
     CurveRequest,
     CurveResult,
@@ -345,6 +347,27 @@ def _explicit_curve_result(
     return CurveResult(temperatures, curves, issues)
 
 
+def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
+    """The result with the held slope of its band offset and, in the `mu_300_k` filling, the n − p
+    its μ stands for."""
+    from seeband_core.explicit_transport import density_settings
+
+    bands = request.explicit_bands
+    assert bands is not None
+    slope = BandOffsetSlope(
+        bands.band_offset_slope_ev_per_k,
+        REFERENCE_TEMPERATURE_K,
+        bands.band_offset_slope_status,
+        bands.band_offset_slope_source,
+    )
+    density = None
+    if bands.uses_chemical_potential and result.status != "failed":
+        density = density_settings(
+            bands, result.parameters, request.band_1_degeneracy, request.band_2_degeneracy
+        ).net_electron_density_per_m3
+    return dataclasses.replace(result, band_offset_slope=slope, net_electron_density_per_m3=density)
+
+
 def _ionized_curve_result(
     request: CurveRequest, fit_mode: FitMode, scattering: str | None
 ) -> CurveResult:
@@ -399,7 +422,7 @@ class _BandModel:
         if explicit is not None:
             if self._description.id != "dpb":
                 raise ValueError("Explicit band types require DPB")
-            return explicit_dpb_description(explicit.uses_fermi_energy).fit_mode(mode_id)
+            return explicit_mode_description(explicit).fit_mode(mode_id)
         return self._description.fit_mode(mode_id)
 
     def mode_and_scattering(
@@ -864,6 +887,13 @@ class DpbModel(_BandModel):
             }
             request = dataclasses.replace(request, start=held | dict(request.start))
         self._check_fit(request, fit_mode)
+        if request.explicit_bands is not None:
+            return _with_explicit_bands(request, self._fit_checked(request, fit_mode, on_iteration))
+        return self._fit_checked(request, fit_mode, on_iteration)
+
+    def _fit_checked(
+        self, request: FitRequest, fit_mode: FitMode, on_iteration: IterationCallback | None
+    ) -> FitResult:
         from seeband_core.verified_fit import fit_verified
 
         if request.band_parameters_from == "nested":
@@ -895,6 +925,8 @@ class DpbModel(_BandModel):
         if request.explicit_bands is not None:
             from seeband_core.explicit_transport import reuse_explicit_potentials
 
+            if request.explicit_bands.uses_chemical_potential:
+                raise ValueError("The chemical potential at 300 K is fitted on fit-engine-v1 only")
             with reuse_explicit_potentials():
                 return fit_verified(request, fit_mode, on_iteration)
         return fit_verified(request, fit_mode, on_iteration)
