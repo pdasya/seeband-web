@@ -71,15 +71,16 @@ class FitApiRequest(BandInputs):
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
-    DPB with the first only. Three bands, `model` `tpb` with `band_composition_v1`, fit with
-    `fit-engine-v1` only. The engine solves one bounded least-squares problem over every quantity of
-    the mode, each residual divided by the stated error of its point. The error is relative by
-    default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of the model's value, added in quadrature
-    to an absolute floor: 1 µV/K for S, 2 % of the largest |R_H|, and 1 % of the largest magnitude
-    times ε); a quantity left out takes its default. These errors are treated as independent on
-    every point. With interpolated data, `measured_points` gives each quantity's measured point
-    count in the range, and the fit counts the quantity as that many points;
-    `verified-sequential-v2` takes it too, for its identifiability check and
+    DPB with the first only, and DPB filled by the chemical potential at 300 K
+    (`explicit_potential_v1`) with `fit-engine-v1` only. Three bands, `model` `tpb` with
+    `band_composition_v1`, fit with `fit-engine-v1` only. The engine solves one bounded
+    least-squares problem over every quantity of the mode, each residual divided by the stated error
+    of its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of
+    the model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest
+    |R_H|, and 1 % of the largest magnitude times ε); a quantity left out takes its default. These
+    errors are treated as independent on every point. With interpolated data, `measured_points`
+    gives each quantity's measured point count in the range, and the fit counts the quantity as that
+    many points; `verified-sequential-v2` takes it too, for its identifiability check and
     `diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every
     quantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube
     points (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default
@@ -87,25 +88,25 @@ class FitApiRequest(BandInputs):
     records the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,
     residual runs per quantity, the start counts, other minima within the stated Δχ², and for each
     band offset that is not fully identified the range of values within that Δχ² from its χ²
-    profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an
-    S + ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the
-    band parameters with every band scattering alike, and their statuses, errors and profiles come
-    from that step; then all quantities set the rest with those held. The band parameters are E_F
-    (SPB), m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step),
-    E_F, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap
-    (SKB), and E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1);
-    ionized impurities keep the start's weights, and held weights keep their value. Band masses
-    that only set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the
-    engine) fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a
-    grid of band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H,
-    or the one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for
-    bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor
-    (the band of the majority type), with E_K as requested (`nested_three_band_fit`). It streams
-    one event per grid point, with no stage. With E_F held it searches no grid, as the grid would
-    move E_F: it fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran,
-    `seebeck` or, with no band parameter left to fit, `joint`. `joint`, the default, fits every
-    quantity at once, and is the only choice for other fits (S-only, legacy DPB, other algorithms).
-    Other algorithms take none of these but `measured_points`."""
+    profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +
+    ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
+    parameters with every band scattering alike, and their statuses, errors and profiles come from
+    that step; then all quantities set the rest with those held. The band parameters are E_F (SPB),
+    m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the
+    band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
+    E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
+    impurities keep the start's weights, and held weights keep their value. Band masses that only
+    set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the engine)
+    fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a grid of
+    band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H, or the
+    one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for bands 2
+    and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor (the band
+    of the majority type), with E_K as requested (`nested_three_band_fit`). It streams one event per
+    grid point, with no stage. With E_F held it searches no grid, as the grid would move E_F: it
+    fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or,
+    with no band parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
+    and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms
+    take none of these but `measured_points`."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -175,6 +176,7 @@ class AcceptedAssumptions(BaseModel):
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
+    `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -185,6 +187,7 @@ class AcceptedAssumptions(BaseModel):
     bounds: dict[str, BoundsResponse]
     band_1_degeneracy: float | None = None
     band_2_degeneracy: float | None = None
+    band_offset_slope_ev_per_k: float | None = None
     error_scales: dict[Quantity, float] | None = None
     error_model: Literal["relative", "absolute"] | None = None
     errors: dict[Quantity, float] | None = None

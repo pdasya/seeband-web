@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
+  and a filling given by the chemical potential at 300 K, `parameterization:
+"explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a
+  fixed n − p; a fit holds it. All requests without them are unchanged, and the app does not
+  send them yet.
+
 - Valence + conduction band with a gap that opens with temperature (α > 0) and the
   chemical potential given: with no carrier type chosen, the fit now runs for both types.
   The type read from the sign of S in the coolest third can be wrong there, as the lighter
