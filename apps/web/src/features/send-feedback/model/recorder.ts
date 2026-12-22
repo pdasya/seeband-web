@@ -1,4 +1,9 @@
-/** In memory only; nothing leaves the page from here except as the user sends a report. */
+/**
+ * In memory only; nothing leaves the page from here except as the user sends a report. Bodies are
+ * kept without their measured values (`redactBody`), as a report is published.
+ */
+
+import { redactBody } from "../lib/redact";
 
 export interface NetworkEntry {
   startedAt: string;
@@ -117,6 +122,34 @@ const consoleEntry = (
   message: truncated(values.map(describe).join(" "), MAX_MESSAGE_CHARACTERS),
 });
 
+const keptBody = (body: string): string =>
+  truncated(redactBody(body), MAX_BODY_CHARACTERS);
+
+/**
+ * openapi-fetch sends a `Request`, whose body is not in `init`: read from a copy, so the app's own
+ * request is untouched. A body that cannot be read is left out.
+ */
+const keepRequestBody = (
+  entry: NetworkEntry,
+  input: Parameters<typeof fetch>[0],
+): void => {
+  if (
+    entry.requestBody !== null ||
+    typeof input !== "object" ||
+    !("clone" in input) ||
+    input.body === null
+  ) {
+    return;
+  }
+  input
+    .clone()
+    .text()
+    .then((text) => {
+      entry.requestBody = keptBody(text);
+    })
+    .catch(() => undefined);
+};
+
 const networkEntry = (
   input: Parameters<typeof fetch>[0],
   init: Parameters<typeof fetch>[1],
@@ -132,8 +165,10 @@ const networkEntry = (
     status: null,
     statusText: "",
     durationMs: null,
-    requestBody: body === null ? null : truncated(body, MAX_BODY_CHARACTERS),
-    requestType: new Headers(init?.headers).get("content-type"),
+    requestBody: body === null ? null : keptBody(body),
+    requestType:
+      new Headers(init?.headers).get("content-type") ??
+      (isRequest ? input.headers.get("content-type") : null),
     responseBody: null,
     responseType: null,
     error: null,
@@ -168,13 +203,13 @@ const keepResponseBody = (entry: NetworkEntry, response: Response): void => {
   ) {
     return;
   }
-  readLimited(response.clone(), MAX_BODY_CHARACTERS)
+  readLimited(response.clone(), MAX_READ_BYTES)
     .then((text) => {
-      // Read no further than the limit, so only the cut is known, not the full length.
+      // Whole, so that its data can be found and left out before it is cut to size.
       entry.responseBody =
-        text.length > MAX_BODY_CHARACTERS
-          ? `${text.slice(0, MAX_BODY_CHARACTERS)}… [cut at ${String(MAX_BODY_CHARACTERS)} characters]`
-          : text;
+        text.length > MAX_READ_BYTES
+          ? `[over ${String(MAX_READ_BYTES)} characters, omitted]`
+          : truncated(redactBody(text), MAX_BODY_CHARACTERS);
     })
     .catch(() => undefined);
 };
@@ -192,6 +227,7 @@ const recordingFetch =
       return original(input, init);
     }
     const entry = networkEntry(input, init, url);
+    keepRequestBody(entry, input);
     recorder.addNetwork(entry);
     const started = performance.now();
     try {
