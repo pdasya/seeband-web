@@ -108,6 +108,12 @@ def _inside(request: FitRequest, name: str, value: float) -> bool:
     return b is None or b.lower <= value <= b.upper
 
 
+def _clipped(value: float, low: float, high: float) -> float:
+    """`value` within `low` and `high`, bounds already moved inwards; their middle where the box is
+    too narrow for that and they have crossed."""
+    return (low + high) / 2 if low > high else float(np.clip(value, low, high))
+
+
 def _bracket(grid: list[float], value: float) -> list[int]:
     tolerance = 1e-6 * max(abs(value), 1.0)
     below = [k for k, g in enumerate(grid) if g < value - tolerance]
@@ -436,6 +442,10 @@ class _NestedDpbRun:
         start = dict(request.start) | {"band_offset_k": far_offset, "mass_ratio": far_ratio}
         step_e = abs(request.start.get(self.level, 100.0)) or 100.0
         start[self.level] = edge + (step_e if n_type else -step_e)
+        limits = request.bounds.get(self.level)
+        if self.level == "mu_300_k" and limits is not None:
+            # The engine clips an E_F(0) start itself, but refuses a μ(300 K) outside its bounds.
+            start[self.level] = _clipped(start[self.level], limits.lower, limits.upper)
         far_fit = self.run(start, None)
         far_score = grid_score(far_fit)
         self.report(far_fit, far_score, "far")
@@ -475,12 +485,10 @@ class _NestedDpbRun:
             if self.fitted_m1:
                 m1 = seed_mass / (n2 ** (2 / 3) * ratio if band2_major else n1 ** (2 / 3))
                 lo, hi = request.bounds["m1"].lower, request.bounds["m1"].upper
-                start["m1"] = float(np.clip(m1, lo * 1.01, hi * 0.99))
+                start["m1"] = _clipped(m1, lo * 1.01, hi * 0.99)
             fb = request.bounds.get(self.level)
             if fb is not None:
-                start[self.level] = float(
-                    np.clip(start[self.level], fb.lower + 1.0, fb.upper - 1.0)
-                )
+                start[self.level] = _clipped(start[self.level], fb.lower + 1.0, fb.upper - 1.0)
             try:
                 result = self.run(start, POINT_STARTS)
             except ValueError:  # a start the model refuses, e.g. same-type bands left empty

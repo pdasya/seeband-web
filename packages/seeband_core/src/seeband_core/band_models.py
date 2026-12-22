@@ -348,9 +348,9 @@ def _explicit_curve_result(
 
 
 def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
-    """The result with the held slope of its band offset and, in the `mu_300_k` filling, the n − p
-    its μ stands for."""
-    from seeband_core.explicit_transport import density_settings
+    """The result with the held slope of its band offset and both forms of its filling: the n − p
+    a μ(300 K) stands for, or a fixed n − p as given and the μ(300 K) it gives."""
+    from seeband_core.explicit_transport import density_settings, potential_at_density
 
     bands = request.explicit_bands
     assert bands is not None
@@ -360,12 +360,27 @@ def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
         bands.band_offset_slope_status,
         bands.band_offset_slope_source,
     )
-    density = None
-    if bands.uses_chemical_potential and result.status != "failed":
-        density = density_settings(
-            bands, result.parameters, request.band_1_degeneracy, request.band_2_degeneracy
-        ).net_electron_density_per_m3
-    return dataclasses.replace(result, band_offset_slope=slope, net_electron_density_per_m3=density)
+    result = dataclasses.replace(result, band_offset_slope=slope)
+    if bands.uses_fermi_energy or result.status == "failed":
+        return result
+    valleys = (request.band_1_degeneracy, request.band_2_degeneracy)
+    if bands.uses_chemical_potential:
+        density = density_settings(bands, result.parameters, *valleys).net_electron_density_per_m3
+        return dataclasses.replace(result, net_electron_density_per_m3=density)
+    density = bands.net_electron_density_per_m3
+    assert density is not None
+    try:
+        mu = potential_at_density(
+            bands.band_configuration,
+            result.parameters,
+            density,
+            REFERENCE_TEMPERATURE_K,
+            *valleys,
+        )
+    except (ArithmeticError, ValueError):
+        # A by-product must not cost the fit.
+        mu = None
+    return dataclasses.replace(result, net_electron_density_per_m3=density, derived_mu_300_k=mu)
 
 
 def _ionized_curve_result(
