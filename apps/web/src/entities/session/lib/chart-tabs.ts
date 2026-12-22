@@ -1597,7 +1597,7 @@ const sweepPoint = (
 const PISARENKO_FLOOR_PER_CM3 = 1e15;
 
 /** The part of the curve at or above `floor`, cut on the line drawn (log x), or all if none is. */
-const from = (floor: number, { x, y }: Pairs): Pairs => {
+const atOrAbove = (floor: number, { x, y }: Pairs): Pairs => {
   const cut: Pairs = { x: [], y: [] };
   x.forEach((value, index) => {
     const previous = x[index - 1];
@@ -1740,7 +1740,7 @@ const sweepView = (
   const spb = sweepSpb(tab, sweep, model);
   const measurements = sweepPoint(tab, sweep, shownT);
   const floor = sweepFloor(tab, measurements);
-  const shown = from(floor, model);
+  const shown = atOrAbove(floor, model);
   const cutAt = Math.min(...shown.x) > Math.min(...model.x) ? floor : null;
 
   return {
@@ -1748,7 +1748,7 @@ const sweepView = (
     ...base,
     ...(cutAt === null
       ? {}
-      : { yLimit: sweepYLimit([shown, from(floor, spb)]) }),
+      : { yLimit: sweepYLimit([shown, atOrAbove(floor, spb)]) }),
     empty: null,
     curves: sweepCurves(tab, model),
     referenceLines: sweepReferences(spb, sweep),
