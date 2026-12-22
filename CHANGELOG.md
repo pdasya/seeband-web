@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Deploy: a merge to main deploys only once CI has passed on it, and not at
+  all if a newer commit has reached main meanwhile, as a deploy ends the fits
+  running then. While the API is down or starting, its requests get a 503 in
+  the API's own error form with a time to try again, and a fit cut by a
+  restart says the connection was lost, as when the server restarts for an
+  update.
 - Deploy: each image tag keeps the Compose file it ran with on the host, so
   a rollback by tag, from the workflow or by hand, runs it as it was rather
   than with the newest file, and the rollback inside a failed deploy pulls

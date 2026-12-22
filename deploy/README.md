@@ -55,7 +55,9 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
 - Everything else: the site, one directory per page. `/guide` redirects to `/guide/`, so each page
   has one address.
 - Errors: Caddy's own errors, a missing page (with the site's `404.html`) or the API down, get the
-  same headers as any answer.
+  same headers as any answer. With the API down or starting, as during a deploy, a request to
+  `/api/` gets a 503 in the API's error form, `server_unavailable`, with `Retry-After: 5`, so the
+  app says the server will be back rather than showing an unreadable answer.
 - On every answer:
   - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, and no
     `Server`;
@@ -97,6 +99,12 @@ that they oversubscribe such a machine under mixed load, so measure them on the 
 (I3, #55) before changing them. Size the memory limit there too.
 
 ## Deploying from GitHub
+
+A deploy recreates the containers, which ends the fits running then; their streams end with no
+last event, which the app shows as a lost connection. So the workflow runs only once CI has
+passed on a push to main, and only if that commit is still main's newest, as CI of an older
+commit can end after a newer one's. A CI run that is not a push to main, scheduled, by hand or
+of a pull request, deploys nothing.
 
 `.github/workflows/deploy.yml` builds both images of each merge to main, pushes them to GHCR as
 `ghcr.io/pdasya/seeband-api` and `-web` with the tag `sha-<first 12 characters of the commit>`,

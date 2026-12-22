@@ -143,5 +143,14 @@
 			rewrite * /404.html
 			file_server
 		}
+		# The API down or starting, as during a deploy: an answer in the API's own form, which the
+		# app reads as a server that will be back, with a time to try again.
+		@apiDown expression `path("/api/*") && {err.status_code} in [502, 503, 504]`
+		handle @apiDown {
+			header Content-Type application/json
+			header Retry-After 5
+			header Cache-Control no-store
+			respond `{"code": "server_unavailable", "message": "The server is restarting or down. Try again shortly.", "details": []}` 503
+		}
 	}
 }
