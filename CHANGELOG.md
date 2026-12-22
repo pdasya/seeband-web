@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fit screen: with more than 500 points of a loaded quantity, a moving slider
+  asks for the curves alone, and the RMSE once the values rest, marked as not
+  current meanwhile, so the curves follow the slider sooner. Fewer points
+  behave as before. No calculated number changes.
 - Site: each page loads about 22 KB (compressed) for the Feedback button
   instead of 126 KB. The panel, with React, loads when a visitor points at
   the button, focuses it or clicks it, and opens at once; console errors from
