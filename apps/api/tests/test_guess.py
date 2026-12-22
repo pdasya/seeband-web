@@ -8,11 +8,11 @@ import numpy as np
 import pool_functions
 import pytest
 from fastapi.testclient import TestClient
-from seeband_api import guess_worker
-from seeband_api.calc_worker import CalculationFailed
-from seeband_api.guess import REQUEST_EXAMPLE, RESPONSE_EXAMPLES
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
+from seeband_api.domains.guess import worker as guess_worker
+from seeband_api.domains.guess.schemas import REQUEST_EXAMPLE, RESPONSE_EXAMPLES
+from seeband_api.shared.worker_process import CalculationFailed
 from seeband_core import data_processing, neural_nets
 from seeband_core.model_catalog import registry
 from seeband_core.model_scales import control_value, core_range, default_start
@@ -502,7 +502,7 @@ def test_integers_are_numbers(client: TestClient) -> None:
 def _worker_replaced_by(
     monkeypatch: pytest.MonkeyPatch, function: Any, settings: Settings | None = None
 ) -> TestClient:
-    monkeypatch.setattr("seeband_api.guess.guess", function)
+    monkeypatch.setattr("seeband_api.domains.guess.service.guess", function)
     return TestClient(create_app(settings))
 
 
@@ -650,8 +650,8 @@ def test_invalid_spb_signal_is_a_controlled_error(client):
 def test_unavailable_model_is_checked_before_calculation(monkeypatch):
     from dataclasses import replace
 
-    from seeband_api.errors import ApiError
-    from seeband_api.guess import _check_model
+    from seeband_api.domains.guess.service import _check_model
+    from seeband_api.shared.errors import ApiError
 
     description = replace(registry.get("spb").describe(), has_initial_guess=False)
     monkeypatch.setattr(registry, "descriptions", lambda: [description])

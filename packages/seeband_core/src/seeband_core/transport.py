@@ -188,7 +188,6 @@ def ionized_transport(
     potentials: np.ndarray | None = None,
     band_1_degeneracy: float = 1.0,
 ) -> dict[str, np.ndarray]:
-    """Shared predictions for fitting, measured grids and displayed curves."""
     t = np.asarray(t, dtype=float)
     a, b = p.get("A", 1.0), p.get("B", 1.0)
     law = SCATTERING_LAWS["ionized"]

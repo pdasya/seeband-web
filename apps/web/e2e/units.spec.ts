@@ -1,6 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const SEEBECK = {
   temperature_k: [100, 200, 300],
@@ -23,58 +24,58 @@ interface ParseBody {
 }
 
 /** An answer of `POST /api/parse` for a file of T and S, read in these units. */
-function parsedS(
+const parsedS = (
   temperatureUnit: string,
   seebeckUnit: string,
   warnings: object[] = [],
-) {
-  return {
-    headers: ["T", "S"],
-    column_count: 2,
-    row_count: 3,
-    preview: [
-      [100, 100],
-      [200, 200],
-      [300, 300],
-    ],
-    preview_text: [
-      ["100", "100"],
-      ["200", "200"],
-      ["300", "300"],
-    ],
-    preview_si: [
-      [100, 1e-4],
-      [200, 2e-4],
-      [300, 3e-4],
-    ],
-    mapping: [
-      { column: 0, role: "temperature", unit: temperatureUnit },
-      { column: 1, role: "seebeck", unit: seebeckUnit },
-    ],
-    measurements: { seebeck: SEEBECK },
-    errors: [],
-    warnings,
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-  };
-}
+) => ({
+  headers: ["T", "S"],
+  column_count: 2,
+  row_count: 3,
+  preview: [
+    [100, 100],
+    [200, 200],
+    [300, 300],
+  ],
+  preview_text: [
+    ["100", "100"],
+    ["200", "200"],
+    ["300", "300"],
+  ],
+  preview_si: [
+    [100, 1e-4],
+    [200, 2e-4],
+    [300, 3e-4],
+  ],
+  mapping: [
+    { column: 0, role: "temperature", unit: temperatureUnit },
+    { column: 1, role: "seebeck", unit: seebeckUnit },
+  ],
+  measurements: { seebeck: SEEBECK },
+  errors: [],
+  warnings,
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+});
 
 const IMPLAUSIBLE = [{ code: "implausible_magnitude", column: 1 }];
 
 /** Answers each request with the next answer, and keeps the bodies sent. */
-async function serveParse(page: Page, ...answers: object[]) {
+const serveParse = async (page: Page, ...answers: object[]) => {
   const bodies: ParseBody[] = [];
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
     const answer = answers[Math.min(bodies.length, answers.length) - 1];
+
     return route.fulfill({ status: 200, json: answer });
   });
-  return bodies;
-}
 
-async function loadSeebeck(page: Page, text = "T S\n100 100\n") {
+  return bodies;
+};
+
+const loadSeebeck = async (page: Page, text = "T S\n100 100\n") => {
   await page
     .locator('input[type="file"]')
     .nth(0)
@@ -83,7 +84,7 @@ async function loadSeebeck(page: Page, text = "T S\n100 100\n") {
       mimeType: "text/plain",
       buffer: Buffer.from(text),
     });
-}
+};
 
 const seebeckUnit = (page: Page) =>
   page.getByRole("combobox", { name: "Seebeck coefficient unit" });
@@ -92,14 +93,14 @@ const temperatureUnit = (page: Page) =>
     name: "Temperature unit, Seebeck coefficient",
   });
 
-async function pick(
+const pick = async (
   page: Page,
   combobox: ReturnType<Page["getByRole"]>,
   option: string,
-) {
+) => {
   await combobox.click();
   await page.getByRole("option", { name: option, exact: true }).click();
-}
+};
 
 test.beforeEach(async ({ page }) => {
   await serveModels(page);
@@ -298,6 +299,7 @@ test("the units wait while the file is read again, and focus comes back", async 
   let reads = 0;
   await page.route("**/api/parse", async (route: Route) => {
     reads += 1;
+
     if (reads > 1) {
       await held;
     }

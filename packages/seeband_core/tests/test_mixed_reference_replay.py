@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-REFERENCE = ROOT / "docs/superpowers/specs/band-composition-v0.7/evidence/mixed_reference.json"
+REFERENCE = ROOT / "docs/band-design-evidence/mixed_reference.json"
 
 
 def replay(path):

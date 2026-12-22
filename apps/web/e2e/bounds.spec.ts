@@ -1,9 +1,10 @@
-import { bands } from "./support/bands";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { fitBadges } from "./support/fitScreen";
-import { fakeFit, clickRun } from "./support/fakeFit";
+import { bands } from "./support/bands";
+import { clickRun, fakeFit } from "./support/fake-fit";
+import { fitBadges } from "./support/fit-screen";
 import { MODELS, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 interface ModelsForTest {
   models: {
@@ -54,13 +55,14 @@ const RESULT = {
 };
 
 /** DPB S + ρ with its data, with Eg starting at 1000 K, shown as 0,09 eV. */
-async function open(page: Page) {
+const open = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
   await page.route("**/api/parse", (route) => {
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -77,7 +79,7 @@ async function open(page: Page) {
     await expect(page.getByText(/^2 points/)).toHaveCount(filled + 1);
   }
   await expect(run(page)).toBeEnabled();
-}
+};
 
 const run = (page: Page) => page.getByRole("button", { name: "Run fit" });
 const stop = (page: Page) => page.getByRole("button", { name: "Stop" });
@@ -112,18 +114,18 @@ const openEditor = (page: Page) =>
 const done = (page: Page) => page.getByRole("button", { name: "Done" }).click();
 
 /** Through the dialog, as the screen behind it is closed to the keyboard and to these queries. */
-async function setBounds(
+const setBounds = async (
   page: Page,
   symbol: string,
   low: string,
   high: string,
-) {
+) => {
   await openEditor(page);
   await lower(page, symbol).fill(low);
   await upper(page, symbol).fill(high);
   await done(page);
   await expect(editor(page)).toHaveCount(0);
-}
+};
 
 test("the button is beside the title, and the bounds open in a dialog", async ({
   page,
@@ -346,7 +348,7 @@ test("leaving a row with bounds that make no range says so at once", async ({
 
 const setStoredBounds = (page: Page, bounds: object) =>
   page.evaluate(async (value) => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
@@ -375,7 +377,7 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
   // E_g starts at 1000, just below the exact bound, so a fit is held back by it. Both ends of
   // this range show as 0,09 eV, so the value inside it is set directly.
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
@@ -460,6 +462,7 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
     const body = route.request().postDataJSON() as {
       start: Record<string, number>;
     };
+
     return route.fulfill({
       json: {
         values: { ...body.start, band_mass: -1, fermi_energy: -700 },
@@ -789,6 +792,7 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
     const { expected } = route.request().postDataJSON() as {
       expected: string;
     };
+
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
@@ -803,12 +807,13 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
   await expect(row(page, "B")).toContainText("0,5 … 2");
   await expect(slider(page, "B")).toHaveAttribute("aria-valuemax", "2");
   const stored = await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { customBounds: Record<string, object> };
       };
     };
+
     return useSessionStore.getState().customBounds;
   });
   expect(stored.dpb_s_rho).toEqual({ B: { lower: 50, upper: 200 } });

@@ -11,6 +11,52 @@
   default 10⁷ S/m, against the defaults instead of your bounds. With default
   bounds nothing changes.
 
+- Core, experimental: explicit DPB takes a held temperature slope of its band
+  offset, Δ(T) = Δ₃₀₀ + α·(T − 300 K) (`ExplicitBands.band_offset_slope_ev_per_k`,
+  0 by default, never fitted), with a status (unknown, zero or from a source) that
+  the fit result repeats. It needs a new way to give the filling, the chemical
+  potential at 300 K (`uses_chemical_potential`, parameter `mu_300_k`), or a fixed
+  n − p, because E_F(0) needs the edges at 0 K, where a linear law does not hold.
+  A fit in `mu_300_k` reports the physical μ and its n − p. The app and the API do
+  not offer either, and every result without them is unchanged.
+
+- API: `POST /api/calc/batch` answers several curve kinds of the same inputs
+  in one request: the body of `POST /api/calc` with `kinds` instead of `kind`,
+  and an item per kind with what `POST /api/calc` answers for it, so one kind
+  that fails, crashes or has no time left to start leaves the others; an item
+  is told apart by its `status`. It counts as one calculation of the client and
+  runs as one job, whose kinds solve μ(T) once between them, and holds its
+  worker at most about twice as long as one request. Every number is
+  that of a separate `POST /api/calc`, to the bit; `POST /api/calc` is
+  unchanged. The fit screen asks for all its derived charts in one batch, so a
+  slider step with several derived tabs no longer meets the limit of 4
+  calculations per client and its second's wait, and Results opens with three
+  requests instead of about 12. No calculated number changes.
+
+- API: `POST /api/fit/stability` (profiles and fit-range refits around a
+  converged fit) and `GET /api/dpb/parameter-domain` (the interval of one
+  manual DPB control) are removed, with the core code only they used
+  (`seeband_core.fit_stability`, `seeband_core.carrier_domain`). No client
+  called either (#419). Fits, calculations and their results are unchanged.
+
+- Exports are short by default. "Data to file" (Text, CSV) holds the
+  parameters as `#` lines and, for each quantity, the measured points and the
+  fitted curve only, under a short header (model, mode, scattering, range, how
+  the fit ended, RMSE and every caution). A "Full summary" switch in both
+  export dialogs, with a hover text that says what each setting holds, gives
+  today's full files, which now also carry every other curve against T (μ, S
+  by band, σ, κ_e, κ_bip, L, n by band, power factor, mobilities) and the
+  points made from the measurements. The ZIP is always full and now also holds
+  the power factor, mobility, Pisarenko and Jonker charts as drawn.
+
+- Model fit: the folded Data bar shows the sample's name, read from the data
+  file name without its extension, after "Data". Separate S, ρ and R_H files
+  give the part their names share before the quantity word, as BCSO858_S.csv and
+  BCSO858_rho.csv give BCSO858; files of different samples show each name, so
+  two samples never pass as one. The name takes only room the bar has free, is
+  cut with "…", and the full file names show on hover. A saved chart picture
+  shows the name above its legend, and its file name starts with it.
+
 - Model fit: the hint icon of every parameter now gives a short text, its name,
   other names and unit, for example "Acoustic-phonon conductivity coefficient;
   also known as the transport coefficient σ_E0; in S/m". It covers all models
@@ -1316,7 +1362,7 @@ deploy/compose.yaml up --build`. The API image installs exactly `uv.lock`
   Model has no carrier polarity or density fields. Converting a signed-mass
   session carries its saved Fermi energy into Parameters. Already-saved
   fixed-density sessions replay with their archived carrier balance. Historical
-  signed-mass requests retain their versioned behavior. See [P18](docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
+  signed-mass requests retain their versioned behavior. See [P18](https://github.com/pdasya/seeband-web/blob/d61e5a7c1448ebf82c8a8dab9a879e250ff7d30e/docs/superpowers/specs/2026-11-20-p18-explicit-dpb-bands-design.md).
 
 - P18: correct the band-edge quadrature for the acoustic and alloy-disorder
   Hall moments in explicit DPB curves. The previous rule biased the magnitude

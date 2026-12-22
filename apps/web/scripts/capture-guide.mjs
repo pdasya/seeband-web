@@ -1,159 +1,180 @@
-// Takes the site's user guide screenshots from the running app, on the Fe2VAl0.9Si0.1 example of
-// the desktop SeeBand, and prints the Result panels and the results page, whose numbers the guide
-// quotes. It needs the API on port 8000, the app on port 5173 (`pnpm --filter
-// @seeband/web dev:api`) and Chrome:
+// Takes the user guide's screenshots on the Fe2VAl0.9Si0.1 example and prints the Result panels
+// and the Results page, whose numbers the guide quotes. Needs the API on port 8000, the app on
+// port 5173 (`pnpm --filter @seeband/web dev:api`) and Chrome:
 //   node apps/web/scripts/capture-guide.mjs
-// The images go to apps/site/public/guide. The numbers the guide quotes come from the same runs.
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "@playwright/test";
+import {
+  APP_URL,
+  card,
+  EXAMPLE,
+  FIT_TIMEOUT_MS,
+  launchBrowser,
+  loadExample,
+  MODE_LABEL,
+  screenshotDownTo,
+  VIEWPORT,
+} from "./lib/fit-screen.mjs";
 
-const APP = process.env.SEEBAND_APP ?? "http://localhost:5173";
-const EXAMPLES = fileURLToPath(
-  new URL(
-    "../../../packages/seeband_core/tests/fixtures/examples/",
-    import.meta.url,
-  ),
+const OUT_DIR = fileURLToPath(
+  new URL("../../site/public/guide/", import.meta.url),
 );
-const OUT = fileURLToPath(new URL("../../site/public/guide/", import.meta.url));
-const QUANTITY = { see: "S", rho: "ρ", hall: "RH" };
 
-async function load(page, kinds) {
-  for (const kind of kinds) {
-    await page
-      .locator('input[type="file"]')
-      .first()
-      .setInputFiles(`${EXAMPLES}01_Fe2VAl09Si01_${kind}.txt`);
-    await page
-      .getByRole("combobox", { name: "Quantity for column Column 2" })
-      .click();
-    await page
-      .getByRole("option", { name: QUANTITY[kind], exact: true })
-      .click();
-    await page
-      .getByText("01_Fe2VAl09Si01_" + kind)
-      .first()
-      .waitFor();
+const UI = {
+  runFit: "Run fit",
+  assumptionsDialog: "Accept the fit assumptions",
+  acceptAndRun: "Accept and run fit",
+  removeBand2: "Remove band 2",
+  conductionBand: "CB",
+  hideData: "Hide",
+  holdM1: "Hold m₁ at its value in a fit",
+  minTemperature: "T min, K",
+  maxTemperature: "T max, K",
+  resultHeading: "Result",
+  resultsLink: "Results",
+  dataCard: "Data",
+  modelCard: "Model",
+  parametersCard: "Fit parameters",
+  additionalGraphs: "Additional graphs",
+  chart: (number) => `Chart ${number}`,
+};
+const FINAL_STATUSES = [
+  "Numerically settled",
+  "Settled at a bound",
+  "Numerical fit stalled",
+  "Parameters not uniquely determined",
+  "Iteration limit reached",
+  "Time budget reached",
+  "Failed",
+];
+const FINAL_STATUS = new RegExp(`^(${FINAL_STATUSES.join("|")})`);
+const RESULT_DRAW_MS = 1500;
+const CARDS_SETTLE_MS = 2000;
+const RESULTS_PAGE_DRAW_MS = 4000;
+
+const SPB_RANGE_K = ["5", "240"];
+const DPB_RANGE_K = ["50", "800"];
+
+const SCREENSHOT = {
+  spb: "spb-seebeck-fit.png",
+  data: "data.png",
+  model: "model.png",
+  dpb: "dpb-fit.png",
+  results: "results.png",
+  additionalGraphs: "additional-graphs.png",
+};
+const outPath = (name) => OUT_DIR + name;
+
+const newFitScreen = async (browser) => {
+  const page = await browser.newPage({ viewport: VIEWPORT });
+  await page.goto(`${APP_URL}/fit`);
+
+  return page;
+};
+
+const setFitRange = async (page, [lowK, highK]) => {
+  for (const [name, value] of [
+    [UI.minTemperature, lowK],
+    [UI.maxTemperature, highK],
+  ]) {
+    const field = page.getByRole("textbox", { name, exact: true });
+    await field.fill(value);
+    await field.press("Enter");
   }
-}
+};
 
-/** Runs a fit and waits for its end: the status the fit ended with, as a fast fit can end before
- * its Stop button is seen. */
-async function runFit(page) {
-  await page.getByRole("button", { name: "Run fit" }).click();
-  // The first fit asks to accept the bounds and multiplicities it assumes.
+/** Waits for the final status, as a fast fit can end before its Stop button shows. */
+const runFit = async (page) => {
+  await page.getByRole("button", { name: UI.runFit }).click();
   const accept = page
-    .getByRole("dialog", { name: "Accept the fit assumptions" })
-    .getByRole("button", { name: "Accept and run fit" });
+    .getByRole("dialog", { name: UI.assumptionsDialog })
+    .getByRole("button", { name: UI.acceptAndRun });
   const ended = page
     .locator('[data-slot="badge"]')
-    .filter({
-      hasText:
-        /^(Numerically settled|Settled at a bound|Numerical fit stalled|Parameters not uniquely determined|Iteration limit reached|Time budget reached|Failed)/,
-    })
+    .filter({ hasText: FINAL_STATUS })
     .first();
-  await accept.or(ended).first().waitFor({ timeout: 300_000 });
-  if (await accept.isVisible()) await accept.click();
-  await ended.waitFor({ timeout: 300_000 });
-  await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
-  await page.waitForTimeout(1500);
-}
+  await accept.or(ended).first().waitFor({ timeout: FIT_TIMEOUT_MS });
 
-/** A screenshot of the page from its top down to the bottom of `below`. */
-async function upTo(page, below, path) {
-  const box = await below.boundingBox();
-  await page.screenshot({
-    path: OUT + path,
-    clip: {
-      x: 0,
-      y: 0,
-      width: page.viewportSize().width,
-      height: Math.ceil(box.y + box.height + 24),
-    },
-  });
-}
+  if (await accept.isVisible()) {
+    await accept.click();
+  }
+  await ended.waitFor({ timeout: FIT_TIMEOUT_MS });
+  await page
+    .getByRole("heading", { name: UI.resultHeading, exact: true })
+    .waitFor();
+  await page.waitForTimeout(RESULT_DRAW_MS);
+};
 
-/** The section, a card on screen, that a heading heads. */
-const card = (page, heading) =>
-  page
-    .getByRole("heading", { name: heading, exact: true })
-    .first()
-    .locator("xpath=ancestor::section[1]");
-
-// SEEBAND_CHROME=0 uses Playwright's own Chromium, where Chrome is not installed.
-const browser = await chromium.launch(
-  process.env.SEEBAND_CHROME === "0" ? {} : { channel: "chrome" },
-);
-const viewport = { width: 1440, height: 1000 };
-
-/** What a panel says, for the numbers the guide quotes. */
-async function report(page, heading) {
+const printCard = async (page, heading) => {
   const text = await card(page, heading).innerText();
   console.log(`--- ${heading}\n${text}\n`);
-}
+};
 
-/** Sets the fit range, as Model's T min and T max. */
-async function range(page, low, high) {
-  for (const [name, value] of [
-    ["T min, K", low],
-    ["T max, K", high],
-  ]) {
-    await page.getByRole("textbox", { name, exact: true }).fill(value);
-    await page.getByRole("textbox", { name, exact: true }).press("Enter");
+// One band, S only: band 2 removed and band 1 a conduction band, as S < 0.
+const captureSpb = async (browser) => {
+  const page = await newFitScreen(browser);
+  await loadExample(page, EXAMPLE.fe2val, ["see"]);
+  await page.getByRole("button", { name: UI.removeBand2 }).click();
+  await page
+    .getByRole("radio", { name: UI.conductionBand, exact: true })
+    .click();
+  await page.getByRole("radio", { name: MODE_LABEL.S, exact: true }).click();
+  await setFitRange(page, SPB_RANGE_K);
+  await page.getByRole("button", { name: UI.hideData }).click();
+  await runFit(page);
+  await printCard(page, UI.resultHeading);
+  await screenshotDownTo(
+    page,
+    page.getByRole("region", { name: UI.chart(1) }),
+    outPath(SCREENSHOT.spb),
+  );
+  await page.close();
+};
+
+// Two bands, S + ρ + R_H, with m₁ released so that R_H sets it.
+const captureDpb = async (browser) => {
+  const page = await newFitScreen(browser);
+  await page
+    .getByRole("radio", { name: MODE_LABEL.SRhoRh, exact: true })
+    .click();
+  await loadExample(page, EXAMPLE.fe2val, ["see", "rho", "hall"]);
+  await setFitRange(page, DPB_RANGE_K);
+  const hold = page.getByRole("button", { name: UI.holdM1 });
+
+  if ((await hold.getAttribute("aria-pressed")) === "true") {
+    await hold.click();
   }
-}
+  await page.waitForTimeout(CARDS_SETTLE_MS);
+  await card(page, UI.dataCard).screenshot({ path: outPath(SCREENSHOT.data) });
+  await page.getByRole("button", { name: UI.hideData }).click();
+  await card(page, UI.modelCard).screenshot({
+    path: outPath(SCREENSHOT.model),
+  });
+  await runFit(page);
+  await printCard(page, UI.resultHeading);
+  await page.screenshot({ path: outPath(SCREENSHOT.dpb), fullPage: true });
 
+  await page.getByRole("link", { name: UI.resultsLink, exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: UI.resultsLink }).waitFor();
+  await page.waitForTimeout(RESULTS_PAGE_DRAW_MS);
+  console.log(
+    `--- ${UI.resultsLink}\n${await page.locator("main").innerText()}\n`,
+  );
+  await screenshotDownTo(
+    page,
+    card(page, UI.parametersCard),
+    outPath(SCREENSHOT.results),
+  );
+  await page
+    .getByRole("region", { name: UI.additionalGraphs })
+    .screenshot({ path: outPath(SCREENSHOT.additionalGraphs) });
+  await page.close();
+};
+
+const browser = await launchBrowser();
 try {
-  // One band, S only, on 5-240 K: band 2 removed and band 1 a conduction band, as S < 0.
-  {
-    const page = await browser.newPage({ viewport });
-    await page.goto(`${APP}/fit`);
-    await load(page, ["see"]);
-    await page.getByRole("button", { name: "Remove band 2" }).click();
-    await page.getByRole("radio", { name: "CB", exact: true }).click();
-    await page.getByRole("radio", { name: "S", exact: true }).click();
-    await range(page, "5", "240");
-    await page.getByRole("button", { name: "Hide" }).click();
-    await runFit(page);
-    await report(page, "Result");
-    await upTo(
-      page,
-      page.getByRole("region", { name: "Chart 1" }),
-      "spb-seebeck-fit.png",
-    );
-    await page.close();
-  }
-
-  // Two bands, S + ρ + R_H, on 50-800 K with m₁ released so that R_H sets it.
-  {
-    const page = await browser.newPage({ viewport });
-    await page.goto(`${APP}/fit`);
-    await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
-    await load(page, ["see", "rho", "hall"]);
-    await range(page, "50", "800");
-    const hold = page.getByRole("button", {
-      name: "Hold m₁ at its value in a fit",
-    });
-    if ((await hold.getAttribute("aria-pressed")) === "true")
-      await hold.click();
-    await page.waitForTimeout(2000);
-    await card(page, "Data").screenshot({ path: OUT + "data.png" });
-    await page.getByRole("button", { name: "Hide" }).click();
-    await card(page, "Model").screenshot({ path: OUT + "model.png" });
-    await runFit(page);
-    await report(page, "Result");
-    await page.screenshot({ path: OUT + "dpb-fit.png", fullPage: true });
-
-    await page.getByRole("link", { name: "Results", exact: true }).click();
-    await page.getByRole("heading", { level: 1, name: "Results" }).waitFor();
-    await page.waitForTimeout(4000);
-    console.log(`--- Results\n${await page.locator("main").innerText()}\n`);
-    await upTo(page, card(page, "Fit parameters"), "results.png");
-    await page
-      .getByRole("region", { name: "Additional graphs" })
-      .screenshot({ path: OUT + "additional-graphs.png" });
-    await page.close();
-  }
+  await captureSpb(browser);
+  await captureDpb(browser);
 } finally {
   await browser.close();
 }

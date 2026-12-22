@@ -1,8 +1,9 @@
-import { bandRow, bands } from "./support/bands";
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fitScreen";
+import type { Page, Route } from "@playwright/test";
 
+import { bandRow, bands } from "./support/bands";
+import { chart } from "./support/fit-screen";
 import { DEMO, keptStart, MODELS, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 const POINTS = String(DEMO.measurements.seebeck?.points);
 
@@ -30,31 +31,34 @@ const PARSED = {
   interpolation_failure_reasons: {},
 };
 
-function hold() {
+const hold = () => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  return { held, release: () => release() };
-}
 
-async function open(
+  return { held, release: () => release() };
+};
+
+const open = async (
   page: Page,
   address = "/fit?demo=1",
   answer: (route: Route) => Promise<void> = (route) =>
     route.fulfill({ json: DEMO }),
-) {
+) => {
   await serveModels(page);
   const demos: string[] = [];
   await page.route("**/api/demo", (route) => {
     demos.push(route.request().url());
+
     return answer(route);
   });
   await page.goto(address);
-  return demos;
-}
 
-async function upload(page: Page) {
+  return demos;
+};
+
+const upload = async (page: Page) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -63,12 +67,12 @@ async function upload(page: Page) {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-}
+};
 
 /** The notice, in the data, which stay open as the demo comes in. */
-async function seeNotice(page: Page) {
+const seeNotice = async (page: Page) => {
   await expect(notice(page)).toBeVisible();
-}
+};
 
 const notice = (page: Page) =>
   page.getByRole("button", { name: "Clear demo data" });
@@ -174,6 +178,7 @@ test("the link from the Single file tab goes to the slots, where interpolating w
   await open(page, "/fit");
   await page.route("**/api/parse", (route) => {
     parses.push(route.request().postDataJSON());
+
     return route.fulfill({ json: PARSED });
   });
   await page.getByRole("tab", { name: "One table" }).click();
@@ -224,7 +229,7 @@ test("clearing moves focus to the first slot, for the keyboard", async ({
   const field = page.getByLabel("T min, K");
   await field.focus();
   await page.evaluate(async () => {
-    const path = "/src/session/store.ts";
+    const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => { removeData: (quantity: string) => void };
@@ -559,12 +564,14 @@ test("its data take the same paths as a file: guess, curve and interpolation", a
       start: Record<string, number>;
     };
     guesses.push(body);
+
     return route.fulfill({ json: keptStart(body) });
   });
   await page.route("**/api/parse", (route) => {
     parses.push(
       route.request().postDataJSON() as { text: string; expected: string },
     );
+
     return route.fulfill({ json: PARSED });
   });
 

@@ -12,27 +12,15 @@ from accepted_fit import accepted
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from running_server import read_events
-from seeband_api.errors import ErrorResponse
-from seeband_api.fit import (
-    _STREAM_EXAMPLES,
-    FitApiRequest,
-    FitResponse,
-    _check_bounds,
-    _last_event,
-    _to_response,
-)
-from seeband_api.main import create_app
-from seeband_api.settings import Settings
+from seeband_api.app.main import create_app
+from seeband_api.app.settings import Settings
+from seeband_api.domains.fit.schemas import STREAM_EXAMPLES, FitApiRequest, FitResponse
+from seeband_api.domains.fit.service import _check_bounds, _to_response, last_event
+from seeband_api.shared.errors import ErrorResponse
 from seeband_core.demo_dataset import load_demo_dataset
 from seeband_core.grain_boundary import has_grain_boundary
 from seeband_core.model_catalog import registry
-from seeband_core.model_interface import (
-    Bounds,
-    FitRequest,
-    FitResult,
-    IterationUpdate,
-    Measurement,
-)
+from seeband_core.model_interface import Bounds, FitRequest, FitResult, IterationUpdate, Measurement
 from seeband_core.model_scales import default_start
 
 MODES = [
@@ -678,7 +666,7 @@ def test_contract_has_a_stream_for_the_200_and_json_for_errors() -> None:
     assert list(responses["default"]["content"]) == ["application/json"]
 
 
-@pytest.mark.parametrize("name", sorted(_STREAM_EXAMPLES))
+@pytest.mark.parametrize("name", sorted(STREAM_EXAMPLES))
 def test_stream_examples_fit_the_schema_of_the_events(name: str) -> None:
     contract = create_app().openapi()
     media = contract["paths"]["/api/fit"]["post"]["responses"]["200"]["content"][
@@ -733,7 +721,7 @@ def test_unexpected_failure_of_a_task_is_an_event_without_its_text(
     async def main() -> Any:
         task = asyncio.create_task(fails())
         await asyncio.wait([task])
-        return _last_event(task)
+        return last_event(task)
 
     event = asyncio.run(main())
 
@@ -791,9 +779,9 @@ def test_algorithm_defaults_to_verified_and_rejects_unknown() -> None:
 
 
 def test_algorithm_reaches_core_request() -> None:
-    from seeband_api.fit import _to_core_request
+    from seeband_api.domains.fit.service import to_core_request
 
-    _, request = _to_core_request(
+    _, request = to_core_request(
         FitApiRequest.model_validate(_body("spb", "spb_s", algorithm="verified-sequential-v2")),
         10000,
     )
@@ -821,7 +809,7 @@ def test_verified_metadata_survives_the_done_event() -> None:
 
         task = asyncio.create_task(completed())
         await task
-        return _last_event(task)
+        return last_event(task)
 
     event = asyncio.run(main())
     payload = json.loads(event.model_dump_json())
@@ -850,7 +838,7 @@ def test_stream_reports_the_algorithm(client: TestClient) -> None:
 
 
 def test_a_fit_error_event_gives_at_most_50_details() -> None:
-    from seeband_api.errors import ApiError, ErrorDetail
+    from seeband_api.shared.errors import ApiError, ErrorDetail
 
     details = [ErrorDetail(location=["body", index], code="x", message="x") for index in range(60)]
 
@@ -860,7 +848,7 @@ def test_a_fit_error_event_gives_at_most_50_details() -> None:
     async def last() -> Any:
         task = asyncio.ensure_future(failing())
         await asyncio.wait([task])
-        return _last_event(task)
+        return last_event(task)
 
     event = asyncio.run(last())
 

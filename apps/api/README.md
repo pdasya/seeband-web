@@ -30,7 +30,7 @@ uv run python -m seeband_api
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
 | `SEEBAND_API_MAX_JSON_BODY_BYTES`         | 1 MB, or what `max_points` needs | size of a request to calc, fit, guess and band-diagram; set below what `max_points` needs, the server warns at start |
 | `SEEBAND_API_MAX_POINTS`                  | `2000`                           | points of a quantity, or rows of a text                                                                              |
-| `SEEBAND_API_CALC_PER_MINUTE`             | `600`                            | `POST /api/calc` for one client                                                                                      |
+| `SEEBAND_API_CALC_PER_MINUTE`             | `600`                            | `POST /api/calc`, and `POST /api/calc/batch` apart, for one client                                                   |
 | `SEEBAND_API_BAND_DIAGRAM_PER_MINUTE`     | `600`                            | `POST /api/band-diagram` for one client                                                                              |
 | `SEEBAND_API_PARSE_PER_MINUTE`            | `60`                             | `POST /api/parse` for one client                                                                                     |
 | `SEEBAND_API_GUESS_PER_MINUTE`            | `60`                             | `POST /api/guess` for one client                                                                                     |
@@ -43,6 +43,7 @@ uv run python -m seeband_api
 | `GET /api/ready`         | whether calculations can run |
 | `GET /api/models`        | model descriptions           |
 | `POST /api/calc`         | curves and RMSE              |
+| `POST /api/calc/batch`   | several kinds of curve       |
 | `POST /api/band-diagram` | local parabolic bands E(k)   |
 | `POST /api/parse`        | reading measured data        |
 | `POST /api/guess`        | initial parameter estimates  |
@@ -55,6 +56,16 @@ uv run python -m seeband_api
 
 `commit` in `GET /api/health` is the commit the API runs from: `SEEBAND_COMMIT`, which an image should set as it is built, or git's in a checkout, with `-dirty` for uncommitted changes, or null when neither knows. The app's own build reads its commit the same way, and exports and the report name both.
 
+## Structure
+
+`src/seeband_api` is laid out by domain (package-by-domain, or vertical slices, as in the common FastAPI layout `src/<domain>/router.py`), not by Feature-Sliced Design as `apps/web` is:
+
+- `app`: the application factory (`main.py`), which includes every router and adds the middleware, the settings, and the OpenAPI export (`python -m seeband_api.app.export_openapi <file>`).
+- `domains/<domain>`: one package for each group of endpoints: `health`, `models`, `migration` (`/api/dpb/migrate`), `calc`, `band_diagram`, `doping_sweep`, `parse` (with `/api/demo`, which goes through the parser), `guess`, `fit` (with `/api/start`, which takes a fit's body and runs in a fit's process) and `feedback`. Each holds `router.py` (the routes, with their paths, responses and tags), `schemas.py` (the request and response models, and the contract's examples), `service.py` (checks, conversion to and from the core, and the call to the pool or the fit's process) and, where a job runs in another process, `worker.py`. `fit/runner.py` runs a fit's process, and `feedback/github.py` is the GitHub client.
+- `shared`: what every domain uses: errors, routing helpers, request checks and limits, request logging, the fork server (`processes.py`), the calculation pool, the worker processes' setup, JSON values, shared response models and the version.
+
+A module imports only downward, `app → domains → shared`, and a domain never imports another; what two domains need goes to `shared`, or to `seeband_core` if it is not about HTTP. A `worker.py` runs in a process forked from the fork server, so it imports neither FastAPI nor a router. `lint-imports` checks all three, by the contracts under `[tool.importlinter]` in the root `pyproject.toml`, and `pnpm check:py` and CI run it.
+
 ## Limits
 
 **Calculations go through a queue** (A14). Calc, parse and guess run in a pool of worker processes, and a queue in the API admits their jobs.
@@ -63,6 +74,7 @@ uv run python -m seeband_api
 - **Clients take turns.** A free slot goes to the waiting client served longest ago, one job each, and one client runs at most `calc_max_running_per_client` jobs at once, by default one fewer than the workers. So a client sending heavy jobs without pause always leaves a worker for others.
 - **A bounded wait.** Past the slots, at most `calc_max_waiting` jobs wait, each for at most `calc_wait_timeout_s`. A waiting job whose client has gone leaves within 100 ms, before it reaches a worker, and a new job finding the queue full waits that long for such jobs before it is refused.
 - **Before the body.** One client can have `calc_max_per_client` requests to these routes at once, counted before their body is read, so a client over it is refused before its 3 MB text is decoded.
+- **A batch is one calculation.** `POST /api/calc/batch` takes one of these requests, one job in the pool and one token of its own rate, however many kinds it holds, at most one of each of the 12. Its job runs as long as its kinds together, less what they share. So that it cannot hold a worker much longer than one request, a kind after the first starts only within `calc_timeout_s` of the job's start, and one not started by then answers 504 `calculation_timeout` in its own item; the job's own time is twice `calc_timeout_s` with two kinds or more, which covers a last kind started just in time. A batch thus holds its worker at most about twice as long as one request and keeps every kind that finished, and the whole batch answers 504 only when one kind alone runs past `calc_timeout_s` after that.
 - **Refusals are fast, with `Retry-After`:** 429 `client_calc_limit`, or 503 `calculation_busy` with a wait estimated from the jobs ahead and their usual run time, between 1 and 30 s. The web app tries again after it, as for a 429.
 - **A worker that dies** breaks the pool, which is replaced at once, also when no request is waiting for that worker any more, as after its 504.
 - **Logs.** Each job logs `calc_job` with its `job`, `queue_wait_ms`, `run_ms`, `abandoned` and `timed_out`, never its arguments. A request dropped for its client leaving answers 499 `calculation_abandoned`, which nobody reads, so it stays apart from overload.
@@ -74,13 +86,13 @@ Measured through a real server on one Mac, with default settings and raised rate
 
 Each limit answers in the usual error format. All the values are starting guesses, and should be checked on the VM and with real use.
 
-| Limit                                  | Answer                                           | Applies to                                                               |
-| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the `POST` routes, counted separately; 3 a minute for feedback           |
-| Size of a request                      | 413 `request_too_large`                          | every route: 1 MB for calc, fit, guess and band-diagram, 10 MB otherwise |
-| Points of a quantity                   | 422 `too_many_points` in `details`, at the field | `/api/calc`, `/api/fit`, `/api/guess`                                    |
-| Rows of a text                         | 422 `too_many_rows` in `details`                 | `/api/parse`                                                             |
-| Fits running or waiting for one client | 429 `client_fit_limit`, with `Retry-After`       | `/api/fit`                                                               |
+| Limit                                  | Answer                                           | Applies to                                                                           |
+| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Request rate of one client             | 429 `rate_limited`, with `Retry-After`           | the `POST` routes, counted separately; 3 a minute for feedback                       |
+| Size of a request                      | 413 `request_too_large`                          | every route: 1 MB for calc (and batch), fit, guess and band-diagram, 10 MB otherwise |
+| Points of a quantity                   | 422 `too_many_points` in `details`, at the field | `/api/calc`, `/api/calc/batch`, `/api/fit`, `/api/guess`                             |
+| Rows of a text                         | 422 `too_many_rows` in `details`                 | `/api/parse`                                                                         |
+| Fits running or waiting for one client | 429 `client_fit_limit`, with `Retry-After`       | `/api/fit`                                                                           |
 
 These are fixed by the contract instead of a setting: 2000000 characters of `text`, 1000 for `points` and `rmse_points`, and in the core 10000 points of an interpolation grid. A wide fit range can give a grid over `max_points`, which `POST /api/fit` then refuses. Every list and dict of a request has a `maxItems` or `maxProperties` too: 100000 values in a list of points, which `max_points` cannot exceed, 64 parameters, one entry per quantity and 1000 columns in a mapping.
 
@@ -112,7 +124,7 @@ The contract holds the real response as its example, so `pnpm mock` serves real 
 
 `POST /api/fit` runs a fit in a new process, and answers with a stream of Server-Sent Events.
 
-- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; legacy DPB does not, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. A fit on the engine has no stability diagnostics. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
+- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; legacy DPB does not, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
 - **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; for the verified method, residual adequacy and uncertainty remain `not_assessed` and fits supply no parameter error bars; `fit-engine-v1` (three bands) returns local standard errors in `parameter_errors` and `diagnostics.engine`. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
 - **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or the DPB E_F in the gap, 0 ≤ E_F ≤ E_g, with m_eff > 0: both bands are then empty at 0 K for every such E_F, so the curves are the same to the bit, and the data say only that E_F lies in the gap. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182. A verified fit with E_F inside the gap fails its derivative check, so E_F is `not_assessed` there.
 - **Derived values:** `derived.dos_mass_1_me` is the DOS mass of all N₁ equivalent valleys of Band 1, m_DOS,1 = N₁^(2/3) m_b,1 in mₑ, from the result's single-valley mass (`m1` of DPB, `b1.mass_me` of three bands) and the request's N₁ (TDD §15.5). It is never fitted, and is left out of a result without that mass, as in SPB.
@@ -164,7 +176,7 @@ An SPB S fit of the demo dataset from the default start, posted 7 times in a row
 
 The calc pool's workers fork from the same server, and a new pool, at startup or after a worker died, gives out no job until its warm-up jobs have answered. So a job's time limit starts on a pool that serves. The workers share one queue, so this shows that each was started, not that each has answered. A warm-up that has not answered after 10 s gets new workers and logs `calc_warm_up_stuck`, and a worker that dies in its warm-up gets new workers at once. A replacement starts the fork server again in a thread, if it has died, so the event loop goes on meanwhile.
 
-Each process keeps numpy's linear algebra to one thread, as `seeband_api.processes` sets `OMP_NUM_THREADS` and its kin to 1 unless they are set, also when the server is started other than by `python -m seeband_api`.
+Each process keeps numpy's linear algebra to one thread, as `seeband_api.shared.processes` sets `OMP_NUM_THREADS` and its kin to 1 unless they are set, also when the server is started other than by `python -m seeband_api`.
 
 Historical legacy timing before P19 for each fit of the 3 desktop examples, in all 11 working combinations of mode and scattering, from the default start values, 50 to 800 K, through a test client on an Apple Silicon Mac with 10 cores: median 1.0 s, at most 1.6 s, all `converged`. Set the limit after trying these on the VM, as a small VM will be slower.
 
@@ -277,6 +289,15 @@ follows the current masses, which the data set only once a fit has run.
 `energy_window_k` is the energy span in K to draw the curves in, which run past
 it: the band edges and E_F with their spread, at least 0.1 eV, on each side
 (`seeband_core/diagram_window.py`).
+
+## Several kinds at once
+
+`POST /api/calc/batch` answers several kinds of curve for the same inputs. Its body is that of `POST /api/calc` with `kinds`, a list of 1 to 12 distinct kinds, in place of `kind`, and its answer has a `results` item for each kind, in the order asked for. An item is what `POST /api/calc` answers for that kind: `status` 200 with the body in `result`, or the error's status with its body in `error`.
+
+- **Each kind's numbers are those of its own request, to the bit.** The kinds run one after another in one job, inside one μ(T) scope, so they solve μ(T) once between them, as the parts of one curve already do (#443). The scope keys each root on everything its solve reads and gives the roots of a fresh solve, and drops them when the job ends. `tests/test_calc_batch.py` compares the JSON text of every item with a separate `POST /api/calc`, for every kind on SPB, SKB, DPB (legacy, explicit E_F and explicit density), TPB and KPB.
+- **A kind fails alone.** A kind the mode does not offer (`curve_unavailable`), any kind but `measured` with `measurements` (`measurements_need_measured_kind`), and a kind whose calculation fails (`calculation_failed`) answer 422 in their own item, with `details` at `["body", "kinds", <index>]`. A kind whose calculation raises anything else answers 500 `internal_error`, as its own request would, and a kind the batch had no time left to start answers 504 `calculation_timeout` (see "A batch is one calculation"). The batch is still 200, also when every item is an error, so a client reads each item's `status`: an item has `result` with status 200 and `error` otherwise. The kinds that failed are logged in one `calc_batch_kinds_failed` line with their exception types only. A problem of the shared inputs, such as an unknown parameter or a kind asked for twice (`duplicate_kind` at its index), refuses the whole batch with 422. Limits, a busy pool and a job past its own time answer for the whole batch, as for one request.
+- **Size.** An answer holds up to 12 curves of up to 1000 points each, about 12 times one request's at most, which the JSON body limit of a request does not bound; at 1000 points and all 12 kinds it was 0.78 MB for explicit DPB and 0.88 MB for TPB.
+- **Why:** the fit screen asked for each derived tab's curve in its own request, so a slider step with four derived tabs held more than `calc_max_per_client` requests and one waited a second for its `Retry-After`; Results asked for about 12 at once. With the batch, a step is one request for the derived curves, and Results opens with three. In one process on an Apple Silicon Mac, at 54 points, the fit screen's κ, μ_H, PF and L took 26 ms one by one and 12 ms as a batch for legacy DPB, and 45 and 18 ms for explicit DPB; all 9 kinds Results shows took 94 and 21 ms for explicit DPB.
 
 ## Derived curves
 
@@ -441,16 +462,6 @@ includes the detail code `fermi_energy_unoccupied_bands` for a same-type
 pair with zero carrier population, or `fermi_energy_carrier_mismatch` when
 the mixed-band excess conflicts with a supplied historical carrier type.
 
-`GET /api/dpb/parameter-domain` returns the admissible interval for one
-manual control (`fermi_energy`, `band_offset_k` or `mass_ratio`) at the
-current values of the other parameters. Energies use kelvin. A null endpoint
-is unbounded. The response distinguishes inclusive endpoints and empty intervals. The web Parameters panel uses it for `fermi_energy` in VB+VB and CB+CB, and shows the limit under the E_F control.
-In VB+CB the interval includes exact electron–hole compensation, including
-the whole gap when the bands are separated. With overlapping bands the
-compensation energy depends on the mass ratio and both valley multiplicities.
-A signed request can use this endpoint to inspect a one-parameter slice.
-The researcher chooses fit bounds independently.
-
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send
 `model: "dpb"`, `parameterization: "explicit_density_v1"`, `band_configuration`
@@ -508,7 +519,7 @@ with ρ.
 A converged fit with a parameter not determined, by the identifiability
 assessment or because an alternative minimum puts it elsewhere, ends with
 status `not_determined` and the message "Parameters not uniquely
-determined". There is no initial guess and no stability diagnostic for three
+determined". There is no initial guess for three
 bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest
 temperature's energy scale. It may also carry `three_band_fermi_energy_in_gap`,

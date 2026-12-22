@@ -2,8 +2,8 @@
 
 import numpy as np
 import pytest
-from seeband_api.calc import _to_response
-from seeband_api.calc_worker import calculate
+from seeband_api.domains.calc.service import _to_response
+from seeband_api.domains.calc.worker import calculate
 from seeband_core import math_module
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest, Measurement
@@ -63,9 +63,9 @@ def test_zero_observation_only_invalidates_its_rmse():
 
 @pytest.mark.parametrize("failure", ["nonfinite", "throw"])
 def test_rmse_failure_is_separate_from_curves(monkeypatch, failure):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation
 
-    original = verified_fit.evaluate
+    original = spb_dpb_evaluation.evaluate
 
     def fail_only_measured_hall(*args, **kwargs):
         if kwargs.get("quantities") == ("hall",):
@@ -75,7 +75,7 @@ def test_rmse_failure_is_separate_from_curves(monkeypatch, failure):
         return original(*args, **kwargs)
 
     healthy = _to_response(calculate("dpb", request(), {}, 50))
-    monkeypatch.setattr(verified_fit, "evaluate", fail_only_measured_hall)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", fail_only_measured_hall)
     measurements = {
         "hall": Measurement(np.array([150.0, 250.0]), np.array([1e-9, 1e-9])),
         "seebeck": Measurement(np.array([200.0]), np.array([1e-4])),
@@ -182,10 +182,10 @@ def test_healthy_path_calculates_curves_once(monkeypatch):
 
 
 def test_chemical_potential_failure_only_at_comparison_temperature(monkeypatch):
-    from seeband_core import verified_fit
+    from seeband_core import spb_dpb_evaluation
     from seeband_core.math_module import NoFiniteChemicalPotentialError
 
-    original = verified_fit.evaluate
+    original = spb_dpb_evaluation.evaluate
 
     def no_root_at_250(*args, **kwargs):
         if kwargs.get("quantities") == ("hall",) and 250 in args[3]:
@@ -196,7 +196,7 @@ def test_chemical_potential_failure_only_at_comparison_temperature(monkeypatch):
             )
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(verified_fit, "evaluate", no_root_at_250)
+    monkeypatch.setattr(spb_dpb_evaluation, "evaluate", no_root_at_250)
     measurements = {"hall": Measurement(np.array([150.0, 250.0]), np.array([1e-9, 1e-9]))}
     answer = _to_response(calculate("dpb", request(), measurements, 50))
     assert all(v is not None for v in answer.curves["hall_m3_per_c"])
@@ -231,7 +231,7 @@ def test_temperature_local_root_failure_retains_other_curve_points(monkeypatch):
 def test_failed_calculation_preserves_code_across_process_transport():
     import pickle
 
-    from seeband_api.calc_worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     failure = pickle.loads(
         pickle.dumps(
@@ -357,7 +357,7 @@ def test_a_single_scattering_request_needs_no_mixed_ratios():
 def test_a_negative_hall_mass_is_refused_only_where_it_enters(kind, refused):
     from dataclasses import replace
 
-    from seeband_api.calc_worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     negative = replace(request(), parameters=request().parameters | {"m1": -0.5}, kind=kind)
     if refused:
@@ -369,7 +369,7 @@ def test_a_negative_hall_mass_is_refused_only_where_it_enters(kind, refused):
 
 
 def test_invalid_measurements_refuse_the_request_rather_than_its_rmse():
-    from seeband_api.calc_worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
 
     data = {"seebeck": Measurement(np.array([0.0, 200.0]), np.array([1e-4, 1e-4]))}
     with pytest.raises(CalculationFailed):
@@ -377,7 +377,7 @@ def test_invalid_measurements_refuse_the_request_rather_than_its_rmse():
 
 
 def test_required_parameters_are_those_the_api_requires():
-    from seeband_api.calc_worker import CalculationFailed
+    from seeband_api.shared.worker_process import CalculationFailed
     from seeband_core.model_descriptions import explicit_dpb_description
     from seeband_core.model_interface import ExplicitBands
 

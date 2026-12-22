@@ -1,7 +1,8 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { chart } from "./support/fitScreen";
+import type { Page, Route } from "@playwright/test";
 
+import { chart } from "./support/fit-screen";
 import { CALC, serveModels } from "./support/models";
+import { expect, test } from "./support/test";
 
 interface CalcBody {
   model: string;
@@ -43,25 +44,27 @@ const withRmse = (value: number | null) => ({
   rmse: { seebeck: { value, unit: "uV/K" } },
 });
 
-async function open(
+const open = async (
   page: Page,
   { calc }: { calc?: (route: Route) => Promise<void> } = {},
-) {
+) => {
   await serveModels(page);
   await page.route("**/api/parse", (route) => route.fulfill({ json: PARSED }));
+
   if (calc !== undefined) {
     await page.route("**/api/calc", calc);
   }
   await page.goto("/fit");
   await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+
   // The model previews before data load. Its answer is in once the line is drawn, so a request
   // that collect() sees later is never that preview, whatever the runner's speed.
   if (calc === undefined) {
     await expect(modelLine(page)).toBeVisible();
   }
-}
+};
 
-async function load(page: Page) {
+const load = async (page: Page) => {
   await page
     .locator('input[type="file"]')
     .first()
@@ -70,18 +73,19 @@ async function load(page: Page) {
       mimeType: "text/plain",
       buffer: Buffer.from("T S\n100 1\n"),
     });
-}
+};
 
 /** Every calc request, answered by `answer`, in order. */
-async function collect(
+const collect = async (
   page: Page,
   answer: (route: Route, index: number) => Promise<void> = (route) =>
     route.fulfill({ json: CALC }),
   { fromData = false }: { fromData?: boolean } = {},
-) {
+) => {
   const bodies: CalcBody[] = [];
   await page.route("**/api/calc", (route) => {
     const body = route.request().postDataJSON() as CalcBody;
+
     // The model previews before data load. A test of what data ask for starts at their request.
     if (
       fromData &&
@@ -91,10 +95,12 @@ async function collect(
       return route.fulfill({ json: CALC });
     }
     bodies.push(body);
+
     return answer(route, bodies.length - 1);
   });
+
   return bodies;
-}
+};
 
 const eg = (page: Page) =>
   page.getByRole("slider", { name: "Eg", exact: true });
@@ -191,6 +197,7 @@ test("rapid moves do not queue up: one request at a time, then the latest", asyn
   const bodies = await collect(page, async (route, index) => {
     running += 1;
     mostRunning = Math.max(mostRunning, running);
+
     if (index === 0) {
       await held;
     }
@@ -714,6 +721,7 @@ test("the range holds the request back while interpolated values are on their wa
   });
   await page.route("**/api/parse", async (route) => {
     const body = route.request().postDataJSON() as { interpolate?: object };
+
     if (hold) {
       await held;
     }
@@ -760,6 +768,7 @@ test("with interpolation, measured and interpolated points are apart", async ({
   await collect(page);
   await page.route("**/api/parse", (route) => {
     const body = route.request().postDataJSON() as { interpolate?: object };
+
     return route.fulfill({
       json:
         body.interpolate === undefined

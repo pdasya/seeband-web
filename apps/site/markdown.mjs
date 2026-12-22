@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 
 const hasClass = (node, name) => {
   const classes = node.properties?.className;
+
   return Array.isArray(classes) && classes.includes(name);
 };
 
@@ -14,7 +15,7 @@ const hasClass = (node, name) => {
  * scrolled without a mouse. A table stays a table, as a screen reader loses its role if the table
  * itself scrolls.
  */
-export function rehypeScrollBoxes() {
+const rehypeScrollBoxes = () => {
   const walk = (node) => {
     if (!Array.isArray(node.children)) {
       return;
@@ -23,6 +24,7 @@ export function rehypeScrollBoxes() {
       if (child.type !== "element") {
         return child;
       }
+
       if (child.tagName === "table") {
         return {
           type: "element",
@@ -31,16 +33,20 @@ export function rehypeScrollBoxes() {
           children: [child],
         };
       }
+
       if (hasClass(child, "katex-display")) {
         child.properties = { ...child.properties, tabIndex: 0 };
+
         return child;
       }
       walk(child);
+
       return child;
     });
   };
+
   return walk;
-}
+};
 
 export const markdown = {
   processor: unified({

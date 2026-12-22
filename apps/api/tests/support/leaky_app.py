@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from seeband_api.main import create_app as create_real_app
+from seeband_api.app.main import create_app as create_real_app
 
 
 class Measurements(BaseModel):

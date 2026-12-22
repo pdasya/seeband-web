@@ -15,7 +15,9 @@ const site = siteAddress(process.env.SEEBAND_SITE_URL);
  * that is not an address.
  */
 function siteAddress(value) {
-  if (value === undefined || value === "") return undefined;
+  if (value === undefined || value === "") {
+    return undefined;
+  }
   let url;
   try {
     url = new URL(value);
@@ -24,6 +26,7 @@ function siteAddress(value) {
       `SEEBAND_SITE_URL must be an address such as https://seeband.example, not "${value}"`,
     );
   }
+
   if (
     !["http:", "https:"].includes(url.protocol) ||
     url.pathname !== "/" ||
@@ -36,6 +39,7 @@ function siteAddress(value) {
       `SEEBAND_SITE_URL must be an http or https origin with no path, such as https://seeband.example, not "${value}"`,
     );
   }
+
   return url.origin;
 }
 

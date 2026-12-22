@@ -1,8 +1,9 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
+import { clickRun, fakeFit } from "./support/fake-fit";
+import { openData } from "./support/fit-screen";
 import { serveModels } from "./support/models";
-import { fakeFit, clickRun } from "./support/fakeFit";
-import { openData } from "./support/fitScreen";
+import { expect, test } from "./support/test";
 
 interface ParseBody {
   text: string;
@@ -21,45 +22,45 @@ const RESISTIVITY = {
   loaded_as: "conductivity",
 };
 
-function parsedSigma(unit: string, overrides: object = {}) {
-  return {
-    headers: ["T", "sigma"],
-    column_count: 2,
-    row_count: 2,
-    preview: [
-      [100, 4e4],
-      [200, 5e4],
-    ],
-    preview_si: [
-      [100, 4e4],
-      [200, 5e4],
-    ],
-    mapping: [
-      { column: 0, role: "temperature", unit: "K" },
-      { column: 1, role: "conductivity", unit },
-    ],
-    measurements: { resistivity: RESISTIVITY },
-    errors: [],
-    warnings: [],
-    warnings_omitted: 0,
-    interpolated: {},
-    interpolation_failed: [],
-    interpolation_failure_reasons: {},
-    ...overrides,
-  };
-}
+const parsedSigma = (unit: string, overrides: object = {}) => ({
+  headers: ["T", "sigma"],
+  column_count: 2,
+  row_count: 2,
+  preview: [
+    [100, 4e4],
+    [200, 5e4],
+  ],
+  preview_si: [
+    [100, 4e4],
+    [200, 5e4],
+  ],
+  mapping: [
+    { column: 0, role: "temperature", unit: "K" },
+    { column: 1, role: "conductivity", unit },
+  ],
+  measurements: { resistivity: RESISTIVITY },
+  errors: [],
+  warnings: [],
+  warnings_omitted: 0,
+  interpolated: {},
+  interpolation_failed: [],
+  interpolation_failure_reasons: {},
+  ...overrides,
+});
 
-async function serveParse(page: Page, ...answers: object[]) {
+const serveParse = async (page: Page, ...answers: object[]) => {
   const bodies: ParseBody[] = [];
   await page.route("**/api/parse", (route: Route) => {
     bodies.push(route.request().postDataJSON() as ParseBody);
     const answer = answers[Math.min(bodies.length, answers.length) - 1];
+
     return route.fulfill({ status: 200, json: answer });
   });
-  return bodies;
-}
 
-async function loadRhoSlot(page: Page, name = "sigma.txt") {
+  return bodies;
+};
+
+const loadRhoSlot = async (page: Page, name = "sigma.txt") => {
   await page
     .locator('input[type="file"]')
     .nth(1)
@@ -68,7 +69,7 @@ async function loadRhoSlot(page: Page, name = "sigma.txt") {
       mimeType: "text/plain",
       buffer: Buffer.from("T sigma\n100 4e4\n200 5e4\n"),
     });
-}
+};
 
 const rhoSlot = (page: Page) => page.locator('[data-file-slot="resistivity"]');
 // The ρ | σ choice in the ρ slot: σ chosen reads the file as σ.
@@ -111,6 +112,7 @@ for (const headerless of [false, true]) {
           values: [value, value],
           loaded_as: role,
         };
+
         return route.fulfill({
           json: parsedSigma(unit, {
             headers: body.text.startsWith("T ") ? ["T", role] : undefined,
@@ -145,6 +147,7 @@ for (const headerless of [false, true]) {
           mimeType: "text/plain",
           buffer: Buffer.from(sigmaText),
         });
+
       if (headerless) {
         await page
           .getByRole("combobox", { name: "Quantity for column Column 2" })
@@ -174,6 +177,7 @@ for (const headerless of [false, true]) {
       const sigmaRequest = bodies.find(
         (body) => body.interpolate !== undefined && body.text === sigmaText,
       );
+
       if (headerless) {
         expect(sigmaRequest?.mapping).toEqual([
           { column: 0, role: "temperature" },
@@ -418,6 +422,7 @@ test("after a ρ file with a header, the hidden switch reads the next file as ρ
     transfer.items.add(
       new File(["100 1e-5\n200 2e-5\n"], "rho2.txt", { type: "text/plain" }),
     );
+
     return transfer;
   });
   await rhoSlot(page).first().dispatchEvent("drop", { dataTransfer });

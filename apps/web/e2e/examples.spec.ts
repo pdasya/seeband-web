@@ -1,19 +1,20 @@
-import { bands, bandRow, expectConfiguration } from "./support/bands";
 import { readFileSync } from "node:fs";
-import { clickRun } from "./support/fakeFit";
-import { fileURLToPath } from "node:url";
 
+import type { Page } from "@playwright/test";
 import type { components } from "@seeband/api-client";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expect, test, type Page } from "@playwright/test";
+import type { FitEvent } from "@shared/api";
 
-import type { FitEvent } from "../src/api/fitStream";
-import { chart, show, fitBadges } from "./support/fitScreen";
+import { bandRow, bands, expectConfiguration } from "./support/bands";
+import { clickRun } from "./support/fake-fit";
+import { chart, fitBadges, show } from "./support/fit-screen";
+import { EXAMPLES_DIR as EXAMPLES } from "./support/paths";
+import { expect, test } from "./support/test";
 
 // Against a real API, as the mock's answers do not depend on the file. See the README.
 /** A number of an example file as Row 1 shows it: two decimals, in exponent form if written so. */
-function twoDecimals(written: string | undefined): string {
+const twoDecimals = (written: string | undefined): string => {
   const value = Number(written);
   const text = /e/i.test(written ?? "")
     ? value
@@ -21,8 +22,9 @@ function twoDecimals(written: string | undefined): string {
         .replace(/^(-?[\d.]+?)\.?0*e/, "$1e")
         .replace("e+", "e")
     : String(Number(value.toFixed(2)));
+
   return text.replace(".", ",").replaceAll("-", "−");
-}
+};
 
 test.skip(
   process.env.SEEBAND_API_TARGET === undefined,
@@ -30,23 +32,16 @@ test.skip(
 );
 
 /** Historical neural parity deliberately asks the same real server for its legacy registry. */
-async function useLegacyRegistry(page: Page) {
+const useLegacyRegistry = async (page: Page) => {
   await page.route(/\/api\/models(?:\?.*)?$/, async (route) => {
     const url = new URL(route.request().url());
     url.searchParams.delete("parameterization");
     const response = await route.fetch({ url: url.toString() });
     await route.fulfill({ response });
   });
-}
+};
 
 const slots = (page: Page) => page.locator("[data-file-slot]");
-
-const EXAMPLES = fileURLToPath(
-  new URL(
-    "../../../packages/seeband_core/tests/fixtures/examples/",
-    import.meta.url,
-  ),
-);
 
 type Schemas = components["schemas"];
 
@@ -56,9 +51,10 @@ const SYMBOL_OF_SUFFIX = { see: "S", rho: "ρ", hall: "RH" } as const;
  * Chooses a file for the next empty slot, then names the quantity of its second column, which
  * loads it, as the examples have no header.
  */
-async function loadExample(page: Page, name: string) {
+const loadExample = async (page: Page, name: string) => {
   const suffix = /_(see|rho|hall)\.txt$/.exec(name)?.[1] as
     keyof typeof SYMBOL_OF_SUFFIX | undefined;
+
   if (suffix === undefined) {
     throw new Error(`No quantity in the name ${name}`);
   }
@@ -72,7 +68,7 @@ async function loadExample(page: Page, name: string) {
   await page
     .getByRole("option", { name: SYMBOL_OF_SUFFIX[suffix], exact: true })
     .click();
-}
+};
 
 for (const example of ["01_Fe2VAl09Si01", "02_SiP", "03_AWI32_SI"]) {
   test(`all files of ${example} load`, async ({ page }) => {
@@ -92,15 +88,13 @@ for (const example of ["01_Fe2VAl09Si01", "02_SiP", "03_AWI32_SI"]) {
     for (const name of names) {
       await expect(slots(page).getByText(name)).toBeVisible();
     }
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · V\/K/),
-    ).toBeVisible();
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · Ω·m/),
-    ).toBeVisible();
-    await expect(
-      slots(page).getByText(/\d+ points · .* K · m³\/C/),
-    ).toBeVisible();
+    await expect(slots(page).getByText(/^\d+ points · .* K$/)).toHaveCount(3);
+    // The card shows the unit in its select; its status announces it with the summary.
+    for (const unit of [/ K · V\/K$/, / K · Ω·m$/, / K · m³\/C$/]) {
+      await expect(
+        page.getByRole("status").filter({ hasText: unit }),
+      ).toHaveCount(1);
+    }
   });
 }
 
@@ -250,7 +244,10 @@ test("interpolation of an example through the real API has its flags", async ({
   expect(response.ok()).toBe(true);
   const result = (await response.json()) as Schemas["ParseResponse"];
   const grid = result.interpolated.seebeck;
-  if (!grid) throw new Error("Missing interpolated Seebeck data");
+
+  if (!grid) {
+    throw new Error("Missing interpolated Seebeck data");
+  }
   expect(grid).toMatchObject({ range_limited: true, extrapolated: false });
   expect(Math.min(...grid.temperature_k)).toBe(50);
   expect(Math.max(...grid.temperature_k)).toBe(750);
@@ -284,7 +281,10 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
   });
   await hallMode.click();
   await expect(hallMode).toBeChecked();
-  // Put the Fermi energy inside the default electron band.
+  // S + ρ starts from a valence band, which the mode keeps; R_H of this sample is negative.
+  await bandRow(page, 1)
+    .getByRole("radio", { name: "CB", exact: true })
+    .click();
   const fermi = page.getByRole("textbox", { name: "EF", exact: true });
   await fermi.fill("0,02");
   await fermi.blur();
@@ -306,9 +306,10 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
     ),
   ).toBe(true);
   await show(page, "Hall coefficient RH(T)");
+  // The fitted part, and below the fit range's 50 K the faded rest of the model (#354).
   await expect(
     chart(page).locator(".scatterlayer .trace path.js-line"),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });
 
 test("the real descriptions fill the parameters", async ({ page }) => {
@@ -337,6 +338,9 @@ test("the real descriptions fill the parameters", async ({ page }) => {
   ).toHaveAttribute("aria-valuemin", "-3");
 });
 
+/** The RMSE of S is a percent of each measured value, as those of ρ and R_H. */
+const RMSE_PERCENT = /^[\d,]+ %$/;
+
 test("an example through the real API draws the curve, with its RMSE", async ({
   page,
 }) => {
@@ -344,13 +348,14 @@ test("an example through the real API draws the curve, with its RMSE", async ({
   await loadExample(page, "01_Fe2VAl09Si01_see.txt");
 
   await expect(page.getByText("RMSE, S")).toBeVisible();
-  await expect(page.getByText(/^[\d,]+ µV\/K$/)).toBeVisible();
+  const rmse = page.getByText(RMSE_PERCENT);
+  await expect(rmse).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  const before = await page.getByText(/^[\d,]+ µV\/K$/).textContent();
+  const before = await rmse.textContent();
 
   await page.getByRole("slider", { name: "Δ" }).press("PageUp");
 
-  await expect(page.getByText(/^[\d,]+ µV\/K$/)).not.toHaveText(before ?? "");
+  await expect(rmse).not.toHaveText(before ?? "");
 });
 
 test("a zero in resistivity does not stop the real API from answering", async ({
@@ -398,29 +403,68 @@ test("the charts draw real curves through the real API", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-// From `packages/seeband_core/tests/fixtures/neural_net_references.json`, recorded on the desktop:
-// E_g 554 K and 1947 K, E_F 1170 K and -350 K, as eV shows them.
-for (const [example, mass, gap, fermi] of [
-  ["01_Fe2VAl09Si01", "1,57", "0,05", "0,1"],
-  ["03_AWI32_SI", "1,22", "0,17", "-0,03"],
+/**
+ * The net's guess for an example's Seebeck rows as the real parser reads them, every row as the
+ * desktop takes them. The app no longer asks for it (#402), so the parity is the API's.
+ */
+const netGuess = async (page: Page, example: string) => {
+  const parsed = await page.request.post("/api/parse", {
+    data: {
+      text: readFileSync(`${EXAMPLES}${example}_see.txt`, "utf8"),
+      expected: "seebeck",
+    },
+  });
+  expect(parsed.ok()).toBe(true);
+  const { seebeck } = ((await parsed.json()) as Schemas["ParseResponse"])
+    .measurements;
+
+  if (!seebeck) {
+    throw new Error(`No Seebeck data in ${example}`);
+  }
+  const answer = await page.request.post("/api/guess", {
+    data: {
+      model: "dpb",
+      temperature_k: seebeck.temperature_k,
+      seebeck_v_per_k: seebeck.values,
+    },
+  });
+  expect(answer.ok()).toBe(true);
+
+  return (await answer.json()) as Schemas["GuessFound"] | Schemas["GuessNoNet"];
+};
+
+const NO_LEGACY_GUESS = "Initial guess is not available for legacy DPB";
+
+// From `packages/seeband_core/tests/fixtures/neural_net_references.json`, recorded on the desktop.
+for (const [example, mass, gapK, fermiK] of [
+  ["01_Fe2VAl09Si01", 1.57, 554, 1170],
+  ["03_AWI32_SI", 1.22, 1947, -350],
 ] as const) {
   test(`the net's start values for ${example} match the desktop`, async ({
     page,
   }) => {
     await useLegacyRegistry(page);
     await page.goto("/fit");
-    await loadExample(page, `${example}_see.txt`);
-    const field = (name: string) =>
-      page.getByRole("textbox", { name, exact: true });
+    const guess = await netGuess(page, example);
 
-    await expect(field("m₂/m₁")).toHaveValue(mass);
-    await expect(field("Eg")).toHaveValue(gap);
-    await expect(field("EF")).toHaveValue(fermi);
+    if (guess.status !== "guess") {
+      throw new Error(`Expected a net guess, received ${guess.status}`);
+    }
+    expect(guess.start_values).toEqual({
+      m_eff: mass,
+      band_gap: gapK,
+      fermi_energy: fermiK,
+    });
+
+    // Legacy DPB has no estimate in the app, so a file leaves its values.
+    const ratio = page.getByRole("textbox", { name: "m₂/m₁", exact: true });
+    const before = await ratio.inputValue();
+    await loadExample(page, `${example}_see.txt`);
+    await expect(slots(page).getByText(/^\d+ points/)).toBeVisible();
+    await expect(ratio).toHaveValue(before);
     await expect(
-      page
-        .locator('[data-slot="badge"]')
-        .filter({ hasText: /^Initial guess · net \d+–\d+ K$/ }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "Initial guess", exact: true }),
+    ).toHaveAttribute("title", NO_LEGACY_GUESS);
   });
 }
 
@@ -429,9 +473,14 @@ test("02_SiP has no net for its span, and keeps the desktop's values", async ({
 }) => {
   await useLegacyRegistry(page);
   await page.goto("/fit");
-  await loadExample(page, "02_SiP_see.txt");
+  expect(await netGuess(page, "02_SiP")).toMatchObject({
+    status: "no_net",
+    reason: "temperature_span",
+    last_temperature_k: 650,
+  });
 
-  await expect(page.getByText(/No neural net covers/)).toBeVisible();
+  await loadExample(page, "02_SiP_see.txt");
+  await expect(slots(page).getByText(/^\d+ points/)).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Eg", exact: true }),
   ).toHaveValue("0,09");
@@ -487,7 +536,7 @@ test("the real API draws physical explicit bands and follows the signed offset",
  * Compare the visible result with the terminal event of the same real fit. Explicit DPB and SPB
  * fit on the shared engine.
  */
-async function runEngineFit(page: Page, atBound = false) {
+const runEngineFit = async (page: Page, atBound = false) => {
   // Chromium does not retain fetch-event-stream bodies for response.text(). Read a
   // clone in the page so the application still consumes its original stream live.
   const capture = await page.evaluateHandle(() => {
@@ -496,13 +545,16 @@ async function runEngineFit(page: Page, atBound = false) {
       window.fetch = (input, init) => {
         const response = originalFetch.call(window, input, init);
         const url = input instanceof Request ? input.url : String(input);
+
         if (new URL(url, location.href).pathname === "/api/fit") {
           window.fetch = originalFetch;
           void response.then((res) => res.clone().text()).then(resolve, reject);
         }
+
         return response;
       };
     });
+
     return { body };
   });
   await clickRun(page);
@@ -513,8 +565,10 @@ async function runEngineFit(page: Page, atBound = false) {
     .filter((line) => line.startsWith("data:"))
     .at(-1);
   const event = JSON.parse(last?.slice(5) ?? "null") as FitEvent | null;
-  if (event?.type !== "done")
+
+  if (event?.type !== "done") {
     throw new Error(`Expected a completed fit, received ${last}`);
+  }
   const { result } = event;
   expect(result.algorithm).toBe("fit-engine-v1");
   const labels = {
@@ -524,6 +578,7 @@ async function runEngineFit(page: Page, atBound = false) {
     not_determined: "Parameters not uniquely determined",
     budget_reached: "Time budget reached",
   };
+
   if (result.status === "failed" || result.status === "stopped") {
     throw new Error(`Fit ended with ${result.status}: ${result.message ?? ""}`);
   }
@@ -533,8 +588,12 @@ async function runEngineFit(page: Page, atBound = false) {
       ? "Settled at a bound"
       : labels[result.status],
   );
+
   return result;
-}
+};
+
+/** D36: explicit DPB offsets span ±3 eV by default. */
+const OFFSET_BOUNDS_EV = "-3 … 3";
 
 // One after another, as the API limits the fits of a client, and all tests here are one client.
 test.describe("real fits", () => {
@@ -564,11 +623,13 @@ test.describe("real fits", () => {
     await expect(badge(/^Stopped/)).toBeVisible();
     await expect(gap).toHaveValue("0,09");
 
-    async function expectFittedGap(gapK: number | null | undefined) {
-      if (gapK == null) throw new Error("Fit result is missing Δ");
+    const expectFittedGap = async (gapK: number | null | undefined) => {
+      if (gapK == null) {
+        throw new Error("Fit result is missing Δ");
+      }
       const displayedEv = Number((await gap.inputValue()).replace(",", "."));
       expect(displayedEv).toBeCloseTo(gapK * 8.617333262e-5, 2);
-    }
+    };
     const joint = await runEngineFit(page);
     await expectFittedGap(joint.parameters.band_offset_k);
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -582,7 +643,7 @@ test.describe("real fits", () => {
     await expect(iterations).toHaveCount(0);
     await expect(
       parameters.getByRole("row").filter({ hasText: /^Δ/ }),
-    ).toContainText("-3,02 … 3,02");
+    ).toContainText(OFFSET_BOUNDS_EV);
 
     await page.getByRole("button", { name: "Reset" }).click();
     await expect(gap).toHaveValue("0,09");

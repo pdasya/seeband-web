@@ -47,10 +47,7 @@ from scipy.optimize import brentq
 from scipy.special import expit
 from verify_band_composition_design import require_valley_count
 
-REFERENCE = (
-    Path(__file__).resolve().parents[1]
-    / "docs/superpowers/specs/band-composition-v0.7/evidence/mixed_reference.json"
-)
+REFERENCE = Path(__file__).resolve().parents[1] / "docs/band-design-evidence/mixed_reference.json"
 # Compatibility budgets, not physical accuracy claims. Absolute floors cover
 # cancellation in S/RH; positive rho/L retain a tight relative budget.
 TOLERANCES = {

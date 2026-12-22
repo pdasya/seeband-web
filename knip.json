@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    ".claude/**",
+    "docs/**",
+    "apps/web/src/shared/ui/{alert-dialog,alert,badge,button,dialog,input,radio-group,select,sheet,slider,switch,table,tabs,textarea,toggle-group,toggle,tooltip}.tsx"
+  ],
+  "ignoreBinaries": ["uv"],
+  "workspaces": {
+    "apps/web": {
+      "entry": ["scripts/*.mjs", "e2e/chart-fixture.tsx", "steiger.config.ts"]
+    },
+    "apps/site": {
+      "entry": ["src/layouts/*.astro", "tests/fixtures/**"]
+    },
+    "packages/ui": {
+      "entry": ["tests/**/*.test.{ts,tsx}"]
+    },
+    "packages/api-client": {
+      "ignoreDependencies": ["@stoplight/prism-cli", "prism"]
+    }
+  }
+}

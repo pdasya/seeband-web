@@ -135,7 +135,6 @@ _BULK = "; bulk σ, without grain boundaries"
 
 
 def _text(table: dict[tuple[str, str], str], name: str, law: str | None) -> str | None:
-    """The text of the bulk law, which a grain-boundary law marks as the bulk part."""
     text = table.get((name, grain_boundary.base_scattering(law) or ""))
     if text is None or not grain_boundary.has_grain_boundary(law) or "σ" not in text:
         return text

@@ -34,4 +34,6 @@ test-results/
 playwright-report/
 
 # Generated review figures
-/docs/superpowers/specs/figures/*.png
+
+# import-linter keeps its graph here between runs.
+.import_linter_cache/

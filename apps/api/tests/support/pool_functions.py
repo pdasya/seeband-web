@@ -5,7 +5,7 @@ import signal
 import sys
 import time
 
-from seeband_api.calc_worker import CalculationFailed
+from seeband_api.shared.worker_process import CalculationFailed
 
 
 def sleep_for_a_while() -> None:

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -71,7 +71,7 @@ test("the fonts are served with the app, not from another host", () => {
 });
 
 test("the fonts' licenses are served with them", () => {
-  for (const name of ["Geist-OFL.txt", "Geist-Mono-OFL.txt"]) {
+  for (const name of ["geist-ofl.txt", "geist-mono-ofl.txt"]) {
     const license = readFileSync(join(outDir, "licenses", name), "utf8");
     assert.match(license, /SIL Open Font License/);
   }

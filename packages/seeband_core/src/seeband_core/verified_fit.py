@@ -1,4 +1,4 @@
-"""P19 sequential absolute least squares, sharing the unchanged P13 physical kernels.
+"""Sequential absolute least squares (verified-sequential-v2) on the unchanged physical kernels.
 
 The public coordinates (including R=m_eff) are retained throughout. Residuals
 are scaled by the historical stage factors, never by sample-dependent weights.
@@ -6,23 +6,24 @@ Free inverse amplitudes are eliminated by bounded linear least squares.
 """
 
 import dataclasses
-from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import lru_cache
-from typing import TypedDict
 
 import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
 from seeband_core import grain_boundary
 from seeband_core import math_module as mm
+from seeband_core.band_composition import distant_bands
+from seeband_core.engine_search import error_model
+from seeband_core.explicit_transport import independent_explicit_potentials
+from seeband_core.fit_failure import failure_message, log_failure
 from seeband_core.fit_module import _dpb_branch_bounds, branch_bounds
 from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.known_issues import active_issue_ids, fermi_energy_in_gap
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
     Bounds,
-    ExplicitBands,
     FitDiagnostics,
     FitMode,
     FitRequest,
@@ -39,26 +40,21 @@ from seeband_core.model_interface import (
     ResidualDiagnostics,
     StatedErrorChi2,
 )
+from seeband_core.optimality import STATIONARITY_TOL, bound_binds, projected_optimality
+from seeband_core.spb_dpb_evaluation import (
+    SPB_FERMI_ENERGY_FLOOR_K,
+    SPB_MASS_FLOOR_ME,
+    CheckedRootProvider,
+    NonFiniteModelError,
+    evaluate_quantity,
+)
 
 # sqrt(eps) is the natural relative floor for a least-squares objective audit.
 # Fourth-order derivatives use eps**(1/5), independently checked at half-step.
 _AUDIT_RTOL = float(np.sqrt(np.finfo(float).eps))
-# The stationarity certificate must resolve a smaller derivative error than its
-# acceptance threshold. Half-step refinement checks that condition explicitly.
-_STATIONARITY_TOL = float(np.finfo(float).eps ** 0.25)
-_DERIVATIVE_RTOL = _STATIONARITY_TOL / 4
+_DERIVATIVE_RTOL = STATIONARITY_TOL / 4
 _MAX_EVALUATIONS = 12000
-# Physical floors on a one-branch SPB fit (D33, D35): the smallest single-band mass a
-# parabolic band takes, in mₑ, and a 0 K Fermi energy of 0.1 K, about 10¹⁴ cm⁻³ at 1 mₑ. Each keeps
-# the branch interval positive, so the fit engine searches it on a log coordinate.
-SPB_MASS_FLOOR_ME = 0.01
-SPB_FERMI_ENERGY_FLOOR_K = 0.1
 _SCALE: dict[Quantity, float] = {"seebeck": 1e6, "resistivity": 1e8, "hall": 1e10}
-
-
-class NonFiniteModelError(ValueError):
-    """A trial gave non-finite predictions, as near a vanishing band mass. A fit rejects that
-    trial like a point outside the density domain; a single evaluation still raises."""
 
 
 class DerivativeValidationError(ValueError):
@@ -71,195 +67,6 @@ class _BudgetReached(Exception):
 
 class _UnattainedAmplitude(ValueError):
     """The finite user interval has no finite least-squares minimizer."""
-
-
-class _RootArguments(TypedDict, total=False):
-    potentials: np.ndarray
-
-
-class _CheckedRootProvider:
-    """Fit-local exact reuse of successful P8 roots, never of failures.
-
-    At most 32 arrays of 10000 points; keys and roots together use about 5 MB.
-    Scalar types, signed zero, temperature dtype and iteration order stay distinct.
-    """
-
-    def __init__(self) -> None:
-        self._roots: OrderedDict[tuple[object, ...], np.ndarray] = OrderedDict()
-
-    def __call__(
-        self,
-        model: str,
-        t: np.ndarray,
-        mass: float,
-        ef: float,
-        gap: float | None = None,
-        degen: float = 1.0,
-    ) -> np.ndarray:
-        def solve() -> np.ndarray:
-            if model == "spb":
-                return mm.spb_chemPot_vs_temp(t, mass, ef)
-            assert gap is not None
-            return mm.dpb_chemPot_vs_temp(t, gap, mass, ef, degen)
-
-        if t.size > 10000:
-            return solve()
-        scalars = tuple(
-            (type(value), np.asarray(value).dtype.str, np.asarray(value).tobytes())
-            for value in (mass, ef, gap, degen)
-            if value is not None
-        )
-        key = (model, t.shape, t.dtype.str, t.tobytes(), scalars)
-        if key not in self._roots:
-            # Copies keep a two-band root's certified μ − E_g, which `.copy()` drops (P34, #264).
-            roots = mm.copy_potentials(solve())
-            roots.setflags(write=False)
-            self._roots[key] = roots
-            if len(self._roots) > 32:
-                self._roots.popitem(last=False)
-        self._roots.move_to_end(key)
-        return mm.copy_potentials(self._roots[key])
-
-
-def _evaluate_quantity(
-    q: Quantity,
-    t: np.ndarray,
-    p: Mapping[str, float],
-    fit_mode: str,
-    scattering: str | None,
-    degen: float,
-    check_finite: bool = True,
-    root_provider: _CheckedRootProvider | None = None,
-    *,
-    band_1_degeneracy: float = 1.0,
-    potentials: np.ndarray | None = None,
-    band_2_degeneracy: float = 1.0,
-    explicit_bands: ExplicitBands | None = None,
-) -> np.ndarray:
-    if explicit_bands is not None:
-        from seeband_core.explicit_transport import explicit_curves
-        from seeband_core.fit_quality import CURVE_NAMES
-
-        # The S stage asks for S only, so that sigma and rho cannot fail its trial points.
-        # The others need the measured vector, the only one that holds R_H.
-        curves = explicit_curves(
-            explicit_bands,
-            fit_mode,
-            p,
-            t,
-            scattering,
-            band_1_degeneracy,
-            band_2_degeneracy,
-            kind="seebeck" if q == "seebeck" else "measured",
-        )
-        return curves[CURVE_NAMES[q]]
-    if scattering == "ionized":
-        from seeband_core.transport import ionized_transport
-
-        if potentials is None and root_provider is not None:
-            if fit_mode.startswith("dpb"):
-                potentials = root_provider(
-                    "dpb", t, p["m_eff"] / degen, p["fermi_energy"], p["band_gap"], degen
-                )
-            else:
-                potentials = root_provider("spb", t, p["band_mass"], p["fermi_energy"])
-        out = ionized_transport(
-            t, p, fit_mode, degen, potentials=potentials, band_1_degeneracy=band_1_degeneracy
-        )[q]
-        if check_finite and not np.all(np.isfinite(out)):
-            raise NonFiniteModelError("The model gave values that are not finite")
-        return out
-    dpb = fit_mode.startswith("dpb")
-    if grain_boundary.has_grain_boundary(scattering):
-        if dpb:
-            raise ValueError("Grain boundaries need SPB or explicit DPB bands")
-        # One band: the boundary factor g/f changes ρ alone (`grain_boundary`).
-        base = grain_boundary.base_scattering(scattering)
-        out = _evaluate_quantity(
-            q,
-            t,
-            p,
-            fit_mode,
-            base,
-            degen,
-            check_finite,
-            root_provider,
-            band_1_degeneracy=band_1_degeneracy,
-            potentials=potentials,
-            band_2_degeneracy=band_2_degeneracy,
-        )
-        if q == "resistivity":
-            ratio, barrier = grain_boundary.parameters_of(p)
-            crossover = p.get("C", 0.0) if base == "acPhDis" else 0.0
-            log_factor = grain_boundary.spb_log_factor(
-                np.asarray(t, dtype=float),
-                crossover,
-                ratio,
-                barrier,
-                grain_boundary.temperature_power(scattering),
-            )
-            out = grain_boundary.scale_positive(out, -log_factor)
-            if check_finite and not np.all(np.isfinite(out)):
-                raise NonFiniteModelError("The model gave values that are not finite")
-        return out
-    ef = p["fermi_energy"]
-    sc = scattering
-    a = p.get("F" if sc == "dis" else "A", 1.0)
-    b = p.get("G" if sc == "dis" else "B", 1.0)
-    c, d = 300.0 * p.get("C", 0.0), 300.0 * p.get("D", 0.0)
-    roots: _RootArguments
-    with np.errstate(all="ignore"):
-        if dpb:
-            r, gap = p["m_eff"] / degen, p["band_gap"]
-            if potentials is None and root_provider is not None:
-                potentials = root_provider("dpb", t, r, ef, gap, degen)
-            roots = {} if potentials is None else {"potentials": potentials}
-            if q == "seebeck":
-                if fit_mode == "dpb_s":
-                    out = mm.dpb_see_vs_temp(t, r, gap, ef, degen, **roots)
-                elif sc == "acPhDis":
-                    out = mm.dpb_see_vs_temp_double_scatter(t, r, gap, ef, degen, b, c, d, **roots)
-                else:
-                    out = mm.dpb_see_vs_temp_single_scatter(t, r, gap, ef, degen, b, **roots)
-            else:
-                f1, f2 = mm.dpb_fermiInt_vs_temp(0, t, r, gap, ef, degen, **roots)
-                suffix = {"acPh": "acPh", "dis": "dis", "acPhDis": "acPh_dis"}[str(sc)]
-                rho_args = [t, f1, f2, a, b] + ([c, d] if sc == "acPhDis" else []) + [r]
-                rho = getattr(mm, "dpb_rho_vs_temp_" + suffix)(*rho_args)
-                if q == "resistivity":
-                    out = rho
-                else:
-                    fm1, fm2 = mm.dpb_fermiInt_vs_temp(-0.5, t, r, gap, ef, degen, **roots)
-                    args = [t, rho, fm1, fm2, r, degen, a, b]
-                    args += ([c, d] if sc == "acPhDis" else []) + [p["m1"] ** 1.5]
-                    out = getattr(mm, "dpb_hall_vs_temp_" + suffix)(
-                        *args, band_1_degeneracy=band_1_degeneracy
-                    )
-        else:
-            mass = p["band_mass"]
-            root_mass = mass if q == "seebeck" else np.sign(mass)
-            root_t = np.asarray(t, dtype=float) if q == "hall" else t
-            roots = (
-                {}
-                if root_provider is None
-                else {"potentials": root_provider("spb", root_t, root_mass, ef)}
-            )
-            if q == "seebeck":
-                out = mm.spb_see_vs_temp(t, ef, mass, **roots)
-            elif q == "hall":
-                out = mm.spb_hall_vs_temp(
-                    t, ef, np.sign(mass), -np.sign(mass) * abs(mass) ** 1.5, **roots
-                )
-            else:
-                f = mm.spb_fermiInt_vs_temp(0, t, np.sign(mass), ef, **roots)
-                if sc == "acPhDis":
-                    out = mm.spb_rho_vs_temp_acPh_dis(t, f, a, c)
-                else:
-                    out = getattr(mm, "spb_rho_vs_temp_" + str(sc))(t, f, a)
-    out = np.asarray(out, dtype=float)
-    if check_finite and not np.all(np.isfinite(out)):
-        raise NonFiniteModelError("The model gave values that are not finite")
-    return out
 
 
 class _Coordinates:
@@ -326,11 +133,8 @@ def _held_fermi_gap_candidate(
 ) -> tuple[np.ndarray, float]:
     """The lowest true Seebeck cost found over [lower, edge] for the gap, and its point.
 
-    `onset` is the held E_F in the gap's coordinate, where band 2 starts to hold carriers.
-
-    A finite search: it compares the true objective on the mesh, then polishes the brackets of
-    the lowest discrete minima. It can miss a basin narrower than the mesh near no minimum, and
-    certifies no global optimum. The edge itself wins ties.
+    A finite search over a mesh with polished brackets: it can miss a basin narrower than the mesh
+    and certifies no global optimum. The edge wins ties.
     """
     upper = float(edge[0])
     if not np.isfinite(lower):
@@ -360,7 +164,6 @@ def _held_fermi_gap_candidate(
     costs = np.array([compare(float(point)) for point in points[:-1]] + [initial_cost])
     if best_cost == 0.0:
         return best, best_cost
-    # Discrete local minima of the mesh, lowest first; each brackets with its neighbours.
     minima = [
         k
         for k in range(len(points))
@@ -379,7 +182,7 @@ def _held_fermi_gap_candidate(
     return best, best_cost
 
 
-def _validated_jacobian(
+def _validated_jacobian(  # noqa: C901 - one finite-difference Jacobian; splitting it would reorder floating-point steps
     evaluate: Callable[[np.ndarray], np.ndarray],
     z: np.ndarray,
     lower: np.ndarray,
@@ -459,47 +262,6 @@ def _validated_jacobian(
     return np.asarray(columns).T
 
 
-def _projected_optimality(
-    jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
-) -> float:
-    gradient = jac.T @ residual
-    norms = np.linalg.norm(jac, axis=0)
-    distance = np.where(gradient > 0.0, x - lower, upper - x)
-    projected = np.abs(gradient) * np.minimum(1.0, np.maximum(0.0, distance))
-    denominator = norms * max(1.0, float(np.linalg.norm(residual)))
-    return float(
-        np.max(
-            np.divide(projected, denominator, out=np.zeros_like(projected), where=denominator > 0)
-        )
-    )
-
-
-def _bound_binds(
-    jac: np.ndarray, residual: np.ndarray, x: np.ndarray, lower: np.ndarray, upper: np.ndarray
-) -> list[bool]:
-    """#325: whether each coordinate's bound holds the stage away from its unconstrained optimum.
-
-    A coordinate binds when it lies at the edge that its descent direction points to, and its
-    gradient there, measured as in `_projected_optimality` but without the projection, is above
-    `_STATIONARITY_TOL`: without the bound, this stage would not pass the convergence certificate.
-    """
-    gradient = jac.T @ residual
-    norms = np.linalg.norm(jac, axis=0)
-    denominator = norms * max(1.0, float(np.linalg.norm(residual)))
-    measure = np.divide(
-        np.abs(gradient), denominator, out=np.zeros_like(gradient), where=denominator > 0
-    )
-    # Descent lowers a coordinate with a positive gradient, so it presses on the lower edge. The
-    # caller keeps only parameters at a public bound, by the tolerance of `at_bounds`, so here it is
-    # enough that this edge is finite and the nearer one: a coordinate tolerance would disagree with
-    # that public one in log coordinates of bounds below 1.
-    edge = np.where(gradient > 0.0, lower, upper)
-    other = np.where(gradient > 0.0, upper, lower)
-    with np.errstate(invalid="ignore"):
-        touching = np.isfinite(edge) & (np.abs(x - edge) <= np.abs(x - other))
-    return [bool(t and m > _STATIONARITY_TOL) for t, m in zip(touching, measure, strict=True)]
-
-
 class _Engine:
     def __init__(self, request: FitRequest, mode: FitMode) -> None:
         self.request, self.mode = request, mode
@@ -528,7 +290,12 @@ class _Engine:
         # Per-fit cache: at most 32 curves of at most 10000 points (~2.6 MB).
         # Its temperatures, scattering, branch and degeneracy are fixed by this engine.
         self._cached_prediction = lru_cache(maxsize=32)(self._uncached_prediction)
-        self._root_provider: _CheckedRootProvider | None = _CheckedRootProvider()
+        self._root_provider: CheckedRootProvider | None = CheckedRootProvider()
+        self._check_start()
+
+    def _check_start(self) -> None:
+        """Refuse a request whose start the fit could not begin from, as the legacy fit does."""
+        request = self.request
         if not 0 < self.n < np.inf:
             raise ValueError("Band degeneracies must be positive")
         for quantity, count in (request.measured_points or {}).items():
@@ -543,12 +310,15 @@ class _Engine:
             b = self.bound(name)
             if not b.lower <= self.values[name] <= b.upper:
                 raise ValueError("Start values outside bounds")
-        if request.explicit_bands is not None:
+        self._check_mass_branch()
+
+    def _check_mass_branch(self) -> None:
+        if self.request.explicit_bands is not None:
             for name in ("m1", "mass_ratio"):
                 if self.values[name] <= 0 or (name in self.fitted and self.bound(name).lower < 0):
                     raise ValueError(f"{name} must remain on the positive mass branch")
         elif self.dpb and self.values["m_eff"] == 0:
-            # P13: zero selects no carrier branch, as in the legacy fit.
+            # Zero selects no carrier branch, as in the legacy fit.
             raise ValueError("The start band mass is outside the bounds of its carrier branch.")
         if not self.dpb:
             mass = self.values["band_mass"]
@@ -585,7 +355,7 @@ class _Engine:
         if self.evaluations >= _MAX_EVALUATIONS:
             raise _BudgetReached
         self.evaluations += 1
-        values = _evaluate_quantity(
+        values = evaluate_quantity(
             q,
             self.data[q][0],
             {name: value for name, _, value, _ in parameters},
@@ -653,7 +423,6 @@ class _Engine:
     def profiled_resistivity_derivative(
         self, p: Mapping[str, float], amplitude: str, relative: str
     ) -> np.ndarray | None:
-        """Exact shape derivative for a free interior DPB inverse amplitude."""
         b = p[relative]
         if b <= 0:
             return None
@@ -782,13 +551,9 @@ class _Engine:
     ) -> np.ndarray:
         """Certify DPB derivatives without crossing the carrier onset from inside the gap.
 
-        Movement out of the plateau adds carriers as the distance to the edge to the power 3/2.
-        The Fermi-energy derivative is zero, but the gap derivative is generally nonzero. On the
-        plateau, widening the gap gives the smooth side of the same first derivative. Clip only
-        the stencil, never the optimizer's bounds, and use the ordinary half-step certificate.
-        At the upper gap bound, an equivalent reference can make room for a shrinking stencil
-        without crossing the carrier onset. With held EF, zero-target roots provide the same
-        first derivative at the edge, where the density target itself has zero derivative.
+        Leaving the plateau adds carriers as the distance to the edge to the power 3/2, so the
+        stencil is clipped, never the optimizer's bounds. On the plateau, widening the gap gives the
+        smooth side of the same first derivative.
         """
         if self.held_fermi_at_gap_limit(q, coordinates, base, point):
             # The gate is specific to Seebeck, which has no profiled amplitude.
@@ -803,7 +568,7 @@ class _Engine:
                 gap, mass = parameters["band_gap"], parameters["m_eff"] / self.n
                 with mm.independent_chemical_potential():
                     potentials = mm.dpb_chemPot_vs_temp(temperatures, gap, mass, gap, self.n)
-                    prediction = _evaluate_quantity(
+                    prediction = evaluate_quantity(
                         q,
                         temperatures,
                         parameters,
@@ -864,7 +629,6 @@ class _Engine:
         point: np.ndarray,
         cost: float,
     ) -> list[tuple[np.ndarray, float]]:
-        """Select an improving physical seed on each reachable side of the fitted gap."""
         i = coordinates.names.index("fermi_energy")
         bounds = self.bound("fermi_energy")
         gap = parameters[self.gap_name]
@@ -902,7 +666,6 @@ class _Engine:
     def opposite_gap_seed(
         self, coordinates: _Coordinates, parameters: Mapping[str, float], point: np.ndarray
     ) -> np.ndarray | None:
-        """Cross a positive gap when the fitted energy is a stencil step outside one edge."""
         gap = parameters["band_gap"]
         energy = parameters["fermi_energy"]
         if parameters["m_eff"] <= 0.0 or gap <= 0.0:
@@ -988,188 +751,36 @@ class _Engine:
             return p, 0.0
         coordinates = _Coordinates(names, p, self.bound)
         x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
-
-        profiling = True
-
-        def prediction(z: np.ndarray) -> np.ndarray:
-            v = dict(base) | coordinates.decode(z)
-            if profiling:
-                self.profile(q, v)
-            return self.predict(q, v) * _SCALE[q]
-
-        def evaluate(z: np.ndarray) -> np.ndarray:
-            return prediction(z) - target
+        objective = _StageObjective(self, q, base, coordinates, names, amp, target)
 
         # Invalid density trials and non-finite predictions are rejected; the start must be valid,
         # and other numerical failures propagate.
-        initial = evaluate(x)
+        initial = objective.evaluate(x)
 
-        def residual(z: np.ndarray) -> np.ndarray:
-            try:
-                return evaluate(z)
-            except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
-                return np.full_like(target, np.inf)
-
-        relative = "G" if self.request.scattering == "dis" else "B"
-
-        def jacobian(z: np.ndarray) -> np.ndarray:
-            if (
-                profiling
-                and q == "resistivity"
-                and self.dpb
-                and self.request.explicit_bands is None
-                and self.request.scattering in {"acPh", "dis"}
-                and amp in self.free
-                and names == [relative]
-            ):
-                assert amp is not None
-                derivative = self.profiled_resistivity_derivative(
-                    dict(base) | coordinates.decode(z), amp, relative
-                )
-                if derivative is not None:
-                    return np.asarray(derivative[:, None] * coordinates.scale[0])
-            return self.jacobian(q, evaluate, coordinates, base, z, prediction=prediction)
-
-        def cost_at(z: np.ndarray) -> float:
-            error = evaluate(z)
-            return float(np.dot(error, error))
-
-        # Independently audit scaled projected stationarity at the supplied vector.
         # An xtol/ftol exit or an unchanged candidate cannot certify convergence.
-        # Keep the amplitude exactly as returned during this derivative audit.
-        profiling = amp is not None and base[amp] == 0.0
-        audit_residual = evaluate(x)
+        objective.profiling = amp is not None and base[amp] == 0.0
+        audit_residual = objective.evaluate(x)
         try:
-            start_jac = jacobian(x)
+            start_jac = objective.jacobian(x)
         except DerivativeValidationError:
             # Near exactly compensated bands roundoff can defeat every stencil at the stage start
             # itself. The start stays the candidate, and an infinite measure reports that this
             # stage is not certified, as for a rejected trial below, instead of failing the fit.
             return p, np.inf
         finally:
-            profiling = True
-        stationarity = _projected_optimality(start_jac, audit_residual, x, lower, upper)
+            objective.profiling = True
+        stationarity = projected_optimality(start_jac, audit_residual, x, lower, upper)
         initial_cost = float(np.dot(initial, initial))
-        best, best_cost = x, initial_cost
         flat_fermi_only = self.dpb and names == ["fermi_energy"] and self.in_intrinsic_gap(p)
-        gap_searched = self.held_gap_search_applies(q, coordinates, base, x)
-        origin = self.upper_gap_reference(evaluate, coordinates, base, x)
-        if gap_searched and initial_cost > 0.0:
-            onset = p["fermi_energy"] / coordinates.scale[0]
-            best, best_cost = _held_fermi_gap_candidate(
-                residual, x, float(lower[0]), initial_cost, onset
-            )
-            # The local solve starts from the best searched point; the edge wins ties.
-            origin = best
-            if origin is not x:
-                self.recoveries += 1
-        stationary_edge = gap_searched and origin is x and stationarity <= _STATIONARITY_TOL
-        uncertified_cost = np.inf
-        rejected_trial: np.ndarray | None = None
-
-        def recovery_jacobian(z: np.ndarray) -> np.ndarray:
-            nonlocal rejected_trial
-            try:
-                return jacobian(z)
-            except DerivativeValidationError:
-                rejected_trial = z
-                raise
-
-        if not flat_fermi_only and not stationary_edge:
-            try:
-                result = least_squares(
-                    residual,
-                    origin,
-                    jac=recovery_jacobian,
-                    bounds=(lower, upper),
-                    ftol=1e-11,
-                    xtol=1e-11,
-                    gtol=1e-8,
-                    max_nfev=250,
-                )
-            except DerivativeValidationError:
-                # Near exactly compensated bands, S and R_H are differences of nearly equal band
-                # terms, and roundoff can defeat every stencil. Keep the certified start and record
-                # the lower uncertified cost, so the stage reports that it is not stationary.
-                if rejected_trial is None:
-                    raise
-                if rejected_trial is origin:
-                    # The searched point cannot be certified either: keep the certified start,
-                    # so the stage reports the searched point's lower cost as uncertified.
-                    best, best_cost = x, initial_cost
-                uncertified_cost = cost_at(rejected_trial)
-            else:
-                cost = float(np.dot(result.fun, result.fun))
-                # Without a search, the local solve's result replaces the start; after one, only
-                # a lower cost does.
-                if (origin is x and not gap_searched) or cost < best_cost:
-                    best, best_cost = result.x, cost
-        # Flat initial derivatives can terminate immediately in a populated/hidden-band limit.
-        # A stationary full-rank nonzero-residual optimum does not need recovery.
-        # Rank loss can conceal a useful direction even when its computed gradient is zero.
-        deficient = np.linalg.matrix_rank(start_jac) < len(names)
-        nonstationary = stationarity > _STATIONARITY_TOL
-        seeds: list[tuple[np.ndarray, float | None]] = []
-        best_parameters = p | coordinates.decode(best)
-        if self.dpb and "fermi_energy" in names and best_cost > _AUDIT_RTOL:
-            if self.in_intrinsic_gap(best_parameters):
-                seeds.extend(
-                    self.populated_gap_seeds(
-                        residual, coordinates, best_parameters, best, best_cost
-                    )
-                )
-            elif "band_gap" in names:
-                opposite = self.opposite_gap_seed(coordinates, best_parameters, best)
-                if opposite is not None:
-                    seeds.append((opposite, None))
-        if (
-            not flat_fermi_only
-            and np.linalg.norm(best - x) <= 1e-10
-            and initial_cost > 1e-8
-            and (deficient or nonstationary)
-        ):
-            seeds.extend((seed, None) for seed in self.recovery_seeds(coordinates))
-        tried = {tuple(x)}
-        for seed, seed_cost in seeds:
-            key = tuple(seed)
-            if key in tried:
-                continue
-            tried.add(key)
-            if seed_cost is None:
-                try:
-                    seed_cost = cost_at(seed)
-                except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
-                    continue
-            elif "band_gap" in names and best_cost - seed_cost <= _AUDIT_RTOL * max(1.0, best_cost):
-                continue
-            self.recoveries += 1
-            rejected_trial = None
-            try:
-                trial_result = least_squares(
-                    residual,
-                    seed,
-                    jac=recovery_jacobian,
-                    bounds=(lower, upper),
-                    ftol=1e-11,
-                    xtol=1e-11,
-                    gtol=1e-8,
-                    max_nfev=125,
-                )
-            except DerivativeValidationError:
-                if rejected_trial is not None:
-                    uncertified_cost = min(uncertified_cost, cost_at(rejected_trial))
-                uncertified_cost = min(uncertified_cost, seed_cost)
-                continue
-            trial_cost = float(np.dot(trial_result.fun, trial_result.fun))
-            if trial_cost < best_cost:
-                best, best_cost = trial_result.x, trial_cost
-            if best_cost - seed_cost > _AUDIT_RTOL * max(1.0, best_cost):
-                try:
-                    jacobian(seed)
-                except DerivativeValidationError:
-                    uncertified_cost = min(uncertified_cost, seed_cost)
-                else:
-                    best, best_cost = seed, seed_cost
+        best, best_cost, uncertified_cost = self._stage_search(
+            objective, q, base, p, stationarity, initial_cost, flat_fermi_only
+        )
+        seeds = self._stage_seeds(
+            objective, p, best, best_cost, start_jac, stationarity, initial_cost, flat_fermi_only
+        )
+        best, best_cost, uncertified_cost = self._stage_recoveries(
+            objective, seeds, best, best_cost, uncertified_cost
+        )
         if best_cost - uncertified_cost > _AUDIT_RTOL * max(1.0, best_cost):
             stationarity = np.inf
         p.update(coordinates.decode(best))
@@ -1185,105 +796,169 @@ class _Engine:
             return dict(base), np.inf
         return p, stationarity
 
-    def result(self, status: FitStatus, termination: str, consistent: bool) -> FitResult:
-        residuals = {}
-
-        # Terminal diagnostics have a bounded number of independent kernel calls
-        # outside the optimization budget, always at the exact retained endpoint.
-        def final_prediction(q: Quantity, p: Mapping[str, float]) -> np.ndarray:
-            self.evaluations += 1
-            from seeband_core.explicit_transport import independent_explicit_potentials
-
-            with mm.independent_chemical_potential(), independent_explicit_potentials():
-                return _evaluate_quantity(
-                    q,
-                    self.data[q][0],
-                    p,
-                    self.mode.id,
-                    self.request.scattering,
-                    self.n,
-                    band_1_degeneracy=self.request.band_1_degeneracy,
-                    band_2_degeneracy=self.request.band_2_degeneracy,
-                    explicit_bands=self.request.explicit_bands,
+    def _stage_search(
+        self,
+        objective: "_StageObjective",
+        q: Quantity,
+        base: Mapping[str, float],
+        p: dict[str, float],
+        stationarity: float,
+        initial_cost: float,
+        flat_fermi_only: bool,
+    ) -> tuple[np.ndarray, float, float]:
+        """The stage's search from its start, or from the held-Fermi gap candidate: the best point,
+        its cost and the lowest cost of a trial no derivative could certify (inf if none)."""
+        coordinates = objective.coordinates
+        x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
+        best, best_cost = x, initial_cost
+        gap_searched = self.held_gap_search_applies(q, coordinates, base, x)
+        origin = self.upper_gap_reference(objective.evaluate, coordinates, base, x)
+        if gap_searched and initial_cost > 0.0:
+            onset = p["fermi_energy"] / coordinates.scale[0]
+            best, best_cost = _held_fermi_gap_candidate(
+                objective.residual, x, float(lower[0]), initial_cost, onset
+            )
+            origin = best
+            if origin is not x:
+                self.recoveries += 1
+        stationary_edge = gap_searched and origin is x and stationarity <= STATIONARITY_TOL
+        uncertified_cost = np.inf
+        if not flat_fermi_only and not stationary_edge:
+            try:
+                result = least_squares(
+                    objective.residual,
+                    origin,
+                    jac=objective.recovery_jacobian,
+                    bounds=(lower, upper),
+                    ftol=1e-11,
+                    xtol=1e-11,
+                    gtol=1e-8,
+                    max_nfev=250,
                 )
+            except DerivativeValidationError:
+                # Near exactly compensated bands, S and R_H are differences of nearly equal band
+                # terms, and roundoff can defeat every stencil. Keep the certified start and record
+                # the lower uncertified cost, so the stage reports that it is not stationary.
+                rejected_trial = objective.rejected_trial
+                if rejected_trial is None:
+                    raise
+                if rejected_trial is origin:
+                    # The searched point cannot be certified either: keep the certified start,
+                    # so the stage reports the searched point's lower cost as uncertified.
+                    best, best_cost = x, initial_cost
+                uncertified_cost = objective.cost_at(rejected_trial)
+            else:
+                cost = float(np.dot(result.fun, result.fun))
+                if (origin is x and not gap_searched) or cost < best_cost:
+                    best, best_cost = result.x, cost
+        return best, best_cost, uncertified_cost
 
+    def _stage_seeds(
+        self,
+        objective: "_StageObjective",
+        p: dict[str, float],
+        best: np.ndarray,
+        best_cost: float,
+        start_jac: np.ndarray,
+        stationarity: float,
+        initial_cost: float,
+        flat_fermi_only: bool,
+    ) -> list[tuple[np.ndarray, float | None]]:
+        """Further starts for the stage, each with its cost where known: the populated-gap and
+        opposite-gap seeds of DPB's Fermi energy, and recovery seeds where the search did not
+        move from a nonstationary or rank-deficient start."""
+        coordinates, names = objective.coordinates, objective.names
+        x = coordinates.point
+        # Flat initial derivatives can terminate immediately in a populated/hidden-band limit.
+        # A stationary full-rank nonzero-residual optimum does not need recovery.
+        # Rank loss can conceal a useful direction even when its computed gradient is zero.
+        deficient = np.linalg.matrix_rank(start_jac) < len(names)
+        nonstationary = stationarity > STATIONARITY_TOL
+        seeds: list[tuple[np.ndarray, float | None]] = []
+        best_parameters = p | coordinates.decode(best)
+        if self.dpb and "fermi_energy" in names and best_cost > _AUDIT_RTOL:
+            if self.in_intrinsic_gap(best_parameters):
+                seeds.extend(
+                    self.populated_gap_seeds(
+                        objective.residual, coordinates, best_parameters, best, best_cost
+                    )
+                )
+            elif "band_gap" in names:
+                opposite = self.opposite_gap_seed(coordinates, best_parameters, best)
+                if opposite is not None:
+                    seeds.append((opposite, None))
+        if (
+            not flat_fermi_only
+            and np.linalg.norm(best - x) <= 1e-10
+            and initial_cost > 1e-8
+            and (deficient or nonstationary)
+        ):
+            seeds.extend((seed, None) for seed in self.recovery_seeds(coordinates))
+        return seeds
+
+    def _stage_recoveries(
+        self,
+        objective: "_StageObjective",
+        seeds: list[tuple[np.ndarray, float | None]],
+        best: np.ndarray,
+        best_cost: float,
+        uncertified_cost: float,
+    ) -> tuple[np.ndarray, float, float]:
+        """The stage's search from each seed, keeping the lowest certified cost; the best point,
+        its cost and the lowest uncertified cost."""
+        coordinates = objective.coordinates
+        x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
+        tried = {tuple(x)}
+        for seed, seed_cost in seeds:
+            key = tuple(seed)
+            if key in tried:
+                continue
+            tried.add(key)
+            seed_cost = _recovery_seed_cost(objective, seed, seed_cost, best_cost)
+            if seed_cost is None:
+                continue
+            self.recoveries += 1
+            objective.rejected_trial = None
+            try:
+                trial_result = least_squares(
+                    objective.residual,
+                    seed,
+                    jac=objective.recovery_jacobian,
+                    bounds=(lower, upper),
+                    ftol=1e-11,
+                    xtol=1e-11,
+                    gtol=1e-8,
+                    max_nfev=125,
+                )
+            except DerivativeValidationError:
+                if objective.rejected_trial is not None:
+                    uncertified_cost = min(
+                        uncertified_cost, objective.cost_at(objective.rejected_trial)
+                    )
+                uncertified_cost = min(uncertified_cost, seed_cost)
+                continue
+            trial_cost = float(np.dot(trial_result.fun, trial_result.fun))
+            if trial_cost < best_cost:
+                best, best_cost = trial_result.x, trial_cost
+            if best_cost - seed_cost > _AUDIT_RTOL * max(1.0, best_cost):
+                try:
+                    objective.jacobian(seed)
+                except DerivativeValidationError:
+                    uncertified_cost = min(uncertified_cost, seed_cost)
+                else:
+                    best, best_cost = seed, seed_cost
+        return best, best_cost, uncertified_cost
+
+    def result(self, status: FitStatus, termination: str, consistent: bool) -> FitResult:
+        residuals: dict[Quantity, ResidualDiagnostics] = {}
         unidentified: set[str] = set()
         at_bounds = self.at_bounds()
         bound_limited: set[str] = set()
         curves: dict[Quantity, np.ndarray] = {}
         for q in self.mode.quantities:
-            predicted = final_prediction(q, self.values)
-            curves[q] = predicted
-            delta = predicted - self.data[q][1]
-            magnitude = float(np.linalg.norm(self.data[q][1]))
-            residuals[q] = ResidualDiagnostics(
-                float(np.linalg.norm(delta) / np.sqrt(len(delta))),
-                float(np.linalg.norm(delta) / magnitude) if magnitude else None,
-                QUANTITY_UNITS[q],
+            self._terminal_quantity(
+                q, status, termination, at_bounds, unidentified, bound_limited, residuals, curves
             )
-            self.objectives[q] = float(np.dot(delta * _SCALE[q], delta * _SCALE[q]))
-            amp = self.amplitude(q)
-            if amp in self.free:
-                sign = np.sign(self.values[amp]) if amp == "band_mass" else 1.0
-                shape = final_prediction(q, self.values | {amp: float(sign)})
-                if np.linalg.norm(shape) == 0:
-                    unidentified.add(amp)
-            stage = next(s for s in self.mode.stages if s.quantity == q)
-            names = [n for n in stage.parameters if n in self.free and n != amp]
-            jac = np.empty((len(delta), 0))
-            x = lower = upper = np.empty(0)
-            if names:
-                coordinates = _Coordinates(names, self.values, self.bound)
-                x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
-
-                def at_final(
-                    z: np.ndarray,
-                    q: Quantity = q,
-                    coordinates: _Coordinates = coordinates,
-                ) -> np.ndarray:
-                    return final_prediction(q, self.values | coordinates.decode(z)) * _SCALE[q]
-
-                try:
-                    jac = self.jacobian(q, at_final, coordinates, self.values, x, terminal=True)
-                except DerivativeValidationError:
-                    # A stall at an uncertified stage start has no certified terminal derivative
-                    # either, so its optimality is left out. Any other result needs one.
-                    if termination != "derivative_search_stall":
-                        raise
-                    self.optimality.pop(q, None)
-                    continue
-                unidentified.update(
-                    n for n, column in zip(names, jac.T, strict=True) if np.linalg.norm(column) == 0
-                )
-            # Include the analytic reciprocal-amplitude direction in the same
-            # terminal-vector gradient, even if the budget interrupted a sweep.
-            if amp in self.free:
-                assert amp is not None
-                power = 1.5 if q == "hall" else 1.0
-                inverse = abs(self.values[amp]) ** (-power)
-                edges = sorted((abs(self.bound(amp).lower), abs(self.bound(amp).upper)))
-                inv_low = edges[1] ** (-power) / inverse
-                inv_high = edges[0] ** (-power) / inverse if edges[0] else np.inf
-                jac = np.column_stack((jac, predicted * _SCALE[q]))
-                x = np.append(x, 1.0)
-                lower = np.append(lower, inv_low)
-                upper = np.append(upper, inv_high)
-            self.optimality[q] = (
-                _projected_optimality(jac, delta * _SCALE[q], x, lower, upper)
-                if jac.shape[1]
-                else 0.0
-            )
-            if status == "converged" and jac.shape[1]:
-                columns = names + ([amp] if amp in self.free else [])
-                bound_limited.update(
-                    name
-                    for name, binds in zip(
-                        columns,
-                        _bound_binds(jac, delta * _SCALE[q], x, lower, upper),
-                        strict=True,
-                    )
-                    if binds and name in at_bounds
-                )
         issues = active_issue_ids(
             self.mode,
             self.request.scattering,
@@ -1294,50 +969,7 @@ class _Engine:
         )
         found = None
         if status == "converged":
-            # The engine's documented errors (5 % S and ρ, 10 % R_H, with its floors), from the
-            # model's curves: the residuals can scale them up, never down, so smooth or noise-free
-            # data do not shrink every standard error with their residuals (D33).
-            sigma = _documented_sigma(
-                {q: final_prediction(q, self.values) for q in self.mode.quantities},
-                {q: self.data[q][1] for q in self.mode.quantities},
-            )
-
-            # A quantity of n interpolated points from m measured ones counts as m points: each
-            # residual weighs m/n, as in the engine (`assess` takes the counts).
-            weight = {
-                q: np.sqrt(min(n, (self.request.measured_points or {}).get(q, n)) / n)
-                for q in self.mode.quantities
-                for n in (len(self.data[q][1]),)
-            }
-
-            def whitened(p: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-                return {
-                    q: weight[q]
-                    * (final_prediction(q, self.values | dict(p)) - self.data[q][1])
-                    / sigma[q]
-                    for q in self.mode.quantities
-                }
-
-            assessed = [n for n in sorted(self.free) if n not in at_bounds]
-            found = assess(
-                whitened,
-                self.values,
-                assessed,
-                {n: self.bound(n) for n in self.free},
-                {q: self.data[q][1] / sigma[q] for q in self.mode.quantities},
-                domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
-                scale_floors=dict.fromkeys(
-                    ("fermi_energy", "band_gap", "band_offset_k"),
-                    max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
-                ),
-                noise_floor=1.0,
-                counts=self.request.measured_points,
-            )
-            if self.request.explicit_bands is None and "band_gap" in assessed:
-                found = _with_unseen_band_2(found, whitened, self.values, assessed, self.data)
-                unidentified.update(
-                    n for n, p in found.by_parameter.items() if "band_unseen" in p.reasons
-                )
+            found = self._terminal_identifiability(at_bounds, unidentified)
         return FitResult(
             dict(self.values),
             status,
@@ -1364,8 +996,156 @@ class _Engine:
             ),
         )
 
+    def _final_prediction(self, q: Quantity, p: Mapping[str, float]) -> np.ndarray:
+        """One independent kernel call at `p`, counted. Terminal diagnostics have a bounded number
+        of them outside the optimization budget, always at the exact retained endpoint."""
+        self.evaluations += 1
+
+        with mm.independent_chemical_potential(), independent_explicit_potentials():
+            return evaluate_quantity(
+                q,
+                self.data[q][0],
+                p,
+                self.mode.id,
+                self.request.scattering,
+                self.n,
+                band_1_degeneracy=self.request.band_1_degeneracy,
+                band_2_degeneracy=self.request.band_2_degeneracy,
+                explicit_bands=self.request.explicit_bands,
+            )
+
+    def _terminal_quantity(
+        self,
+        q: Quantity,
+        status: FitStatus,
+        termination: str,
+        at_bounds: list[str],
+        unidentified: set[str],
+        bound_limited: set[str],
+        residuals: dict[Quantity, ResidualDiagnostics],
+        curves: dict[Quantity, np.ndarray],
+    ) -> None:
+        """One quantity at the endpoint: its curve, residuals, objective and projected optimality,
+        the parameters with no derivative, and the bounds that bind its stage."""
+        predicted = self._final_prediction(q, self.values)
+        curves[q] = predicted
+        delta = predicted - self.data[q][1]
+        magnitude = float(np.linalg.norm(self.data[q][1]))
+        residuals[q] = ResidualDiagnostics(
+            float(np.linalg.norm(delta) / np.sqrt(len(delta))),
+            float(np.linalg.norm(delta) / magnitude) if magnitude else None,
+            QUANTITY_UNITS[q],
+        )
+        self.objectives[q] = float(np.dot(delta * _SCALE[q], delta * _SCALE[q]))
+        amp = self.amplitude(q)
+        if amp in self.free:
+            sign = np.sign(self.values[amp]) if amp == "band_mass" else 1.0
+            shape = self._final_prediction(q, self.values | {amp: float(sign)})
+            if np.linalg.norm(shape) == 0:
+                unidentified.add(amp)
+        stage = next(s for s in self.mode.stages if s.quantity == q)
+        names = [n for n in stage.parameters if n in self.free and n != amp]
+        jac = np.empty((len(delta), 0))
+        x = lower = upper = np.empty(0)
+        if names:
+            coordinates = _Coordinates(names, self.values, self.bound)
+            x, lower, upper = coordinates.point, coordinates.lower, coordinates.upper
+
+            def at_final(z: np.ndarray) -> np.ndarray:
+                return self._final_prediction(q, self.values | coordinates.decode(z)) * _SCALE[q]
+
+            try:
+                jac = self.jacobian(q, at_final, coordinates, self.values, x, terminal=True)
+            except DerivativeValidationError:
+                # A stall at an uncertified stage start has no certified terminal derivative
+                # either, so its optimality is left out. Any other result needs one.
+                if termination != "derivative_search_stall":
+                    raise
+                self.optimality.pop(q, None)
+                return
+            unidentified.update(
+                n for n, column in zip(names, jac.T, strict=True) if np.linalg.norm(column) == 0
+            )
+        # Include the analytic reciprocal-amplitude direction in the same
+        # terminal-vector gradient, even if the budget interrupted a sweep.
+        if amp in self.free:
+            assert amp is not None
+            power = 1.5 if q == "hall" else 1.0
+            inverse = abs(self.values[amp]) ** (-power)
+            edges = sorted((abs(self.bound(amp).lower), abs(self.bound(amp).upper)))
+            inv_low = edges[1] ** (-power) / inverse
+            inv_high = edges[0] ** (-power) / inverse if edges[0] else np.inf
+            jac = np.column_stack((jac, predicted * _SCALE[q]))
+            x = np.append(x, 1.0)
+            lower = np.append(lower, inv_low)
+            upper = np.append(upper, inv_high)
+        self.optimality[q] = (
+            projected_optimality(jac, delta * _SCALE[q], x, lower, upper) if jac.shape[1] else 0.0
+        )
+        if status == "converged" and jac.shape[1]:
+            columns = names + ([amp] if amp in self.free else [])
+            bound_limited.update(
+                name
+                for name, binds in zip(
+                    columns,
+                    bound_binds(jac, delta * _SCALE[q], x, lower, upper),
+                    strict=True,
+                )
+                if binds and name in at_bounds
+            )
+
+    def _terminal_identifiability(
+        self, at_bounds: list[str], unidentified: set[str]
+    ) -> Identifiability:
+        """The local identifiability at a converged endpoint, under the engine's documented
+        errors, with band 2 not determined where the data do not see it."""
+        # The engine's documented errors (5 % S and ρ, 10 % R_H, with its floors), from the
+        # model's curves: the residuals can scale them up, never down, so smooth or noise-free
+        # data do not shrink every standard error with their residuals (D33).
+        sigma = _documented_sigma(
+            {q: self._final_prediction(q, self.values) for q in self.mode.quantities},
+            {q: self.data[q][1] for q in self.mode.quantities},
+        )
+
+        # A quantity of n interpolated points from m measured ones counts as m points: each
+        # residual weighs m/n, as in the engine (`assess` takes the counts).
+        weight = {
+            q: np.sqrt(min(n, (self.request.measured_points or {}).get(q, n)) / n)
+            for q in self.mode.quantities
+            for n in (len(self.data[q][1]),)
+        }
+
+        def whitened(p: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
+            return {
+                q: weight[q]
+                * (self._final_prediction(q, self.values | dict(p)) - self.data[q][1])
+                / sigma[q]
+                for q in self.mode.quantities
+            }
+
+        assessed = [n for n in sorted(self.free) if n not in at_bounds]
+        found = assess(
+            whitened,
+            self.values,
+            assessed,
+            {n: self.bound(n) for n in self.free},
+            {q: self.data[q][1] / sigma[q] for q in self.mode.quantities},
+            domain_errors=(mm.ChemicalPotentialError, NonFiniteModelError),
+            scale_floors=dict.fromkeys(
+                ("fermi_energy", "band_gap", "band_offset_k"),
+                max(float(np.max(self.data[q][0])) for q in self.mode.quantities),
+            ),
+            noise_floor=1.0,
+            counts=self.request.measured_points,
+        )
+        if self.request.explicit_bands is None and "band_gap" in assessed:
+            found = _with_unseen_band_2(found, whitened, self.values, assessed, self.data)
+            unidentified.update(
+                n for n, p in found.by_parameter.items() if "band_unseen" in p.reasons
+            )
+        return found
+
     def at_bounds(self) -> list[str]:
-        """The free parameters within 1e-6, relative, of a finite public bound."""
         found: list[str] = []
         for n in sorted(self.free):
             b = self.bound(n)
@@ -1378,15 +1158,85 @@ class _Engine:
         return found
 
 
+class _StageObjective:
+    """One stage's scaled residuals on its coordinates, with its validated Jacobian.
+
+    While `profiling`, each trial first profiles the stage's free amplitude (`_Engine.profile`).
+    `rejected_trial` is the last point whose derivative no stencil could certify."""
+
+    def __init__(
+        self,
+        engine: "_Engine",
+        q: Quantity,
+        base: Mapping[str, float],
+        coordinates: _Coordinates,
+        names: list[str],
+        amp: str | None,
+        target: np.ndarray,
+    ) -> None:
+        self.engine, self.q, self.base = engine, q, base
+        self.coordinates, self.names, self.amp, self.target = coordinates, names, amp, target
+        self.profiling = True
+        self.relative = "G" if engine.request.scattering == "dis" else "B"
+        self.rejected_trial: np.ndarray | None = None
+
+    def prediction(self, z: np.ndarray) -> np.ndarray:
+        v = dict(self.base) | self.coordinates.decode(z)
+        if self.profiling:
+            self.engine.profile(self.q, v)
+        return self.engine.predict(self.q, v) * _SCALE[self.q]
+
+    def evaluate(self, z: np.ndarray) -> np.ndarray:
+        error: np.ndarray = self.prediction(z) - self.target
+        return error
+
+    def residual(self, z: np.ndarray) -> np.ndarray:
+        try:
+            return self.evaluate(z)
+        except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
+            return np.full_like(self.target, np.inf)
+
+    def jacobian(self, z: np.ndarray) -> np.ndarray:
+        engine, amp = self.engine, self.amp
+        if (
+            self.profiling
+            and self.q == "resistivity"
+            and engine.dpb
+            and engine.request.explicit_bands is None
+            and engine.request.scattering in {"acPh", "dis"}
+            and amp in engine.free
+            and self.names == [self.relative]
+        ):
+            assert amp is not None
+            derivative = engine.profiled_resistivity_derivative(
+                dict(self.base) | self.coordinates.decode(z), amp, self.relative
+            )
+            if derivative is not None:
+                return np.asarray(derivative[:, None] * self.coordinates.scale[0])
+        return engine.jacobian(
+            self.q, self.evaluate, self.coordinates, self.base, z, prediction=self.prediction
+        )
+
+    def cost_at(self, z: np.ndarray) -> float:
+        error = self.evaluate(z)
+        return float(np.dot(error, error))
+
+    def recovery_jacobian(self, z: np.ndarray) -> np.ndarray:
+        try:
+            return self.jacobian(z)
+        except DerivativeValidationError:
+            self.rejected_trial = z
+            raise
+
+
 def _failed(
     request: FitRequest,
     engine: _Engine | None,
     error: Exception,
     termination: str = "numerical_failure",
 ) -> FitResult:
-    from seeband_core.band_models import _failure_message, _log_failure
 
-    _log_failure(error)
+    log_failure(error)
     if isinstance(error, DerivativeValidationError):
         termination = "derivative_validation_failure"
     return FitResult(
@@ -1395,7 +1245,7 @@ def _failed(
         message=(
             "The fit derivative could not be verified in the admissible domain."
             if isinstance(error, DerivativeValidationError)
-            else _failure_message(error)
+            else failure_message(error)
         ),
         held=tuple(sorted(request.held)),
         algorithm="verified-sequential-v2",
@@ -1412,24 +1262,18 @@ def _failed(
     )
 
 
-# P35 (#265): plain sweeps are kept while each sweep shortens the step by at least this factor.
+# Plain sweeps are kept while each sweep shortens the step by at least this factor (#265).
 _SWEEP_CONTRACTION = 0.9
 
 
 class _SweepAcceleration:
-    """Locate the sweep fixed point when plain sweeps do not contract.
+    """Locate the sweep fixed point v = G(v) when plain sweeps do not contract.
 
-    A sweep maps a free vector v to G(v), the result of every stage in turn. The estimator is the
-    fixed point v = G(v), where each stage is conditionally optimal; the stage audits certify it.
-    Plain sweeps are block Gauss-Seidel and approach it only when G contracts there. With a
-    shared band parameter its linearization can have an eigenvalue above one, as for DPB
-    ionized (≈1.05) and acPhDis (≈2.6) on #265's samples, and the sweeps then drift away.
-
-    After a step that grows, or two in a row that do not shrink by `_SWEEP_CONTRACTION`, the next
-    sweep starts from the Anderson (type II) combination of the recent sweeps, which for a linear
-    map is GMRES on v − G(v) and needs no contraction. This changes only where a sweep starts:
-    every returned vector is a sweep output, audited as before. An extrapolated start outside the
-    bounds is clipped, and one that has no valid prediction restarts the history.
+    Plain sweeps are block Gauss-Seidel and converge only when G contracts; with a shared band
+    parameter its linearization can have an eigenvalue above one (DPB ionized ≈1.05 and acPhDis ≈2.6
+    on #265's samples). After a growing step, or two that do not shrink by `_SWEEP_CONTRACTION`, the
+    next sweep starts from the Anderson (type II) combination, GMRES on v − G(v) for a linear map.
+    Only the start changes: every returned vector is a sweep output, audited as before.
     """
 
     def __init__(self, engine: _Engine) -> None:
@@ -1457,7 +1301,6 @@ class _SweepAcceleration:
         norms = [float(np.linalg.norm(f)) for f in steps]
         if not self.active:
             ratios = [b / a for a, b in zip(norms, norms[1:], strict=False) if a > 0]
-            # A growing step, or two in a row that shrink by less than the contraction factor.
             self.active = bool(ratios) and (
                 ratios[-1] >= 1.0 or (len(ratios) >= 2 and min(ratios[-2:]) >= _SWEEP_CONTRACTION)
             )
@@ -1468,7 +1311,6 @@ class _SweepAcceleration:
             steps = steps[-3:]
         if len(steps) < 2 or not np.all(np.isfinite(steps)):
             return final
-        # Columns are successive differences of the steps and of the sweep outputs.
         step_changes = np.diff(np.asarray(steps), axis=0).T
         output_changes = np.diff(np.asarray(self.outputs), axis=0).T
         gamma = np.linalg.lstsq(step_changes, steps[-1], rcond=None)[0]
@@ -1492,10 +1334,23 @@ class _SweepAcceleration:
         return start
 
 
-def fit_verified(
+def _recovery_seed_cost(
+    objective: "_StageObjective", seed: np.ndarray, seed_cost: float | None, best_cost: float
+) -> float | None:
+    """A recovery seed's cost, or None where it has none or, beside a band gap, cannot gain."""
+    if seed_cost is None:
+        try:
+            return objective.cost_at(seed)
+        except (mm.NoFiniteChemicalPotentialError, NonFiniteModelError):
+            return None
+    if "band_gap" in objective.names and best_cost - seed_cost <= _AUDIT_RTOL * max(1.0, best_cost):
+        return None
+    return seed_cost
+
+
+def fit_verified(  # noqa: C901, PLR0912, PLR0915 - the verified fit's sweep loop; its stages share one budget and state, in this order
     request: FitRequest, mode: FitMode, on_iteration: IterationCallback | None = None
 ) -> FitResult:
-    """Fit each declared stage and audit every stage at the exact returned vector."""
     if grain_boundary.has_grain_boundary(request.scattering):
         # No declared stage holds the grain-boundary parameters, which would never move.
         raise ValueError("Grain boundaries use fit-engine-v1")
@@ -1503,7 +1358,6 @@ def fit_verified(
     callback_error: Exception | None = None
     try:
         engine = _Engine(request, mode)
-        # The S stage precedes rho, but an explicit measured vector includes rho.
         # Profile a free zero conductivity amplitude before computing the first curve.
         if request.explicit_bands is not None and "resistivity" in mode.quantities:
             amplitude = engine.amplitude("resistivity")
@@ -1554,7 +1408,7 @@ def fit_verified(
                 old, new = float(np.dot(before, before)), float(np.dot(after, after))
                 gain = max(0.0, old - new)
                 engine.optimality[q] = stationarity
-                if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > _STATIONARITY_TOL:
+                if gain > _AUDIT_RTOL * max(1.0, old) or stationarity > STATIONARITY_TOL:
                     consistent = False
             if consistent and conflict.undone():
                 return engine.result("stalled", "stages_conflict", False)
@@ -1588,19 +1442,13 @@ STAGE_CONFLICT_RATIO = 2.0
 class _StageConflict:
     """Whether the stages, each at its own conditional optimum, have undone one another.
 
-    Each stage fits only its own parameters, so a later stage can move the shared ones where an
-    earlier quantity fits much worse, and the sweep can settle there with every stage at its
-    conditional optimum and the data as a whole badly missed. At the end of each sweep this keeps
-    χ² over every quantity under the documented default errors (`fit_engine.error_model`, σ from
-    the data, so the same σ for every sweep), and a settled end is undone when its χ² is above
-    `STAGE_CONFLICT_RATIO` times the best earlier sweep end, plus 1. The fit then returns the last
-    sweep's values, as a stalled result. S always has its absolute floor; a ρ or R_H measured as
-    exactly 0 at every point has no error scale and is left out. Every verified fit with more than
-    one quantity has the check, SPB and explicit DPB as well as legacy DPB.
+    A later stage can move shared parameters where an earlier quantity fits much worse, with every
+    stage still conditionally optimal. A settled sweep end is undone when its χ² under the default
+    errors (σ from the data, the same for every sweep) is above `STAGE_CONFLICT_RATIO` times the
+    best earlier sweep end, plus 1; the fit then returns the last sweep as stalled.
     """
 
     def __init__(self, engine: _Engine) -> None:
-        from seeband_core.fit_engine import error_model
 
         self.engine = engine
         errors = error_model(tuple(engine.mode.quantities))
@@ -1640,105 +1488,9 @@ def fitted_bounds(request: FitRequest, mode: FitMode) -> dict[str, Bounds]:
     return {name: engine.bound(name) for name in sorted(engine.fitted)}
 
 
-def fitted_predictor(
-    request: FitRequest, mode: FitMode
-) -> Callable[[Mapping[str, float]], dict[Quantity, np.ndarray]]:
-    """The model's value of each quantity of `mode` at the request's temperatures, in their order.
-
-    It evaluates as a verified fit does, without reusing roots, and raises
-    `mm.ChemicalPotentialError` or `NonFiniteModelError` outside the model's domain.
-    """
-    ratio = request.band_2_degeneracy / request.band_1_degeneracy
-    temperatures = {
-        q: np.asarray(request.measurements[q].temperature_k, dtype=float) for q in mode.quantities
-    }
-
-    def predict(parameters: Mapping[str, float]) -> dict[Quantity, np.ndarray]:
-        return {
-            q: _evaluate_quantity(
-                q,
-                t,
-                parameters,
-                mode.id,
-                request.scattering,
-                ratio,
-                band_1_degeneracy=request.band_1_degeneracy,
-                band_2_degeneracy=request.band_2_degeneracy,
-                explicit_bands=request.explicit_bands,
-            )
-            for q, t in temperatures.items()
-        }
-
-    return predict
-
-
-def evaluate(
-    model_id: str,
-    fit_mode: str,
-    parameters: Mapping[str, float],
-    temperature_k: np.ndarray,
-    scattering: str | None,
-    degen: float = 1.0,
-    *,
-    quantities: tuple[Quantity, ...] | None = None,
-    check_finite: bool = True,
-    band_1_degeneracy: float = 1.0,
-    band_2_degeneracy: float | None = None,
-    explicit_bands: ExplicitBands | None = None,
-) -> dict[Quantity, np.ndarray]:
-    """Evaluate built-in measured quantities on the supplied temperatures in core units."""
-    from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
-
-    if model_id not in ("spb", "dpb") or not fit_mode.startswith(model_id + "_"):
-        raise ValueError("Unknown built-in model")
-    mode = (
-        explicit_dpb_description(explicit_bands.uses_fermi_energy).fit_mode(fit_mode)
-        if explicit_bands is not None and model_id == "dpb"
-        else load_desktop_descriptions()[model_id].fit_mode(fit_mode)
-    )
-    mode.parameters_for(scattering)
-    if not (0 < degen < np.inf and 0 < band_1_degeneracy < np.inf):
-        raise ValueError("Band degeneracies must be positive")
-    selected = mode.quantities if quantities is None else quantities
-    if any(q not in mode.quantities for q in selected):
-        raise ValueError("Quantity is not available for this fit mode")
-    if explicit_bands is not None:
-        from seeband_core.explicit_transport import explicit_curves
-        from seeband_core.fit_quality import CURVE_NAMES
-
-        if model_id != "dpb" or band_2_degeneracy is None:
-            raise ValueError("Explicit DPB requires both absolute valley multiplicities")
-        # S alone needs no conductivity scale, so it stays available where rho and R_H are not.
-        curves = explicit_curves(
-            explicit_bands,
-            fit_mode,
-            parameters,
-            temperature_k,
-            scattering,
-            band_1_degeneracy,
-            band_2_degeneracy,
-            kind="seebeck" if tuple(selected) == ("seebeck",) else "measured",
-        )
-        return {q: curves[CURVE_NAMES[q]] for q in selected}
-    return {
-        q: _evaluate_quantity(
-            q,
-            temperature_k,
-            parameters,
-            fit_mode,
-            scattering,
-            degen,
-            check_finite,
-            band_1_degeneracy=band_1_degeneracy,
-        )
-        for q in selected
-    }
-
-
 # A band 2 past this many T_max on its empty side of E_F is probed (`band_composition`), by moving
 # it `DISTANT_BAND_PUSH`·T_max further out, or failing that, these shorter pushes.
 _PROBE_PUSHES = (100.0, 30.0, 15.0)
-# The parameters a band 2 the data do not see leaves undetermined, where they are assessed.
 _BAND_2_PARAMETERS = ("band_gap", "m_eff", "B", "G", "D")
 
 
@@ -1751,7 +1503,6 @@ def _stated_error_chi2(
     """χ² of the returned `curves` under the documented default errors; None where a curve is not
     finite. A quantity of n interpolated points from m measured ones (`measured`) counts as
     min(n, m) points, each residual weighing m/n in χ², as in the engine. See `StatedErrorChi2`."""
-    from seeband_core.fit_engine import error_model
 
     if not all(np.all(np.isfinite(c)) for c in curves.values()):
         return None
@@ -1783,9 +1534,6 @@ def _stated_error_chi2(
 def _documented_sigma(
     predicted: Mapping[Quantity, np.ndarray], data: Mapping[Quantity, np.ndarray]
 ) -> dict[Quantity, np.ndarray]:
-    """σ of each point under the engine's documented default errors, from the model's curves
-    with the floors from the data (`fit_engine.error_model`)."""
-    from seeband_core.fit_engine import error_model
 
     errors = error_model(tuple(predicted))
     return {
@@ -1803,15 +1551,9 @@ def _with_unseen_band_2(
 ) -> Identifiability:
     """`found`, with band 2's parameters not determined where the data do not see band 2.
 
-    Band 2 of a legacy DPB fit (band 1 a valence band at 0, band 2 at `band_gap` of the type of
-    sign(m_eff)) is a candidate past `DISTANT_BAND_REACH`·T_max on its empty side of the 0 K E_F.
-    It is unseen when moving it further out raises χ² by less than 1, each quantity's part under
-    the errors the assessment scaled for it (`identifiability.scaled_rise`). A probe that fails
-    at every push leaves those parameters not assessed. Local errors at the fit are flat in that
-    direction to rounding, so without the probe such a gap could get a small error on smooth
-    data.
+    Local errors are flat in that direction to rounding, so without the probe such a gap could get a
+    small error on smooth data. A probe that fails at every push leaves them not assessed.
     """
-    from seeband_core.band_composition import distant_bands
 
     t_max = max(float(np.max(t)) for t, _ in data.values())
     sign = 1.0 if values["m_eff"] > 0 else -1.0
