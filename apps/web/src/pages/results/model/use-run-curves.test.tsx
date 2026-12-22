@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as FitModel from "@entities/fit-model";
 import type * as Session from "@entities/session";
@@ -11,11 +11,14 @@ import type { Schema } from "@shared/api";
 
 import { useRunCurves } from "./use-run-curves";
 
-const answers: ((value: unknown) => void)[] = [];
+const answers: {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+}[] = [];
 const post = vi.fn(
   () =>
-    new Promise((resolve) => {
-      answers.push(resolve);
+    new Promise((resolve, reject) => {
+      answers.push({ resolve, reject });
     }),
 );
 
@@ -46,13 +49,19 @@ const run = (number: number): FitRun =>
     interpolation: {},
   }) as unknown as FitRun;
 
+let client = new QueryClient();
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>
-    {children}
-  </QueryClientProvider>
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
 
 describe("useRunCurves", () => {
+  const models = [] as Schema<"ModelResponse">[];
+  const first = run(1);
+  const second = run(2);
+
+  beforeEach(() => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  });
   afterEach(() => {
     cleanup();
     post.mockClear();
@@ -60,19 +69,49 @@ describe("useRunCurves", () => {
   });
 
   it("asks for the second run's curve once the first has its answer", async () => {
-    const models = [] as Schema<"ModelResponse">[];
-    const { result } = renderHook(() => useRunCurves(run(1), run(2), models), {
+    const { result } = renderHook(() => useRunCurves(first, second, models), {
       wrapper,
     });
 
     await waitFor(() => {
       expect(post).toHaveBeenCalledTimes(1);
     });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(post).toHaveBeenCalledTimes(1);
     expect(result.current.samePoints).toBe(true);
 
-    answers[0]?.({ curves: {} });
+    await act(async () => {
+      answers[0]?.resolve({ curves: {} });
+    });
     await waitFor(() => {
       expect(post).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("asks for the second when the first fails", async () => {
+    renderHook(() => useRunCurves(first, second, models), { wrapper });
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      answers[0]?.reject(new Error("refused"));
+    });
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("asks once for the same run on both sides", async () => {
+    renderHook(() => useRunCurves(first, first, models), { wrapper });
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      answers[0]?.resolve({ curves: {} });
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
