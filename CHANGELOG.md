@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- API: a fit may run 300 s by default, up from 180 s, as a `fit-engine-v1`
+  fit fitted again without the carrier type from S may search for 1.25 times
+  its budget, 212.5 s at the largest, and then assesses its result. Such a fit
+  now ends as `budget_reached` with its best point rather than as
+  `fit_timeout`. The server warns at start when `SEEBAND_API_FIT_TIMEOUT_S` is
+  below 272.5 s. No calculated number changes.
 - DPB in the app takes the chemical potential at 300 K, μ, in place of the Fermi energy at
   0 K, for its fits, curves and estimates. The curves and the other parameters of a given
   filling do not depend on which is used. A saved session filled by E_F opens as it was,
