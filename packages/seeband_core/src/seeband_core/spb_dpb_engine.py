@@ -23,7 +23,7 @@ from seeband_core.band_composition import (
     lone_band_starts,
 )
 from seeband_core.band_models import DpbModel, fitted_parameter_names
-from seeband_core.carrier_type import carrier_type_from_seebeck
+from seeband_core.carrier_type import carrier_type_from_measurements
 from seeband_core.engine_result import (
     ALGORITHM,
     CallbackFailed,
@@ -263,8 +263,8 @@ class _BandEngineFit(EngineFit):
             # A held value stays as given; a subset holds the μ its parent searches.
             and (self.level in free or internal)
         )
-        # VB + CB with no carrier type given: the sign of S sets it (`carrier_type_from_seebeck`),
-        # so the search does not wander to a minimum of the other carrier type across the gap.
+        # VB + CB with no carrier type given: the sign of S sets it, so that the
+        # search does not wander to a minimum of the other carrier type across the gap.
         self.carrier_type = self.explicit.carrier_type if self.explicit is not None else None
         self.carrier_type_from_s = False
         if (
@@ -272,13 +272,8 @@ class _BandEngineFit(EngineFit):
             and self.carrier_type is None
             and self.explicit is not None
             and self.explicit.band_configuration == "vb_cb"
-            and "seebeck" in request.measurements
         ):
-            seebeck = request.measurements["seebeck"]
-            counted = (request.measured_points or {}).get("seebeck")
-            # Interpolated points carry no noise of their own, so no lobe can be judged on them.
-            if counted is None or counted >= len(seebeck.values):
-                self.carrier_type = carrier_type_from_seebeck(seebeck.temperature_k, seebeck.values)
+            self.carrier_type = carrier_type_from_measurements(request)
             self.carrier_type_from_s = self.carrier_type is not None
         if self.potential_coordinate and not internal:
             self.start = self.to_internal(self.start)
@@ -1130,7 +1125,7 @@ def fit_dpb_in_two_steps(
         fit_mode.id,
         sorted(fitted_parameter_names(fit_mode, request.scattering)),
         step_fit,
-        lambda: model.fit(replace(request, band_parameters_from="joint"), on_iteration),
+        lambda: model.fit_one_type(replace(request, band_parameters_from="joint"), on_iteration),
         on_iteration,
     )
 

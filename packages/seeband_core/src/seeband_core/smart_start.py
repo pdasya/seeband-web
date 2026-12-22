@@ -14,6 +14,7 @@ from typing import Literal
 
 import numpy as np
 
+from seeband_core.band_models import DpbModel
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.engine_search import error_model
 from seeband_core.explicit_transport import density_at_potential
@@ -269,7 +270,9 @@ def prefit(model_id: str, request: FitRequest, start: Mapping[str, float]) -> di
         extrapolated=False,
         band_parameters_from="seebeck" if two_step_mode(request.fit_mode) else "joint",
     )
-    result = registry.get(model_id).fit(quick)
+    model = registry.get(model_id)
+    # The type S names is enough for a start, and is the one shown with it; the fit tries both.
+    result = model.fit_one_type(quick) if isinstance(model, DpbModel) else model.fit(quick)
     if result.status == "failed":
         raise ValueError("The pre-fit failed")
     values = {name: float(value) for name, value in result.parameters.items()}
