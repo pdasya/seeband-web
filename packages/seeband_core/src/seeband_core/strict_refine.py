@@ -49,11 +49,17 @@ SAME_POINT_UNIT = 1e-3
 # A profile or refit point lower than the best by more than this (relative, on 1 + Q) is a
 # better minimum, not rounding.
 IMPROVEMENT_TOLERANCE = 1e-7
-_OUTSIDE_RESIDUAL = 1e6
 _FIRST_STEP_UNIT = 0.01
-_BISECTIONS = 7
+_MAX_BISECTIONS = 40
+# A profile edge is found when the bracket's Q is within this share of Δ of the window's edge,
+# or the bracket narrower than `_EDGE_UNIT`.
+_EDGE_Q_SHARE = 0.05
+_EDGE_UNIT = 1e-7
+_MAX_STEP_UNIT = 0.05
 _MAX_RESTARTS = 3
-_PROFILE_EVALUATIONS = 150
+_PROFILE_EVALUATIONS = 800
+# A profile point needs Q_p to a small share of Δ (≥ 4), not to rounding.
+_PROFILE_TOLERANCE = 1e-9
 _BOUND_STEPS = (1e-2, 1e-3, 1e-4)
 _AT_BOUND_UNIT = 1e-6
 _LOG_FLOAT_MAX = log(np.finfo(float).max)
@@ -114,21 +120,27 @@ def _q(problem: Problem, u: np.ndarray, budget: Budget) -> float:
     return float(r @ r)
 
 
+def _start_point(
+    u0: np.ndarray, fixed: Mapping[int, float], size: int
+) -> tuple[np.ndarray, list[int]]:
+    u = np.clip(np.asarray(u0, dtype=float), 0.0, 1.0)
+    for i, v in fixed.items():
+        u[i] = v
+    return u, [i for i in range(size) if i not in fixed]
+
+
 def minimize(
     problem: Problem,
     u0: np.ndarray,
     budget: Budget,
     *,
     fixed: Mapping[int, float] | None = None,
-    max_evaluations: int = 400,
+    max_evaluations: int = 2000,
+    tolerance: float = 1e-12,
 ) -> Solution:
     """Local least squares from `u0` with the coordinates in `fixed` held; raises OutsideDomain
     where `u0` itself has no result."""
-    fixed = dict(fixed or {})
-    u0 = np.clip(np.asarray(u0, dtype=float), 0.0, 1.0)
-    for i, v in fixed.items():
-        u0[i] = v
-    free = [i for i in range(len(problem.names)) if i not in fixed]
+    u0, free = _start_point(u0, fixed or {}, len(problem.names))
     start_used = budget.used
     q0 = _q(problem, u0, budget)
     if not free:
@@ -140,18 +152,20 @@ def minimize(
         return u
 
     best_u, best_q = u0, q0
+    # Outside the domain: worse than the start by far, whatever the start's scale.
+    outside = 1e3 * max(1.0, (q0 / problem.size) ** 0.5) if np.isfinite(q0) else 1e100
 
     def fun(z: np.ndarray) -> np.ndarray:
         budget.spend()
         try:
             r = problem.residual(full(z))
         except OutsideDomain:
-            return np.full(problem.size, _OUTSIDE_RESIDUAL)
+            return np.full(problem.size, outside)
         nonlocal best_u, best_q
         q = float(r @ r)
         if q < best_q:
             best_u, best_q = full(z), q
-        return np.asarray(np.clip(r, -1e150, 1e150), dtype=float)
+        return np.asarray(np.clip(r, -1e100, 1e100), dtype=float)
 
     status = "converged"
     try:
@@ -161,10 +175,11 @@ def minimize(
             bounds=(0.0, 1.0),
             method="trf",
             diff_step=1e-7,
-            xtol=1e-12,
-            ftol=1e-12,
-            gtol=1e-12,
-            max_nfev=max_evaluations,
+            xtol=tolerance,
+            ftol=tolerance,
+            gtol=tolerance,
+            # trf's max_nfev leaves out the finite-difference Jacobian's evaluations.
+            max_nfev=max(1, max_evaluations // (1 + len(free))),
         )
         z = res.x
         if res.status == 0:
@@ -176,7 +191,7 @@ def minimize(
         q = _q(problem, u, budget)
     except (OutsideDomain, BudgetSpent):
         return Solution(best_u, best_q, "budget_reached", budget.used - start_used)
-    if q > best_q:
+    if q > best_q + IMPROVEMENT_TOLERANCE * (1.0 + best_q):
         # The best probe, not the end, is kept; it gets no claim of convergence.
         return Solution(best_u, best_q, "best_probe", budget.used - start_used)
     return Solution(u, q, status, budget.used - start_used)
@@ -211,31 +226,61 @@ def _walk(
     """How far from `center` along `index` (sign `direction`) Q_p stays within q_min + delta:
     (edge, open, complete, improvement)."""
     tolerance = IMPROVEMENT_TOLERANCE * (1.0 + q_min)
-    inside_u, inside_x = float(center[index]), center.copy()
+    inside_u, inside_x, inside_q = float(center[index]), center.copy(), q_min
     step = _FIRST_STEP_UNIT
     try:
         while True:
             target = min(1.0, max(0.0, inside_u + direction * step))
             if target == inside_u:
                 return inside_u, True, True, None
-            s = minimize(
-                problem,
-                inside_x,
-                budget,
-                fixed={index: target},
-                max_evaluations=_PROFILE_EVALUATIONS,
-            )
-            if s.status == "budget_reached":
+            s = _profile_point(problem, inside_x, index, target, budget)
+            if _unreliable(s, q_min + delta):
                 return inside_u, False, False, None
             if s.q < q_min - tolerance:
                 return inside_u, False, True, s
             if s.q > q_min + delta:
-                return _bisect(problem, index, q_min, delta, budget, inside_u, inside_x, target)
-            inside_u, inside_x = target, s.u
+                return _bisect(
+                    problem,
+                    index,
+                    q_min,
+                    delta,
+                    budget,
+                    (inside_u, inside_q),
+                    inside_x,
+                    (target, s.q),
+                )
+            inside_u, inside_x, inside_q = target, s.u, s.q
             if s.q - q_min < 0.25 * delta:
-                step *= 2.0
+                step = min(_MAX_STEP_UNIT, 2.0 * step)
     except (BudgetSpent, OutsideDomain):
         return inside_u, False, False, None
+
+
+def _profile_point(
+    problem: Problem, start: np.ndarray, index: int, target: float, budget: Budget
+) -> Solution:
+    """Q_p at `target`, re-minimised once with a larger allowance if the first solve stopped on
+    its own limit; a solve that still does not converge is not trusted for an edge."""
+    fixed, tol = {index: target}, _PROFILE_TOLERANCE
+    s = minimize(
+        problem, start, budget, fixed=fixed, max_evaluations=_PROFILE_EVALUATIONS, tolerance=tol
+    )
+    if s.status == "iteration_limit":
+        s = minimize(
+            problem,
+            s.u,
+            budget,
+            fixed=fixed,
+            max_evaluations=4 * _PROFILE_EVALUATIONS,
+            tolerance=tol,
+        )
+    return s
+
+
+def _unreliable(s: Solution, limit: float) -> bool:
+    """An unconverged solve can only overstate Q_p: it still proves a point inside the window,
+    but not one outside it."""
+    return s.status == "budget_reached" or (s.status == "iteration_limit" and s.q > limit)
 
 
 def _bisect(
@@ -244,26 +289,31 @@ def _bisect(
     q_min: float,
     delta: float,
     budget: Budget,
-    lo_u: float,
+    inside: tuple[float, float],
     lo_x: np.ndarray,
-    hi_u: float,
+    outside: tuple[float, float],
 ) -> tuple[float, bool, bool, Solution | None]:
-    """The crossing of q_min + delta between `lo_u` (inside, reached at `lo_x`) and `hi_u`."""
+    """The crossing of q_min + delta between `inside` (u, Q_p ≤ limit, reached at `lo_x`) and
+    `outside` (u, Q_p > limit). Returns the outer end of the final bracket, so that an interval
+    is never narrower than the set it stands for by more than the bracket."""
     tolerance = IMPROVEMENT_TOLERANCE * (1.0 + q_min)
-    for _ in range(_BISECTIONS):
+    limit = q_min + delta
+    (lo_u, lo_q), (hi_u, hi_q) = inside, outside
+    for _ in range(_MAX_BISECTIONS):
+        close = limit - lo_q <= _EDGE_Q_SHARE * delta and hi_q - limit <= _EDGE_Q_SHARE * delta
+        if close or abs(hi_u - lo_u) <= _EDGE_UNIT:
+            return hi_u, False, True, None
         mid = 0.5 * (lo_u + hi_u)
-        m = minimize(
-            problem, lo_x, budget, fixed={index: mid}, max_evaluations=_PROFILE_EVALUATIONS
-        )
-        if m.status == "budget_reached":
-            return lo_u, False, False, None
+        m = _profile_point(problem, lo_x, index, mid, budget)
+        if _unreliable(m, limit):
+            return hi_u, False, False, None
         if m.q < q_min - tolerance:
             return lo_u, False, True, m
-        if m.q > q_min + delta:
-            hi_u = mid
+        if m.q > limit:
+            hi_u, hi_q = mid, m.q
         else:
-            lo_u, lo_x = mid, m.u
-    return 0.5 * (lo_u + hi_u), False, True, None
+            lo_u, lo_x, lo_q = mid, m.u, m.q
+    return hi_u, False, False, None
 
 
 def profile(
@@ -307,27 +357,31 @@ def _merge(intervals: Sequence[Interval]) -> tuple[Interval, ...]:
 
 def bound_check(
     problem: Problem, center: np.ndarray, q_min: float, index: int, budget: Budget
-) -> str:
+) -> tuple[str, Solution | None]:
     """How Q_p rises from a coordinate on its bound into the box, on shrinking steps:
     `pushes_past_bound` (a steady positive slope: the data pull past the bound, locally),
-    `one_sided_sensitivity` (Q rises, the slope fading to 0), `flat`, `improvement_found` or
-    `unchecked`."""
+    `one_sided_sensitivity` (Q rises, the slope fading to 0), `flat`, `improvement_found` (with
+    the better point) or `unchecked`. The thresholds are not yet calibrated against Δ."""
     u = float(center[index])
     inward = 1.0 if u <= _AT_BOUND_UNIT else -1.0 if u >= 1.0 - _AT_BOUND_UNIT else 0.0
     if inward == 0.0:
-        return "interior"
+        return "interior", None
     tolerance = IMPROVEMENT_TOLERANCE * (1.0 + q_min)
     slopes = []
     try:
         for h in _BOUND_STEPS:
             s = minimize(problem, center, budget, fixed={index: u + inward * h})
             if s.status == "budget_reached":
-                return "unchecked"
+                return "unchecked", None
             if s.q < q_min - tolerance:
-                return "improvement_found"
+                return "improvement_found", s
             slopes.append((s.q - q_min) / h)
     except (BudgetSpent, OutsideDomain):
-        return "unchecked"
+        return "unchecked", None
+    return _slope_kind(slopes, tolerance), None
+
+
+def _slope_kind(slopes: Sequence[float], tolerance: float) -> str:
     if max(abs(x) for x in slopes) * _BOUND_STEPS[0] <= tolerance:
         return "flat"
     if min(slopes) > 0 and slopes[-1] >= 0.5 * slopes[0]:
@@ -543,7 +597,8 @@ class StrictResult:
     route: str
     view_fingerprint: str
     values: Mapping[str, float]
-    q: float
+    q: float  # with the exact curves
+    q_search: float  # with the fast curves the search used, which set the window
     points: int
     free: tuple[str, ...]
     nu: int
@@ -592,78 +647,117 @@ class _Assessment:
     checks: dict[str, str]
 
 
+@dataclass(frozen=True)
+class Protocol:
+    """How a structure step searches; scenarios that are compared share one.
+
+    `refine` is M, the most distinct starts refined. The strict path (default) leaves out every
+    start that ρ took part in, and fills what a partial start lacks from the middle of the
+    bounds rather than from such a start. `from_current` is the separate Refine from the user's
+    current values: those starts are used, and the result says so (route "from_current")."""
+
+    refine: int = 3
+    evaluations: int = 60_000
+    seconds: float | None = None
+    refine_evaluations: int = 2000
+    start_uses_rho: bool = False
+    from_current: bool = False
+    b_starts: bool = True  # B at its lower bound, geometric centre and upper bound, where free
+
+
+DEFAULT_PROTOCOL = Protocol()
+
+
 def refine_structure(
     view: StructureView,
     candidates: Sequence[Candidate] = (),
+    protocol: Protocol = DEFAULT_PROTOCOL,
     *,
-    start_uses_rho: bool = False,
-    from_current: bool = False,
-    refine: int = 3,
-    evaluations: int = 60_000,
-    seconds: float | None = None,
-    refine_evaluations: int = 400,
     profiles: bool = True,
 ) -> StrictResult:
-    """The structure step from the view's own values (the start) and `candidates`; every
-    structural value a candidate lacks is the view's. See the module docstring.
-
-    The strict path (default) leaves out every start that ρ took part in, so that ρ cannot reach
-    the structure through a start. `from_current` is the separate Refine from the user's current
-    values: such starts are used, and the result says so (route "from_current")."""
+    """The structure step from the view's own values (the start) and `candidates`.
+    See the module docstring and `Protocol`."""
     coords = _Coordinates(view, view.projects_m1)
-    search = _Search(view, coords, _problem(view, coords), Budget(evaluations, seconds))
-    starts = [Candidate("start", view.values, start_uses_rho), *candidates]
-    pool = _screen(search, starts, from_current)
-    _refine_pool(search, pool[:refine], refine_evaluations)
+    search = _Search(
+        view, coords, _problem(view, coords), Budget(protocol.evaluations, protocol.seconds)
+    )
+    trusted = not protocol.start_uses_rho or protocol.from_current
+    fill = dict(view.values) if trusted else coords.to_values(np.full(len(coords.names), 0.5))
+    starts = [Candidate("start", view.values, protocol.start_uses_rho), *candidates]
+    if protocol.b_starts and "B" in coords.names:
+        b = view.bounds["B"]
+        for label, value in (
+            ("B lower bound", b.lower),
+            ("B centre", (b.lower * b.upper) ** 0.5),
+            ("B upper bound", b.upper),
+        ):
+            starts.append(Candidate(label, {**fill, "B": value}))
+    pool = _screen(search, starts, protocol.from_current, fill)
+    _refine_pool(search, pool[: protocol.refine], protocol.refine_evaluations)
     nu = view.points - len(view.free)
     restarts = 0
     while True:
         assessment, improved = _assess(search, nu, profiles)
-        if improved is None or restarts >= _MAX_RESTARTS:
+        if improved is None:
+            break
+        search.ends.append((-1, minimize(search.problem, improved.u, search.budget)))
+        if restarts >= _MAX_RESTARTS:
+            # The ranges were found against a Q_min now known to be too high.
+            search.notes.append("restarts_exhausted: a lower Q was found after the last restart")
+            search.complete = False
+            assessment = _assess(search, nu, False)[0]
             break
         restarts += 1
         search.notes.append("a profile found a lower Q; the search restarted from it")
-        search.ends.append((-1, minimize(search.problem, improved.u, search.budget)))
     if assessment.delta is None:
         search.notes.append("no window: fewer points than free parameters")
     if search.budget.stopped_by is not None:
         search.complete = False
     return replace(
         _result(search, assessment, nu, restarts),
-        route="from_current" if from_current else "strict",
+        route="from_current" if protocol.from_current else "strict",
         stopped_by=search.budget.stopped_by,
     )
 
 
 def _screen(
-    search: _Search, starts: Sequence[Candidate], from_current: bool
+    search: _Search,
+    starts: Sequence[Candidate],
+    from_current: bool,
+    fill: Mapping[str, float],
 ) -> list[tuple[int, float, np.ndarray]]:
-    """Each start placed in the bounds, a repeat marked as such, the rest scored, by Q."""
+    """Every start placed in the bounds and scored, then sorted by Q; of starts at the same
+    point only the best-scored one is kept, the others are marked as its repeats."""
     names = search.coords.names
-    pool: list[tuple[int, float, np.ndarray]] = []
+    scored: list[tuple[int, float, np.ndarray]] = []
     for start in starts:
-        label, cand = start.label, start.values
         if start.uses_rho and not from_current:
-            search.attempts.append(Attempt(label, None, False, None, False, status="uses_rho"))
+            search.attempts.append(
+                Attempt(start.label, None, False, None, False, status="uses_rho")
+            )
             continue
-        values = {**search.view.values, **{k: v for k, v in cand.items() if k in names}}
+        values = {**fill, **{k: v for k, v in start.values.items() if k in names}}
         u, placed = search.coords.to_unit(values)
-        dup = next((j for j, _, w in pool if _same(w, u)), None)
-        q0: float | None = None
-        if dup is None:
-            try:
-                q0 = _q(search.problem, u, search.budget)
-            except OutsideDomain:
-                q0 = None
-            except BudgetSpent:
-                search.complete = False
-                break
-        search.attempts.append(Attempt(label, q0, placed, dup, False))
-        if dup is None and q0 is not None:
-            pool.append((len(search.attempts) - 1, q0, u))
+        try:
+            q0: float | None = _q(search.problem, u, search.budget)
+        except OutsideDomain:
+            q0 = None
+        except BudgetSpent:
+            search.complete = False
+            break
+        search.attempts.append(Attempt(start.label, q0, bool(placed), None, False))
+        if q0 is not None:
+            scored.append((len(search.attempts) - 1, q0, u))
+    pool: list[tuple[int, float, np.ndarray]] = []
+    for idx, q0, u in sorted(scored, key=lambda item: (item[1], item[0])):
+        kept = next((j for j, _, w in pool if _same(w, u)), None)
+        if kept is None:
+            pool.append((idx, q0, u))
+        else:
+            search.attempts[idx] = replace(search.attempts[idx], duplicate_of=kept)
     if not pool:
         raise OutsideDomain("No usable start: none has S and R_H, or every one used ρ")
-    return sorted(pool, key=lambda item: (item[1], item[0]))
+    return pool
 
 
 def _refine_pool(
@@ -695,16 +789,18 @@ def _assess(search: _Search, nu: int, profiles: bool) -> tuple[_Assessment, Solu
     assessment = _Assessment(branches, q_min, delta, {}, {})
     if delta is None or not profiles or not search.complete:
         return assessment, None
-    centers = [b.u for b in branches if b.q <= q_min + delta]
+    # From every distinct minimum, competitors too: a valley between them can hold a part of
+    # the range that no in-window branch reaches.
+    centers = [b.u for b in branches]
     best_u = branches[0].u
     for i, name in enumerate(search.coords.names):
         walk = profile(search.problem, centers, i, q_min, delta, search.budget)
         if walk.improved is not None:
             return assessment, walk.improved
         assessment.ranges[name] = _natural_range(search.coords, name, walk.intervals)
-        check = bound_check(search.problem, best_u, q_min, i, search.budget)
-        if check == "improvement_found":
-            return assessment, minimize(search.problem, best_u, search.budget)
+        check, better = bound_check(search.problem, best_u, q_min, i, search.budget)
+        if better is not None:
+            return assessment, better
         assessment.checks[name] = check
     if not search.coords.project:
         return assessment, None
@@ -744,6 +840,7 @@ def _result(search: _Search, assessment: _Assessment, nu: int, restarts: int) ->
         view_fingerprint=view.fingerprint(),
         values=exact_values,
         q=float(r_exact @ r_exact),
+        q_search=assessment.q_min,
         points=view.points,
         free=view.free,
         nu=nu,
@@ -786,11 +883,10 @@ def _profile_projected_m1(
     better = walk.improved
     if better is None:
         ranges["m1"] = _natural_range(full, "m1", walk.intervals)
-        check = bound_check(problem, lift(best_u), q_min, index, budget)
-        if check != "improvement_found":
+        check, better = bound_check(problem, lift(best_u), q_min, index, budget)
+        if better is None:
             checks["m1"] = check
             return None
-        better = minimize(problem, lift(best_u), budget)
     u, _ = coords.to_unit(full.to_values(better.u))
     return Solution(u, better.q, better.status, better.evaluations)
 
@@ -881,6 +977,7 @@ def fit_amplitude(
     bounds: Bounds,
     held: float | None = None,
     relative_error: float | None = None,
+    absolute_error_ohm_m: float | None = None,
 ) -> RhoStep:
     """A from ρ with the structure frozen: ρ = h/A with h = ρ(A = 1), so x = 1/A minimises
     Σ((x·h − ρ)/σ)² at x = Σ(h/σ)(ρ/σ)/Σ(h/σ)², placed within the bounds. σ is fixed from the
@@ -895,7 +992,9 @@ def fit_amplitude(
     if y.size == 0:
         return RhoStep("not_measured")
     errors = error_model(
-        ["resistivity"], {"resistivity": relative_error} if relative_error else None
+        ["resistivity"],
+        {"resistivity": relative_error} if relative_error else None,
+        {"resistivity": absolute_error_ohm_m} if absolute_error_ohm_m else None,
     )
     sigma = errors.sigma("resistivity", y, y)
     try:
@@ -1015,19 +1114,16 @@ def s_variants(
 def sensitivity(
     variants: Sequence[Variant],
     candidates_for: Callable[[StructureView], Sequence[Candidate]] | None = None,
-    *,
-    evaluations: int = 20_000,
-    seconds: float | None = None,
+    protocol: Protocol = DEFAULT_PROTOCOL,
 ) -> tuple[SensitivityRow, ...]:
     """Each variant refit from its own starts (`candidates_for`, so that a network sees the
-    changed condition) without profiles: how far the best structure moves."""
+    changed condition) under the same `protocol` as the main step, without profiles: how far
+    the best structure moves."""
     rows = []
     for variant in variants:
         cands = list(candidates_for(variant.view)) if candidates_for else []
         try:
-            r = refine_structure(
-                variant.view, cands, profiles=False, evaluations=evaluations, seconds=seconds
-            )
+            r = refine_structure(variant.view, cands, protocol, profiles=False)
         except OutsideDomain as error:
             rows.append(
                 SensitivityRow(

@@ -30,6 +30,8 @@ STRUCTURE_QUANTITIES: tuple[Quantity, Quantity] = ("seebeck", "hall")
 STRUCTURE_PARAMETERS = ("band_offset_k", "mass_ratio", "mu_300_k", "m1", "B")
 # Parameters searched in log: positive magnitudes whose ratios matter.
 LOG_PARAMETERS = frozenset({"mass_ratio", "m1", "B"})
+# Energies in K are energy / k_B.
+PARAMETER_UNITS = {"band_offset_k": "K", "mass_ratio": "", "mu_300_k": "K", "m1": "m_e", "B": ""}
 SUPPORTED_SCATTERING = ("acPh",)
 
 
@@ -160,6 +162,7 @@ def build_structure_view(
     n2: float = 1.0,
     relative_errors: Mapping[Quantity, float] | None = None,
     absolute_errors: Mapping[Quantity, float] | None = None,
+    start_uses_rho: bool = False,
 ) -> StructureView:
     """The structure step's view of a request. Only `measurements["seebeck"]` and
     `measurements["hall"]` are read; σ comes from the documented error model applied to the
@@ -185,9 +188,11 @@ def build_structure_view(
 
     names = [n for n in STRUCTURE_PARAMETERS if n != "mu_300_k" or settings.uses_chemical_potential]
     values = _start_values(names, start)
-    route_held, assumptions = _route_assumptions(settings, values, held, hall is not None)
+    route_held, assumptions = _route_assumptions(
+        settings, values, held, hall is not None, start_uses_rho
+    )
     assumptions += [
-        Assumption(n, values[n], "", "user", "held by the request")
+        Assumption(n, values[n], PARAMETER_UNITS[n], "user", "held by the request")
         for n in sorted(set(held) & set(names) - route_held)
     ]
     free = tuple(n for n in names if n not in held and n not in route_held)
@@ -244,11 +249,21 @@ def _start_values(names: Sequence[str], start: Mapping[str, float]) -> dict[str,
 
 
 def _route_assumptions(
-    settings: ExplicitBands, values: Mapping[str, float], held: frozenset[str], has_hall: bool
+    settings: ExplicitBands,
+    values: dict[str, float],
+    held: frozenset[str],
+    has_hall: bool,
+    start_uses_rho: bool,
 ) -> tuple[set[str], list[Assumption]]:
-    """What the route holds without a usable R_H: B, and at a fitted μ(300 K) also m1."""
+    """What the route holds without a usable R_H: B, and at a fitted μ(300 K) also m1. A value
+    the route holds is not taken from a start that ρ took part in: there it is 1 (`values`
+    is changed accordingly), unless the user held it."""
     if has_hall:
         return set(), []
+    if start_uses_rho:
+        for name in ("B", "m1"):
+            if name not in held:
+                values[name] = 1.0
     route_held = {"B"}
     assumptions = [
         Assumption("B", values["B"], "", "user" if "B" in held else "route", "no usable R_H")
