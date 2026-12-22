@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Two-step fits (S + ρ, S + ρ + R_H on the engine): bounds you widen on a band
+  parameter now hold in the second step too. That step holds the S-step values
+  and checked them against the default bounds, so an SPB fit with the Fermi
+  level bound widened past ±3000 K (a metal-like degenerate band) failed with
+  "The start values do not fit the bounds" whenever S put E_F past 3000 K. The
+  S step likewise checked the start of a held parameter, such as A past its
+  default 10⁷ S/m, against the defaults instead of your bounds. With default
+  bounds nothing changes.
+
 - Fits with E_F(0) held (explicit DPB, TPB and Kane + parabolic, S + ρ and
   S + ρ + R_H) keep it. The grid fit these use placed E_F at the majority band's
   edge at every grid point, a held one too, and still reported it as held: 0.31 eV
