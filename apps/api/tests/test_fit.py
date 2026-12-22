@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import math
 from collections.abc import Iterator
 from dataclasses import replace
@@ -14,7 +15,12 @@ from jsonschema import Draft202012Validator
 from running_server import read_events
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
-from seeband_api.domains.fit.schemas import STREAM_EXAMPLES, FitApiRequest, FitResponse
+from seeband_api.domains.fit.schemas import (
+    LONGEST_ENGINE_FIT_S,
+    STREAM_EXAMPLES,
+    FitApiRequest,
+    FitResponse,
+)
 from seeband_api.domains.fit.service import _check_bounds, _to_response, last_event
 from seeband_api.shared.errors import ErrorResponse
 from seeband_core.demo_dataset import load_demo_dataset
@@ -739,6 +745,39 @@ def test_settings_reach_the_runner() -> None:
         runner = client.app.state.fit_runner
 
     assert (runner._semaphore._value, runner._max_admitted, runner._timeout_s) == (3, 10, 9.0)
+
+
+def test_the_default_fit_timeout_outlasts_the_engine_at_its_largest_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SEEBAND_API_FIT_TIMEOUT_S", raising=False)
+
+    assert Settings().fit_timeout_s >= LONGEST_ENGINE_FIT_S
+
+
+def test_a_fit_timeout_below_the_engine_allowance_is_warned_of_at_start() -> None:
+    below = LONGEST_ENGINE_FIT_S - 1
+    records: list[logging.LogRecord] = []
+
+    class Recorder(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    apps = [
+        create_app(Settings(fit_timeout_s=below)),
+        create_app(Settings(fit_timeout_s=LONGEST_ENGINE_FIT_S)),
+    ]
+    recorder = Recorder()
+    logging.getLogger("seeband_api").addHandler(recorder)
+    try:
+        for app in apps:
+            with TestClient(app):
+                pass
+    finally:
+        logging.getLogger("seeband_api").removeHandler(recorder)
+
+    warned = [r for r in records if r.getMessage() == "fit_timeout_below_engine_allowance"]
+    assert len(warned) == 1
 
 
 def test_process_past_the_time_limit_ends_the_stream_with_an_error() -> None:

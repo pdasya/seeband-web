@@ -47,7 +47,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await expect(
     page.getByRole("textbox", { name: /Carrier excess magnitude/ }),
   ).toHaveCount(0);
-  const energy = page.getByRole("textbox", { name: "EF", exact: true });
+  const energy = page.getByRole("textbox", { name: "μ", exact: true });
   await expect(energy).toHaveValue("-0,01");
   await expect(
     page.getByRole("radiogroup", { name: "Carrier type" }),
@@ -71,8 +71,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
       .postDataJSON() as components["schemas"]["CalcRequest"];
 
     return (
-      body.band_configuration === "cb_cb" &&
-      (body.parameters.fermi_energy ?? 0) > 0
+      body.band_configuration === "cb_cb" && (body.parameters.mu_300_k ?? 0) > 0
     );
   });
   await page
@@ -95,7 +94,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
     ),
   ).toBe(true);
   expect(response.request().postDataJSON()).toMatchObject({
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     band_configuration: "cb_cb",
   });
   expect(response.request().postDataJSON()).not.toHaveProperty(
@@ -108,14 +107,14 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   const changedPolarity = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/calc") &&
-      response.request().postDataJSON().parameters.fermi_energy < 0,
+      response.request().postDataJSON().parameters.mu_300_k < 0,
   );
   await energy.fill("-0.01");
   await energy.press("Enter");
   expect((await changedPolarity).ok()).toBe(true);
   await page.getByRole("button", { name: "Edit bounds" }).click();
   await expect(
-    page.getByRole("textbox", { name: "EF, lower bound", exact: true }),
+    page.getByRole("textbox", { name: "μ, lower bound", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Done", exact: true }).click();
 
@@ -187,7 +186,9 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await expect(
     page.getByRole("radiogroup", { name: "Carrier excess polarity" }),
   ).toHaveCount(0);
-  await expect(energy).toHaveValue("0,01");
+  // A converted session keeps its filling, E_F at 0 K.
+  const fermi = page.getByRole("textbox", { name: "EF", exact: true });
+  await expect(fermi).toHaveValue("0,01");
   await expect(
     page.getByText(
       "Original historical session and fit (legacy parameterization)",
@@ -225,7 +226,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   expect(file.content.selection.legacySource).not.toContain('"data":');
   await openSession(page, saved);
   await expect(dialog).not.toBeVisible();
-  await expect(energy).toHaveValue("0,01");
+  await expect(fermi).toHaveValue("0,01");
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "B", exact: true }),
@@ -248,12 +249,12 @@ for (const sample of [
   { configuration: "vb_cb", offset: 0.06, energies: [-0.02, 0.03, 0.08] },
   { configuration: "vb_cb", offset: -0.06, energies: [-0.05, -0.03, -0.01] },
 ]) {
-  test(`manual EF explores both carrier signs and gap for ${sample.configuration}, offset ${sample.offset} eV`, async ({
+  test(`manual μ explores both carrier signs and gap for ${sample.configuration}, offset ${sample.offset} eV`, async ({
     page,
   }) => {
     await page.goto("/fit");
     await configure(page, sample.configuration as "vb_vb" | "vb_cb" | "cb_cb");
-    const energy = page.getByRole("textbox", { name: "EF", exact: true });
+    const energy = page.getByRole("textbox", { name: "μ", exact: true });
     const offset = page.getByRole("textbox", { name: "Δ", exact: true });
     await page
       .locator('input[type="file"]')
@@ -273,8 +274,7 @@ for (const sample of [
         (r) =>
           r.url().endsWith("/api/calc") &&
           Math.abs(
-            r.request().postDataJSON().parameters.fermi_energy *
-              8.617333262e-5 -
+            r.request().postDataJSON().parameters.mu_300_k * 8.617333262e-5 -
               value,
           ) < 0.00001,
       );
@@ -292,6 +292,45 @@ for (const sample of [
     }
   });
 }
+
+test("a slope of the band offset set in the bounds dialog goes with the curves, and Reset ends it", async ({
+  page,
+}) => {
+  await page.goto("/fit");
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "s.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        "T [K] S [V/K]\n100 0.0001\n300 0.0002\n500 0.0003\n",
+      ),
+    });
+  await expect(page.getByText(/^3 points/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit bounds" }).click();
+  const dialog = page.getByRole("dialog");
+  const slope = dialog.getByRole("textbox", { name: /^dΔ\/dT/ });
+  await expect(slope).toHaveValue("0");
+  await slope.fill("200");
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const calculated = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/calc") &&
+      response.request().postDataJSON().band_offset_slope_ev_per_k === -2.2e-4,
+  );
+  await slope.fill("-2,2");
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  expect((await calculated).ok()).toBe(true);
+  await expect(page.getByText("-2,2 × 10⁻⁴ eV/K").first()).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Reset/ })
+    .first()
+    .click();
+  await expect(page.getByText("-2,2 × 10⁻⁴ eV/K")).toHaveCount(0);
+});
 
 test("old ionized S-only sessions replay unit B and a newly entered B survives export", async ({
   page,
@@ -463,7 +502,7 @@ test("mixed transport drafts and locks survive S-only and session export", async
     content: {
       selection: {
         scattering: "acPhDis",
-        parameterization: "explicit_fermi_v1",
+        parameterization: "explicit_potential_v1",
       },
       parameters: { dpb_s_rho: { C: 1.2, D: 1.4 } },
       held: { dpb_s_rho: ["C", "D"] },

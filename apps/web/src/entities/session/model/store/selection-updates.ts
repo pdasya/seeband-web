@@ -102,7 +102,13 @@ export const modelChosen = (
         ? null
         : noticeOf(selection.model, carriedNames(state, modes.from, modes.to)),
     savedModelSettings: savedSettings(state),
-    selection: { ...selection, ...settings, model },
+    selection: {
+      ...selection,
+      ...settings,
+      model,
+      // It belongs to the pair of bands it was set for.
+      bandOffsetSlopeEvPerK: undefined,
+    },
     fit: withoutOldResult(state.fit),
   };
 };
@@ -303,6 +309,7 @@ export const parametersReset = (
     mode,
     () => true,
   ),
+  selection: { ...state.selection, bandOffsetSlopeEvPerK: undefined },
   customBounds: clearedFrom(state.customBounds, state, mode, takesBounds),
   held: holdsReset(state, mode),
   parameterResets: state.parameterResets + 1,

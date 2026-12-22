@@ -1,10 +1,15 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useSessionStore } from "@entities/session";
+import { type SessionState, useSessionStore } from "@entities/session";
 
 import { FIT_TAIL_MS, SETTLE_MS } from "../api/glide";
-import { useFitMotion, useGlidingValues } from "./use-glide";
+import {
+  MAX_GLIDE_POINTS,
+  useChartMotion,
+  useFitMotion,
+  useGlidingValues,
+} from "./use-glide";
 
 describe("useGlidingValues", () => {
   beforeEach(() => {
@@ -126,6 +131,78 @@ describe("useFitMotion", () => {
     }));
     useSessionStore.setState({ fit: running });
     const { result } = renderHook(() => useFitMotion({ tail: true }));
+    expect(result.current).toBe(false);
+  });
+});
+
+describe("useChartMotion", () => {
+  const initial = useSessionStore.getState();
+  afterEach(() => {
+    cleanup();
+    useSessionStore.setState(initial, true);
+  });
+
+  const withPoints = (points: number) => {
+    const temperatureK = Array.from({ length: points }, (_, i) => 100 + i);
+    const measurement = {
+      temperature_k: temperatureK,
+      values: temperatureK.map(() => 1e-4),
+      points,
+      min_temperature_k: 100,
+      max_temperature_k: 100 + points - 1,
+      loaded_as: "seebeck",
+    };
+    useSessionStore.setState({
+      data: {
+        seebeck: {
+          measurement,
+          source: { kind: "file", name: "s.txt" },
+          extrapolated: false,
+          text: "",
+        },
+      },
+    } as Partial<SessionState>);
+  };
+
+  it("glides with few points, and draws each answer once with many", () => {
+    withPoints(MAX_GLIDE_POINTS);
+    const { result, rerender } = renderHook(() => useChartMotion());
+    expect(result.current).toBe(true);
+
+    act(() => {
+      withPoints(MAX_GLIDE_POINTS + 1);
+    });
+    rerender();
+    expect(result.current).toBe(false);
+  });
+
+  it("counts interpolated values too", () => {
+    withPoints(10);
+    const { result, rerender } = renderHook(() => useChartMotion());
+    expect(result.current).toBe(true);
+
+    const temperatureK = Array.from(
+      { length: MAX_GLIDE_POINTS + 1 },
+      (_, i) => 100 + i,
+    );
+    act(() => {
+      useSessionStore.setState((state) => ({
+        interpolation: {
+          ...state.interpolation,
+          values: {
+            seebeck: {
+              temperature_k: temperatureK,
+              values: temperatureK.map(() => 1e-4),
+              extrapolated: false,
+              range_limited: false,
+              measured_points_in_range: 10,
+              underdetermined: false,
+            },
+          },
+        },
+      }));
+    });
+    rerender();
     expect(result.current).toBe(false);
   });
 });

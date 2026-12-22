@@ -1,11 +1,18 @@
 """`POST /api/start`: start values from the data for the fit request it is sent."""
 
+import asyncio
 from collections.abc import Iterator
+from typing import Any
 
+import fit_functions
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
+from seeband_api.domains.fit import service as fit_service
+from seeband_api.domains.fit.runner import FitRunner
+from seeband_api.domains.fit.schemas import StartRequest
+from seeband_api.shared.errors import ApiError
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 
@@ -103,3 +110,44 @@ def test_hall_check_holds_no_more_points_than_a_measurement(client: TestClient) 
     assert response.status_code == 422
     assert response.json()["details"][0]["code"] == "too_many_points"
     assert response.json()["details"][0]["location"] == ["body", "hall_check"]
+
+
+def test_a_start_counts_as_a_fit_of_its_client_without_waiting_for_its_fits(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = client.app.state.fit_runner  # type: ignore[attr-defined]
+    submitted: list[dict[str, object]] = []
+    submit = runner.submit
+
+    def recorded(*args: object, **options: Any) -> object:
+        submitted.append(options)
+        return submit(*args, **options)
+
+    monkeypatch.setattr(runner, "submit", recorded)
+    response = client.post(
+        "/api/start",
+        json=_body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0}),
+    )
+
+    assert response.status_code == 200, response.text
+    assert [(o["client"], o["takes_turn"]) for o in submitted] == [("testclient", False)]
+
+
+def test_a_start_whose_client_has_gone_ends_its_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fit_service, "run_start", fit_functions.hang_with_arguments)
+    runner = FitRunner(1, 0, 30.0, max_per_client=1)
+    body = StartRequest.model_validate(
+        _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0})
+    )
+
+    async def gone() -> bool:
+        return True
+
+    async def main() -> None:
+        with pytest.raises(ApiError) as raised:
+            await asyncio.wait_for(fit_service.find_start(body, runner, 2000, "x", gone), 10.0)
+        assert raised.value.code == "start_abandoned"
+        assert not runner._running
+        assert not runner._by_client
+
+    asyncio.run(main())

@@ -3,10 +3,12 @@ import {
   coreToDisplay,
   FIT_MODEL_STRINGS,
   isComposition,
+  offsetSlope,
   type ParameterSelection,
   parameterSymbol,
   parameterValues,
   type Selection,
+  shownSlope,
   shownValue,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
@@ -21,9 +23,10 @@ import { formatNumber } from "@shared/lib/numbers";
 import { SESSION_STRINGS } from "../config/strings";
 import type { FitState, SessionState } from "../model/store";
 import { quantityCurve } from "./chart-tabs";
+import { carrierTypesTie } from "./engine-summary";
 
 const { fit: text } = SESSION_STRINGS;
-const { parameters: parameterText } = FIT_MODEL_STRINGS;
+const { parameters: parameterText, explicitDpb: slopeText } = FIT_MODEL_STRINGS;
 
 type IssueDescription = Schema<"FitModeResponse">["known_issues"][number];
 export type IssueSeverity = IssueDescription["severity"];
@@ -61,7 +64,9 @@ const doneNote = (
     case "iteration_limit":
       return text.endNotes.iterationLimit(maxIterations);
     case "not_determined":
-      return text.endNotes.notDetermined;
+      return carrierTypesTie(fit.result)
+        ? text.endNotes.typesTie
+        : text.endNotes.notDetermined;
     case "budget_reached":
       return text.endNotes.budgetReached;
     case "stopped":
@@ -128,6 +133,8 @@ const withUnit = (value: number, unit: string): string => {
     : `${formatNumber(value)} ${shown}`;
 };
 
+/** The row of dΔ/dT, which the user sets and no fit finds. */
+const OFFSET_SLOPE = "band_offset_slope";
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
 const DOS_MASS = "dos_mass_1";
 // The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
@@ -161,7 +168,12 @@ const dosMassValleys = (
 
 type ModeParameter = Schema<"FitModeResponse">["parameters"][number];
 type RowSelection = ParameterSelection &
-  Partial<Pick<Selection, "model" | "band1Degeneracy" | "bands">>;
+  Partial<
+    Pick<
+      Selection,
+      "model" | "band1Degeneracy" | "bands" | "bandOffsetSlopeEvPerK"
+    >
+  >;
 
 interface RowContext {
   values: Readonly<Record<string, number>>;
@@ -230,6 +242,22 @@ const parameterRow = (
   };
 };
 
+/** Left out at 0, the constant offset, as the panel leaves it out. */
+const slopeRow = (selection: RowSelection | undefined): ParameterRow | null => {
+  const slope = offsetSlope({ model: null, ...selection });
+
+  return slope === 0
+    ? null
+    : {
+        name: OFFSET_SLOPE,
+        symbol: slopeText.slopeSymbol,
+        value: `${shownSlope(slope)} ${slopeText.slopeUnit}`,
+        bounds: parameterText.fixed,
+        atBound: false,
+        status: { kind: "fixed" },
+      };
+};
+
 // The DOS mass of all N₁ valleys, which the server derives from m₁. With one valley it is m₁.
 // Only a mass the fit found gives a result: one the mode sets, the user holds, or a failed or
 // undetermined fit leaves is the value entered, and one at its bound the bound's, not a result.
@@ -291,9 +319,9 @@ export const parameterRows = ({
   const rows = visibleParameters(mode, scattering).map((parameter) =>
     parameterRow(parameter, context),
   );
-  const dosMass = dosMassRow(rows, fit, selection);
+  const more = [slopeRow(selection), dosMassRow(rows, fit, selection)];
 
-  return dosMass === null ? rows : [...rows, dosMass];
+  return [...rows, ...more.filter((row) => row !== null)];
 };
 
 export const hasFittedValues = (fit: FitState): boolean => {
@@ -433,7 +461,12 @@ export const resultRows = ({
   mode: Schema<"FitModeResponse">;
   selection: Pick<
     Selection,
-    "scattering" | "band1Degeneracy" | "band2Degeneracy" | "model" | "bands"
+    | "scattering"
+    | "band1Degeneracy"
+    | "band2Degeneracy"
+    | "model"
+    | "bands"
+    | "bandOffsetSlopeEvPerK"
   > &
     ParameterSelection;
   saved: Readonly<Record<string, number>> | undefined;
@@ -444,6 +477,12 @@ export const resultRows = ({
   const { scattering } = selection;
   const inUse = visibleParameters(mode, scattering);
   const valleysOf = dosMassValleys(selection);
+  const ownMeanings: Record<string, string | undefined> = {
+    [DOS_MASS]: text.dosMassMeaning(
+      valleysOf === null ? null : formatNumber(valleysOf),
+    ),
+    [OFFSET_SLOPE]: slopeText.slopeMeaning,
+  };
   const rows: ResultRow[] = parameterRows({
     mode,
     scattering,
@@ -453,17 +492,11 @@ export const resultRows = ({
     held,
     selection,
   }).map((row, at) => {
-    const parameter = inUse[at];
     const kept = row.status.kind === "fixed" || row.status.kind === "held";
 
     return {
       ...row,
-      meaning:
-        row.name === DOS_MASS
-          ? text.dosMassMeaning(
-              valleysOf === null ? null : formatNumber(valleysOf),
-            )
-          : (parameter?.meaning ?? ""),
+      meaning: ownMeanings[row.name] ?? inUse[at]?.meaning ?? "",
       bounds: kept ? "" : row.bounds,
     };
   });

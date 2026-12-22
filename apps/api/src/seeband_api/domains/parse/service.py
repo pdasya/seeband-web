@@ -19,15 +19,19 @@ from seeband_api.domains.parse.schemas import (
     ParseRequest,
     ParseResponse,
 )
-from seeband_api.domains.parse.worker import FitRange, ParseOutcome, UnknownColumn, parse
+from seeband_api.domains.parse.worker import (
+    MAX_PREAMBLE_WARNINGS,
+    FitRange,
+    ParseOutcome,
+    UnknownColumn,
+    parse,
+)
 from seeband_api.shared.calc_pool import ClientPool
 from seeband_api.shared.errors import ApiError, ErrorDetail
 from seeband_api.shared.json_values import finite_or_none
 from seeband_api.shared.request_logging import log_calculation_failure
 
 PREVIEW_ROWS = 10
-# The core gives a warning per line of text before a table, and limits the other kinds.
-MAX_PREAMBLE_WARNINGS = 100
 
 # A line that starts like a number, after spaces or tabs. The parser reads such a line as a row, so
 # counting them is a cheap upper bound on its rows that refuses a long text before the pool reads
@@ -120,7 +124,7 @@ def to_parse_response(outcome: ParseOutcome) -> ParseResponse:
         },
         errors=[_issue(issue) for issue in table.errors],
         warnings=[_issue(issue) for issue in (*others, *preamble[:MAX_PREAMBLE_WARNINGS])],
-        warnings_omitted=max(len(preamble) - MAX_PREAMBLE_WARNINGS, 0),
+        warnings_omitted=outcome.preamble_omitted + max(len(preamble) - MAX_PREAMBLE_WARNINGS, 0),
         interpolated={
             quantity: _interpolated(data) for quantity, data in outcome.interpolated.items()
         },
