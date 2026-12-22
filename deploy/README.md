@@ -106,16 +106,17 @@ again.
 On the host, `deploy.sh`, which the job copies there with the new `compose.yaml` as
 `compose.yaml.new`:
 
-1. puts the new Compose file in place, keeping the running one as `.previous-compose.yaml`;
+1. puts the tag's Compose file in place: the one it ran with, kept as `.compose-<tag>.yaml`, if
+   it deployed well here before, so a rollback runs it as it was; otherwise the new one;
 2. pulls the tag's images and starts them, waiting for the API's health check;
 3. asks `<SEEBAND_PUBLIC_URL>/api/health` for up to a minute, through Caddy, until it answers with
    this tag's commit, so an old container still answering does not pass. The site's name resolves
    to the host itself for this check, so it does not depend on the host reaching its own public
    address;
-4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, and removes the
-   images of every other tag, so the disk does not fill up;
-5. if 2 or 3 fails, starts the previous tag again with the previous Compose file, checks it the
-   same way, and fails the job.
+4. records the tag in `.deployed-tag`, and the one before in `.previous-tag`, keeps its Compose
+   file, and removes the images and files of every other tag, so the disk does not fill up;
+5. if 2 or 3 fails, starts the previous tag again with its own Compose file and the images it
+   kept, without a pull, checks it the same way, and fails the job.
 
 The job then checks the health URL once more from outside. The host logs in to GHCR only for the
 pull, with the job's short-lived token, and logs out again; nothing long-lived is stored there.
@@ -323,7 +324,9 @@ reading the alert mails, an occasional Docker upgrade, and a look at `df -h` and
   `deploy.sh` and checks that images of other tags were removed. It then deploys a tag whose API
   reports another commit, and checks that the script went back to the first tag and that this
   rollback passed its own check. Last, it deploys that tag with a new Compose file under which the
-  API cannot start, and checks that the rollback used the Compose file before it. Locally, with
+  API cannot start, and checks that the rollback used the Compose file before it. It then deploys
+  the good tag again with a broken new file beside it, which must be ignored for the tag's own,
+  and a tag whose pull fails, whose rollback must pull nothing. Locally, with
   stand-ins for Docker and curl, it also kept a good tag, recorded the previous one, rolled back
   from a tag whose API reported another commit, and failed plainly when the rollback failed too.
 - **On the prototype host, 2026-11-21.** The Deploy workflow built both architectures and deployed

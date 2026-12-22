@@ -91,7 +91,7 @@ jobs:
       && (needs.images.result == 'success' || (needs.images.result == 'skipped' && inputs.tag != ''))
       && vars.DEPLOY_HOST != '' }}
     runs-on: ubuntu-latest
-    # A failing deploy pulls and waits twice, once for the new tag and once for the rollback.
+    # A failing deploy waits twice, once for the new tag and once for the rollback.
     timeout-minutes: 30
     environment:
       name: production
@@ -134,7 +134,7 @@ jobs:
             echo "  BatchMode yes"
           } > ~/.ssh/config
       - name: Copy the Compose file and the deploy script
-        # The new Compose file arrives beside the running one; deploy.sh keeps the old for a rollback.
+        # The new Compose file arrives beside the running one; deploy.sh keeps each tag's own.
         run: |
           scp deploy/compose.yaml "seeband:$DEPLOY_PATH/compose.yaml.new"
           scp deploy/deploy.sh "seeband:$DEPLOY_PATH/deploy.sh"

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Deploy: each image tag keeps the Compose file it ran with on the host, so
+  a rollback by tag, from the workflow or by hand, runs it as it was rather
+  than with the newest file, and the rollback inside a failed deploy pulls
+  nothing, as its images are still on the machine.
 - API: one client runs at most one fit fewer than the server's fit slots,
   `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`, so a client with two fits leaves
   a slot to another client's waiting fit; its second fit waits for its first.
