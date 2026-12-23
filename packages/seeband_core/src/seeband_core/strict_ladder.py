@@ -117,17 +117,18 @@ def fit_ladder(
 
 @dataclass(frozen=True)
 class RhoRound:
-    b: float
+    b: float  # B the structure of this round was fitted at
     q: float | None
     chi2_rho: float | None
     a: float | None
+    b_next: float | None = None  # B that ρ prefers at this round's structure
 
 
 @dataclass(frozen=True)
 class BFromRho:
     ladder: LadderFit
-    b: float
-    outcome: str  # "converged", "B at bound", "not converged" or "rho step failed"
+    b: float  # B of the returned structure
+    outcome: str  # "converged", "B at bound", "oscillates", "not converged" or "rho step failed"
     rounds: tuple[RhoRound, ...]
     rho: RhoStep | None
 
@@ -152,27 +153,34 @@ def fit_b_from_rho(
     rho: RhoStep | None = None
     starts = list(candidates)
     fit: StructureFit | None = None
+    b_next: float | None = None
     for _ in range(MAX_ROUNDS):
         held = replace(
             _with_held(view, "B", b, "B from ρ (if scattering is pure acPh)"), b_rule="user"
         )
         fit = fit_structure(held, starts, settings)
         values = dict(fit.result.values)
-        b_new, rho = _b_from_rho(
+        b_next, rho = _b_from_rho(
             held, values, resistivity, a_bounds, relative_error, absolute_error_ohm_m
         )
         rounds.append(
-            RhoRound(b, fit.result.q, rho.chi2 if rho else None, rho.amplitude if rho else None)
+            RhoRound(
+                b, fit.result.q, rho.chi2 if rho else None, rho.amplitude if rho else None, b_next
+            )
         )
-        if b_new is None:
+        if b_next is None:
             outcome = "rho step failed"
             break
-        moved = _moved(previous, values) or abs(log(b_new / b)) > log(1.0 + ROUND_TOLERANCE)
-        previous, b = values, b_new
-        starts = [Candidate("previous round", {**values, "B": b}), *candidates]
-        if not moved:
+        if not _moved(previous, values) and _same_b(b_next, b):
             outcome = "converged"
             break
+        if any(_same_b(b_next, r.b) for r in rounds[:-1]):
+            # ρ sends B back to a value already tried: a cycle with no fixed point between.
+            outcome = "oscillates"
+            break
+        previous, b = values, b_next
+        starts = [Candidate("previous round", {**values, "B": b}), *candidates]
+    b = rounds[-1].b
     if outcome == "converged" and (
         b <= B_FROM_RHO_BOUNDS.lower * (1 + 1e-6) or b >= B_FROM_RHO_BOUNDS.upper * (1 - 1e-6)
     ):
@@ -185,6 +193,10 @@ def fit_b_from_rho(
     if not test.kept and test.one_band is not None:
         fit = replace(fit, result=test.one_band)
     return BFromRho(LadderFit(fit, test), b, outcome, tuple(rounds), rho)
+
+
+def _same_b(x: float, y: float) -> bool:
+    return abs(log(x / y)) <= log(1.0 + ROUND_TOLERANCE)
 
 
 def _moved(previous: Mapping[str, float] | None, values: Mapping[str, float]) -> bool:
