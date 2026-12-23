@@ -245,4 +245,5 @@ def _b_from_rho(
     a, c = grid[max(k - 1, 0)], grid[min(k + 1, len(grid) - 1)]
     best = minimize_scalar(chi2, bounds=(a, c), method="bounded", options={"xatol": 1e-4})
     x = float(best.x) if best.fun <= scores[k] else float(grid[k])
-    return exp(x), step(x)
+    b = min(max(exp(x), B_FROM_RHO_BOUNDS.lower), B_FROM_RHO_BOUNDS.upper)  # exp(ln 10) > 10
+    return b, step(log(b))
