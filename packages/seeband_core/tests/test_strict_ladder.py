@@ -70,3 +70,23 @@ def test_b_from_rho_converges_on_pure_acph_data():
     assert out.outcome == "converged" and len(out.rounds) <= 30
     assert out.b == pytest.approx(2.0, rel=0.02)
     assert out.ladder.band_two.kept
+
+
+def test_b_from_rho_reports_the_b_of_its_structure_and_stops_on_a_cycle(monkeypatch):
+    import seeband_core.strict_ladder as ladder
+
+    data = _data(TWO)
+    view = build_structure_view(data, MU, "acPh", START, held=frozenset({"B"}))
+    flips = iter([0.1, 10.0, 0.1, 10.0])
+    real = ladder._b_from_rho
+    monkeypatch.setattr(ladder, "_b_from_rho", lambda *a: (next(flips), real(*a)[1]))
+    out = ladder.fit_b_from_rho(
+        view,
+        [Candidate("near", TWO)],
+        data["resistivity"],
+        a_bounds=Bounds(1e-6, 1e9),
+        settings=SETTINGS,
+    )
+    assert out.outcome == "oscillates"
+    assert [r.b for r in out.rounds] == [1.0, 0.1, 10.0]
+    assert out.b == out.rounds[-1].b == 10.0
