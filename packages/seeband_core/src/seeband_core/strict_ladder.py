@@ -38,12 +38,15 @@ FAR_EV = 2.0
 B_FROM_RHO_BOUNDS = Bounds(0.1, 10.0)
 ROUND_TOLERANCE = 0.01
 MAX_ROUNDS = 30
+FLAT_CHI2_RHO = 4.0  # χ²(ρ) spread over all B below the Δ = 4 window: ρ sees no B
+CLAMP_TOLERANCE = 1e-9  # relative overshoot of a bound taken as round-off
 _SIDE = {"vb_cb": 1.0, "vb_vb": -1.0, "cb_cb": 1.0}  # where band 2 lies when it is far
 
 
 @dataclass(frozen=True)
 class BandTwoTest:
     kept: bool
+    outcome: str  # "needed", "not needed", "not tested" or "held by user"
     reason: str
     q_two: float | None = None
     q_one: float | None = None
@@ -66,9 +69,11 @@ def band_two_test(
     """Whether band 2 lowers Q(S, R_H) enough over the one-band answer to be kept."""
     held_by_user = {a.name for a in view.assumptions if a.source == "user"}
     if {"band_offset_k", "mass_ratio"} & held_by_user:
-        return BandTwoTest(True, "band 2 held by the request")
-    if two.q is None or two.delta is None:
-        return BandTwoTest(True, "not assessed: no exact Q or ν ≤ 0", two.q)
+        return BandTwoTest(True, "held by user", "band 2 held by the request")
+    if "mu_300_k" not in two.values:
+        return BandTwoTest(True, "not tested", "fixed n − p is not supported by the test", two.q)
+    if two.q is None or two.nu <= 0:
+        return BandTwoTest(True, "not tested", "no exact Q or ν ≤ 0", two.q)
     far = _SIDE[view.settings.band_configuration] * FAR_EV * K_PER_EV
     one_view = _with_held(view, "band_offset_k", far, "one band: band 2 far")
     one_view = _with_held(one_view, "mass_ratio", 1.0, "one band: band 2 far")
@@ -77,15 +82,23 @@ def band_two_test(
     one_view = replace(one_view, b_rule="user")
     one = refine_structure(one_view, _one_band_starts(two, far), settings, profiles=False)
     if one.q is None:
-        return BandTwoTest(True, "the one-band answer has no exact Q", two.q, None, None, None, one)
-    nu = view.points - len(view.free)
-    scale = max(1.0, two.q / nu)
+        return BandTwoTest(
+            True, "not tested", "the one-band answer has no exact Q", two.q, None, None, None, one
+        )
+    scale = max(1.0, two.q / two.nu)
     n = view.points
     gain = one.q - two.q
     kept = gain > 3.0 * log(n) * scale
     reason = "band 2 lowers Q(S, R_H) enough" if kept else "band 2 not needed by S and R_H"
     return BandTwoTest(
-        kept, reason, two.q, one.q, 3.0 * log(n) * scale, gain > 2.0 * log(n) * scale, one
+        kept,
+        "needed" if kept else "not needed",
+        reason,
+        two.q,
+        one.q,
+        3.0 * log(n) * scale,
+        gain > 2.0 * log(n) * scale,
+        one,
     )
 
 
@@ -119,18 +132,23 @@ def fit_ladder(
 class RhoRound:
     b: float  # B the structure of this round was fitted at
     q: float | None
-    chi2_rho: float | None
+    chi2_rho: float | None  # at b, with A refitted
     a: float | None
     b_next: float | None = None  # B that ρ prefers at this round's structure
+    chi2_rho_next: float | None = None  # at b_next, same structure
+    a_next: float | None = None
 
 
 @dataclass(frozen=True)
 class BFromRho:
     ladder: LadderFit
-    b: float  # B of the returned structure
-    outcome: str  # "converged", "B at bound", "oscillates", "not converged" or "rho step failed"
+    b: float | None  # B found by ρ; None unless the outcome is "converged"
+    b_structure: float  # B the returned structure, A and χ²(ρ) are computed at
+    outcome: str  # converged | B at bound | oscillates | not converged | rho insensitive to B |
+    # rho step failed
     rounds: tuple[RhoRound, ...]
-    rho: RhoStep | None
+    rho: RhoStep | None  # at b_structure on the returned structure
+    bound: str | None = None  # "lower" or "upper": ρ only bounds B from one side
 
 
 def fit_b_from_rho(
@@ -160,16 +178,26 @@ def fit_b_from_rho(
         )
         fit = fit_structure(held, starts, settings)
         values = dict(fit.result.values)
-        b_next, rho = _b_from_rho(
+        here = _rho_at(held, values, b, resistivity, a_bounds, relative_error, absolute_error_ohm_m)
+        b_next, rho, flat = _b_from_rho(
             held, values, resistivity, a_bounds, relative_error, absolute_error_ohm_m
         )
         rounds.append(
             RhoRound(
-                b, fit.result.q, rho.chi2 if rho else None, rho.amplitude if rho else None, b_next
+                b,
+                fit.result.q,
+                here.chi2,
+                here.amplitude,
+                b_next,
+                rho.chi2 if rho else None,
+                rho.amplitude if rho else None,
             )
         )
         if b_next is None:
             outcome = "rho step failed"
+            break
+        if flat:
+            outcome = "rho insensitive to B"
             break
         if not _moved(previous, values) and _same_b(b_next, b):
             outcome = "converged"
@@ -181,10 +209,12 @@ def fit_b_from_rho(
         previous, b = values, b_next
         starts = [Candidate("previous round", {**values, "B": b}), *candidates]
     b = rounds[-1].b
-    if outcome == "converged" and (
-        b <= B_FROM_RHO_BOUNDS.lower * (1 + 1e-6) or b >= B_FROM_RHO_BOUNDS.upper * (1 - 1e-6)
-    ):
-        outcome = "B at bound"
+    bound = None
+    if outcome == "converged":
+        if b <= B_FROM_RHO_BOUNDS.lower * (1 + 1e-6):
+            outcome, bound = "B at bound", "lower"
+        elif b >= B_FROM_RHO_BOUNDS.upper * (1 - 1e-6):
+            outcome, bound = "B at bound", "upper"
     final = replace(
         _with_held(view, "B", b, "B from ρ (if scattering is pure acPh)"), b_rule="user"
     )
@@ -192,7 +222,30 @@ def fit_b_from_rho(
     test = band_two_test(final, fit.result, settings)
     if not test.kept and test.one_band is not None:
         fit = replace(fit, result=test.one_band)
-    return BFromRho(LadderFit(fit, test), b, outcome, tuple(rounds), rho)
+    rho = _rho_at(
+        final, fit.result.values, b, resistivity, a_bounds, relative_error, absolute_error_ohm_m
+    )
+    found = b if outcome == "converged" else None
+    return BFromRho(LadderFit(fit, test), found, b, outcome, tuple(rounds), rho, bound)
+
+
+def _rho_at(
+    view: StructureView,
+    values: Mapping[str, float],
+    b: float,
+    resistivity: Measurement,
+    a_bounds: Bounds,
+    relative_error: float | None,
+    absolute_error_ohm_m: float | None,
+) -> RhoStep:
+    return fit_amplitude(
+        view,
+        {**values, "B": b},
+        resistivity,
+        bounds=a_bounds,
+        relative_error=relative_error,
+        absolute_error_ohm_m=absolute_error_ohm_m,
+    )
 
 
 def _same_b(x: float, y: float) -> bool:
@@ -219,21 +272,15 @@ def _b_from_rho(
     a_bounds: Bounds,
     relative_error: float | None,
     absolute_error_ohm_m: float | None,
-) -> tuple[float | None, RhoStep | None]:
-    """B within `B_FROM_RHO_BOUNDS` minimising χ²(ρ) with A in closed form at each B."""
+) -> tuple[float | None, RhoStep | None, bool]:
+    """B within `B_FROM_RHO_BOUNDS` minimising χ²(ρ) with A in closed form at each B, the step at
+    that B, and whether χ²(ρ) is flat in B."""
 
-    def step(log_b: float) -> RhoStep:
-        return fit_amplitude(
-            view,
-            {**values, "B": exp(log_b)},
-            resistivity,
-            bounds=a_bounds,
-            relative_error=relative_error,
-            absolute_error_ohm_m=absolute_error_ohm_m,
-        )
+    def step(b: float) -> RhoStep:
+        return _rho_at(view, values, b, resistivity, a_bounds, relative_error, absolute_error_ohm_m)
 
     def chi2(log_b: float) -> float:
-        s = step(log_b)
+        s = step(exp(log_b))
         return s.chi2 if s.status == "fitted" and s.chi2 is not None else np.inf
 
     lo, hi = log(B_FROM_RHO_BOUNDS.lower), log(B_FROM_RHO_BOUNDS.upper)
@@ -241,9 +288,23 @@ def _b_from_rho(
     scores = [chi2(x) for x in grid]
     k = int(np.argmin(scores))
     if not np.isfinite(scores[k]):
-        return None, step(log(values["B"]))
+        return None, step(values["B"]), False
+    finite = [x for x in scores if np.isfinite(x)]
+    flat = len(finite) == len(scores) and max(finite) - min(finite) < FLAT_CHI2_RHO
     a, c = grid[max(k - 1, 0)], grid[min(k + 1, len(grid) - 1)]
     best = minimize_scalar(chi2, bounds=(a, c), method="bounded", options={"xatol": 1e-4})
     x = float(best.x) if best.fun <= scores[k] else float(grid[k])
-    b = min(max(exp(x), B_FROM_RHO_BOUNDS.lower), B_FROM_RHO_BOUNDS.upper)  # exp(ln 10) > 10
-    return b, step(log(b))
+    b = _within(exp(x), B_FROM_RHO_BOUNDS)
+    return b, step(b), flat
+
+
+def _within(x: float, bounds: Bounds) -> float:
+    """x placed on a bound it overshoots by round-off only; a real overshoot is an error."""
+    if not np.isfinite(x):
+        raise ValueError(f"B is not finite: {x}")
+    for edge in (bounds.lower, bounds.upper):
+        if abs(x - edge) <= CLAMP_TOLERANCE * edge:
+            return edge
+    if not bounds.lower <= x <= bounds.upper:
+        raise ValueError(f"B {x} outside {bounds.lower}–{bounds.upper}")
+    return x
