@@ -1,4 +1,4 @@
-# One-off: the 45-fit fingerprint and the Kane kernel tests on Linux arm64 (production).
+# One-off: the API image built for arm64 as the deploy builds it, then run on arm64 as in production.
 name: Linux fingerprint
 on:
   push:
@@ -6,35 +6,62 @@ on:
 permissions:
   contents: read
 jobs:
-  fingerprint:
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [7238e63c, c47ddb69]
-    runs-on: ubuntu-24.04-arm
-    container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
-    env:
-      OMP_NUM_THREADS: 1
-      OPENBLAS_NUM_THREADS: 1
-      NUMBA_NUM_THREADS: 1
+  build:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
-      - name: Environment
-        run: |
-          pip install -q uv==0.13.7
-          uv sync --locked --no-dev --package seeband-core
-          uv pip install -q pytest
-      - name: Kane kernel tests
-        if: matrix.ref == 'c47ddb69'
-        run: uv run --no-sync python -m pytest -q -p no:cacheprovider packages/seeband_core/tests/test_kane_kernels.py packages/seeband_core/tests/test_charge_kernels.py 2>&1 | tail -3
-      - name: Fingerprint
-        run: |
-          start=$(date +%s)
-          uv run --no-sync python packages/seeband_core/scripts/fit_fingerprint.py fingerprint.txt --jobs 4
-          echo "wall $(( $(date +%s) - start )) s"
+          ref: c6e2edd3
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - run: docker buildx build --platform linux/arm64 -f deploy/api.Dockerfile -t api:test --output type=docker,dest=/tmp/api.tar .
       - uses: actions/upload-artifact@v4
         with:
-          name: fingerprint-${{ matrix.ref }}
+          name: image
+          path: /tmp/api.tar
+  run:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c6e2edd3
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - run: docker load -i api.tar
+      - name: Time to ready, with and without the cache
+        run: |
+          for cache in /tmp/numba-cache ""; do
+            for i in 1 2 3; do
+              start=$(date +%s.%N)
+              docker run -d --name api --read-only --tmpfs /tmp --init -e NUMBA_CACHE_DIR="$cache" api:test >/dev/null
+              until docker exec api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=2)" 2>/dev/null; do sleep 0.1; done
+              echo "cache='$cache' ready after $(echo "$(date +%s.%N) - $start" | bc) s"
+              docker rm -f api >/dev/null
+            done
+          done
+      - name: Every loop loads from the cache
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp --init api:test >/dev/null
+          until docker exec api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=2)" 2>/dev/null; do sleep 0.2; done
+          docker exec -i api python - <<'PY'
+          import seeband_core.band_composition, seeband_core.kane_band
+          from numba.core.registry import CPUDispatcher
+          from seeband_core import charge_kernels, fermi_kernels, kane_kernels
+          compiled = [f for m in (fermi_kernels, charge_kernels, kane_kernels) for f in vars(m).values() if isinstance(f, CPUDispatcher) and f.signatures]
+          missed = [f.__name__ for f in compiled if f.stats.cache_misses or not f.stats.cache_hits]
+          print(len(compiled), "compiled loops; missed:", missed)
+          assert compiled and not missed
+          PY
+          docker rm -f api >/dev/null
+      - name: Fingerprint inside the image
+        run: |
+          docker run --rm --read-only --tmpfs /tmp --init -v "$PWD":/repo:ro api:test sh -c \
+            "mkdir -p /tmp/numba-cache && cp -R /opt/numba-cache/. /tmp/numba-cache/; cd /tmp && python /repo/packages/seeband_core/scripts/fit_fingerprint.py /tmp/fp.txt --jobs 4 >&2 && cat /tmp/fp.txt" > fingerprint.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-image
           path: fingerprint.txt
