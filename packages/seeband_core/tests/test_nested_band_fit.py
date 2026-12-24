@@ -15,7 +15,7 @@ from seeband_core.model_interface import (
     Measurement,
 )
 from seeband_core.nested_band_fit import NESTED_REFUSAL
-from seeband_core.nested_grid import K_PER_EV, place_status, refinement_stands
+from seeband_core.nested_grid import K_PER_EV
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -86,8 +86,6 @@ def test_the_grid_finds_the_gap_of_a_known_answer():
     low, high = grid.window["band_offset_k"]
     assert low <= TRUTH["band_offset_k"] <= high
     assert "mass_ratio" not in grid.searched  # held by the user
-    # A refinement that returns to the grid value it started from still confirms it.
-    assert grid.unrefined == ()
     # One event for the far fit, then one for each grid point numbered from 1, each naming it.
     assert len(updates) >= 2
     assert all(u.stage is None for u in updates)
@@ -95,25 +93,6 @@ def test_the_grid_finds_the_gap_of_a_known_answer():
     grid_starts = [u.start for u in updates if u.start.startswith("grid ")]
     assert grid_starts[0].startswith("grid 1 ")
     assert len(grid_starts) == grid.points
-
-
-def test_a_grid_point_no_refinement_confirmed_is_not_determined(monkeypatch):
-    import seeband_core.nested_band_fit as nested
-
-    refined = registry.get("dpb").fit(_request(TRUTH))
-    monkeypatch.setattr(nested._NestedDpbRun, "refine_once", lambda *args: None)
-    result = registry.get("dpb").fit(_request(TRUTH))
-    assert refined.status == "converged" and result.status == "not_determined"
-    assert result.parameter_status["band_offset_k"] == "not_determined"
-    # What the user held stays held, and is no part of the search.
-    assert result.parameter_status["mass_ratio"] == "held"
-    assert "band_offset_k" not in result.parameter_errors
-    grid = result.diagnostics.engine.nested
-    assert grid.unrefined == ("band_offset_k",) and grid.refined == 0
-    # The window of the grid is kept: it says where the χ² is as low.
-    assert grid.window == refined.diagnostics.engine.nested.window
-    assert "No refinement confirmed the place of band 2" in result.message
-    assert "no refinement confirmed the choice" in result.diagnostics.termination
 
 
 def test_a_band_2_out_of_reach_is_not_kept():
@@ -125,8 +104,6 @@ def test_a_band_2_out_of_reach_is_not_kept():
     assert "band 2 not needed" in result.diagnostics.termination
     grid = result.diagnostics.engine.nested
     assert not grid.band_2_kept and grid.window == {}
-    # The band is not needed, which is another reason than an unconfirmed place.
-    assert grid.unrefined == () and "no refinement" not in result.message
 
 
 def test_the_legacy_algorithm_refuses_it():
@@ -256,43 +233,6 @@ def _scored(chi2: float) -> SimpleNamespace:
     return SimpleNamespace(
         status="converged", diagnostics=SimpleNamespace(objectives=objectives), parameters={}
     )
-
-
-@pytest.mark.parametrize(
-    ("score", "status", "stands"),
-    [
-        (99.0, "budget_reached", True),
-        (100.0, "converged", True),
-        (100.00005, "converged", True),
-        (100.00005, "not_determined", True),
-        (100.00005, "budget_reached", False),
-        (100.01, "converged", False),
-    ],
-)
-def test_a_refinement_stands_where_it_ends_no_higher_than_the_grid(score, status, stands):
-    refined = _scored(score)
-    refined.status = status
-    assert refinement_stands(refined, 100.0) is stands
-
-
-@pytest.mark.parametrize(
-    ("status", "bracketed", "refined", "expected"),
-    [
-        ("converged", True, True, "estimated"),
-        ("not_determined", True, True, "estimated"),
-        # A refinement cut short found no minimum, so its place is not assessed.
-        ("budget_reached", True, True, "not_assessed"),
-        ("stalled", True, True, "not_assessed"),
-        ("converged", False, True, "not_determined"),
-        ("converged", True, False, "not_determined"),
-        ("budget_reached", True, False, "not_determined"),
-    ],
-)
-def test_the_status_of_a_place_needs_a_window_and_a_refinement(
-    status, bracketed, refined, expected
-):
-    result = SimpleNamespace(status=status)
-    assert place_status(result, bracketed=bracketed, refined=refined) == expected
 
 
 @pytest.mark.parametrize(

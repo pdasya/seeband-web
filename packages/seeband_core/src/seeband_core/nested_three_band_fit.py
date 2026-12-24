@@ -45,7 +45,6 @@ from seeband_core.nested_grid import (
     RATIOS,
     REFINE_MOVES,
     REFINE_STARTS,
-    ROUNDING,
     SHIFTS_EV,
     BandFit,
     adaptive_grid,
@@ -54,11 +53,8 @@ from seeband_core.nested_grid import (
     grid_valleys,
     grid_window,
     held_level,
-    place_status,
     points_of,
-    refinement_stands,
     score_window,
-    with_grid_note,
 )
 
 NESTED_THREE_BAND_MODES = ("tpb_s_rho", "tpb_s_rho_rh")
@@ -279,16 +275,6 @@ class _Placed:
     chosen_score: float
     last_threshold: float
 
-    def gives_way_to(self, found: FitResult, places: set[str]) -> bool:
-        """Whether a later search's `found` replaces the choice: it lies lower, or the two tie
-        within rounding and only `found` was refined, that is, held fewer of the `places`."""
-        score = grid_score(found)
-        if abs(score - self.chosen_score) <= ROUNDING * max(1.0, self.chosen_score):
-            on_grid, chosen_on_grid = places & set(found.held), places & set(self.chosen.held)
-            if on_grid != chosen_on_grid:
-                return on_grid < chosen_on_grid
-        return score < self.chosen_score
-
 
 @dataclasses.dataclass
 class _Windows:
@@ -300,9 +286,6 @@ class _Windows:
     ranges: dict[str, tuple[float, float]]
     opened: dict[str, tuple[bool, bool]]
     unbracketed: list[int]
-    # Kept bands whose offset or ratio no refinement confirmed.
-    on_grid: list[int]
-    unrefined: tuple[str, ...]
     reported: set[str]
 
 
@@ -334,8 +317,6 @@ class _NestedRun:
         self.began = time.perf_counter()
         self.iteration = 0
         self.counts = {"points": 0, "refined": 0}
-        # Refinements that stopped on an inner side of their boxes, with the bands it holds back.
-        self.on_walls: list[tuple[FitResult, set[int]]] = []
 
     def inside(self, name: str, value: float) -> bool:
         b = self.request.bounds.get(name)
@@ -503,8 +484,14 @@ class _NestedRun:
         moves = [REFINE_MOVES]
         for point in grid_valleys(by_point, dof):
             row = index[point]
-            centre = (row[0], row[1])
-            refined = self.follow(row[3], centre, extra, far, edges, ratios, band, joint, moves)
+            boxes = {band: _neighbours(edges, ratios, row[0], row[1])}
+            if joint is not None:
+                j_layout, _ = frame.from_parameters(row[3].parameters)
+                j_edges, j_ratios = self.grids(joint, j_layout, far | {joint})
+                boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
+            refined = self.follow(
+                row[3], (row[0], row[1]), boxes, extra, far, edges, ratios, band, joint, moves
+            )
             if refined is None or not math.isfinite(grid_score(refined)):
                 continue
             self.counts["refined"] += 1
@@ -549,6 +536,7 @@ class _NestedRun:
         self,
         point: FitResult,
         centre: tuple[float, float],
+        boxes: dict[int, Box],
         extra: set[str],
         far: set[int],
         edges: list[float],
@@ -563,40 +551,37 @@ class _NestedRun:
         the grid value it reached (the other axis keeps its centre), as long as `moves` (shared
         by one search) lasts; the lowest χ² of S (+ R_H) is kept."""
         frame = self.frame
-
-        def refine_in_boxes(
-            start: FitResult, centre: tuple[float, float]
-        ) -> tuple[FitResult | None, dict[int, dict[int, float]]]:
-            """The refinement and the inner sides it stopped on, by band and axis."""
-            grids = {band: (edges, ratios)}
-            boxes = {band: _neighbours(edges, ratios, *centre)}
-            if joint is not None:
-                layout, _ = frame.from_parameters(start.parameters)
-                grids[joint] = self.grids(joint, layout, far | {joint})
-                boxes[joint] = _neighbours(*grids[joint], *layout[joint])
-            refined = self.refine(start, boxes, extra, far)
-            if refined is None or not math.isfinite(grid_score(refined)):
-                return None, {}
-            found, _ = frame.from_parameters(refined.parameters)
-            return refined, {b: _inner_sides(found[b], boxes[b], grids[b]) for b in boxes}
-
-        found, sides = refine_in_boxes(point, centre)
-        best, best_sides = found, sides
+        found = self.refine(point, boxes, extra, far)
+        best = found
         seen = {centre}
-        while moves[0] > 0 and found is not None:
-            key = (sides[band].get(0, centre[0]), sides[band].get(1, centre[1]))
+        while moves[0] > 0 and found is not None and math.isfinite(grid_score(found)):
+            layout, _ = frame.from_parameters(found.parameters)
+            values = layout[band]
+            target = list(centre)
+            for i, grid in ((0, edges), (1, ratios)):
+                sides = boxes[band][i]
+                tolerance = 1e-6 * max(abs(sides[0]), abs(sides[1]), 1.0)
+                inner = [g for g in grid if g not in (min(grid), max(grid))]
+                for side in sides:
+                    # An end of the grid is a real edge: stay.
+                    if abs(values[i] - side) <= tolerance and side in inner:
+                        target[i] = side
+            key = (target[0], target[1])
             if key in seen:
                 break
             seen.add(key)
             centre = key
             moves[0] -= 1
-            found, sides = refine_in_boxes(found, centre)
-            if found is not None and (best is None or grid_score(found) < grid_score(best)):
-                best, best_sides = found, sides
-        # Stopped there for good (out of moves, or the next cell failed): no minimum was found.
-        stopped = {b for b, on in best_sides.items() if on}
-        if best is not None and stopped:
-            self.on_walls.append((best, stopped))
+            boxes = dict(boxes)
+            boxes[band] = _neighbours(edges, ratios, *centre)
+            if joint is not None:
+                j_layout, _ = frame.from_parameters(found.parameters)
+                j_edges, j_ratios = self.grids(joint, j_layout, far | {joint})
+                boxes[joint] = _neighbours(j_edges, j_ratios, *j_layout[joint])
+            found = self.refine(found, boxes, extra, far)
+            if found is not None and math.isfinite(grid_score(found)):
+                if best is None or grid_score(found) < grid_score(best):
+                    best = found
         return best
 
     def threshold(self, score: float, placed: int) -> float:
@@ -611,7 +596,6 @@ class _NestedRun:
         remaining band on its grid with the first held at its choice, then each again at the
         other's choice."""
         frame = self.frame
-        places = self.structural - set(self.request.held)
         candidates = {b: fit for b, found in first.items() if (fit := found.best()) is not None}
         placed = _Placed([], {}, True, far_fit, far_score, math.nan)
         if candidates:
@@ -643,15 +627,14 @@ class _NestedRun:
                         found_a = self.search(band_a, fit_b, set(), band_b)
                         placed.windows[band_a] = found_a
                         fit_a2 = found_a.best()
-                        if fit_a2 is not None and placed.gives_way_to(fit_a2, places):
+                        if fit_a2 is not None and grid_score(fit_a2) < placed.chosen_score:
                             placed.chosen, placed.chosen_score = fit_a2, grid_score(fit_a2)
                             found_b2 = self.search(band_b, fit_a2, set(), band_a)
                             placed.windows[band_b] = found_b2
                             fit_b2 = found_b2.best()
-                            if fit_b2 is not None and placed.gives_way_to(fit_b2, places):
-                                # A refinement that only confirms the choice moves nothing.
-                                placed.settled = grid_score(fit_b2) >= placed.chosen_score
+                            if fit_b2 is not None and grid_score(fit_b2) < placed.chosen_score:
                                 placed.chosen, placed.chosen_score = fit_b2, grid_score(fit_b2)
+                                placed.settled = False
         return placed
 
     def window_statuses(self, first: dict[int, "Search"], placed: _Placed) -> _Windows:
@@ -664,13 +647,7 @@ class _NestedRun:
         searched: dict[str, tuple[float, float]] = {}
         chosen_layout, _ = frame.from_parameters(chosen.parameters)
         reported = self.structural - set(request.held)
-        # A grid point's fit holds every offset and ratio; a refinement frees those it moves.
-        unrefined = (reported & set(chosen.held)) if placed.kept else set()
-        for stopped, bands in self.on_walls:
-            if stopped is chosen:
-                unrefined |= {n for b in bands for n in _anchor_names(frame, b)} & reported
-        placed_bands: set[int] = set()
-        on_grid: list[int] = []
+        bracketed_bands: set[int] = set()
         unbracketed: list[int] = []
         for band in frame.others:
             names = _anchor_names(frame, band)
@@ -684,40 +661,28 @@ class _NestedRun:
             bracketed = self.band_window(
                 band, found, placed, chosen_layout, reported, (window_ranges, window_open)
             )
-            refined = not unrefined & set(names)
-            if not bracketed:
+            if bracketed:
+                bracketed_bands.add(band)
+            else:
                 unbracketed.append(band)
-            if not refined:
-                on_grid.append(band)
-            if bracketed and refined:
-                placed_bands.add(band)
-            elif shapes[band] == "kane":
-                # A freed E_K is conditional on the band's place, which is not known.
-                _not_known(statuses, request.held, {KANE_GAP})
+                if shapes[band] == "kane":
+                    # A freed E_K is conditional on the band's place, which the grid did not
+                    # bracket.
+                    _not_known(statuses, request.held, {KANE_GAP})
             for name in names:
                 if name in reported:
-                    statuses[name] = place_status(chosen, bracketed=bracketed, refined=refined)
+                    statuses[name] = "estimated" if bracketed else "not_determined"
         # With another anchor, TPB and KPB measure E_F, every offset and ratio, m₁ and the
-        # amplitude from band 1: without band 1 kept and its place known, they rest on its
+        # amplitude from band 1: without band 1 kept and placed (bracketed), they rest on its
         # placeholder.
-        if anchor != 0 and 0 not in placed_bands:
+        if anchor != 0 and 0 not in bracketed_bands:
             _not_known(statuses, request.held, reported | {"fermi_energy", "b1.mass_me", "A", "F"})
             if shapes[0] == "kane":
                 _not_known(statuses, request.held, {KANE_GAP})
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
-        kept_names = {n for band in placed.kept for n in _anchor_names(frame, band)}
-        return _Windows(
-            statuses,
-            searched,
-            window_ranges,
-            window_open,
-            unbracketed,
-            on_grid,
-            tuple(sorted(unrefined & kept_names)),
-            reported,
-        )
+        return _Windows(statuses, searched, window_ranges, window_open, unbracketed, reported)
 
     def band_window(
         self,
@@ -813,9 +778,7 @@ class _NestedRun:
         status = chosen.status
         if status == "converged" and not determined:
             status = "not_determined"
-        message = with_grid_note(
-            self.message(placed, window.unbracketed), [b + 1 for b in window.on_grid]
-        )
+        message = self.message(placed, window.unbracketed)
 
         def at_user_bound(name: str) -> bool:
             b = request.bounds.get(name)
@@ -849,7 +812,6 @@ class _NestedRun:
                 bands=self.n_bands,
                 settled=placed.settled,
                 bands_searched=tuple(sorted(b + 1 for b in frame.others)),
-                unrefined=window.unrefined,
             )
             engine = diagnostics.engine
             if engine is not None:
@@ -868,9 +830,7 @@ class _NestedRun:
                     f"nested grids of {self.counts['points']} band layouts, chosen by the χ² of"
                     f" {_chosen_by(self.quantities)} (bands kept: "
                     + (", ".join(str(b + 1) for b in sorted(placed.kept)) or "none")
-                    + ")"
-                    + ("; no refinement confirmed the choice" if window.unrefined else "")
-                    + "; at the choice: "
+                    + "); at the choice: "
                     + diagnostics.termination
                 ),
             )
@@ -898,7 +858,7 @@ class Search:
         if not self.rows:
             return self.refined
         grid_best: FitResult = min(self.rows, key=lambda r: r[2])[3]
-        if self.refined is not None and refinement_stands(self.refined, grid_score(grid_best)):
+        if self.refined is not None and grid_score(self.refined) <= grid_score(grid_best):
             return self.refined
         return grid_best
 
@@ -915,20 +875,6 @@ def _neighbours(
         return (below[-1] if below else value, above[0] if above else value)
 
     return bracket(edges, edge), bracket(ratios, ratio)
-
-
-def _inner_sides(
-    values: tuple[float, float], box: Box, grids: tuple[list[float], list[float]]
-) -> dict[int, float]:
-    """The sides of a grid cell that a band's edge (axis 0) and ratio (axis 1) sit on. An end of
-    the grid is a real edge, not an inner side."""
-    on: dict[int, float] = {}
-    for axis, (value, sides, grid) in enumerate(zip(values, box, grids, strict=True)):
-        tolerance = 1e-6 * max(abs(sides[0]), abs(sides[1]), 1.0)
-        for side in sides:
-            if abs(value - side) <= tolerance and side in grid and min(grid) < side < max(grid):
-                on[axis] = side
-    return on
 
 
 def _from_anchor(

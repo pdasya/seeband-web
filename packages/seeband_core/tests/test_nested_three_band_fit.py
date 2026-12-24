@@ -1,7 +1,6 @@
 """Nested TPB fit (`band_parameters_from="nested"`): one band, then bands 2 and 3 on grids."""
 
 import dataclasses
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,12 +12,7 @@ from seeband_core.model_interface import (
     Measurement,
 )
 from seeband_core.nested_grid import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
-from seeband_core.nested_three_band_fit import (
-    NESTED_THREE_BAND_REFUSAL,
-    Search,
-    _Frame,
-    _NestedRun,
-)
+from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_REFUSAL, _Frame
 from seeband_core.three_band_model import ThreeBandModel
 
 MODEL = ThreeBandModel()
@@ -101,96 +95,10 @@ def test_the_grids_find_the_heavy_band_and_leave_the_unseen_one_out():
     low, high = grid.window["b3.edge_offset_k"]
     assert low <= TRUTH["b3.edge_offset_k"] <= high
     assert "b3.mass_ratio" not in grid.searched  # held by the user
-    # The truth is a grid value, and on noise-free data the refinement stops just above it.
-    assert grid.unrefined == ("b3.edge_offset_k",)
     assert updates[0].start.startswith("far ")
     assert all(u.stage is None for u in updates)
     grid_starts = [u.start for u in updates if u.start.startswith("grid ")]
     assert grid_starts[0].startswith("grid 1 ") and len(grid_starts) == grid.points
-
-
-def test_a_band_left_on_its_grid_point_is_not_determined(monkeypatch):
-    monkeypatch.setattr(_NestedRun, "refine", lambda *args: None)
-    result = MODEL.fit(_request())
-    grid = result.diagnostics.engine.nested
-    assert grid.bands_kept == (3,) and grid.unrefined == ("b3.edge_offset_k",)
-    assert result.parameter_status["b3.edge_offset_k"] == "not_determined"
-    assert result.parameter_status["b3.mass_ratio"] == "held"
-    # Both reasons, each for its own band.
-    assert result.message.startswith("Band 2 does not lower the χ² of S")
-    assert "No refinement confirmed the place of band 3" in result.message
-    assert "b3.edge_offset_k" in grid.window
-
-
-PLACES = {"b2.edge_offset_k", "b2.mass_ratio", "b3.edge_offset_k", "b3.mass_ratio"}
-
-
-def _fit_at(chi2, held=()):
-    objectives = {"seebeck": chi2}
-    return SimpleNamespace(
-        status="converged", diagnostics=SimpleNamespace(objectives=objectives), held=tuple(held)
-    )
-
-
-def _found(grid, refined=None):
-    point = _fit_at(grid, PLACES)
-    return Search([(0.0, 1.0, grid, point)], refined, [0.0], [1.0], set(), 1)
-
-
-@pytest.mark.parametrize(
-    ("again", "score", "held"),
-    [
-        # Band 2 is accepted on a grid point; the next search of band 3 refines both.
-        ([_found(20.0, _fit_at(30.0)), _found(19.0, _fit_at(10.0)), _found(15.0)], 10.0, set()),
-        # Band 2 is refined, and a later grid point of band 3 is worse: the refinement stays.
-        ([_found(20.0, _fit_at(12.0)), _found(14.0)], 12.0, set()),
-        # A later grid point is accepted over the refinement: nothing confirms the places.
-        ([_found(20.0, _fit_at(12.0)), _found(5.0), _found(6.0)], 5.0, PLACES),
-        # Two searches that tie within rounding: the refined fit is taken, whichever came first.
-        ([_found(20.0, _fit_at(12.0)), _found(12.0 - 1e-9)], 12.0, set()),
-        ([_found(20.0), _found(21.0, _fit_at(20.0 + 1e-9)), _found(22.0)], 20.0 + 1e-9, set()),
-        # The last search only confirms the grid point it was given: the bands are settled.
-        ([_found(20.0), _found(19.0), _found(21.0, _fit_at(19.0 + 1e-9))], 19.0 + 1e-9, set()),
-    ],
-)
-def test_the_accepted_fit_says_which_places_a_refinement_confirmed(again, score, held):
-    run = object.__new__(_NestedRun)
-    run.frame, run.n_points = _Frame(("vb", "cb", "vb"), 0, False), 20
-    run.structural, run.request = PLACES, SimpleNamespace(held=frozenset())
-    later = iter(again)
-    run.search = lambda *args: next(later)
-    first = {1: _found(600.0), 2: _found(100.0, _fit_at(90.0, PLACES - {"b3.edge_offset_k"}))}
-    placed = run.place_bands(first, _fit_at(1000.0, PLACES), 1000.0)
-    assert sorted(placed.kept) == [1, 2]
-    assert placed.chosen_score == score and set(placed.chosen.held) == held
-    assert placed.settled
-
-
-@pytest.mark.parametrize(
-    ("edge", "moves", "stopped"),
-    [
-        (0.35, 0, False),
-        (0.4, 0, True),  # an inner grid value, and no move left to look beyond it
-        (0.4, 1, False),
-        (0.8, 0, False),  # the end of the grid, a real edge
-    ],
-)
-def test_a_refinement_stopped_on_a_side_of_its_cell_is_no_minimum(edge, moves, stopped):
-    run = object.__new__(_NestedRun)
-    run.frame, run.on_walls = _Frame(("vb", "cb"), 0, False), []
-    ends = iter([(edge, 12.0), (0.45, 11.0)])
-
-    def refine(*args):
-        at, chi2 = next(ends)
-        fit = _fit_at(chi2)
-        fit.parameters = TRUTH | {"b2.edge_offset_k": at, "b2.mass_ratio": 1.5}
-        return fit
-
-    run.refine = refine
-    centre = (0.8, 1.0) if edge == 0.8 else (0.2, 1.0)
-    grids = [0.1, 0.2, 0.4, 0.8], [0.5, 1.0, 2.0]
-    best = run.follow(_fit_at(20.0), centre, set(), set(), *grids, 1, None, [moves])
-    assert [(fit is best, bands) for fit, bands in run.on_walls] == [(True, {1})] * stopped
 
 
 def test_an_anchor_other_than_band_1_with_a_held_offset_falls_back_to_the_two_step_fit():

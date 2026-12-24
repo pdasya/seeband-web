@@ -829,9 +829,6 @@ class NestedGrid:
     # False when TPB's two searched bands moved each other between grid searches, so their places
     # are not settled and reported not determined.
     settled: bool = True
-    # The offsets and ratios of kept bands that no refinement confirmed: the accepted fit held
-    # them at a grid value or stopped on a side of a grid cell. They are reported not determined.
-    unrefined: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

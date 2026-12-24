@@ -8,17 +8,11 @@ its filling level is not searched (`held_level`, `fit_off_grid`).
 
 import dataclasses
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from seeband_core import math_module as mm
-from seeband_core.model_interface import (
-    FitRequest,
-    FitResult,
-    IterationCallback,
-    ParameterStatus,
-    Quantity,
-)
+from seeband_core.model_interface import FitRequest, FitResult, IterationCallback, Quantity
 
 # Band 2's distance in the single-band (far) fit, eV: past any band a fit window sees, inside the
 # default E_F bounds with room for E_F beyond the far majority edge.
@@ -40,9 +34,6 @@ REFINE_MOVES = 3
 POINT_BUDGET_S = 10.0
 # The adaptive grid tries every neighbour of a point within this many window widths of the best.
 EXPLORE_WIDTHS = 3.0
-# Scores closer than this, relative to the larger of the score and 1, are equal within rounding.
-ROUNDING = 1e-6
-_FINISHED = ("converged", "not_determined")
 K_PER_EV = mm.e / mm.kB
 # The parameters that set the filling, each measured from band 1's edge.
 _LEVELS = {"fermi_energy": "E_F(0)", "mu_300_k": "The chemical potential at 300 K"}
@@ -86,38 +77,6 @@ def grid_score(result: FitResult) -> float:
         return math.inf
     o = result.diagnostics.objectives
     return float(o.get("seebeck", math.inf)) + float(o.get("hall", 0.0))
-
-
-def refinement_stands(refined: FitResult | None, best_score: float) -> bool:
-    """Whether a refinement ended no higher than the best grid point, whose score is `best_score`.
-    One that returned to that point ends above it by rounding only, and stands if it finished."""
-    if refined is None:
-        return False
-    score = grid_score(refined)
-    if score <= best_score:
-        return True
-    tied = score <= best_score + ROUNDING * max(1.0, best_score)
-    return tied and refined.status in _FINISHED
-
-
-def place_status(result: FitResult, *, bracketed: bool, refined: bool) -> ParameterStatus:
-    """The status of a band's offset or ratio in the accepted `result`: known only where the grid
-    brackets its window and a refinement that finished had it free (`refined`)."""
-    if not (bracketed and refined):
-        return "not_determined"
-    return "estimated" if result.status in _FINISHED else "not_assessed"
-
-
-def with_grid_note(message: str | None, bands: Sequence[int]) -> str | None:
-    """`message`, with the kept `bands` (by number) whose place no refinement confirmed."""
-    if not bands:
-        return message
-    which = " and ".join(str(b) for b in bands)
-    note = (
-        f"No refinement confirmed the place of band{'s' if len(bands) > 1 else ''} {which}:"
-        " the best solution found on the grid was kept"
-    )
-    return f"{message}. {note}" if message else note
 
 
 def points_of(request: FitRequest, quantities: tuple[Quantity, ...]) -> int:
