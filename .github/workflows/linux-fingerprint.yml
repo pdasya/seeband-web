@@ -63,6 +63,35 @@ jobs:
               seq2 = np.array([sum(w[i, j] * sl[i, j] for j in range(bands)) for i in range(31)])
               cmp(f"sum(w*slope, axis=1) vs loop ({bands})", np.sum(w * sl, axis=1), seq2)
           PY
+          cat > /tmp/diag.py <<'PY'
+          import sys, numpy as np
+          sys.path.insert(0, "packages/seeband_core/tests")
+          import test_charge_kernels as t
+          from seeband_core import band_composition as bc
+          orig = bc.ChargeBalance._can_compile
+          rows = []
+          for k, solve in enumerate(t._composition_cases(300)):
+              a = t._outcome(solve)
+              bc.ChargeBalance._can_compile = lambda self: False
+              b = t._outcome(solve)
+              bc.ChargeBalance._can_compile = orig
+              if t._agree(a, b):
+                  continue
+              comp = solve.__defaults__[0]
+              kinds = "".join(band.type[0] for band in comp.bands)
+              if isinstance(a, str) or isinstance(b, str):
+                  rows.append((k, kinds, "outcome", str(a)[:60], str(b)[:60]))
+                  continue
+              mu_a, mu_b = a.mu_k, b.mu_k
+              rel = np.max(np.abs(mu_a - mu_b) / np.maximum(np.abs(mu_b), 1e-300))
+              ulps = np.max(np.abs(mu_a.view(np.int64) - mu_b.view(np.int64)))
+              lanes = int(np.sum(mu_a != mu_b))
+              rows.append((k, kinds, f"mu rel {rel:.1e} ulps {ulps} lanes {lanes}/31", "", ""))
+          from collections import Counter
+          print("differ", len(rows), "by band kinds", Counter(r[1] for r in rows))
+          for r in rows[:12]: print(r)
+          PY
+          uv run --no-sync python /tmp/diag.py
           uv run --no-sync python /tmp/probe.py
           uv run --no-sync python -m pip --version >/dev/null 2>&1 || true
           uv pip install -q pytest
