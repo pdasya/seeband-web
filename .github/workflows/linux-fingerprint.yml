@@ -91,6 +91,7 @@ jobs:
           print("differ", len(rows), "by band kinds", Counter(r[1] for r in rows))
           for r in rows[:12]: print(r)
           PY
+          uv pip install -q pytest
           uv run --no-sync python /tmp/diag.py
           uv run --no-sync python /tmp/probe.py
           uv run --no-sync python -m pip --version >/dev/null 2>&1 || true
