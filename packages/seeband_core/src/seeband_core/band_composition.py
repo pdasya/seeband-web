@@ -422,7 +422,7 @@ class _Solved:
 
 
 def _fermi_rules(order: float) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
-    """One order's quadrature rules, as `charge_kernels.newton_balance` takes them."""
+    """The edge and negative-η rules of `fermi_integrals` for one order, each a pair of arrays."""
     return fermi_integrals._edge_rule(order), fermi_integrals._negative_rule(order)
 
 
@@ -587,25 +587,33 @@ class ChargeBalance:
             mu = np.array(guess_k, dtype=float)
         else:
             mu = np.full(count, self.center, dtype=float)
-        if not self._can_compile():
-            return self._numpy_loop(mu, lanes)
-        return self._checked_roots(mu, lanes) if self._compiled_loop(mu) else None
+        # No floating-point warnings, as compiled code gives none: both loops behave alike when a
+        # caller turns warnings into errors, and an overflow on the way to a root is expected.
+        with np.errstate(all="ignore"):
+            if not self._can_compile():
+                return self._numpy_loop(mu, lanes)
+            return self._checked_roots(mu, lanes) if self._compiled_loop(mu) else None
 
     def _can_compile(self) -> bool:
-        # numpy's tanh, which the intrinsic balance takes, differs from libm's in the last bit,
-        # and Kane bands have a density of their own.
+        # The intrinsic balance takes numpy's tanh, and Kane bands have a density of their own.
+        # The compiled loop checks no bounds, so the shapes are checked here; numpy would
+        # broadcast where they differ.
+        count, bands = len(self.temperatures), np.shape(self.signs)
         return (
             not self.intrinsic
             and not self.kane
-            and np.ndim(self.prefactors) == 1
-            and np.ndim(self.signs) == 1
+            and len(bands) == 1
+            and bands[0] > 0
+            and np.shape(self.prefactors) == bands
+            and np.shape(self.log_temperature) == (count,)
+            and np.shape(self.edges) in (bands, (count, bands[0]))
         )
 
     def _compiled_loop(self, mu: np.ndarray) -> bool:
         """The loop of `_numpy_loop` in compiled code (`charge_kernels`): True where that loop
         reaches its checks, with the roots in `mu`, and False where it returns None."""
-        # Writable copies: numba types a read-only array, as a broadcast is, apart from a
-        # writable one, and edges of the full shape would pass through as that view.
+        # Writable copies: numba types a read-only array, such as a broadcast, apart from a
+        # writable one.
         t = np.array(self.temperatures, dtype=float, order="C")
         edges = np.array(
             np.broadcast_to(self.edges, (len(t), len(self.signs))), dtype=float, order="C"
@@ -616,9 +624,9 @@ class ChargeBalance:
             newton_balance(
                 t,
                 edges,
-                np.ascontiguousarray(self.signs, dtype=float),
-                np.ascontiguousarray(self.prefactors, dtype=float),
-                np.ascontiguousarray(self.log_temperature, dtype=float),
+                np.array(self.signs, dtype=float, order="C"),
+                np.array(self.prefactors, dtype=float, order="C"),
+                np.array(self.log_temperature, dtype=float, order="C"),
                 float(self.target_log),
                 float(np.sign(self.excess)),
                 mu,
@@ -717,6 +725,7 @@ class ChargeBalance:
         return self._checked_roots(mu, lanes)
 
     def _checked_roots(self, mu: np.ndarray, lanes: np.ndarray) -> ChemicalPotentials | None:
+        """The roots in `mu`, or None where the exact populations miss the charge tolerance."""
         offsets = mu[:, None] - self.edges
         logs = self.log_populations(offsets, lanes)
         with np.errstate(over="ignore", under="ignore"):

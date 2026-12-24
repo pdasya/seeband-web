@@ -97,6 +97,7 @@ def _logsumexp(row: np.ndarray) -> float:
     for j in range(n):
         if row[j] == largest:
             count += 1.0
+            # Not 0.0: exp(-inf - largest) is NaN where largest is +inf, as in the numpy code.
             rest += math.exp(-math.inf - largest)
         else:
             rest += math.exp(row[j] - largest)
