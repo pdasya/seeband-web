@@ -82,7 +82,11 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
 **The API**
 
 - **Runs as a user, not root.** The file system is read-only, with `/tmp` in memory for the fork
-  server's socket.
+  server's socket and the compiled loops' cache.
+- **Starts without compiling.** The core's Numba loops are compiled while the image is built, for
+  a generic CPU of its architecture (`NUMBA_CPU_NAME=generic`), and copied to `/tmp/numba-cache`
+  at start, as numba needs a writable cache directory. A loop the cache cannot serve compiles at
+  start instead, as without a cache; CI checks that none does.
 - **Has no capabilities.** `no-new-privileges` is set.
 - **tini is PID 1.** It reaps a fit's process if the fork server dies before it.
 - **Memory and processes are capped** at `SEEBAND_MEM_LIMIT_API` (default 3 GB) and 256 PIDs, so a

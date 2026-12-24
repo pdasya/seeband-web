@@ -17,9 +17,9 @@ numpy's own SIMD `exp` and `pow`, as on x86-64 with AVX-512, can differ from lib
 `tests/test_fermi_kernels.py` fails wherever they do, as the numbers then differ from numpy's.
 
 The signatures are given, so every function compiles when this module is imported, once per
-process: a fork server that imports the core gives each calculation and fit it forks the compiled
-code, and no request waits for a compilation. `tests/test_fermi_kernels.py` compares both with the
-numpy code they replace, value by value.
+process, or loads from the image's cache (`kernel_cache`): a fork server that imports the core
+gives each calculation and fit it forks the compiled code, and no request waits for a compilation.
+`tests/test_fermi_kernels.py` compares both with the numpy code they replace, value by value.
 """
 
 import math
@@ -27,6 +27,8 @@ from typing import Any
 
 import numpy as np
 from numba import njit, types
+
+from seeband_core.kernel_cache import CACHE
 
 _VECTOR = "float64[::1]"
 # The tables are immutable, and numba types a read-only array apart from a writable one.
@@ -36,7 +38,7 @@ _TABULATED: Any = types.Tuple((types.float64[::1], types.boolean[::1]))(  # type
 )
 
 
-@njit(f"{_VECTOR}({_VECTOR})", cache=False, error_model="numpy")
+@njit(f"{_VECTOR}({_VECTOR})", cache=CACHE, error_model="numpy")
 def _expit(values: np.ndarray) -> np.ndarray:
     out = np.empty_like(values)
     for i in range(values.size):
@@ -44,7 +46,7 @@ def _expit(values: np.ndarray) -> np.ndarray:
     return out
 
 
-@njit(f"{_VECTOR}({_VECTOR}, float64)", cache=False, error_model="numpy")
+@njit(f"{_VECTOR}({_VECTOR}, float64)", cache=CACHE, error_model="numpy")
 def _power(values: np.ndarray, exponent: float) -> np.ndarray:
     out = np.empty_like(values)
     for i in range(values.size):
@@ -63,7 +65,7 @@ def _power(values: np.ndarray, exponent: float) -> np.ndarray:
 
 @njit(
     f"float64(float64, float64, float64, {', '.join([_VECTOR] * 8)})",
-    cache=False,
+    cache=CACHE,
     error_model="numpy",
 )
 def _scaled_integral(
@@ -102,7 +104,7 @@ def _scaled_integral(
 
 @njit(
     f"{_VECTOR}(float64, {_VECTOR}, float64, {', '.join([_VECTOR] * 8)})",
-    cache=False,
+    cache=CACHE,
     error_model="numpy",
 )
 def scaled_integrals(
@@ -138,7 +140,7 @@ def scaled_integrals(
 
 
 # A signature built from numba's types, which mypy cannot follow.
-@njit(_TABULATED, cache=False, error_model="numpy")  # type: ignore[untyped-decorator]
+@njit(_TABULATED, cache=CACHE, error_model="numpy")  # type: ignore[untyped-decorator]
 def tabulated_integrals(
     eta: np.ndarray, coefficients: np.ndarray, low: float, high: float, degree: int
 ) -> tuple[np.ndarray, np.ndarray]:

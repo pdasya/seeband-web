@@ -26,23 +26,24 @@ import numpy as np
 from numba import njit, types
 
 from seeband_core.fermi_kernels import _scaled_integral
+from seeband_core.kernel_cache import CACHE
 
 _V = types.float64[::1]
 _M = types.float64[:, ::1]
 _TABLE = types.Array(types.float64, 2, "C", readonly=True)
 
 
-@njit(cache=False, error_model="numpy")
+@njit(cache=CACHE, error_model="numpy")
 def _minimum(a: float, b: float) -> float:
     return a if (a <= b or math.isnan(a)) else b
 
 
-@njit(cache=False, error_model="numpy")
+@njit(cache=CACHE, error_model="numpy")
 def _maximum(a: float, b: float) -> float:
     return a if (a >= b or math.isnan(a)) else b
 
 
-@njit(cache=False, error_model="numpy")
+@njit(cache=CACHE, error_model="numpy")
 def _tabulated(
     value: float,
     coefficients: np.ndarray,
@@ -83,7 +84,7 @@ def _tabulated(
     )
 
 
-@njit(cache=False, error_model="numpy")
+@njit(cache=CACHE, error_model="numpy")
 def _logsumexp(row: np.ndarray) -> float:
     """`band_composition.logsumexp_rows` of one row."""
     n = row.size
@@ -150,7 +151,7 @@ def _logsumexp(row: np.ndarray) -> float:
         types.float64,
         types.int64,
     ),
-    cache=False,
+    cache=CACHE,
     error_model="numpy",
 )
 def newton_balance(  # noqa: C901, PLR0912, PLR0915 - one Newton loop, as in band_composition
