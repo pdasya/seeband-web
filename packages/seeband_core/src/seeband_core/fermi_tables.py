@@ -20,6 +20,7 @@ import numpy as np
 from numpy.polynomial import chebyshev
 
 from seeband_core.fermi_integrals import scaled_fermi_integrals
+from seeband_core.fermi_kernels import tabulated_integrals
 
 _LOW = -38.0
 _HIGH = 48.0
@@ -35,7 +36,7 @@ def _table(order: float) -> np.ndarray:
     eta = starts[:, None] + (nodes[None, :] + 1.0) / 2.0
     values = np.log(scaled_fermi_integrals(order, eta.ravel())).reshape(eta.shape)
     vandermonde = chebyshev.chebvander(nodes, _DEGREE)
-    coefficients = np.linalg.solve(vandermonde, values.T).T
+    coefficients = np.ascontiguousarray(np.linalg.solve(vandermonde, values.T).T)
     coefficients.setflags(write=False)
     return coefficients
 
@@ -43,20 +44,11 @@ def _table(order: float) -> np.ndarray:
 def fast_scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndarray:
     """`scaled_fermi_integrals` to `TABLE_RELATIVE_ERROR`, from the tables where they apply."""
     eta = np.asarray(reduced_mu, dtype=float)
-    flat = eta.ravel()
-    inside = (flat > _LOW) & (flat < _HIGH)
-    result = np.empty_like(flat)
-    if (~inside).any():
+    flat = np.ascontiguousarray(eta.ravel())
+    if not flat.flags.writeable:
+        # numba types a read-only array apart from a writable one.
+        flat = flat.copy()
+    result, inside = tabulated_integrals(flat, _table(order), _LOW, _HIGH, _DEGREE)
+    if not inside.all():
         result[~inside] = scaled_fermi_integrals(order, flat[~inside])
-    if inside.any():
-        x = flat[inside]
-        index = np.minimum(np.floor(x - _LOW).astype(int), int(_HIGH - _LOW) - 1)
-        u = 2.0 * (x - (_LOW + index)) - 1.0
-        c = _table(order)[index]
-        # Clenshaw's recurrence for every point at once.
-        b1 = np.zeros_like(u)
-        b2 = np.zeros_like(u)
-        for k in range(_DEGREE, 0, -1):
-            b1, b2 = 2.0 * u * b1 - b2 + c[:, k], b1
-        result[inside] = np.exp(u * b1 - b2 + c[:, 0])
     return result.reshape(eta.shape)
