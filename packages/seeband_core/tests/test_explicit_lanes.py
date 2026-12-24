@@ -15,13 +15,15 @@ def _outcome(solve, *args):
         return "error", (type(error), str(error), error.args)
 
 
-def _same(first, second) -> bool:
+def _same(first, second, bits: bool = True) -> bool:
     if first[0] != second[0]:
         return False
     if first[0] == "error":
         return bool(first[1] == second[1])
     return all(
-        a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
+        a.shape == b.shape
+        and a.dtype == b.dtype
+        and (a.tobytes() == b.tobytes() if bits else np.allclose(a, b, rtol=1e-10, atol=0.0))
         for a, b in zip(first[1], second[1], strict=True)
     )
 
@@ -52,12 +54,14 @@ def _cases(seed: int, count: int, extreme: bool):
 
 
 @pytest.mark.parametrize("extreme", [False, True])
-def test_lanes_give_the_one_at_a_time_roots_and_errors_to_the_bit(extreme):
+def test_lanes_give_the_one_at_a_time_roots_and_errors_to_the_bit(extreme, numpy_is_libm):
+    # The lanes take compiled integrals with libm's exp and pow, one at a time numpy's: on x86-64
+    # with AVX-512 these differ in the last bit, and the roots then agree to 1e-10, not bit for bit.
     failures = 0
     for case in _cases(11 if extreme else 5, 90, extreme):
         alone = _outcome(et._solve_potentials_one, *case)
         together = _outcome(et._solve_potentials, *case)
-        assert _same(alone, together), case
+        assert _same(alone, together, numpy_is_libm), case
         failures += alone[0] == "error"
     if extreme:
         # The extreme inputs must reach the errors, or the comparison does not test them.
