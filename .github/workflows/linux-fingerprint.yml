@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1f385280f5017cdc8a3d4fbd7bb8a0a96c25fa51
+          ref: 1f385280f5019c5f4255f834940ed04c3421882c
       - run: |
           pip install -q uv==0.13.7
           uv sync --locked --no-dev --package seeband-core
