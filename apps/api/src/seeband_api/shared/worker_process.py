@@ -1,5 +1,6 @@
 """What every worker process shares: its setup, and the failure it reports. No web framework."""
 
+import importlib
 import multiprocessing
 import os
 import threading
@@ -29,6 +30,9 @@ def initialise_worker() -> None:
     # The core warns on overflow for ordinary parameters, which would flood the log on every slider
     # move. A result that is not finite reaches the client as null.
     warnings.simplefilter("ignore")
+    # Test version of the neural start only: never set in production.
+    if os.environ.get("SEEBAND_NEURAL_NET_DIR"):
+        importlib.import_module("neural_start.site_search").install()
 
 
 def warm_up() -> None:
