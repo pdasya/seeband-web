@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04-arm, ubuntu-24.04]
+        runner: [ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
     env:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e54e7f9a
+          ref: b95fa4a1
       - name: Probe
         run: |
           pip install -q uv==0.13.7
@@ -66,4 +66,4 @@ jobs:
           uv run --no-sync python /tmp/probe.py
           uv run --no-sync python -m pip --version >/dev/null 2>&1 || true
           uv pip install -q pytest
-          uv run --no-sync python -m pytest -q -p no:cacheprovider packages/seeband_core/tests/test_charge_kernels.py 2>&1 | tail -15
+          uv run --no-sync python -m pytest -q -p no:cacheprovider packages/seeband_core/tests/test_charge_kernels.py 2>&1 | grep -E "passed|failed|assert|Error" | tail -15
