@@ -42,6 +42,7 @@ POINT_BUDGET_S = 10.0
 EXPLORE_WIDTHS = 3.0
 # Scores closer than this, relative to the larger of the score and 1, are equal within rounding.
 ROUNDING = 1e-6
+_FINISHED = ("converged", "not_determined")
 K_PER_EV = mm.e / mm.kB
 # The parameters that set the filling, each measured from band 1's edge.
 _LEVELS = {"fermi_energy": "E_F(0)", "mu_300_k": "The chemical potential at 300 K"}
@@ -89,14 +90,14 @@ def grid_score(result: FitResult) -> float:
 
 def refinement_stands(refined: FitResult | None, best_score: float) -> bool:
     """Whether a refinement ended no higher than the best grid point, whose score is `best_score`.
-    One that returned to that point ends above it by rounding only, and stands if it converged."""
+    One that returned to that point ends above it by rounding only, and stands if it finished."""
     if refined is None:
         return False
     score = grid_score(refined)
     if score <= best_score:
         return True
     tied = score <= best_score + ROUNDING * max(1.0, best_score)
-    return tied and refined.status == "converged"
+    return tied and refined.status in _FINISHED
 
 
 def place_status(result: FitResult, *, bracketed: bool, refined: bool) -> ParameterStatus:
@@ -104,17 +105,17 @@ def place_status(result: FitResult, *, bracketed: bool, refined: bool) -> Parame
     brackets its window and a refinement that finished had it free (`refined`)."""
     if not (bracketed and refined):
         return "not_determined"
-    return "estimated" if result.status in ("converged", "not_determined") else "not_assessed"
+    return "estimated" if result.status in _FINISHED else "not_assessed"
 
 
 def with_grid_note(message: str | None, bands: Sequence[int]) -> str | None:
-    """`message`, with the kept `bands` (by number) whose place is only a grid point's."""
+    """`message`, with the kept `bands` (by number) whose place no refinement confirmed."""
     if not bands:
         return message
     which = " and ".join(str(b) for b in bands)
     note = (
-        "The best solution found on the grid was kept: no refinement confirmed the place of"
-        f" band{'s' if len(bands) > 1 else ''} {which}"
+        f"No refinement confirmed the place of band{'s' if len(bands) > 1 else ''} {which}:"
+        " the best solution found on the grid was kept"
     )
     return f"{message}. {note}" if message else note
 

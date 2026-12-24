@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Core: a DPB, TPB or Kane + parabolic fit whose answer is a grid point that
-  no refinement confirmed says so: the offset and mass ratio of that band, and
-  the fit, are `not_determined`, with the reason in the message, and the API
+- Core: a DPB, TPB or Kane + parabolic fit whose answer is a grid point, or a
+  refinement stopped on a side of its grid cell, says that no refinement
+  confirmed it: the offset and mass ratio of that band, and the fit, are `not_determined`, with the reason in the message, and the API
   names them in `nested.unrefined`. Such a fit could read as converged. Where
   a refinement was cut short, its offset and ratio are `not_assessed`. The
   values do not change, except where a refinement returned to its grid point

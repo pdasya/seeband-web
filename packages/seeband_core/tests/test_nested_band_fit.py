@@ -112,8 +112,8 @@ def test_a_grid_point_no_refinement_confirmed_is_not_determined(monkeypatch):
     assert grid.unrefined == ("band_offset_k",) and grid.refined == 0
     # The window of the grid is kept: it says where the χ² is as low.
     assert grid.window == refined.diagnostics.engine.nested.window
-    assert "no refinement confirmed the place of band 2" in result.message
-    assert "the choice is a grid point, not refined" in result.diagnostics.termination
+    assert "No refinement confirmed the place of band 2" in result.message
+    assert "no refinement confirmed the choice" in result.diagnostics.termination
 
 
 def test_a_band_2_out_of_reach_is_not_kept():
@@ -264,6 +264,7 @@ def _scored(chi2: float) -> SimpleNamespace:
         (99.0, "budget_reached", True),
         (100.0, "converged", True),
         (100.00005, "converged", True),
+        (100.00005, "not_determined", True),
         (100.00005, "budget_reached", False),
         (100.01, "converged", False),
     ],
