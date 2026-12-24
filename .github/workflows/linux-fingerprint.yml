@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c6e2edd3
+          ref: c6e2edd3bac9765e44979dac859da3237e23cb45
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c6e2edd3
+          ref: c6e2edd3bac9765e44979dac859da3237e23cb45
       - uses: actions/download-artifact@v4
         with:
           name: image
