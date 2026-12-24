@@ -649,8 +649,9 @@ class _NestedRun:
                             placed.windows[band_b] = found_b2
                             fit_b2 = found_b2.best()
                             if fit_b2 is not None and placed.gives_way_to(fit_b2, places):
+                                # A refinement that only confirms the choice moves nothing.
+                                placed.settled = grid_score(fit_b2) >= placed.chosen_score
                                 placed.chosen, placed.chosen_score = fit_b2, grid_score(fit_b2)
-                                placed.settled = False
         return placed
 
     def window_statuses(self, first: dict[int, "Search"], placed: _Placed) -> _Windows:

@@ -149,6 +149,8 @@ def _found(grid, refined=None):
         # Two searches that tie within rounding: the refined fit is taken, whichever came first.
         ([_found(20.0, _fit_at(12.0)), _found(12.0 - 1e-9)], 12.0, set()),
         ([_found(20.0), _found(21.0, _fit_at(20.0 + 1e-9)), _found(22.0)], 20.0 + 1e-9, set()),
+        # The last search only confirms the grid point it was given: the bands are settled.
+        ([_found(20.0), _found(19.0), _found(21.0, _fit_at(19.0 + 1e-9))], 19.0 + 1e-9, set()),
     ],
 )
 def test_the_accepted_fit_says_which_places_a_refinement_confirmed(again, score, held):
@@ -161,6 +163,7 @@ def test_the_accepted_fit_says_which_places_a_refinement_confirmed(again, score,
     placed = run.place_bands(first, _fit_at(1000.0, PLACES), 1000.0)
     assert sorted(placed.kept) == [1, 2]
     assert placed.chosen_score == score and set(placed.chosen.held) == held
+    assert placed.settled
 
 
 @pytest.mark.parametrize(
