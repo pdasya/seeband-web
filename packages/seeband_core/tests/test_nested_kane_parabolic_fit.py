@@ -13,7 +13,7 @@ from seeband_core.model_interface import (
     Measurement,
 )
 from seeband_core.nested_grid import K_PER_EV
-from seeband_core.nested_three_band_fit import NESTED_KANE_PARABOLIC_REFUSAL
+from seeband_core.nested_three_band_fit import NESTED_KANE_PARABOLIC_REFUSAL, _NestedRun
 
 MODEL = KaneParabolicModel()
 T = np.linspace(300.0, 750.0, 10)
@@ -88,6 +88,15 @@ def test_the_grid_places_the_heavy_band_beside_the_kane_band():
     assert low <= TRUTH["b2.edge_offset_k"] <= high
     assert updates[0].start.startswith("far ")
     assert all(u.stage is None for u in updates)
+
+
+def test_a_heavy_band_left_on_its_grid_point_is_not_determined(monkeypatch):
+    monkeypatch.setattr(_NestedRun, "refine", lambda *args: None)
+    result = MODEL.fit(_request())
+    assert result.status == "not_determined"
+    assert result.parameter_status["b2.edge_offset_k"] == "not_determined"
+    assert result.diagnostics.engine.nested.unrefined == ("b2.edge_offset_k",)
+    assert result.message.endswith("no refinement confirmed the place of band 2")
 
 
 def test_an_unseen_kane_band_is_not_kept_and_its_freed_gap_is_not_known():

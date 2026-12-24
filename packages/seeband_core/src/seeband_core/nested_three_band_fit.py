@@ -53,8 +53,11 @@ from seeband_core.nested_grid import (
     grid_valleys,
     grid_window,
     held_level,
+    place_status,
     points_of,
+    refinement_stands,
     score_window,
+    with_grid_note,
 )
 
 NESTED_THREE_BAND_MODES = ("tpb_s_rho", "tpb_s_rho_rh")
@@ -286,6 +289,9 @@ class _Windows:
     ranges: dict[str, tuple[float, float]]
     opened: dict[str, tuple[bool, bool]]
     unbracketed: list[int]
+    # Kept bands whose offset or ratio the accepted fit held at a grid value.
+    on_grid: list[int]
+    unrefined: tuple[str, ...]
     reported: set[str]
 
 
@@ -647,7 +653,10 @@ class _NestedRun:
         searched: dict[str, tuple[float, float]] = {}
         chosen_layout, _ = frame.from_parameters(chosen.parameters)
         reported = self.structural - set(request.held)
-        bracketed_bands: set[int] = set()
+        # A grid point's fit holds every offset and ratio; a refinement frees those it moves.
+        unrefined = (reported & set(chosen.held)) if placed.kept else set()
+        placed_bands: set[int] = set()
+        on_grid: list[int] = []
         unbracketed: list[int] = []
         for band in frame.others:
             names = _anchor_names(frame, band)
@@ -661,28 +670,40 @@ class _NestedRun:
             bracketed = self.band_window(
                 band, found, placed, chosen_layout, reported, (window_ranges, window_open)
             )
-            if bracketed:
-                bracketed_bands.add(band)
-            else:
+            refined = not unrefined & set(names)
+            if not bracketed:
                 unbracketed.append(band)
-                if shapes[band] == "kane":
-                    # A freed E_K is conditional on the band's place, which the grid did not
-                    # bracket.
-                    _not_known(statuses, request.held, {KANE_GAP})
+            if not refined:
+                on_grid.append(band)
+            if bracketed and refined:
+                placed_bands.add(band)
+            elif shapes[band] == "kane":
+                # A freed E_K is conditional on the band's place, which is not known.
+                _not_known(statuses, request.held, {KANE_GAP})
             for name in names:
                 if name in reported:
-                    statuses[name] = "estimated" if bracketed else "not_determined"
+                    statuses[name] = place_status(chosen, bracketed=bracketed, refined=refined)
         # With another anchor, TPB and KPB measure E_F, every offset and ratio, m₁ and the
-        # amplitude from band 1: without band 1 kept and placed (bracketed), they rest on its
+        # amplitude from band 1: without band 1 kept and its place known, they rest on its
         # placeholder.
-        if anchor != 0 and 0 not in bracketed_bands:
+        if anchor != 0 and 0 not in placed_bands:
             _not_known(statuses, request.held, reported | {"fermi_energy", "b1.mass_me", "A", "F"})
             if shapes[0] == "kane":
                 _not_known(statuses, request.held, {KANE_GAP})
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
-        return _Windows(statuses, searched, window_ranges, window_open, unbracketed, reported)
+        kept_names = {n for band in placed.kept for n in _anchor_names(frame, band)}
+        return _Windows(
+            statuses,
+            searched,
+            window_ranges,
+            window_open,
+            unbracketed,
+            on_grid,
+            tuple(sorted(unrefined & kept_names)),
+            reported,
+        )
 
     def band_window(
         self,
@@ -778,7 +799,9 @@ class _NestedRun:
         status = chosen.status
         if status == "converged" and not determined:
             status = "not_determined"
-        message = self.message(placed, window.unbracketed)
+        message = with_grid_note(
+            self.message(placed, window.unbracketed), [b + 1 for b in window.on_grid]
+        )
 
         def at_user_bound(name: str) -> bool:
             b = request.bounds.get(name)
@@ -812,6 +835,7 @@ class _NestedRun:
                 bands=self.n_bands,
                 settled=placed.settled,
                 bands_searched=tuple(sorted(b + 1 for b in frame.others)),
+                unrefined=window.unrefined,
             )
             engine = diagnostics.engine
             if engine is not None:
@@ -830,7 +854,9 @@ class _NestedRun:
                     f"nested grids of {self.counts['points']} band layouts, chosen by the χ² of"
                     f" {_chosen_by(self.quantities)} (bands kept: "
                     + (", ".join(str(b + 1) for b in sorted(placed.kept)) or "none")
-                    + "); at the choice: "
+                    + ")"
+                    + ("; the choice is a grid point, not refined" if window.unrefined else "")
+                    + "; at the choice: "
                     + diagnostics.termination
                 ),
             )
@@ -858,7 +884,7 @@ class Search:
         if not self.rows:
             return self.refined
         grid_best: FitResult = min(self.rows, key=lambda r: r[2])[3]
-        if self.refined is not None and grid_score(self.refined) <= grid_score(grid_best):
+        if self.refined is not None and refinement_stands(self.refined, grid_score(grid_best)):
             return self.refined
         return grid_best
 

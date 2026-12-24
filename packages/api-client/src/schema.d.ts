@@ -2399,6 +2399,11 @@ export interface components {
              * @default true
              */
             settled?: boolean;
+            /**
+             * Unrefined
+             * @default []
+             */
+            unrefined?: string[];
         };
         /**
          * NetRange

@@ -20453,6 +20453,14 @@
             "type": "boolean",
             "title": "Settled",
             "default": true
+          },
+          "unrefined": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unrefined",
+            "default": []
           }
         },
         "type": "object",

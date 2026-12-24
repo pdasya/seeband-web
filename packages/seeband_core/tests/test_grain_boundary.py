@@ -583,3 +583,82 @@ def test_the_boundary_counts_among_the_parameters_the_points_must_exceed():
     # As many points as fitted parameters pass through every one of them; one more is spare.
     assert statuses(len(fitted) - 1)["gb_ratio"] == "not_assessed"
     assert statuses(len(fitted))["gb_ratio"] != "not_assessed"
+
+
+def _staged_statuses(mode, law, points, held=(), at_bounds=()):
+    values = {spec.name: 1.0 for spec in (*mode.parameters, *mode.parameters_for(law))}
+    return parameter_statuses(
+        mode,
+        law,
+        values,
+        {name: 1.5 for name in values},
+        status="converged",
+        held=held,
+        at_bounds=at_bounds,
+        undetermined=(),
+        reached=None,
+        points={"seebeck": 30, "resistivity": points, "hall": 30},
+    )
+
+
+STAGED = [
+    ("spb", "acPhGB", {"A"}),
+    ("spb", "disGB", {"F"}),
+    ("spb", "acPhDisGB", {"A", "C"}),
+    ("dpb", "acPhGB", {"A", "B"}),
+    ("dpb", "disGB", {"F", "G"}),
+    ("dpb", "acPhDisGB", {"A", "B", "C", "D"}),
+]
+
+
+@pytest.mark.parametrize(("model_id", "law", "bulk"), STAGED)
+def test_the_boundary_counts_among_the_parameters_of_the_resistivity(model_id, law, bulk):
+    description = (
+        explicit_dpb_description() if model_id == "dpb" else registry.get(model_id).describe()
+    )
+    mode = description.fit_mode(f"{model_id}_s_rho")
+    free = {*bulk, *BOUNDARY}
+    assert free <= {s.name for s in mode.parameters_for(law) if s.role == "fitted"}
+
+    def not_assessed(points, **signals):
+        statuses = _staged_statuses(mode, law, points, **signals)
+        return {name for name, status in statuses.items() if status == "not_assessed"}
+
+    assert not_assessed(len(free)) == free
+    assert not_assessed(len(free) + 1) == set()
+    for name in free:
+        # A held parameter is not one the points must exceed.
+        assert not_assessed(len(free) - 1, held={name}) == free - {name}
+        assert not_assessed(len(free), held={name}) == set()
+    # A bound is said first.
+    on_bound = _staged_statuses(mode, law, len(free), at_bounds={"gb_ratio"})
+    assert on_bound["gb_ratio"] == "at_bound" and on_bound["gb_barrier_k"] == "not_assessed"
+    # Without the boundary only the bulk law's parameters count.
+    base = gb.base_scattering(law)
+    assert set(_staged_statuses(mode, base, len(bulk) + 1).values()) <= {"estimated", "fixed"}
+
+
+@pytest.mark.parametrize("points", [2, 3, 4])
+def test_a_fit_with_no_spare_resistivity_point_does_not_assess_the_boundary(points):
+    model = registry.get("spb")
+    truth = {"band_mass": 1.0, "fermi_energy": 300.0, "A": 2e4, "F": 100.0, "C": 1.0}
+    truth |= {"gb_ratio": 0.5, "gb_barrier_k": 600.0}
+
+    def curve(name, count):
+        t = np.linspace(300.0, 800.0, count)
+        result = model.calculate(CurveRequest("spb_s_rho", truth, 300.0, 800.0, count, "acPhGB"))
+        return Measurement(t, result.curves[name])
+
+    data = {
+        "seebeck": curve("seebeck_v_per_k", 12),
+        "resistivity": curve("resistivity_ohm_m", points),
+    }
+    start = truth | {"gb_ratio": 1.0, "gb_barrier_k": 300.0}
+    result = model.fit(
+        FitRequest("spb_s_rho", data, start, scattering="acPhGB", algorithm="fit-engine-v1", seed=1)
+    )
+    fitted = [result.parameter_status[n] for n in ("A", "gb_ratio", "gb_barrier_k")]
+    if points <= 3:
+        assert set(fitted) <= {"not_assessed", "at_bound"}
+    else:
+        assert "not_assessed" not in fitted

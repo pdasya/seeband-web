@@ -61,8 +61,11 @@ from seeband_core.nested_grid import (
     grid_valleys,
     grid_window,
     held_level,
+    place_status,
     points_of,
+    refinement_stands,
     score_window,
+    with_grid_note,
 )
 
 NESTED_MODES = ("dpb_s_rho", "dpb_s_rho_rh")
@@ -181,7 +184,7 @@ def fit_nested(
     best, refined_best, refined_count = nested.refine_valleys(by_point, dof)
     # 4. Keep band 2 only if it pays for itself.
     best_score = best[2] if best is not None else math.inf
-    if refined_best is not None and grid_score(refined_best) <= best_score:
+    if refined_best is not None and refinement_stands(refined_best, best_score):
         best_fit, best_score = refined_best, grid_score(refined_best)
     else:
         best_fit = best[3] if best is not None else far_fit
@@ -195,6 +198,8 @@ def fit_nested(
     chosen = best_fit if keep else far_fit
     chosen_score = best_score if keep else far_score
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+    # A grid point's fit holds the offset and the ratio; a refinement frees them.
+    unrefined = tuple(sorted(held_out & set(chosen.held))) if keep else ()
     # 5. The χ² window of the choice over the grid, and the statuses it gives.
     statuses, message, window_ranges, window_open = nested.window_statuses(
         chosen, chosen_score, keep and best is not None, held_out, dof, quantities
@@ -225,6 +230,7 @@ def fit_nested(
                 window=window_ranges,
                 window_open=window_open,
                 elapsed_s=time.perf_counter() - nested.began,
+                unrefined=unrefined,
             ),
             held_out,
             quantities,
@@ -646,9 +652,10 @@ class _NestedDpbRun:
             # A window that reaches an edge of the grid in either parameter leaves the minimum
             # unbracketed, and the other parameter's value is then only conditional on the edge.
             bracketed &= id(chosen) not in self.pinned
+            refined = not held_out & set(chosen.held)
             for name in held_out:
-                statuses[name] = "estimated" if bracketed else "not_determined"
-            message = chosen.message
+                statuses[name] = place_status(chosen, bracketed=bracketed, refined=refined)
+            message = with_grid_note(chosen.message, () if refined else (2,))
         else:
             statuses = dict(chosen.parameter_status)
             # The grid held the offset and the ratio, not the user: neither is known.
@@ -685,6 +692,7 @@ def _nested_diagnostics(
             f"nested grid of {nested_grid.points} band 2 layouts, chosen by the"
             f" χ² of {_chosen_by(quantities)}"
             f" ({'band 2 kept' if keep else 'band 2 not needed'})"
+            + ("; the choice is a grid point, not refined" if nested_grid.unrefined else "")
             + (
                 "; grid points also started from the start values, as the far fit ended"
                 " on a bound of E_F or m1"
