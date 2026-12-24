@@ -1,4 +1,4 @@
-# One-off: the 45-fit fingerprint on Linux arm64 (production) and x86-64 (CI), in the API's base image.
+# One-off: where numpy and libm (or a plain loop) differ on Linux, in the API's base image.
 name: Linux fingerprint
 on:
   push:
@@ -6,12 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
-  fingerprint:
+  probe:
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04-arm, ubuntu-24.04]
-        ref: [dc580881, bc5f96e4, e54e7f9a]
     runs-on: ${{ matrix.runner }}
     container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
     env:
@@ -21,21 +20,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
-          fetch-depth: 0
-      - name: Environment
+          ref: e54e7f9a
+      - name: Probe
         run: |
           pip install -q uv==0.13.7
           uv sync --locked --no-dev --package seeband-core
-          uname -m; grep -m1 -E "model name|CPU part" /proc/cpuinfo || true
-          grep -m1 -o -E "avx512f" /proc/cpuinfo || echo "no avx512f"
-          uv run --no-sync python -c "import numpy; numpy.show_runtime()"
-      - name: Fingerprint
-        run: |
-          start=$(date +%s)
-          uv run --no-sync python packages/seeband_core/scripts/fit_fingerprint.py fingerprint.txt --jobs 4
-          echo "wall $(( $(date +%s) - start )) s"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fingerprint-${{ matrix.runner }}-${{ matrix.ref }}
-          path: fingerprint.txt
+          cat > /tmp/probe.py <<'PY'
+          import math, numpy as np, numba
+          rng = np.random.default_rng(1)
+          x = rng.uniform(-700, 700, 200000)
+          def cmp(name, a, b): print(f"{name:34s} differ {int(np.sum(a != b))} / {a.size}")
+          cmp("np.exp vs math.exp", np.exp(x), np.array([math.exp(v) for v in x]))
+          cmp("np.log vs math.log", np.log(np.abs(x)), np.array([math.log(abs(v)) for v in x]))
+          cmp("np.log1p vs math.log1p", np.log1p(np.abs(x)), np.array([math.log1p(abs(v)) for v in x]))
+          y = np.abs(x) / 7 + 1e-3
+          cmp("np.power(y,-2) vs pow", y ** -2.0, np.array([v ** -2.0 for v in y]))
+          cmp("np.power(y,1.5) vs pow", y ** 1.5, np.array([v ** 1.5 for v in y]))
+          @numba.njit
+          def nexp(a):
+              out = np.empty_like(a)
+              for i in range(a.size): out[i] = math.exp(a[i])
+              return out
+          @numba.njit
+          def nlog(a):
+              out = np.empty_like(a)
+              for i in range(a.size): out[i] = np.log(a[i])
+              return out
+          @numba.njit
+          def nlog1p(a):
+              out = np.empty_like(a)
+              for i in range(a.size): out[i] = np.log1p(a[i])
+              return out
+          cmp("numba exp vs math.exp", nexp(x), np.array([math.exp(v) for v in x]))
+          cmp("numba log vs math.log", nlog(np.abs(x)), np.array([math.log(abs(v)) for v in x]))
+          cmp("numba log1p vs math.log1p", nlog1p(np.abs(x)), np.array([math.log1p(abs(v)) for v in x]))
+          for bands in (2, 3):
+              w = rng.uniform(0, 1, (31, bands)) * 10 ** rng.uniform(-300, 0, (31, bands))
+              s = np.array([1.0, -1.0, 1.0][:bands])
+              seq = np.array([sum(w[i, j] * s[j] for j in range(bands)) for i in range(31)])
+              cmp(f"w @ signs vs loop ({bands} bands)", w @ s, seq)
+              sl = rng.uniform(0, 1, (31, bands))
+              seq2 = np.array([sum(w[i, j] * sl[i, j] for j in range(bands)) for i in range(31)])
+              cmp(f"sum(w*slope, axis=1) vs loop ({bands})", np.sum(w * sl, axis=1), seq2)
+          PY
+          uv run --no-sync python /tmp/probe.py
+          uv run --no-sync python -m pip --version >/dev/null 2>&1 || true
+          uv pip install -q pytest
+          uv run --no-sync python -m pytest -q -p no:cacheprovider packages/seeband_core/tests/test_charge_kernels.py 2>&1 | tail -15
