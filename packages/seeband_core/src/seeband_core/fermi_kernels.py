@@ -8,8 +8,13 @@ per function, which takes each value through the same floating-point operations 
   1 / (1 + exp(-x)), as `scipy.special.expit` computes it;
 - powers through `pow`, except where numpy's array power takes a shortcut, x**2 as x*x and x**0.5
   as a square root, which `_power` repeats;
-- each dot product through `np.dot`, which numba hands to the same BLAS `ddot` as numpy, so the
-  sum runs in the same order. A plain loop would sum in another order and differ in the last bit.
+- each dot product through `np.dot`, which numba hands to BLAS `ddot`, as numpy does. A plain loop
+  would sum in another order and differ in the last bit. numba's `ddot` is scipy's BLAS, numpy's
+  its own: one library on macOS (Accelerate), two OpenBLAS builds on Linux, where they agree only
+  as far as their `ddot` kernels do.
+
+numpy's own SIMD `exp` and `pow`, as on x86-64 with AVX-512, can differ from libm in the last bit;
+`tests/test_fermi_kernels.py` fails wherever they do, as the numbers then differ from numpy's.
 
 The signatures are given, so every function compiles when this module is imported, once per
 process: a fork server that imports the core gives each calculation and fit it forks the compiled

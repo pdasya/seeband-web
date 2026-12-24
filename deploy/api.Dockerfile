@@ -31,7 +31,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     SEEBAND_API_PORT=8000 \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1
+    MKL_NUM_THREADS=1 \
+    NUMBA_NUM_THREADS=1
 USER seeband
 EXPOSE 8000
 # Ready, not only alive: the calculation workers have started.

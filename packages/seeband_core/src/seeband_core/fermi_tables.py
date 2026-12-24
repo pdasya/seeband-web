@@ -45,6 +45,9 @@ def fast_scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndar
     """`scaled_fermi_integrals` to `TABLE_RELATIVE_ERROR`, from the tables where they apply."""
     eta = np.asarray(reduced_mu, dtype=float)
     flat = np.ascontiguousarray(eta.ravel())
+    if not flat.flags.writeable:
+        # numba types a read-only array apart from a writable one.
+        flat = flat.copy()
     result, inside = tabulated_integrals(flat, _table(order), _LOW, _HIGH, _DEGREE)
     if not inside.all():
         result[~inside] = scaled_fermi_integrals(order, flat[~inside])

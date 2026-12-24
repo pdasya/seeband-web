@@ -25,6 +25,8 @@ ONE_THREAD = (
     "OPENBLAS_NUM_THREADS",
     "MKL_NUM_THREADS",
     "VECLIB_MAXIMUM_THREADS",
+    # The core's compiled kernels start no threads today; this keeps a later parallel one to one.
+    "NUMBA_NUM_THREADS",
 )
 for _name in ONE_THREAD:
     os.environ.setdefault(_name, "1")

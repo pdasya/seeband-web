@@ -72,6 +72,12 @@ def scaled_fermi_integral(order: float, reduced_mu: float) -> float:
     return float((edge_moment + width * moment) / (order + 1.0))
 
 
+def _writable(eta: np.ndarray) -> np.ndarray:
+    """A contiguous, writable copy where needed: numba types a read-only array apart."""
+    flat = np.ascontiguousarray(eta.ravel())
+    return flat if flat.flags.writeable else flat.copy()
+
+
 def scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndarray:
     """`scaled_fermi_integral` at each value of an array, to the last bit.
 
@@ -87,7 +93,7 @@ def scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndarray:
         boltzmann, weights = _negative_rule(order)
     values = scaled_integrals(
         float(order),
-        np.ascontiguousarray(eta.ravel()),
+        _writable(eta),
         gamma(order + 1.0),
         edge_x,
         edge_w,
