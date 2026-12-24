@@ -604,9 +604,11 @@ class ChargeBalance:
     def _compiled_loop(self, mu: np.ndarray) -> bool:
         """The loop of `_numpy_loop` in compiled code (`charge_kernels`): True where that loop
         reaches its checks, with the roots in `mu`, and False where it returns None."""
-        t = np.ascontiguousarray(self.temperatures, dtype=float)
-        edges = np.ascontiguousarray(
-            np.broadcast_to(self.edges, (len(t), len(self.signs))), dtype=float
+        # Writable copies: numba types a read-only array, as a broadcast is, apart from a
+        # writable one, and edges of the full shape would pass through as that view.
+        t = np.array(self.temperatures, dtype=float, order="C")
+        edges = np.array(
+            np.broadcast_to(self.edges, (len(t), len(self.signs))), dtype=float, order="C"
         )
         half_edge, half_negative = _fermi_rules(0.5)
         minus_edge, minus_negative = _fermi_rules(-0.5)

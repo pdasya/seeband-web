@@ -10,7 +10,10 @@ from seeband_core.model_interface import ExplicitBands
 TEMPERATURES = np.linspace(50.0, 800.0, 31)
 
 
-def _cases(count: int) -> Iterator[tuple[str, float, np.ndarray, np.ndarray, np.ndarray, bool]]:
+Case = tuple[str, float, np.ndarray, np.ndarray, np.ndarray, bool, float]
+
+
+def _cases(count: int) -> Iterator[Case]:
     rng = np.random.default_rng(448)
     for trial in range(count):
         config = ["vb_cb", "vb_vb", "cb_cb"][trial % 3]
@@ -22,13 +25,13 @@ def _cases(count: int) -> Iterator[tuple[str, float, np.ndarray, np.ndarray, np.
             np.array([1.0, float(rng.integers(1, 12))]),
             np.array([0.0, rng.uniform(-5000, 5000)]),
             bool(trial % 2),
+            # Edges that move with temperature, a read-only array of every lane's edges.
+            0.0 if trial % 4 < 2 else float(rng.uniform(-5e-4, 5e-4)),
         )
 
 
-def _roots(
-    case: tuple[str, float, np.ndarray, np.ndarray, np.ndarray, bool], compiled: bool
-) -> object:
-    config, doping, masses, valleys, edges, guessed = case
+def _roots(case: Case, compiled: bool) -> object:
+    config, doping, masses, valleys, edges, guessed, slope = case
     guess = np.full(TEMPERATURES.shape, edges[1] / 2) if guessed else None
     original = band_composition.ChargeBalance._can_compile
     try:
@@ -36,7 +39,12 @@ def _roots(
             band_composition.ChargeBalance._can_compile = lambda self: False  # type: ignore[method-assign]
         with np.errstate(all="ignore"):
             return explicit_transport._fast_potentials_uncached(
-                ExplicitBands(config, doping, None), masses, valleys, edges, TEMPERATURES, guess
+                ExplicitBands(config, doping, None, band_offset_slope_ev_per_k=slope),
+                masses,
+                valleys,
+                edges,
+                TEMPERATURES,
+                guess,
             )
     except Exception as error:
         return type(error).__name__
