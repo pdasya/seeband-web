@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Core: the array Fermi integrals and their tables run as compiled loops
+  (Numba 0.68.1), with the same floating-point operations as before, so every
+  number stays the same to the last bit, as the 45-fit fingerprint shows. Fits
+  of explicit DPB and three bands take about 40 % less time; the API takes
+  about 1.5 s longer to start, as the loops compile once in each server.
+
 - Fit screen: with more than 500 points of a loaded quantity, a moving slider
   asks for the curves alone, and the RMSE once the values rest, marked as not
   current meanwhile, so the curves follow the slider sooner. Fewer points

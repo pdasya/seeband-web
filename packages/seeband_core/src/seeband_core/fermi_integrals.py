@@ -6,6 +6,8 @@ from math import exp, gamma, log1p
 import numpy as np
 from scipy.special import expit, roots_jacobi, roots_legendre
 
+from seeband_core.fermi_kernels import scaled_integrals
+
 _WINDOW = 48.0
 _EDGE = 8.0
 
@@ -17,6 +19,8 @@ _WINDOW_MIDPOINTS = np.array([-30.0, -6.0, 6.0, 30.0])[:, None]
 _WINDOW_HALF_WIDTHS = np.array([18.0, 6.0, 6.0, 18.0])[:, None]
 _WINDOW_X = (_WINDOW_MIDPOINTS + _WINDOW_HALF_WIDTHS * _NODES).ravel()
 _WINDOW_W = (_WINDOW_HALF_WIDTHS * _WEIGHTS).ravel() * expit(_WINDOW_X) * expit(-_WINDOW_X)
+# Order 0 has a closed form, and needs none of the rules.
+_NO_RULE = np.zeros(1)
 
 
 @lru_cache(maxsize=16)
@@ -69,48 +73,32 @@ def scaled_fermi_integral(order: float, reduced_mu: float) -> float:
 
 
 def scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndarray:
-    """`scaled_fermi_integral` at each value of a one-dimensional array, to the last bit.
+    """`scaled_fermi_integral` at each value of an array, to the last bit.
 
-    The same rules and operations, applied to all values of a branch at once. Each row's dot
-    product goes through `np.vecdot`, the kernel `np.dot` uses for one row, and the per-value
-    exponentials through `math.exp`, as numpy's own `exp` can differ from it in the last bit.
+    The same rules and operations, in a compiled loop (`fermi_kernels.scaled_integrals`).
     """
     if not -1.0 < order <= 4.0:
         raise ValueError("Fermi integral order must be in (-1, 4]")
     eta = np.asarray(reduced_mu, dtype=float)
-    result = np.empty_like(eta)
-    power = order + 1.0
-    dilute = eta <= -38.0
-    result[dilute] = gamma(power)
-    rest = ~dilute
     if order == 0.0:
-        values = eta[rest]
-        fugacity = np.array([exp(-abs(value)) for value in values])
-        logs = np.array([log1p(value) for value in fugacity])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            result[rest] = np.where(values < 0.0, logs / fugacity, values + logs)
-        return result
-    negative = rest & (eta < 0.0)
-    if negative.any():
-        boltzmann, weights = _negative_rule(order)
-        fugacity = np.array([exp(value) for value in eta[negative]])
-        result[negative] = np.vecdot((1.0 + fugacity[:, None] * boltzmann) ** -2, weights)
-    degenerate = eta >= _WINDOW
-    if degenerate.any():
-        shifted = (eta[degenerate][:, None] + _WINDOW_X) ** power
-        result[degenerate] = np.vecdot(shifted, _WINDOW_W) / power
-    window = rest & ~negative & ~degenerate
-    if window.any():
+        edge_x = edge_w = boltzmann = weights = _NO_RULE
+    else:
         edge_x, edge_w = _edge_rule(order)
-        values = eta[window][:, None]
-        width = values + _WINDOW - _EDGE
-        x = _EDGE + width * _UNIT_X
-        edge = edge_x - values
-        centered = x - values
-        edge_moment = np.vecdot(expit(edge) * expit(-edge), edge_w)
-        moment = np.vecdot(x**power * expit(centered) * expit(-centered), _UNIT_W)
-        result[window] = (edge_moment + width[:, 0] * moment) / power
-    return result
+        boltzmann, weights = _negative_rule(order)
+    values = scaled_integrals(
+        float(order),
+        np.ascontiguousarray(eta.ravel()),
+        gamma(order + 1.0),
+        edge_x,
+        edge_w,
+        boltzmann,
+        weights,
+        _UNIT_X,
+        _UNIT_W,
+        _WINDOW_X,
+        _WINDOW_W,
+    )
+    return values.reshape(eta.shape)
 
 
 def fermi_integral(order: float, reduced_mu: float) -> float:
