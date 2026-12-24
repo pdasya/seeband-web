@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Core: a Kane band's density and transport moments (KPB, SKB) run as
+  compiled loops with the numpy code's operations, its pairwise sums included,
+  and numpy's own `tanh`; every number stays the same to the last bit, as the
+  45-fit fingerprint shows. A KPB fit takes about 20 % less time and an SKB fit
+  about a third less; the API takes about 1.3 s longer to start.
+
 - Core: the Newton loop of the charge balance, μ(T) for explicit DPB and three
   bands without Kane bands or an intrinsic balance, runs as a compiled loop. An
   explicit DPB fit takes about 35 % less time and a three-band fit about 20 %;

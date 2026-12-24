@@ -38,12 +38,14 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.special import roots_legendre
 
+from seeband_core import kane_kernels
 from seeband_core import math_module as mm
 
 _NODES, _WEIGHTS = roots_legendre(64)
 _NODES.setflags(write=False)
 _WEIGHTS.setflags(write=False)
 _SPLITS = np.array([-16.0, 0.0, 16.0])
+_SPLITS.setflags(write=False)
 # The window either side of η; the omitted tails are below exp(−60) of the integrals.
 _WINDOW = 60.0
 _LOWEST_UPPER = 80.0
@@ -73,33 +75,17 @@ class KaneMoments:
     log_j0: np.ndarray
 
 
-def _grid(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Nodes x, weights w·f(1−f)·exp(−min(η,0)) and (1 − 2f), each of shape (n, nodes)."""
-    lower = np.sqrt(np.maximum(0.0, eta - _WINDOW))
-    upper = np.sqrt(np.maximum(_LOWEST_UPPER, eta + _WINDOW))
-    inner = np.sqrt(
-        np.clip(eta[:, None] + _SPLITS[None, :], (lower**2)[:, None], (upper**2)[:, None])
-    )
-    edges = np.sort(np.column_stack([lower, inner, upper]), axis=1)
-    lo = edges[:, :-1, None]
-    width = np.diff(edges, axis=1)[:, :, None]
-    t = (lo + (_NODES + 1.0) * width / 2.0).reshape(eta.size, -1)
-    # dx = 2t dt and the interval's Jacobian width/2.
-    jacobian = (_WEIGHTS * width).reshape(eta.size, -1) * t
-    x = t * t
-    offset = x - eta[:, None]
-    tail = np.exp(-np.abs(offset))
-    occupancy = np.exp(-np.abs(offset) - np.minimum(eta, 0.0)[:, None]) / (1.0 + tail) ** 2
-    # 1 − 2f = tanh((x − η)/2), which d/dη of f(1 − f) brings in.
-    return x, jacobian * occupancy, np.tanh(offset / 2.0)
-
-
 def _density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    x, w, slope = _grid(eta, eps)
-    z = x * (1.0 + eps[:, None] * x)
-    v = np.sum(w * z**1.5, axis=1)
-    dv = np.sum(w * slope * z**1.5, axis=1)
-    return np.log(v) + np.minimum(eta, 0.0), dv / v
+    """ln V unscaled and d ln V/dη, compiled except for numpy's `tanh` (see `kane_kernels`)."""
+    eta = _row(eta)
+    x, w, offset = kane_kernels.grid(eta, _NODES, _WEIGHTS, _SPLITS)
+    log_v, dlog_v = kane_kernels.density_sums(x, w, np.tanh(offset / 2.0), eta, _row(eps))
+    return log_v, dlog_v
+
+
+def _row(values: np.ndarray) -> np.ndarray:
+    """A writable C-contiguous float copy, as the compiled loops take."""
+    return np.array(values, dtype=float, order="C").ravel()
 
 
 def density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -114,25 +100,17 @@ def density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndar
 def moments(eta: np.ndarray, eps: np.ndarray) -> KaneMoments:
     eta = np.asarray(eta, dtype=float)
     eps = np.broadcast_to(np.asarray(eps, dtype=float), eta.shape)
-    x, w, _ = _grid(eta, eps)
-    e = eps[:, None]
-    z = x * (1.0 + e * x)
-    q = (1.0 + 2.0 * e * x) ** 2 + 2.0
-    longitudinal = w * z / q
-    j0 = np.sum(longitudinal, axis=1)
-    offset = x - eta[:, None]
-    mean = np.sum(longitudinal * offset, axis=1) / j0
-    variance = np.sum(longitudinal * (offset - mean[:, None]) ** 2, axis=1) / j0
-    u = np.sum(w * np.sqrt(z) / q**2, axis=1)
-    v = np.sum(w * z**1.5, axis=1)
-    scale = np.minimum(eta, 0.0)
+    j0, mean, variance, hall, log_v, log_j0 = kane_kernels.moments(
+        _row(eta), _row(eps), _NODES, _WEIGHTS, _SPLITS
+    )
+    shape = eta.shape
     return KaneMoments(
-        j0=j0,
-        mean=mean,
-        variance=variance,
-        hall_factor=u * v / j0**2,
-        log_v=np.log(v) + scale,
-        log_j0=np.log(j0) + scale,
+        j0=j0.reshape(shape),
+        mean=mean.reshape(shape),
+        variance=variance.reshape(shape),
+        hall_factor=hall.reshape(shape),
+        log_v=log_v.reshape(shape),
+        log_j0=log_j0.reshape(shape),
     )
 
 
