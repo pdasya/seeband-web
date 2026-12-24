@@ -12,6 +12,8 @@ import {
 } from "@entities/session";
 import { APP_VERSION } from "@shared/lib/version";
 
+import { type PackedFile, packFile, unpackFile } from "../lib/tab-copy";
+
 /**
  * In the tab's own storage, so it survives a reload and the site's pages; gone when the tab closes,
  * read by no other tab or site, never sent to the server.
@@ -23,8 +25,12 @@ const SAVE_AFTER_MS = 500;
 type KeptOrigin = Omit<Restored, "result">;
 
 interface Kept {
-  /** The session, as a session file has it, so that it is checked as one when it is read. */
-  file: string;
+  /**
+   * The session, as a session file has it with each set of data once, so that it is checked as one
+   * when it is read. A copy written before this was packed holds the file's text instead.
+   */
+  packed?: PackedFile;
+  file?: string;
   restored: KeptOrigin | null;
   restoredFitStands: boolean;
 }
@@ -48,13 +54,19 @@ const keptOrNull = (value: unknown): Kept | null => {
   if (typeof value !== "object" || value === null) {
     return null;
   }
-  const { file, restored, restoredFitStands } = value as Record<
+  const { packed, file, restored, restoredFitStands } = value as Record<
     string,
     unknown
   >;
   const originOk = isKeptOrigin(restored as Record<string, unknown> | null);
+  const fileOk =
+    isString(file) ||
+    (typeof packed === "object" &&
+      packed !== null &&
+      typeof (packed as Partial<PackedFile>).file === "object" &&
+      Array.isArray((packed as Partial<PackedFile>).dataSets));
 
-  return isString(file) && originOk && typeof restoredFitStands === "boolean"
+  return fileOk && originOk && typeof restoredFitStands === "boolean"
     ? (value as Kept)
     : null;
 };
@@ -104,8 +116,24 @@ const savedToRestore = (): Kept | null => {
     : stored;
 };
 
+const keptText = (saved: Kept): string | null => {
+  if (saved.packed === undefined) {
+    return saved.file ?? null;
+  }
+  const file = unpackFile(saved.packed);
+
+  return file === null ? null : JSON.stringify(file);
+};
+
 const restoreSaved = async (saved: Kept): Promise<void> => {
-  const opened = await readSessionFile(saved.file, {
+  const text = keptText(saved);
+
+  if (text === null) {
+    forget();
+
+    return;
+  }
+  const opened = await readSessionFile(text, {
     verifyChecksum: false,
   });
 
@@ -195,7 +223,7 @@ const save = (models: ModelList): boolean => {
   );
   const { restored, fit } = state;
   const copy: Kept = {
-    file: JSON.stringify(file),
+    packed: packFile(file),
     restored: keptOrigin(restored),
     restoredFitStands:
       restored !== null &&
@@ -279,6 +307,10 @@ export const useTabSession = (): boolean => {
 
   // Not before the descriptions are in, as a fit's request is built from them.
   useSaveLoop(ready && models !== undefined, saveRef, setKept);
+  // Without them nothing is kept, so files loaded meanwhile would go with a reload.
+  const unsaved = useSessionStore(
+    (state) => models === undefined && holdsFiles(state),
+  );
 
-  return kept;
+  return kept && !unsaved;
 };

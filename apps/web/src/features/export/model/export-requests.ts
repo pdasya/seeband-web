@@ -7,16 +7,11 @@ import {
   type DerivedKind,
   derivedRequest,
   dopingSweepRequest,
-  exportHeader,
-  exportShortHeader,
   fitRequest,
   hasFittedValues,
-  interpolationLines,
   kindTakesScattering,
   modeLabel,
   resultIssues,
-  rmseLines,
-  runLines,
   sessionFile,
   type SessionState,
   useSessionStore,
@@ -30,6 +25,9 @@ import {
 } from "@shared/api";
 import { retriesByItself } from "@shared/lib/latest-only";
 import { APP_VERSION, withCommit } from "@shared/lib/version";
+
+import { exportHeader, exportShortHeader } from "../lib/export-files";
+import { interpolationLines, rmseLines, runLines } from "../lib/run-record";
 
 export type Models = readonly Schema<"ModelResponse">[] | undefined;
 export type Curve = Schema<"CalcResponse"> | "failed" | null;

@@ -264,6 +264,21 @@ jobs:
             curl -fsS "$base/fit" | grep -q "href=\"/$icon\""
           done
           curl -fsSI "$base/fit" | grep -qi "x-robots-tag: noindex"
+          # Pages get the Content-Security-Policy and every answer HSTS; the API's own docs page,
+          # which loads Swagger from a CDN, gets no policy.
+          # The whole policy as the Caddyfile writes it, so a later change to it shows here.
+          policy=$(sed -n 's/^\theader Content-Security-Policy "\(.*\)"$/\1/p' deploy/Caddyfile)
+          test -n "$policy"
+          asset=$(curl -fsS "$base/fit" | grep -o '/assets/[^"]*\.js' | head -n 1)
+          for page in / /fit /guide/ /nope "$asset" /feedback/widget.js /licenses/geist-ofl.txt; do
+            headers=$(curl -sS -o /dev/null -D - "$base$page")
+            grep -Fqi "content-security-policy: $policy" <<<"$headers"
+            grep -qi "^strict-transport-security: max-age=" <<<"$headers"
+          done
+          # The API's answers get HSTS but no policy, as its docs page loads Swagger from a CDN.
+          headers=$(curl -fsS -o /dev/null -D - "$base/api/docs")
+          if grep -qi "^content-security-policy" <<<"$headers"; then exit 1; fi
+          grep -qi "^strict-transport-security: max-age=" <<<"$headers"
           # Built for no public address, every answer keeps search engines out.
           curl -fsSI "$base/" | grep -qi "x-robots-tag: noindex"
           curl -sI "$base/nope" | grep -qi "^HTTP/1.1 404"
@@ -276,6 +291,29 @@ jobs:
             "parameters": {"band_mass": 1.01, "fermi_energy": 100},
             "min_temperature_k": 50, "max_temperature_k": 800
           }' | grep -q '"curves"'
+          # JSON is compressed, a fit's event stream is not, so its events are not held back.
+          curl -fsS -o /dev/null -D - -H "Accept-Encoding: gzip" \
+            "$base/api/models?parameterization=explicit_fermi_v1" | grep -qi "^content-encoding: gzip"
+          # Caddy marks a compressed answer's ETag and must take the mark off the way back, as the
+          # API answers 304 only to its own ETag; otherwise every visit loads the lists again.
+          models="$base/api/models?parameterization=explicit_fermi_v1"
+          etag=$(curl -fsS -o /dev/null -D - -H "Accept-Encoding: zstd, gzip" "$models" \
+            | tr -d '\r' | sed -n 's/^etag: *//Ip')
+          case "$etag" in *-zstd\") ;; *) echo "No compressed ETag: $etag"; exit 1 ;; esac
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Accept-Encoding: zstd, gzip" \
+            -H "If-None-Match: $etag" "$models")" = 304
+          curl -sSN --max-time 30 -D stream-headers -H "Accept-Encoding: zstd, gzip" \
+            "$base/api/fit" -H "Content-Type: application/json" -d '{
+            "algorithm": "fit-engine-v1", "model": "spb", "fit_mode": "spb_s", "scattering": "acPh",
+            "start": {"band_mass": 1.01, "fermi_energy": 100},
+            "bounds": {"fermi_energy": {"lower": -3000, "upper": 3000}},
+            "min_temperature_k": 50, "max_temperature_k": 800,
+            "measurements": {"seebeck": {"temperature_k": [100, 300, 500, 700],
+                                         "values": [-4e-5, -9e-5, -1.2e-4, -1e-4]}}
+          }' > stream.txt || true
+          grep -qi "^content-type: text/event-stream" stream-headers
+          if grep -qi "^content-encoding" stream-headers; then exit 1; fi
+          grep -q '"type":"started"' stream.txt
       - name: Containers run hardened
         run: |
           compose="docker compose -f deploy/compose.yaml"
@@ -294,6 +332,19 @@ jobs:
           logs=$(docker compose -f deploy/compose.yaml logs --no-color web)
           echo "$logs" | grep -q '"uri":"/"'
           if echo "$logs" | grep -E 'secret-agent|remote_ip|client_ip|X-Forwarded-For'; then exit 1; fi
+      - name: With the API down, Caddy answers its JSON in the API's form
+        run: |
+          compose="docker compose -f deploy/compose.yaml"
+          $compose stop api
+          status=$(curl -s -o down.json -D down-headers -w '%{http_code}' http://localhost:8080/api/ready)
+          test "$status" = 503
+          grep -q '"code": "server_unavailable"' down.json
+          grep -qi "^retry-after: 5" down-headers
+          grep -qi "^content-type: application/json" down-headers
+          # The site still answers as before.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/nope)" = 404
+          $compose start api
+          $compose up --detach --no-build --wait --wait-timeout 180 api
       - name: The deploy script keeps a good tag and rolls back from a failing one
         working-directory: deploy
         env:
@@ -321,6 +372,19 @@ jobs:
           # A new Compose file waits beside the running one; a rollback uses the file it replaced.
           sed 's/mem_limit: ${SEEBAND_MEM_LIMIT_API:-3g}/mem_limit: 1m/' compose.yaml > compose.yaml.new
           if bash deploy.sh "$bad" "$health" 2>rollback.log; then exit 1; fi
+          grep -q "Rolled back to $good" rollback.log
+          test "$(cat .deployed-tag)" = "$good"
+          curl -fsS http://localhost:8080/api/ready | grep -q '"ready"'
+          # A tag deployed again runs with its own Compose file, not a newer one beside it, as in a
+          # rollback by the workflow, which copies the newest file.
+          test -f ".compose-$good.yaml"
+          sed 's/mem_limit: ${SEEBAND_MEM_LIMIT_API:-3g}/mem_limit: 1m/' compose.yaml > compose.yaml.new
+          bash deploy.sh "$good" "$health"
+          test ! -f compose.yaml.new
+          git diff --exit-code -- compose.yaml
+          # A rollback pulls nothing, as its images are on the machine: the bad tag's pull fails, and
+          # a pull of the good tag, which exists only here, would fail the rollback too.
+          if SEEBAND_DEPLOY_PULL=1 bash deploy.sh "$bad" "$health" 2>rollback.log; then exit 1; fi
           grep -q "Rolled back to $good" rollback.log
           test "$(cat .deployed-tag)" = "$good"
           curl -fsS http://localhost:8080/api/ready | grep -q '"ready"'

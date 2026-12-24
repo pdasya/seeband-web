@@ -21,6 +21,8 @@ type Schemas = components["schemas"];
 
 export type FitBounds = Schemas["BoundsInput"];
 export type FitFailure = Schemas["ErrorResponse"];
+/** The fit modes of the chosen model, which a change of a parameter reaches where they take it. */
+export type Modes = readonly Schema<"FitModeResponse">[];
 
 export interface FitData {
   temperature_k: readonly number[];

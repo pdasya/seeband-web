@@ -10,6 +10,7 @@ import {
   KANE_PARABOLIC_MODEL,
   mirroredBounds,
   modelForBands,
+  NEW_DPB,
   parameterValues,
   removeBand,
   type Selection,
@@ -37,7 +38,10 @@ export interface PendingEdit {
   edit: BandEdit;
 }
 
-export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
+export const applyEdit = (
+  { models, switchTo }: Pick<BandContext, "models" | "switchTo">,
+  edit: BandEdit,
+) => {
   const before = useSessionStore.getState();
   const typed =
     before.selection.fitMode === null
@@ -67,6 +71,7 @@ export const applyEdit = (switchTo: SwitchTo, edit: BandEdit) => {
     fitMode,
     values,
     Object.keys(values).filter((name) => !typed.has(name)),
+    models.find(({ id }) => id === state.selection.model)?.fit_modes ?? [],
   );
 };
 
@@ -81,6 +86,7 @@ const currentModeValues = (models: Models) => {
     : {
         state,
         mode,
+        modes: current?.fit_modes ?? [],
         values: parameterValues(
           mode,
           state.parameters[mode.id],
@@ -99,13 +105,13 @@ const applySingleType = (models: Models, type: BandType | null) => {
   if (current === undefined) {
     return;
   }
-  const { state, mode, values } = current;
+  const { state, mode, modes, values } = current;
   for (const [name, value] of Object.entries(flippedForType(values, type))) {
-    state.setParameter(mode.id, name, value);
+    state.setParameter(mode.id, name, value, modes);
     const bounds = state.customBounds[mode.id]?.[name];
 
     if (bounds !== undefined) {
-      state.setCustomBounds(mode.id, name, mirroredBounds(bounds));
+      state.setCustomBounds(mode.id, name, mirroredBounds(bounds), modes);
     }
   }
 };
@@ -143,12 +149,22 @@ const fillOneType = (models: Models, next: readonly CompositionBand[]) => {
   if (current === undefined || fillsBand(first.type, current.values)) {
     return;
   }
-  const { state, mode, values } = current;
-  state.setParameter(mode.id, "fermi_energy", -(values.fermi_energy ?? 0));
+  const { state, mode, modes, values } = current;
+  state.setParameter(
+    mode.id,
+    "fermi_energy",
+    -(values.fermi_energy ?? 0),
+    modes,
+  );
   const bounds = state.customBounds[mode.id]?.fermi_energy;
 
   if (bounds !== undefined) {
-    state.setCustomBounds(mode.id, "fermi_energy", mirroredBounds(bounds));
+    state.setCustomBounds(
+      mode.id,
+      "fermi_energy",
+      mirroredBounds(bounds),
+      modes,
+    );
   }
 };
 
@@ -170,7 +186,11 @@ export const setBandType = (
         : configurationOf(first, type);
 
     if (configuration !== null) {
-      setSelection({ bandConfiguration: configuration });
+      setSelection({
+        bandConfiguration: configuration,
+        // It belongs to the pair of bands it was set for.
+        bandOffsetSlopeEvPerK: undefined,
+      });
     }
   } else {
     const next = composition.map((band, at) =>
@@ -211,7 +231,7 @@ const addKeptBand = ({ layout, switchTo }: BandContext) => {
       "dpb",
       layout.explicitTypes
         ? {
-            parameterization: "explicit_fermi_v1",
+            parameterization: NEW_DPB,
             bandConfiguration: first === "cb" ? "cb_cb" : "vb_cb",
           }
         : {},
@@ -239,7 +259,7 @@ export const addOneBand = (context: BandContext) => {
   if (edit === null) {
     addKeptBand(context);
   } else {
-    applyEdit(context.switchTo, edit);
+    applyEdit(context, edit);
   }
 };
 
@@ -258,7 +278,7 @@ const toParabolicPair = ({ layout, switchTo }: BandContext) => {
   const [n1, n2] =
     inOrder === null ? [valleys[1], valleys[0]] : [valleys[0], valleys[1]];
   switchTo("dpb", {
-    parameterization: "explicit_fermi_v1",
+    parameterization: NEW_DPB,
     bandConfiguration: inOrder ?? "vb_cb",
     band1Degeneracy: n1 ?? 1,
     band2Degeneracy: n2 ?? 1,
@@ -313,7 +333,7 @@ export const removeBandAt = (
   }
 
   if (edit.newReference === null) {
-    applyEdit(switchTo, edit);
+    applyEdit(context, edit);
 
     return null;
   }

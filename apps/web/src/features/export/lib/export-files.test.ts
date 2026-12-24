@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { describe, expect, test } from "vitest";
 
 import { MODELS } from "@e2e/support/models";
-import type { Schema } from "@shared/api";
-
 import {
   createSessionStore,
   type FitState,
   type SessionState,
-} from "../model/store";
+} from "@entities/session";
+import type { Schema } from "@shared/api";
+
 import {
   commented,
   csvField,
@@ -655,7 +655,9 @@ test("export names the method of the fit that ran", () => {
 
 test("a stopped fit names the method the app asked for", () => {
   const store = createSessionStore();
-  const run = store.getState().fitRequested("dpb_s", { m_eff: 1 });
+  const run = store
+    .getState()
+    .fitRequested({ fitMode: "dpb_s", modes: [], start: { m_eff: 1 } });
   store.getState().fitEvent(run, { type: "started" });
   store.getState().fitStopped(run);
   expect(exportHeader({ ...CONTEXT, fit: store.getState().fit })).toContain(
@@ -665,7 +667,9 @@ test("a stopped fit names the method the app asked for", () => {
 
 test("a stopped three-band fit names the joint method", () => {
   const store = createSessionStore();
-  const run = store.getState().fitRequested("tpb_s", {});
+  const run = store
+    .getState()
+    .fitRequested({ fitMode: "tpb_s", modes: [], start: {} });
   store.getState().fitEvent(run, { type: "started" });
   store.getState().fitStopped(run);
   const selection = { ...CONTEXT.selection, model: "tpb" };
@@ -729,6 +733,22 @@ test("explicit parameter CSV carries typed density identity, and SPB exports omi
       selection: { ...selection, model: "spb" },
     }).join("\n"),
   ).not.toContain("historic DPB snapshot");
+});
+
+test("every header names a slope of the band offset that is not 0", () => {
+  const header = (bandOffsetSlopeEvPerK: number) =>
+    exportHeader({
+      ...CONTEXT,
+      selection: {
+        ...SELECTION,
+        model: "dpb",
+        parameterization: "explicit_potential_v1",
+        bandOffsetSlopeEvPerK,
+      },
+    }).join("\n");
+
+  expect(header(-2.2e-4)).toContain("dΔ/dT = -0.00022 eV/K, not fitted");
+  expect(header(0)).not.toContain("dΔ/dT");
 });
 
 test("Fermi exports keep E_F without a carrier-sign constraint", () => {

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { fitModeOf } from "@entities/fit-model";
 import {
@@ -12,6 +12,7 @@ import {
   quantityChart,
   SESSION_STRINGS,
   useModels,
+  useModelsOf,
   useSessionStore,
 } from "@entities/session";
 import { apiClient, type Quantity, type Schema, unwrap } from "@shared/api";
@@ -92,10 +93,14 @@ const requestOf = (
       );
 };
 
-/** Asked once: a run never changes, so neither does its answer. */
+/**
+ * Asked once: a run never changes, so neither does its answer. With the shared rule for retries,
+ * which leaves a 429 to its own Retry-After rather than repeating it at once.
+ */
 const useRunCurve = (
   request: Schema<"CalcRequest"> | null,
   run: FitRun | undefined,
+  enabled: boolean,
 ) =>
   useQuery({
     queryKey: ["run-curve", run === undefined ? null : runKey(run)],
@@ -103,9 +108,8 @@ const useRunCurve = (
       request === null
         ? Promise.resolve(null)
         : unwrap(apiClient.POST("/api/calc", { body: request })),
-    enabled: request !== null,
+    enabled: enabled && request !== null,
     staleTime: Number.POSITIVE_INFINITY,
-    retry: 1,
   });
 
 const samePoints = (
@@ -256,7 +260,6 @@ const QuantityChart = ({
 };
 
 type Models = readonly Schema<"ModelResponse">[] | undefined;
-type Curve = Schema<"CalcResponse"> | null | undefined;
 
 const ComparisonTable = ({
   nameA,
@@ -334,37 +337,68 @@ const PointsNote = ({
   </>
 );
 
-interface Compared {
-  runs: readonly FitRun[];
-  names: ReadonlyMap<FitRun, string>;
-  a: FitRun;
-  b: FitRun;
-  setA: (run: string) => void;
-  setB: (run: string) => void;
-  models: Models;
-  requestA: Schema<"CalcRequest"> | null;
-  requestB: Schema<"CalcRequest"> | null;
-  curveA: { data: Curve; isError: boolean };
-  curveB: { data: Curve; isError: boolean };
-}
-
-const Comparison = ({
+const RunSelects = ({
   runs,
   names,
   a,
   b,
   setA,
   setB,
-  models,
-  requestA,
-  requestB,
-  curveA,
-  curveB,
-}: Compared) => {
+}: {
+  runs: readonly FitRun[];
+  names: ReadonlyMap<FitRun, string>;
+  a: FitRun;
+  b: FitRun;
+  setA: (run: string) => void;
+  setB: (run: string) => void;
+}) => (
+  <div className="mt-3 flex flex-wrap gap-3">
+    <RunSelect
+      label={text.runA}
+      runs={runs}
+      names={names}
+      value={runKey(a)}
+      onChange={setA}
+    />
+    <RunSelect
+      label={text.runB}
+      runs={runs}
+      names={names}
+      value={runKey(b)}
+      onChange={setB}
+    />
+  </div>
+);
+
+type ComparedRun = ReturnType<typeof useComparedRun> & { run: FitRun };
+
+const Comparison = ({
+  runs,
+  names,
+  a: {
+    run: a,
+    models: modelsA,
+    request: requestA,
+    curve: curveA,
+    setRun: setA,
+  },
+  b: {
+    run: b,
+    models: modelsB,
+    request: requestB,
+    curve: curveB,
+    setRun: setB,
+  },
+}: {
+  runs: readonly FitRun[];
+  names: ReadonlyMap<FitRun, string>;
+  a: ComparedRun;
+  b: ComparedRun;
+}) => {
   const nameA = names.get(a) ?? "";
   const nameB = names.get(b) ?? "";
-  const modeA = modeOf(a, models);
-  const modeB = modeOf(b, models);
+  const modeA = modeOf(a, modelsA);
+  const modeB = modeOf(b, modelsB);
   const quantities = (modeA?.quantities ?? []).filter((quantity) =>
     modeB?.quantities.includes(quantity),
   );
@@ -380,22 +414,14 @@ const Comparison = ({
 
   return (
     <>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <RunSelect
-          label={text.runA}
-          runs={runs}
-          names={names}
-          value={runKey(a)}
-          onChange={setA}
-        />
-        <RunSelect
-          label={text.runB}
-          runs={runs}
-          names={names}
-          value={runKey(b)}
-          onChange={setB}
-        />
-      </div>
+      <RunSelects
+        runs={runs}
+        names={names}
+        a={a}
+        b={b}
+        setA={setA}
+        setB={setB}
+      />
       <PointsNote
         same={a === b}
         otherPoints={!samePoints(requestA, requestB)}
@@ -445,45 +471,56 @@ const runNames = (
 ): Map<FitRun, string> =>
   new Map(runs.map((run) => [run, runName(run, modeOf(run, models), current)]));
 
+/** The run on one side of the comparison, with the descriptions of its own model and its curves. */
+const useComparedRun = (
+  runs: readonly FitRun[],
+  fromEnd: number,
+  asks: boolean,
+) => {
+  const session = useSessionStore((state) => state.selection);
+  const [chosen, setRun] = useState<string | null>(null);
+  const run = chosenRun(runs, chosen, fromEnd);
+  const models = useModelsOf(run?.selection ?? session).data?.models;
+  const request = useMemo(() => requestOf(run, models), [run, models]);
+
+  return {
+    run,
+    models,
+    request,
+    curve: useRunCurve(request, run, asks),
+    setRun,
+  };
+};
+
 /** The other runs are earlier fits, never the result of the current values. Not printed. */
 export const RunComparison = () => {
   const runs = useSessionStore((state) => state.runs);
-  const fit = useSessionStore((state) => state.fit);
+  // Only the finished result, so that a fit's iterations on another screen render nothing here.
+  const current = useSessionStore((state) =>
+    state.fit.status === "done" ? state.fit.result : null,
+  );
   const models = useModels().data?.models;
-  const [chosenA, setA] = useState<string | null>(null);
-  const [chosenB, setB] = useState<string | null>(null);
-  const a = chosenRun(runs, chosenA, -2);
-  const b = chosenRun(runs, chosenB, -1);
-  const requestA = requestOf(a, models);
-  const requestB = requestOf(b, models);
-  const curveA = useRunCurve(requestA, a);
-  const curveB = useRunCurve(requestB, b);
+  const a = useComparedRun(runs, -2, true);
+  // Results already asks for its measured curves, its derived curves and a sweep, and a client
+  // may have four calculations at once, so the second run's curve waits for the first's answer.
+  const b = useComparedRun(runs, -1, a.request === null || !a.curve.isPending);
 
   if (runs.length === 0) {
     return null;
   }
-  const current = fit.status === "done" ? fit.result : null;
   const names = runNames(runs, models, current);
   const subtitle = runs.length < 2 ? text.oneRun : text.subtitle(runs.length);
-  const compared = a !== undefined && b !== undefined && runs.length >= 2;
 
   return (
     <div className="print:hidden">
       <Panel title={text.title} subtitle={subtitle}>
         <p className="m-0 mt-2 text-sm text-muted-foreground">{text.note}</p>
-        {compared && (
+        {a.run !== undefined && b.run !== undefined && runs.length >= 2 && (
           <Comparison
             runs={runs}
             names={names}
-            a={a}
-            b={b}
-            setA={setA}
-            setB={setB}
-            models={models}
-            requestA={requestA}
-            requestB={requestB}
-            curveA={curveA}
-            curveB={curveB}
+            a={{ ...a, run: a.run }}
+            b={{ ...b, run: b.run }}
           />
         )}
       </Panel>

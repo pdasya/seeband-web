@@ -8,6 +8,7 @@ export {
   type ReferenceLine,
   type YLimit,
 } from "./figure";
+export { loadPlotly } from "./load-plotly";
 export {
   chartFileName,
   SaveImageButton,

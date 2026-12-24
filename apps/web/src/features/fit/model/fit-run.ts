@@ -37,14 +37,20 @@ export const stopFit = (): void => {
   store().fitStopped(currentRun);
 };
 
+/** `modes`: those of the fit's model, which its values reach where they take them. */
 export const runFit = async (
   request: Schema<"FitApiRequest">,
+  modes: readonly Schema<"FitModeResponse">[],
 ): Promise<void> => {
   controller?.abort();
   currentEvents?.flush();
   const own = new AbortController();
   controller = own;
-  const run = store().fitRequested(request.fit_mode, request.start);
+  const run = store().fitRequested({
+    fitMode: request.fit_mode,
+    modes,
+    start: request.start,
+  });
   currentRun = run;
   // Events that come in one frame render once, together. An event that fails to apply ends the fit
   // as a failure, as it did when events were applied in the stream loop, so it cannot hang running.

@@ -1,7 +1,7 @@
 """Checks a fit request, converts it to the core's, and runs it in its own process."""
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -70,6 +70,9 @@ from seeband_api.shared.request_limits import client_key
 from seeband_api.shared.request_logging import log_unhandled_exception
 from seeband_api.shared.schemas import BoundsResponse
 
+_DISCONNECT_POLL_S = 0.1
+# Nobody reads it; it keeps a start whose client left apart from a failure in the log.
+_CLIENT_CLOSED_REQUEST = 499
 _THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
 
 
@@ -239,7 +242,11 @@ def _finite(parameters: Mapping[str, float]) -> dict[str, float | None]:
 
 
 def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
+    bands = request.explicit_bands
     return AcceptedAssumptions(
+        band_offset_slope_ev_per_k=(
+            None if bands is None or bands.uses_fermi_energy else bands.band_offset_slope_ev_per_k
+        ),
         bounds={
             name: BoundsResponse(lower=bounds.lower, upper=bounds.upper)
             for name, bounds in request.bounds.items()
@@ -316,6 +323,14 @@ def _algorithm_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDeta
         # The staged algorithm's stages hold no grain-boundary parameter: it would leave them.
         return [
             invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
+        ]
+    if body.algorithm != "fit-engine-v1" and body.parameterization == "explicit_potential_v1":
+        return [
+            invalid(
+                "unsupported_algorithm",
+                "The chemical potential at 300 K is fitted by fit-engine-v1",
+                ["algorithm"],
+            )
         ]
     if (
         body.algorithm == "fit-engine-v1"
@@ -551,7 +566,13 @@ def last_event(
         )
 
 
-async def find_start(body: StartRequest, runner: FitRunner, max_points: int) -> StartResponse:
+async def find_start(
+    body: StartRequest,
+    runner: FitRunner,
+    max_points: int,
+    client: str,
+    is_disconnected: Callable[[], Awaitable[bool]],
+) -> StartResponse:
     if body.hall_check is not None and len(body.hall_check.temperature_k) > max_points:
         raise refuse([too_many_points(max_points, ["hall_check"])])
     model_id, request = to_core_request(body, max_points)
@@ -560,7 +581,18 @@ async def find_start(body: StartRequest, runner: FitRunner, max_points: int) -> 
         hall = to_measurements({"hall": body.hall_check})["hall"]
         inside = in_fit_range(hall, body.min_temperature_k, body.max_temperature_k)
         hall_check = inside if inside.temperature_k.size else None
-    found = await runner.run(run_start, model_id, request, hall_check)
+    # A place counted with the client's fits, though not behind them, as it takes seconds. A
+    # browser drops a start it no longer needs, so one whose client has gone ends at once.
+    task = runner.submit(run_start, model_id, request, hall_check, client=client, takes_turn=False)
+    try:
+        while not task.done():
+            await asyncio.wait([task], timeout=_DISCONNECT_POLL_S)
+            if not task.done() and await is_disconnected():
+                raise ApiError(_CLIENT_CLOSED_REQUEST, "start_abandoned", "The client went away")
+        found = task.result()
+    finally:
+        task.cancel()
+        await asyncio.wait([task])
     return StartResponse(
         values=found.values,
         source=found.source,

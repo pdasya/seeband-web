@@ -1,4 +1,7 @@
-import { parametersForScattering } from "@entities/fit-model/@x/session";
+import {
+  heldOf,
+  parametersForScattering,
+} from "@entities/fit-model/@x/session";
 import type { Schema } from "@shared/api";
 
 import type { SessionState } from "./store";
@@ -18,15 +21,99 @@ type Carried = Pick<
 
 type CarryState = Carried & Partial<Pick<SessionState, "selection">>;
 
+type Mode = Schema<"FitModeResponse">;
+type Parameter = Schema<"ParameterResponse">;
+
+/** A change of the user to `name` in `fitMode`, one of the chosen model's `modes`. */
+export interface ParameterChange {
+  modes: readonly Mode[];
+  fitMode: string;
+  name: string;
+}
+
 const keepsHistoricalControls = (
   state: CarryState,
-  from: Schema<"FitModeResponse">,
-  to: Schema<"FitModeResponse">,
+  from: string,
+  to: string,
 ): boolean =>
   Boolean(state.selection?.legacySource) &&
   state.selection?.parameterization !== undefined &&
-  from.id.startsWith("dpb_") &&
-  to.id.startsWith("dpb_");
+  from.startsWith("dpb_") &&
+  to.startsWith("dpb_");
+
+// As each mode shows them for the chosen scattering, with its overrides, such as the wide B
+// of explicit DPB with ionized impurities, and the B that only that override gives dpb_s.
+export const shownParameters = (state: CarryState, mode: Mode): Parameter[] =>
+  parametersForScattering(
+    mode,
+    state.selection?.scattering ?? mode.default_scattering,
+  );
+
+export const takesBounds = (parameter: Parameter): boolean =>
+  parameter.role === "fitted" && parameter.bounds_editable === true;
+
+export const isFitted = ({ role }: Parameter): boolean => role === "fitted";
+
+/**
+ * The model's other modes that show `name` and whose parameter `takes` the user's change of it, so
+ * the last change stands in each of them, whatever modes the user passes through on the way.
+ */
+export const modesSharing = (
+  state: CarryState,
+  { modes, fitMode, name }: ParameterChange,
+  takes: (parameter: Parameter) => boolean,
+): Mode[] =>
+  modes.filter((mode) => {
+    if (
+      mode.id === fitMode ||
+      (archivedDpbControls.has(name) &&
+        keepsHistoricalControls(state, fitMode, mode.id))
+    ) {
+      return false;
+    }
+    const there = shownParameters(state, mode).find(
+      (parameter) => parameter.name === name,
+    );
+
+    return there !== undefined && takes(there);
+  });
+
+export const takesValue =
+  (value: number) =>
+  ({ core_range }: Parameter): boolean =>
+    value >= core_range.minimum && value <= core_range.maximum;
+
+/** `change.fitMode`, and each other mode that shows the parameter and takes `value` in its range. */
+export const modesTakingValue = (
+  state: CarryState,
+  change: ParameterChange,
+  value: number,
+): string[] => [
+  change.fitMode,
+  ...modesSharing(state, change, takesValue(value)).map(({ id }) => id),
+];
+
+/**
+ * Each of `values` in `fitMode` and, as a typed value would be, in each other mode that takes it; a
+ * mode whose range leaves it out keeps what it had.
+ */
+export const withValuesShared = (
+  state: CarryState,
+  { modes, fitMode }: Omit<ParameterChange, "name">,
+  values: Readonly<Record<string, number>>,
+): SessionState["parameters"] => {
+  const next = {
+    ...state.parameters,
+    [fitMode]: { ...state.parameters[fitMode] },
+  };
+  for (const [name, value] of Object.entries(values)) {
+    for (const id of modesTakingValue(state, { modes, fitMode, name }, value)) {
+      next[id] = { ...next[id], [name]: value };
+    }
+  }
+
+  return next;
+};
 
 const sameEntries = <T>(
   a: Readonly<Record<string, T>> | undefined,
@@ -67,15 +154,9 @@ const sameBounds = (
   b: { lower: number; upper: number },
 ) => a.lower === b.lower && a.upper === b.upper;
 
-const takesBounds = (parameter: Schema<"ParameterResponse">) =>
-  parameter.role === "fitted" && parameter.bounds_editable === true;
-
 const carried = (
-  {
-    name,
-    core_range,
-  }: Pick<Schema<"ParameterResponse">, "name" | "core_range">,
-  there: Schema<"ParameterResponse">,
+  { name, core_range }: Pick<Parameter, "name" | "core_range">,
+  there: Parameter,
   saved: Readonly<Record<string, number>>,
   guessed: Readonly<Record<string, number>>,
 ): { value?: number; replaceable?: number } | null => {
@@ -100,8 +181,8 @@ const carried = (
 };
 
 const carriedValues = (
-  sources: readonly Schema<"ParameterResponse">[],
-  target: ReadonlyMap<string, Schema<"ParameterResponse">>,
+  sources: readonly Parameter[],
+  target: ReadonlyMap<string, Parameter>,
   {
     saved,
     guessed,
@@ -138,24 +219,12 @@ const carriedValues = (
   return { shared, values, replaceable };
 };
 
-const plan = (
-  state: CarryState,
-  from: Schema<"FitModeResponse">,
-  to: Schema<"FitModeResponse">,
-) => {
-  // As each mode shows them for the chosen scattering, with its overrides, such as the wide B
-  // of explicit DPB with ionized impurities, and the B that only that override gives dpb_s.
-  const scattering = state.selection?.scattering;
+const plan = (state: CarryState, from: Mode, to: Mode) => {
   const target = new Map(
-    parametersForScattering(to, scattering ?? to.default_scattering).map(
-      (parameter) => [parameter.name, parameter],
-    ),
+    shownParameters(state, to).map((parameter) => [parameter.name, parameter]),
   );
-  const keepHistorical = keepsHistoricalControls(state, from, to);
-  const sources = parametersForScattering(
-    from,
-    scattering ?? from.default_scattering,
-  ).filter(
+  const keepHistorical = keepsHistoricalControls(state, from.id, to.id);
+  const sources = shownParameters(state, from).filter(
     // Converted sessions retain each mode's original transport controls.
     ({ name }) => !(keepHistorical && archivedDpbControls.has(name)),
   );
@@ -163,16 +232,22 @@ const plan = (
     saved: state.parameters[from.id] ?? {},
     guessed: state.guessedParameters[from.id] ?? {},
   });
-  const bounded = new Set(
-    [...shared].filter((name) => {
-      const parameter = target.get(name);
+  // A mode that sets a parameter, or does not let the user bound it, has no hold or bounds of it to
+  // pass on, so the target keeps its own. Within a model they already agree, as each change of the
+  // user reached every mode that takes it (`modesSharing`).
+  const inBoth = (test: (parameter: Parameter) => boolean): Set<string> =>
+    new Set(
+      sources
+        .filter(({ name }) => shared.has(name))
+        .filter((parameter) => {
+          const there = target.get(parameter.name);
 
-      return parameter !== undefined && takesBounds(parameter);
-    }),
-  );
-  const fitted = new Set(
-    [...shared].filter((name) => target.get(name)?.role === "fitted"),
-  );
+          return there !== undefined && test(parameter) && test(there);
+        })
+        .map(({ name }) => name),
+    );
+  const bounded = inBoth(takesBounds);
+  const fitted = inBoth(isFitted);
 
   return { shared, values, replaceable, bounded, fitted };
 };
@@ -184,8 +259,8 @@ const plan = (
  */
 export const carryParameters = (
   state: CarryState,
-  from: Schema<"FitModeResponse">,
-  to: Schema<"FitModeResponse">,
+  from: Mode,
+  to: Mode,
 ): Carried => {
   if (from.id === to.id) {
     return state;
@@ -195,10 +270,10 @@ export const carryParameters = (
     from,
     to,
   );
-  const heldBefore = state.held[to.id] ?? [];
+  const heldBefore = heldOf(state.held, to);
   const held = [
     ...heldBefore.filter((name) => !fitted.has(name)),
-    ...(state.held[from.id] ?? []).filter((name) => fitted.has(name)),
+    ...heldOf(state.held, from).filter((name) => fitted.has(name)),
   ];
   const sameHeld =
     held.length === heldBefore.length &&
@@ -231,6 +306,6 @@ export const carryParameters = (
 
 export const carriedNames = (
   state: CarryState,
-  from: Schema<"FitModeResponse">,
-  to: Schema<"FitModeResponse">,
+  from: Mode,
+  to: Mode,
 ): string[] => (from.id === to.id ? [] : [...plan(state, from, to).shared]);

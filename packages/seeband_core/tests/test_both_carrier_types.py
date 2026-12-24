@@ -87,20 +87,33 @@ def request_with_misleading_sign() -> FitRequest:
     )
 
 
+def _fit_stuck_on_the_named_type(
+    request: FitRequest, on_iteration: IterationCallback | None = None
+) -> FitResult:
+    """A real fit that never leaves the type S names. The search itself leaves it or not by the
+    last bits of the machine's arithmetic."""
+    bands = request.explicit_bands
+    assert bands is not None
+    named = dataclasses.replace(bands, carrier_type=bands.carrier_type or "p")
+    return DpbModel().fit_one_type(dataclasses.replace(request, explicit_bands=named), on_iteration)
+
+
+def _is_the_truth(result: FitResult) -> bool:
+    return (result.net_electron_density_per_m3 or 0.0) > 0 and all(
+        result.parameters[name] == pytest.approx(TRUTH[name], abs=60.0)
+        for name in ("band_offset_k", "mu_300_k")
+    )
+
+
 def test_the_type_the_sign_of_s_hides_is_found(request_with_misleading_sign: FitRequest) -> None:
     request = request_with_misleading_sign
     assert carrier_type_from_measurements(request) == "p"
-    alone = DpbModel().fit_one_type(request)
-    assert alone.status == "converged" and (alone.net_electron_density_per_m3 or 0.0) < 0
+    assert _is_the_truth(DpbModel().fit(request))
+    assert not _is_the_truth(_fit_stuck_on_the_named_type(request))
     updates: list[IterationUpdate] = []
-    result = DpbModel().fit(request, updates.append)
-    density = result.net_electron_density_per_m3
-    assert density is not None and density > 0
-    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], abs=60.0)
-    assert result.parameters["mu_300_k"] == pytest.approx(TRUTH["mu_300_k"], abs=60.0)
-    assert result.diagnostics is not None and result.diagnostics.engine is not None
-    assert alone.diagnostics is not None and alone.diagnostics.engine is not None
-    assert result.diagnostics.engine.chi2 < 0.1 * alone.diagnostics.engine.chi2
+    result = fit_both_types(request, _fit_stuck_on_the_named_type, updates.append)
+    assert _is_the_truth(result)
+    assert result.diagnostics is not None
     assert "against the sign of S" in result.diagnostics.termination
     # One feed: iterations count on over both fits, and one result ends it.
     counts = [u.iteration for u in updates]

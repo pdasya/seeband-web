@@ -57,7 +57,7 @@ files = ["packages/seeband_core/src", "apps/api/src"]
 
 [[tool.mypy.overrides]]
 # These libraries publish no type information.
-module = ["mpmath", "scipy.*"]
+module = ["mpmath", "numba", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pyright]

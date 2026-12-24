@@ -1,6 +1,8 @@
+import { SHARED_STRINGS } from "@shared/config";
+
 export const FEEDBACK_STRINGS = {
   feedback: {
-    button: "Feedback",
+    button: SHARED_STRINGS.feedbackButton,
     title: "Send feedback",
     description:
       "Report a problem or suggest an idea. It becomes an issue in the project's GitHub repository.",
@@ -19,7 +21,7 @@ export const FEEDBACK_STRINGS = {
     chooseFiles: "Choose files",
     removeFile: (name: string) => `Remove ${name}`,
     attachedHint:
-      "The report also holds the app's state, its recent requests to the server with their data, and recent console errors, so that the problem can be traced.",
+      "The report also holds the app's state, its recent requests to the server without your measured values or column names, and recent console errors, so that the problem can be traced.",
     send: "Send",
     sending: "Sending…",
     sent: "Thank you. Your feedback is issue",
@@ -42,7 +44,20 @@ export const FEEDBACK_STRINGS = {
       feedback_failed: "GitHub did not take the report. Try again in a minute.",
       rate_limited: "Too many reports for now. Try again later.",
       server_busy: "Other reports are being sent. Try again in a few seconds.",
+      network_error:
+        "The server could not be reached. Check your connection, and try again.",
+      request_too_large:
+        "The report with its files is too large. Remove a file, and try again.",
       fallback: "The report was not sent. Try again.",
     },
+    /** After any failure to send: what was written stays, and another way to reach us. */
+    failedHelp: {
+      kept: "What you wrote stays in the form, so you can try again.",
+      before: "If it keeps failing, copy your text and",
+      link: "open an issue on GitHub",
+      after:
+        "yourself, with any files you want to show. Like this report, it is public.",
+    },
+    newIssueUrl: "https://github.com/pdasya/seeband-web/issues/new",
   },
 } as const;

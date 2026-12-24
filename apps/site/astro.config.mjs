@@ -50,4 +50,7 @@ export default defineConfig({
   build: { format: "directory" },
   integrations: [mdx()],
   markdown,
+  // Every script in a file of its own, never inline, so the Content-Security-Policy that Caddy
+  // sends allows scripts from this origin only (deploy/Caddyfile).
+  vite: { build: { assetsInlineLimit: 0 } },
 });

@@ -293,6 +293,7 @@ describe("the chemical potential", () => {
             "chemical_potential",
             mode("dpb_s"),
             band_gap === undefined ? {} : { dpb_s: { band_gap } },
+            { model: "dpb" },
           ),
         },
         null,
@@ -323,7 +324,9 @@ describe("the chemical potential", () => {
         renamed,
         {
           ...loaded(),
-          bandGapK: bandGapForTab("chemical_potential", renamed, parameters),
+          bandGapK: bandGapForTab("chemical_potential", renamed, parameters, {
+            model: "dpb",
+          }),
         },
         null,
         derived,
@@ -342,9 +345,12 @@ describe("the chemical potential", () => {
       band_2_edge: null,
     };
     expect(
-      bandGapForTab("chemical_potential", unnamed, {
-        dpb_s: { band_gap: 750 },
-      }),
+      bandGapForTab(
+        "chemical_potential",
+        unnamed,
+        { dpb_s: { band_gap: 750 } },
+        { model: "dpb" },
+      ),
     ).toBeUndefined();
   });
 
@@ -375,8 +381,41 @@ describe("the chemical potential", () => {
 
   test("other tabs do not follow E_g", () => {
     expect(
-      bandGapForTab("seebeck", mode("dpb_s"), { dpb_s: { band_gap: 750 } }),
+      bandGapForTab(
+        "seebeck",
+        mode("dpb_s"),
+        { dpb_s: { band_gap: 750 } },
+        { model: "dpb" },
+      ),
     ).toBeUndefined();
+  });
+
+  test("a band edge that moves with temperature is a curve, not a line", () => {
+    const bandGapK = bandGapForTab(
+      "chemical_potential",
+      mode("dpb_s"),
+      { dpb_s: { band_gap: 750 } },
+      {
+        model: "dpb",
+        parameterization: "explicit_potential_v1",
+        bandOffsetSlopeEvPerK: 2e-4,
+      },
+    );
+    expect(bandGapK).toBeUndefined();
+    const view = chartTabView(
+      "chemical_potential",
+      mode("dpb_s"),
+      { ...loaded(), bandGapK },
+      null,
+      { ...derived, curves: { ...derived.curves, band_2_edge_k: [700, 800] } },
+    );
+    expect(view.referenceLines).toEqual([{ value: 0, label: "band 1 edge" }]);
+    expect(view.curves.at(-1)).toMatchObject({
+      id: "band_2_edge_k",
+      label: "band 2 edge (Δ)",
+      values: [700, 800],
+      dashed: true,
+    });
   });
 
   test("a curve of another tab draws nothing", () => {

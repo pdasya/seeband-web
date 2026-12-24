@@ -41,7 +41,7 @@ beforeEach(() => {
 
 test("removing measurements preserves model preview settings", () => {
   const store = createSessionStore();
-  store.getState().setParameter("dpb_s_rho", "band_gap", 1500);
+  store.getState().setParameter("dpb_s_rho", "band_gap", 1500, []);
   store.getState().setData("seebeck", DATA);
   const before = store.getState();
   store.getState().removeData("seebeck");
@@ -158,7 +158,7 @@ describe("a fit", () => {
   });
 
   test("after a stop, the best iteration of the last one's stage and run stays", () => {
-    const run = state().fitRequested("dpb_s_rho");
+    const run = state().fitRequested({ fitMode: "dpb_s_rho", modes: [] });
     state().fitEvent(run, { type: "started" });
     const send = (
       iteration: number,
@@ -266,14 +266,14 @@ test("an unset absolute-mass flag replaces a stored one", () => {
 
 describe("held parameters", () => {
   test("are kept for each mode, once each, and a reset releases those of its mode", () => {
-    state().setHeld("dpb_s", "band_gap", true);
-    state().setHeld("dpb_s", "band_gap", true);
-    state().setHeld("dpb_s", "m_eff", true);
-    state().setHeld("spb_s_rho", "A", true);
-    state().setHeld("dpb_s", "m_eff", false);
+    state().setHeld("dpb_s", "band_gap", true, []);
+    state().setHeld("dpb_s", "band_gap", true, []);
+    state().setHeld("dpb_s", "m_eff", true, []);
+    state().setHeld("spb_s_rho", "A", true, []);
+    state().setHeld("dpb_s", "m_eff", false, []);
     expect(state().held).toEqual({ dpb_s: ["band_gap"], spb_s_rho: ["A"] });
 
-    state().resetParameters("dpb_s");
+    state().resetParameters("dpb_s", []);
     expect(state().held).toEqual({ spb_s_rho: ["A"] });
   });
 });
@@ -283,9 +283,9 @@ describe("a change after a result", () => {
     ["data", () => state().setData("seebeck", DATA)],
     ["removed data", () => state().removeData("seebeck")],
     ["selection", () => state().setSelection({ fitMode: "dpb_s" })],
-    ["parameters", () => state().setParameters("dpb_s", { m_eff: 2 })],
-    ["one parameter", () => state().setParameter("dpb_s", "m_eff", 2)],
-    ["a held parameter", () => state().setHeld("dpb_s", "band_gap", true)],
+    ["parameters", () => state().setParameters("dpb_s", { m_eff: 2 }, [], [])],
+    ["one parameter", () => state().setParameter("dpb_s", "m_eff", 2, [])],
+    ["a held parameter", () => state().setHeld("dpb_s", "band_gap", true, [])],
   ])("%s clears the result, which no longer matches", (_, change) => {
     state().fitEvent(state().fitRequested(), { type: "done", result: RESULT });
 
@@ -297,7 +297,7 @@ describe("a change after a result", () => {
   test("it leaves a running fit alone, as stopping it is the caller's", () => {
     state().fitEvent(state().fitRequested(), { type: "started" });
 
-    state().setParameter("dpb_s", "m_eff", 2);
+    state().setParameter("dpb_s", "m_eff", 2, []);
 
     expect(state().fit.status).toBe("running");
     expect(state().parameters).toEqual({ dpb_s: { m_eff: 2 } });
@@ -548,9 +548,9 @@ describe("interpolation", () => {
 
 describe("parameters", () => {
   test("are kept per fit mode", () => {
-    state().setParameter("dpb_s", "m_eff", 2);
-    state().setParameter("dpb_s", "band_gap", 900);
-    state().setParameter("dpb_s_rho", "m_eff", 3);
+    state().setParameter("dpb_s", "m_eff", 2, []);
+    state().setParameter("dpb_s", "band_gap", 900, []);
+    state().setParameter("dpb_s_rho", "m_eff", 3, []);
 
     expect(state().parameters).toEqual({
       dpb_s: { m_eff: 2, band_gap: 900 },
@@ -567,9 +567,9 @@ describe("a fit's values", () => {
   };
 
   test("go to its fit mode, and one that is not finite leaves the last", () => {
-    state().setParameter("dpb_s", "band_gap", 900);
-    state().setParameter("spb_s", "fermi_energy", 5);
-    const run = state().fitRequested("dpb_s");
+    state().setParameter("dpb_s", "band_gap", 900, []);
+    state().setParameter("spb_s", "fermi_energy", 5, []);
+    const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(run, { type: "started" });
 
     state().fitEvent(run, ITERATION);
@@ -581,7 +581,7 @@ describe("a fit's values", () => {
   });
 
   test("the last answer's go there too", () => {
-    const run = state().fitRequested("dpb_s");
+    const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
 
     state().fitEvent(run, {
       type: "done",
@@ -602,7 +602,7 @@ describe("a fit's values", () => {
   });
 
   test("of a run that was stopped do not count", () => {
-    const run = state().fitRequested("dpb_s");
+    const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(run, { type: "started" });
     state().fitStopped(run);
 
@@ -622,8 +622,8 @@ describe("a guess", () => {
   };
 
   test("writes to each mode it names, and keeps the rest", () => {
-    state().setParameter("dpb_s", "A", 7);
-    state().setParameter("spb_s", "fermi_energy", 5);
+    state().setParameter("dpb_s", "A", 7, []);
+    state().setParameter("spb_s", "fermi_energy", 5, []);
 
     state().guessApplied(
       [
@@ -651,7 +651,7 @@ describe("a guess", () => {
     expect(state().fit.status).toBe("idle");
     expect(currentGuess(state())).toEqual(APPLIED);
 
-    state().setParameter("dpb_s", "m_eff", 3);
+    state().setParameter("dpb_s", "m_eff", 3, []);
     expect(currentGuess(state())).toBeNull();
   });
 
@@ -660,7 +660,7 @@ describe("a guess", () => {
     const outcome = { kind: "not_finite" as const, warnings: [] };
 
     state().guessFinished(outcome, "dpb", MEASUREMENT);
-    state().setParameter("dpb_s", "m_eff", 3);
+    state().setParameter("dpb_s", "m_eff", 3, []);
     expect(currentGuess(state())).toEqual(outcome);
 
     state().removeData("seebeck");
@@ -688,11 +688,11 @@ describe("bounds of the user's", () => {
   const GAP = { lower: 500, upper: 1500 };
 
   test("belong to one mode, and null ends one of them", () => {
-    state().setCustomBounds("dpb_s", "band_gap", GAP);
-    state().setCustomBounds("dpb_s", "B", { lower: 0.95, upper: 1.05 });
-    state().setCustomBounds("spb_s", "fermi_energy", GAP);
+    state().setCustomBounds("dpb_s", "band_gap", GAP, []);
+    state().setCustomBounds("dpb_s", "B", { lower: 0.95, upper: 1.05 }, []);
+    state().setCustomBounds("spb_s", "fermi_energy", GAP, []);
 
-    state().setCustomBounds("dpb_s", "B", null);
+    state().setCustomBounds("dpb_s", "B", null, []);
 
     expect(state().customBounds).toEqual({
       dpb_s: { band_gap: GAP },
@@ -701,17 +701,17 @@ describe("bounds of the user's", () => {
   });
 
   test("clearing and a reset end those of that mode alone", () => {
-    state().setCustomBounds("dpb_s", "band_gap", GAP);
-    state().setCustomBounds("spb_s", "fermi_energy", GAP);
-    state().setCustomBounds("dpb_s_rho", "band_gap", GAP);
+    state().setCustomBounds("dpb_s", "band_gap", GAP, []);
+    state().setCustomBounds("spb_s", "fermi_energy", GAP, []);
+    state().setCustomBounds("dpb_s_rho", "band_gap", GAP, []);
 
-    state().clearCustomBounds("dpb_s");
+    state().clearCustomBounds("dpb_s", []);
     expect(Object.keys(state().customBounds).sort()).toEqual([
       "dpb_s_rho",
       "spb_s",
     ]);
 
-    state().resetParameters("spb_s");
+    state().resetParameters("spb_s", []);
     expect(Object.keys(state().customBounds)).toEqual(["dpb_s_rho"]);
   });
 
@@ -720,30 +720,41 @@ describe("bounds of the user's", () => {
       type: "done",
       result: { status: "converged" },
     } as never);
-    state().setCustomBounds("dpb_s", "band_gap", GAP);
+    state().setCustomBounds("dpb_s", "band_gap", GAP, []);
     expect(state().fit.status).toBe("idle");
 
     state().fitRequested();
-    state().setCustomBounds("dpb_s", "band_gap", null);
+    state().setCustomBounds("dpb_s", "band_gap", null, []);
     expect(state().fit.status).toBe("waiting");
 
-    state().clearCustomBounds("dpb_s");
+    state().clearCustomBounds("dpb_s", []);
     expect(state().fit.status).toBe("waiting");
   });
 });
 
 describe("resetting parameters", () => {
   test("clears only that fit mode, and an old result, and counts", () => {
-    state().setParameter("dpb_s", "m_eff", 2);
-    state().setParameter("spb_s", "fermi_energy", 5);
+    state().setParameter("dpb_s", "m_eff", 2, []);
+    state().setParameter("spb_s", "fermi_energy", 5, []);
     state().fitEvent(state().fitRequested(), { type: "done", result: RESULT });
     const before = state().parameterResets;
 
-    state().resetParameters("dpb_s");
+    state().resetParameters("dpb_s", []);
 
     expect(state().parameters).toEqual({ spb_s: { fermi_energy: 5 } });
     expect(state().fit.status).toBe("idle");
     expect(state().parameterResets).toBe(before + 1);
+  });
+});
+
+describe("the slope of the band offset", () => {
+  test("stays in another fit mode, and Reset clears it", () => {
+    state().setSelection({ bandOffsetSlopeEvPerK: 2e-4 });
+    state().setSelection({ fitMode: "dpb_s_rho" });
+    expect(state().selection.bandOffsetSlopeEvPerK).toBe(2e-4);
+
+    state().resetParameters("dpb_s_rho", []);
+    expect(state().selection.bandOffsetSlopeEvPerK).toBeUndefined();
   });
 });
 
@@ -813,7 +824,7 @@ describe("session values", () => {
   });
 
   test("each store is separate", () => {
-    state().setParameter("dpb_s", "m_eff", 2);
+    state().setParameter("dpb_s", "m_eff", 2, []);
 
     expect(createSessionStore().getState().parameters).toEqual({});
   });
@@ -832,7 +843,7 @@ describe("session values", () => {
 
     const fresh = createSessionStore();
     fresh.getState().setData("seebeck", DATA);
-    fresh.getState().setParameter("dpb_s", "m_eff", 2);
+    fresh.getState().setParameter("dpb_s", "m_eff", 2, []);
 
     expect(writes).toEqual([]);
   });
@@ -864,7 +875,7 @@ describe("the start of a fit", () => {
 
   test("names the net whose guess it starts from", () => {
     guessed();
-    state().fitRequested("dpb_s");
+    state().fitRequested({ fitMode: "dpb_s", modes: [] });
     expect(state().fitStartNet).toEqual(APPLIED.netRange);
   });
 
@@ -877,44 +888,48 @@ describe("the start of a fit", () => {
       "spb",
       DATA.measurement,
     );
-    state().fitRequested("spb_s");
+    state().fitRequested({ fitMode: "spb_s", modes: [] });
     expect(state().fitStartNet).toBeNull();
   });
 
   test("an edit after the guess makes the values the user's", () => {
     guessed();
-    state().setParameter("dpb_s", "m_eff", 3);
-    state().fitRequested("dpb_s");
+    state().setParameter("dpb_s", "m_eff", 3, []);
+    state().fitRequested({ fitMode: "dpb_s", modes: [] });
     expect(state().fitStartNet).toBeNull();
   });
 
   test("a reset makes them the defaults", () => {
     guessed();
-    state().resetParameters("dpb_s");
-    state().fitRequested("dpb_s");
+    state().resetParameters("dpb_s", []);
+    state().fitRequested({ fitMode: "dpb_s", modes: [] });
     expect(state().fitStartNet).toBeNull();
   });
 
   test("a fit of another model did not start from it", () => {
     guessed();
     state().chooseModel("spb", SETTINGS);
-    state().fitRequested("spb_s");
+    state().fitRequested({ fitMode: "spb_s", modes: [] });
     expect(state().fitStartNet).toBeNull();
   });
 
   test("each fit says its own start", () => {
     guessed();
-    state().fitRequested("dpb_s");
-    state().setParameter("dpb_s", "m_eff", 3);
-    state().fitRequested("dpb_s");
+    state().fitRequested({ fitMode: "dpb_s", modes: [] });
+    state().setParameter("dpb_s", "m_eff", 3, []);
+    state().fitRequested({ fitMode: "dpb_s", modes: [] });
     expect(state().fitStartNet).toBeNull();
   });
 });
 
 test("a fit keeps the values it started from", () => {
-  state().fitRequested("dpb_s", { m_eff: 1.5, band_gap: 900 });
+  state().fitRequested({
+    fitMode: "dpb_s",
+    modes: [],
+    start: { m_eff: 1.5, band_gap: 900 },
+  });
   expect(state().fitStartValues).toEqual({ m_eff: 1.5, band_gap: 900 });
-  state().fitRequested("dpb_s");
+  state().fitRequested({ fitMode: "dpb_s", modes: [] });
   expect(state().fitStartValues).toBeNull();
 });
 
@@ -952,7 +967,11 @@ describe("a doubt about a unit", () => {
 
 describe("earlier runs", () => {
   const fitTo = (mode: string, values: Record<string, number>) => {
-    const run = state().fitRequested(mode, { m_eff: 1 });
+    const run = state().fitRequested({
+      fitMode: mode,
+      modes: [],
+      start: { m_eff: 1 },
+    });
     state().fitEvent(run, { type: "started" });
 
     return () => {
@@ -1026,13 +1045,18 @@ describe("earlier runs", () => {
       fitMode: "dpb_s",
       scattering: "acPh",
     });
-    state().setCustomBounds("dpb_s", "band_gap", { lower: 500, upper: 1500 });
+    state().setCustomBounds(
+      "dpb_s",
+      "band_gap",
+      { lower: 500, upper: 1500 },
+      [],
+    );
     const asked = state().data;
     const finish = fitTo("dpb_s", { m_eff: 0.5 });
     state().setSelection({ scattering: "dis" });
     state().setData("seebeck", { ...DATA, extrapolated: true });
-    state().setCustomBounds("dpb_s", "band_gap", null);
-    state().setHeld("dpb_s", "m_eff", true);
+    state().setCustomBounds("dpb_s", "band_gap", null, []);
+    state().setHeld("dpb_s", "m_eff", true, []);
     finish();
     const [run] = state().runs;
     expect(run?.selection.scattering).toBe("acPh");
@@ -1045,11 +1069,11 @@ describe("earlier runs", () => {
 
   test("a fit stopped, or of an older run, adds no run", () => {
     state().setSelection({ model: "dpb", fitMode: "dpb_s" });
-    const old = state().fitRequested("dpb_s");
+    const old = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(old, { type: "started" });
     state().fitStopped(old);
     state().fitEvent(old, { type: "done", result: RESULT });
-    const newer = state().fitRequested("dpb_s");
+    const newer = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(old, { type: "done", result: RESULT });
     expect(state().runs).toHaveLength(0);
     state().fitEvent(newer, { type: "done", result: RESULT });
@@ -1089,7 +1113,7 @@ describe("earlier runs", () => {
   test("a change of values ends the current result, not the runs", () => {
     state().setSelection({ model: "dpb", fitMode: "dpb_s" });
     fitTo("dpb_s", { m_eff: 0.5 })();
-    state().setParameter("dpb_s", "m_eff", 2);
+    state().setParameter("dpb_s", "m_eff", 2, []);
     expect(state().fit.status).toBe("idle");
     expect(state().runs).toHaveLength(1);
     expect(state().runs[0]?.parameters.m_eff).toBe(0.5);
@@ -1097,7 +1121,7 @@ describe("earlier runs", () => {
 
   test("a failed fit is not a run, and only the last ten are kept", () => {
     state().setSelection({ model: "dpb", fitMode: "dpb_s" });
-    const failed = state().fitRequested("dpb_s");
+    const failed = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(failed, {
       type: "done",
       result: { ...RESULT, status: "failed" },
@@ -1148,13 +1172,13 @@ test("ionized S-only manual B and rho held B survive mode switches independently
     fitMode: "dpb_s",
     scattering: "ionized",
   });
-  state().setParameter("dpb_s", "B", 9);
+  state().setParameter("dpb_s", "B", 9, []);
   state().chooseFitMode({ fitMode: "dpb_s_rho" }, structural, rho);
   expect(
     parameterValues(rho, state().parameters.dpb_s_rho, state().selection).B,
   ).toBe(1);
-  state().setParameter("dpb_s_rho", "B", 4);
-  state().setHeld("dpb_s_rho", "B", true);
+  state().setParameter("dpb_s_rho", "B", 4, []);
+  state().setHeld("dpb_s_rho", "B", true, []);
   state().chooseFitMode({ fitMode: "dpb_s" }, rho, structural);
   expect(
     parameterValues(structural, state().parameters.dpb_s, state().selection).B,
@@ -1172,25 +1196,52 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   const { visibleParameters } = await import("@entities/fit-model/@x/session");
   const descriptions = MODELS.models as Schema<"ModelResponse">[];
   const dpb = descriptions.find(({ id }) => id === "dpb");
-  const s = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
+  const registryS = dpb?.fit_modes.find(({ id }) => id === "dpb_s");
   const rho = dpb?.fit_modes.find(({ id }) => id === "dpb_s_rho");
 
-  if (!s || !rho) {
+  if (!registryS || !rho) {
     throw new Error("Missing DPB modes");
   }
+  // As the explicit description gives S-only: B, C and D of S + ρ, fixed at the entered values.
+  const s = {
+    ...registryS,
+    parameter_overrides: {
+      acPhDis: rho.parameters
+        .filter(({ name }) => ["B", "C", "D"].includes(name))
+        .map((parameter) => ({
+          ...parameter,
+          role: "fixed" as const,
+          core_range: {
+            minimum: 0,
+            maximum: 10000,
+            step: 0.0001,
+            default: parameter.name === "B" ? 1 : 0,
+          },
+          fit_bounds: null,
+          bounds_editable: false,
+        })),
+    },
+  };
   state().setSelection({
     model: "dpb",
     parameterization: "explicit_fermi_v1",
     scattering: "acPhDis",
     fitMode: rho.id,
   });
-  state().setParameters(rho.id, { A: 2000, B: 2, C: 3, D: 4 });
-  state().setCustomBounds(rho.id, "C", { lower: 2, upper: 5 });
-  state().setHeld(rho.id, "D", true);
+  // Inside the fixture's S + ρ ranges, so the values carry both ways.
+  state().setParameters(rho.id, { A: 2000, B: 1.05, C: 1.2, D: 1.4 }, [], []);
+  state().setCustomBounds(rho.id, "C", { lower: 1, upper: 2 }, []);
+  state().setHeld(rho.id, "C", true, []);
+  state().setHeld(rho.id, "D", true, []);
   state().chooseFitMode({ fitMode: s.id }, rho, s);
+  // S-only sets C and D, so they have no hold of their own there.
   expect(
-    visibleParameters(s, state().selection.scattering).map(({ name }) => name),
-  ).not.toContain("C");
+    visibleParameters(s, state().selection.scattering)
+      .filter(({ name }) => name === "C" || name === "D")
+      .map(({ role }) => role),
+  ).toEqual(["fixed", "fixed"]);
+  expect(state().held[s.id] ?? []).toEqual([]);
+  expect(state().parameters[s.id]).toMatchObject({ C: 1.2, D: 1.4 });
   state().setSelection({ scattering: "ionized" });
   expect(visibleParameters(s, "ionized").map(({ name }) => name)).not.toContain(
     "C",
@@ -1199,21 +1250,29 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   state().chooseFitMode({ fitMode: rho.id }, s, rho);
   expect(state().parameters[rho.id]).toMatchObject({
     A: 2000,
-    B: 2,
-    C: 3,
-    D: 4,
+    B: 1.05,
+    C: 1.2,
+    D: 1.4,
   });
-  expect(state().customBounds[rho.id]?.C).toEqual({ lower: 2, upper: 5 });
-  expect(state().held[rho.id]).toContain("D");
+  expect(state().customBounds[rho.id]?.C).toEqual({ lower: 1, upper: 2 });
+  expect([...(state().held[rho.id] ?? [])].sort()).toEqual(["C", "D"]);
 });
 
 describe("setParameters", () => {
   test("values named replaceable stay open to an automatic estimate, the rest count as typed", () => {
-    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 }, [
-      "band_mass",
-    ]);
+    state().setParameters(
+      "spb_s",
+      { band_mass: 1, fermi_energy: -100 },
+      ["band_mass"],
+      [],
+    );
     expect(state().guessedParameters.spb_s).toEqual({ band_mass: 1 });
-    state().setParameters("spb_s", { band_mass: 1, fermi_energy: -100 });
+    state().setParameters(
+      "spb_s",
+      { band_mass: 1, fermi_energy: -100 },
+      [],
+      [],
+    );
     expect(state().guessedParameters.spb_s).toBeUndefined();
   });
 });
@@ -1221,9 +1280,9 @@ describe("setParameters", () => {
 describe("values a fit writes", () => {
   test("are the fit's, open to the next estimate; a typed value it left stays typed", () => {
     state().setSelection({ fitMode: "dpb_s" });
-    state().setParameter("dpb_s", "band_gap", 500);
-    state().setParameter("dpb_s", "m_eff", 3);
-    const run = state().fitRequested("dpb_s");
+    state().setParameter("dpb_s", "band_gap", 500, []);
+    state().setParameter("dpb_s", "m_eff", 3, []);
+    const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(run, { type: "started" });
     state().fitEvent(run, {
       type: "done",
@@ -1234,8 +1293,8 @@ describe("values a fit writes", () => {
 
   test("a typed value the fit moved is the fit's, also from a stopped fit's iteration", () => {
     state().setSelection({ fitMode: "dpb_s" });
-    state().setParameter("dpb_s", "band_gap", 500);
-    const run = state().fitRequested("dpb_s");
+    state().setParameter("dpb_s", "band_gap", 500, []);
+    const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(run, { type: "started" });
     state().fitEvent(run, {
       type: "iteration",
@@ -1244,5 +1303,312 @@ describe("values a fit writes", () => {
     } as never);
     state().fitStopped(run);
     expect(state().guessedParameters.dpb_s).toEqual({ band_gap: 480 });
+  });
+});
+
+describe("a parameter's value, bounds and hold follow the user across a model's modes", () => {
+  interface Spec {
+    value: number;
+    role?: "fitted" | "fixed";
+    heldByDefault?: boolean;
+    range?: readonly [number, number];
+  }
+  const mode = (
+    id: string,
+    specs: Record<string, number | Spec>,
+  ): Schema<"FitModeResponse"> =>
+    ({
+      id,
+      scattering: [],
+      default_scattering: null,
+      parameters: Object.entries(specs).map(([name, spec]) => {
+        const {
+          value,
+          role = "fitted",
+          heldByDefault = false,
+          range: [minimum, maximum] = [-1e6, 1e6],
+        } = typeof spec === "number" ? { value: spec } : spec;
+
+        return {
+          name,
+          role,
+          bounds_editable: role === "fitted",
+          held_by_default: heldByDefault,
+          core_range: { minimum, maximum, step: 1, default: value },
+        };
+      }),
+    }) as unknown as Schema<"FitModeResponse">;
+  const fixed = (value: number): Spec => ({ value, role: "fixed" });
+  // As explicit DPB: S-only (B) sets C and has no A; S + ρ (A) and S + ρ + R_H (H) fit both.
+  const B = mode("dpb_s", { fermi_energy: -100, C: fixed(0) });
+  const A = mode("dpb_s_rho", { fermi_energy: -100, A: 4e4, C: 0 });
+  const H = mode("dpb_s_rho_rh", { fermi_energy: -100, A: 4e4, C: 0 });
+  const MODES = [B, A, H];
+  const go = (
+    from: Schema<"FitModeResponse">,
+    to: Schema<"FitModeResponse">,
+  ) => {
+    state().chooseFitMode({ fitMode: to.id }, from, to);
+  };
+  const bounds = { lower: 1, upper: 2 };
+
+  beforeEach(() => {
+    state().setSelection({ model: "dpb", fitMode: A.id });
+  });
+
+  test("a hold released in another mode stays released after a mode that sets it", () => {
+    state().setHeld(A.id, "C", true, MODES);
+    go(A, H);
+    state().setHeld(H.id, "C", false, MODES);
+    go(H, B);
+    go(B, A);
+
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().held[H.id]).toEqual([]);
+  });
+
+  test("holds and bounds survive a mode that sets the parameter", () => {
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    go(A, B);
+    go(B, A);
+
+    expect(state().held[A.id]).toEqual(["C"]);
+    expect(state().customBounds[A.id]).toEqual({ C: bounds });
+  });
+
+  test("bounds cleared in one mode stay cleared after a mode that sets the parameter", () => {
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    go(A, H);
+    expect(state().customBounds[H.id]).toEqual({ C: bounds });
+    state().setCustomBounds(H.id, "C", null, MODES);
+    go(H, B);
+    go(B, A);
+    expect(state().customBounds[A.id]).toEqual({});
+
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().setCustomBounds(A.id, "A", bounds, MODES);
+    state().clearCustomBounds(H.id, MODES);
+    expect(state().customBounds[A.id]).toEqual({});
+  });
+
+  test("a value stands in every mode that has it, also past a mode without it", () => {
+    state().setParameter(H.id, "A", 5e4, MODES);
+    state().setParameter(B.id, "C", 1.5, MODES);
+    go(A, B);
+    go(B, A);
+
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4, C: 1.5 });
+    expect(state().parameters[H.id]).toMatchObject({ A: 5e4, C: 1.5 });
+    expect(state().parameters[B.id]).toMatchObject({ C: 1.5 });
+    expect(state().parameters[B.id]).not.toHaveProperty("A");
+  });
+
+  // As H, but A only up to 10⁴.
+  const narrowH = mode("dpb_s_rho_rh", {
+    fermi_energy: -100,
+    A: { value: 4e3, range: [0, 1e4] },
+    C: 0,
+  });
+
+  test("a mode takes no value outside its range, and no hold or bounds it does not fit", () => {
+    state().setParameter(A.id, "A", 5e3, [A, narrowH]);
+    state().setParameter(A.id, "A", 5e4, [A, narrowH]);
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4 });
+    expect(state().parameters[narrowH.id]).toEqual({ A: 5e3 });
+
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    expect(state().held[B.id]).toBeUndefined();
+    expect(state().customBounds[B.id]).toBeUndefined();
+    expect(state().held[H.id]).toEqual(["C"]);
+  });
+
+  const fitIn = (
+    fitted: Schema<"FitModeResponse">,
+    modes: readonly Schema<"FitModeResponse">[],
+  ) => {
+    const run = state().fitRequested({ fitMode: fitted.id, modes });
+    state().fitEvent(run, { type: "started" });
+
+    return run;
+  };
+  const fitted = { fermi_energy: -80, A: 5e4, C: 1.2 };
+
+  test("a fit's values stand in every mode that has them, also past a mode without one", () => {
+    state().setParameter(A.id, "C", 0.5, MODES);
+    state().fitEvent(fitIn(A, MODES), {
+      type: "done",
+      result: { ...RESULT, parameters: fitted },
+    });
+    go(A, B);
+    go(B, H);
+
+    expect(state().parameters[H.id]).toMatchObject(fitted);
+    expect(state().parameters[B.id]).toEqual({ fermi_energy: -80, C: 1.2 });
+    // As in the fitted mode, the next estimate may replace them.
+    expect(state().guessedParameters[H.id]).toEqual(fitted);
+    expect(state().guessedParameters[B.id]).toEqual({
+      fermi_energy: -80,
+      C: 1.2,
+    });
+  });
+
+  test("the values a Stop keeps stand in every mode that has them", () => {
+    const run = fitIn(A, MODES);
+    state().fitEvent(run, {
+      type: "iteration",
+      iteration: 1,
+      parameters: fitted,
+      chi2: 1,
+      stage: "all",
+      start: "start",
+      elapsed_s: 0.1,
+    });
+    state().fitEvent(run, {
+      type: "iteration",
+      iteration: 2,
+      parameters: { ...fitted, A: 6e4 },
+      chi2: 5,
+      stage: "all",
+      start: "start",
+      elapsed_s: 0.2,
+    });
+    state().fitStopped(run);
+
+    expect(state().parameters[A.id]).toMatchObject(fitted);
+    expect(state().parameters[H.id]).toMatchObject(fitted);
+    expect(state().guessedParameters[H.id]).toEqual(fitted);
+  });
+
+  test("a fit changes no hold or bounds, here or in the other modes", () => {
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "A", bounds, MODES);
+    const { held, customBounds } = state();
+    state().fitEvent(fitIn(A, MODES), {
+      type: "done",
+      result: { ...RESULT, parameters: fitted, held: ["C"] },
+    });
+
+    expect(state().held).toBe(held);
+    expect(state().customBounds).toBe(customBounds);
+  });
+
+  test("a mode keeps its value where a fitted one is outside its range", () => {
+    state().setParameter(A.id, "A", 5e3, [A, narrowH]);
+    state().fitEvent(fitIn(A, [A, narrowH]), {
+      type: "done",
+      result: { ...RESULT, parameters: fitted },
+    });
+
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4 });
+    expect(state().parameters[narrowH.id]).toEqual({
+      A: 5e3,
+      fermi_energy: -80,
+      C: 1.2,
+    });
+    expect(state().guessedParameters[narrowH.id]).toEqual({
+      fermi_energy: -80,
+      C: 1.2,
+    });
+  });
+
+  test("values worked out for a mode reach the others, open to an estimate as there", () => {
+    state().setParameter(A.id, "C", 0.5, MODES);
+    state().setParameters(
+      A.id,
+      { ...state().parameters[A.id], fermi_energy: -60 },
+      ["fermi_energy"],
+      MODES,
+    );
+
+    expect(state().parameters[H.id]).toEqual({ C: 0.5, fermi_energy: -60 });
+    expect(state().guessedParameters[H.id]).toEqual({ fermi_energy: -60 });
+    expect(state().guessedParameters[A.id]).toEqual({ fermi_energy: -60 });
+  });
+
+  test("Reset clears the parameters of its mode in the others too", () => {
+    state().setParameter(A.id, "C", 1.5, MODES);
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().resetParameters(H.id, MODES);
+
+    expect(state().parameters[A.id]).toEqual({});
+    expect(state().parameters[B.id]).toEqual({});
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().customBounds[A.id]).toEqual({});
+  });
+
+  test("a mode with no holds of its own starts from its defaults, which a change keeps", () => {
+    const kaneS = mode("kane_s_rho", {
+      kane_gap: { value: 0.3, heldByDefault: true },
+      A: 4e4,
+    });
+    const kaneHall = mode("kane_s_rho_rh", {
+      kane_gap: { value: 0.3, heldByDefault: true },
+      A: 4e4,
+    });
+    const kane = [kaneS, kaneHall];
+    state().setHeld(kaneS.id, "A", true, kane);
+    expect(state().held[kaneHall.id]).toEqual(["kane_gap", "A"]);
+
+    state().setHeld(kaneHall.id, "kane_gap", false, kane);
+    expect(state().held[kaneS.id]).toEqual(["A"]);
+
+    state().resetParameters(kaneHall.id, kane);
+    expect(state().held[kaneHall.id]).toBeUndefined();
+    expect(state().held[kaneS.id]).toEqual(["kane_gap"]);
+  });
+
+  test("a converted session keeps each DPB mode's own archived controls", () => {
+    state().setSelection({
+      legacySource: "desktop",
+      parameterization: "explicit_fermi_v1",
+    });
+    state().setHeld(A.id, "C", true, MODES);
+    state().setParameter(A.id, "C", 1.5, MODES);
+    state().setParameter(A.id, "fermi_energy", -50, MODES);
+
+    expect(state().held[H.id]).toBeUndefined();
+    expect(state().parameters[H.id]).toEqual({ fermi_energy: -50 });
+  });
+
+  test("a saved and opened session goes on as it was", async () => {
+    const { readSessionFile, restoredSession, sessionFile } =
+      await import("./session-file");
+    state().setHeld(A.id, "C", true, MODES);
+    state().setCustomBounds(A.id, "C", bounds, MODES);
+    state().setParameter(A.id, "A", 5e4, MODES);
+    go(A, H);
+    state().setHeld(H.id, "C", false, MODES);
+    const saved = JSON.stringify(
+      await sessionFile(
+        state(),
+        { appVersion: "1", apiVersion: null, saved: "2026-12-22T00:00:00Z" },
+        () => null,
+      ),
+    );
+    const read = await readSessionFile(saved);
+
+    if (!("session" in read)) {
+      throw new Error(read.problem);
+    }
+    const before = state();
+    store = createSessionStore();
+    state().restoreSession(restoredSession(read.session.content), {
+      saved: read.session.saved,
+      appVersion: read.session.appVersion,
+      fitCoreVersion: null,
+      serverCoreVersion: null,
+    });
+    expect(state().held).toEqual(before.held);
+    expect(state().customBounds).toEqual(before.customBounds);
+    expect(state().parameters).toEqual(before.parameters);
+
+    go(H, B);
+    go(B, A);
+    expect(state().held[A.id]).toEqual([]);
+    expect(state().customBounds[A.id]).toEqual({ C: bounds });
+    expect(state().parameters[A.id]).toMatchObject({ A: 5e4 });
   });
 });

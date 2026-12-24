@@ -144,6 +144,9 @@ describe("fitFailureText", () => {
   test("is in our words, with a text for an unknown code", () => {
     expect(fitFailureText(failed("fit_timeout"))).toContain("time limit");
     expect(fitFailureText(failed("stream_ended"))).toContain("connection");
+    expect(fitFailureText(failed("server_unavailable"))).toContain(
+      "restarting",
+    );
     expect(fitFailureText(failed("fit_queue_full"))).toContain("Too many");
     expect(fitFailureText(failed("client_fit_limit"))).toContain(
       "too many fits running",

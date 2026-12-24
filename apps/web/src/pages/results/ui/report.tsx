@@ -4,16 +4,15 @@ import { useShallow } from "zustand/react/shallow";
 import { loadedAs, MEASUREMENT_STRINGS } from "@entities/measurement";
 import {
   type ChartTab,
-  coreVersionLines,
   type DerivedKind,
   ENERGY_IN_K,
   hasFittedValues,
   type LiveCalc,
   rmseIssueText,
-  runLines,
   useModels,
   useSessionStore,
 } from "@entities/session";
+import { coreVersionLines, runLines } from "@features/export";
 import { apiClient, QUANTITIES, type Schema, unwrap } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";

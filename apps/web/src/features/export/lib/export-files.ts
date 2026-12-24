@@ -1,24 +1,28 @@
 import {
   coreToDisplay,
+  fillsByLevel,
   FIT_MODEL_STRINGS,
   heldForFit,
+  offsetSlope,
   parameterSymbol,
   parameterValues,
   searchedBand,
   searchedBands,
   type Selection,
   visibleParameters,
-} from "@entities/fit-model/@x/session";
-import type { Quantity, Schema } from "@shared/api";
-
-import type { FitState, SessionState } from "../model/store";
-import { type EnergyDisplay, quantityCurve } from "./chart-tabs";
-import { fitAlgorithm } from "./fit-request";
+} from "@entities/fit-model";
 import {
+  type EnergyDisplay,
+  fitAlgorithm,
+  type FitState,
   foundStatus,
   hasFittedValues,
+  quantityCurve,
   type ResultIssue,
-} from "./result-summary";
+  SESSION_STRINGS,
+  type SessionState,
+} from "@entities/session";
+import type { Quantity, Schema } from "@shared/api";
 
 // The parameters a nested fit places on its grids (DPB, TPB, KPB).
 const GRID_CHOSEN = new Set([
@@ -29,10 +33,8 @@ const GRID_CHOSEN = new Set([
   "b3.edge_offset_k",
   "b3.mass_ratio",
 ]);
-import type { LimitedRange } from "@entities/measurement/@x/session";
+import type { LimitedRange } from "@entities/measurement";
 import { SHARED_STRINGS } from "@shared/config";
-
-import { SESSION_STRINGS } from "../config/strings";
 
 const { export: text, fit: fitText } = SESSION_STRINGS;
 
@@ -193,33 +195,50 @@ const fitQualifiers = (context: ExportContext): string[] => [
     : []),
 ];
 
-const identityLines = ({ selection }: ExportContext): string[] => [
-  ...(selection.model === "dpb" &&
-  selection.parameterization === "explicit_fermi_v1"
+const dpbIdentity = (selection: Selection): string[] => {
+  const { parameterization, bandConfiguration = "vb_cb" } = selection;
+  const { netElectronDensityPerM3: density } = selection;
+
+  if (parameterization === undefined) {
+    return [];
+  }
+
+  if (parameterization !== "explicit_density_v1") {
+    return [
+      FIT_MODEL_STRINGS.explicitDpb.levelIdentity(
+        parameterization,
+        bandConfiguration,
+        selection.carrierType,
+      ),
+    ];
+  }
+
+  return density === undefined
+    ? []
+    : [FIT_MODEL_STRINGS.explicitDpb.identity(bandConfiguration, density)];
+};
+
+const slopeIdentity = (selection: Selection): string[] => {
+  const slope = offsetSlope(selection);
+
+  return slope === 0
+    ? []
+    : [FIT_MODEL_STRINGS.explicitDpb.slopeIdentity(numberText(slope))];
+};
+
+const identityLines = ({ selection }: ExportContext): string[] =>
+  selection.model === "dpb"
     ? [
-        FIT_MODEL_STRINGS.explicitDpb.fermiIdentity(
-          selection.bandConfiguration ?? "vb_cb",
-          selection.carrierType,
-        ),
+        ...dpbIdentity(selection),
+        ...slopeIdentity(selection),
+        ...(selection.legacySource
+          ? [
+              FIT_MODEL_STRINGS.explicitDpb.legacyResult,
+              legacyProvenance(selection.legacySource),
+            ]
+          : []),
       ]
-    : []),
-  ...(selection.model === "dpb" &&
-  selection.parameterization === "explicit_density_v1" &&
-  selection.netElectronDensityPerM3 !== undefined
-    ? [
-        FIT_MODEL_STRINGS.explicitDpb.identity(
-          selection.bandConfiguration ?? "vb_cb",
-          selection.netElectronDensityPerM3,
-        ),
-      ]
-    : []),
-  ...(selection.model === "dpb" && selection.legacySource
-    ? [
-        FIT_MODEL_STRINGS.explicitDpb.legacyResult,
-        legacyProvenance(selection.legacySource),
-      ]
-    : []),
-];
+    : [];
 
 /** The scattering, temperature ranges and data origin, as both headers state them. */
 const dataLines = (context: ExportContext): string[] => {
@@ -314,13 +333,6 @@ export const exportShortHeader = (context: ExportContext): string[] => [
   ...(context.rmse ?? []),
   ...issueLines(context),
 ];
-
-export const modeLabel = (mode: Schema<"FitModeResponse">): string =>
-  mode.quantities
-    .map(
-      (quantity: Quantity) => SHARED_STRINGS.data.quantities[quantity].symbol,
-    )
-    .join(" + ");
 
 const pair = (
   legend: string,
@@ -665,10 +677,28 @@ type DegeneracySelection = Pick<
       | "parameterization"
       | "bandConfiguration"
       | "netElectronDensityPerM3"
+      | "bandOffsetSlopeEvPerK"
       | "carrierType"
       | "fitAbsoluteMass"
     >
   >;
+
+const slopeRows = (selection: DegeneracySelection): string[][] => {
+  const slope = offsetSlope({ model: null, ...selection });
+
+  return slope === 0
+    ? []
+    : [
+        [
+          "band_offset_slope_ev_per_k",
+          FIT_MODEL_STRINGS.explicitDpb.slopeSymbol,
+          FIT_MODEL_STRINGS.explicitDpb.slopeMeaning,
+          FIT_MODEL_STRINGS.explicitDpb.slopeUnitPlain,
+          numberText(slope),
+          text.status.fixed,
+        ],
+      ];
+};
 
 const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
   if (selection.model !== "dpb" || selection.parameterization === undefined) {
@@ -692,7 +722,7 @@ const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
       selection.bandConfiguration ?? "vb_cb",
       text.status.fixed,
     ],
-    ...(selection.parameterization === "explicit_fermi_v1"
+    ...(fillsByLevel(selection.parameterization)
       ? selection.carrierType === undefined
         ? []
         : [
@@ -717,6 +747,7 @@ const explicitIdentityRows = (selection: DegeneracySelection): string[][] => {
               text.status.fixed,
             ],
           ]),
+    ...slopeRows(selection),
   ];
 };
 

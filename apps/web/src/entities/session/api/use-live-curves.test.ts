@@ -6,9 +6,11 @@ import { ApiError, type Schema, UNEXPECTED_RESPONSE } from "@shared/api";
 import {
   batchToSend,
   derivedAsked,
+  type LiveCalc,
   NO_DERIVED,
   withBatchAnswer,
   withBatchFailure,
+  withRmseOf,
   withSentRmse,
 } from "./use-live-curves";
 
@@ -307,5 +309,61 @@ describe("what a batch sends", () => {
     const answers = withBatchFailure(NO_DERIVED, error, null, sent);
 
     expect(batchToSend(asked, answers, lastOf(sent))).toBe(sent);
+  });
+});
+
+describe("curves with the RMSE of an answer at rest", () => {
+  const answer = (
+    rmse: number,
+    issues: Schema<"CalcResponse">["issues"],
+  ): Schema<"CalcResponse"> =>
+    ({
+      temperature_k: [300],
+      curves: { seebeck_v_per_k: [rmse] },
+      rmse: { seebeck: { value: rmse } },
+      issues,
+      measured_points: { electrical_conductivity_s_per_m: [1] },
+    }) as unknown as Schema<"CalcResponse">;
+  const calc = (
+    result: Schema<"CalcResponse"> | null,
+    busy = false,
+  ): LiveCalc => ({ result, busy, stale: false, error: null });
+  const curveIssue = { scope: "curve", quantity: "seebeck_v_per_k" };
+  const rmseIssue = { scope: "rmse", quantity: "seebeck" };
+
+  test("takes the curves of one and the RMSE, points and RMSE issues of the other", () => {
+    const curves = answer(1, [curveIssue] as Schema<"CalcResponse">["issues"]);
+    const rested = answer(2, [rmseIssue] as Schema<"CalcResponse">["issues"]);
+
+    const merged = withRmseOf(calc(curves), calc(rested), false);
+
+    expect(merged.result?.curves).toBe(curves.curves);
+    expect(merged.result?.rmse).toBe(rested.rmse);
+    expect(merged.result?.measured_points).toBe(rested.measured_points);
+    expect(merged.result?.issues).toEqual([curveIssue, rmseIssue]);
+    expect(merged.stale).toBe(false);
+  });
+
+  test("says the RMSE is not current while its answer is on the way", () => {
+    const merged = withRmseOf(
+      calc(answer(1, [])),
+      calc(answer(2, []), true),
+      false,
+    );
+
+    expect(merged.stale).toBe(true);
+    expect(merged.busy).toBe(false);
+  });
+
+  test("says so at once when the values have not rested", () => {
+    expect(
+      withRmseOf(calc(answer(1, [])), calc(answer(2, [])), true).stale,
+    ).toBe(true);
+  });
+
+  test("has no result without curves", () => {
+    expect(
+      withRmseOf(calc(null), calc(answer(2, [])), false).result,
+    ).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ const answer = (body: string, type = "application/json", status = 200) =>
   new Response(body, { status, headers: { "Content-Type": type } });
 
 describe("the network record", () => {
-  test("keeps calls to /api with their bodies, and passes others untouched", async () => {
+  test("keeps calls to /api with their bodies but no measured values, and passes others untouched", async () => {
     const recorder = createFeedbackRecorder();
     const original = vi.fn(() => Promise.resolve(answer('{"ok":true}')));
     const wrapped = recorder.wrapFetch(original, ORIGIN);
@@ -22,7 +22,7 @@ describe("the network record", () => {
     await wrapped("/api/calc", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: '{"t":[300]}',
+      body: '{"model":"spb","t":[300,400],"text":"T S\\n300 1"}',
     });
     await wrapped("https://elsewhere.test/api/x");
     await wrapped("/api/feedback", { method: "POST", body: "{}" });
@@ -36,7 +36,8 @@ describe("the network record", () => {
       method: "POST",
       url: "/api/calc",
       status: 200,
-      requestBody: '{"t":[300]}',
+      requestBody:
+        '{"model":"spb","t":"[2 values omitted]","text":"[9 characters omitted]"}',
       requestType: "application/json",
       error: null,
     });
@@ -65,7 +66,7 @@ describe("the network record", () => {
     expect(recorder.network[0]?.error).toContain("Failed to fetch");
   });
 
-  test("keeps only the last calls, and cuts long bodies", async () => {
+  test("keeps only the last calls, and a body that is not JSON only as its length", async () => {
     const recorder = createFeedbackRecorder();
     const wrapped = recorder.wrapFetch(
       () => Promise.resolve(answer("")),
@@ -81,14 +82,56 @@ describe("the network record", () => {
 
     expect(recorder.network).toHaveLength(MAX_NETWORK_ENTRIES);
     expect(recorder.network[0]?.url).toBe("/api/calc?n=5");
-    expect(recorder.network[0]?.requestBody).toMatch(
-      /… \[10 characters cut\]$/,
+    expect(recorder.network[0]?.requestBody).toBe(
+      `[${String(MAX_BODY_CHARACTERS + 10)} characters omitted]`,
     );
   });
 });
 
+describe("a request sent as a Request, as openapi-fetch sends it", () => {
+  test("keeps its body without measured values, and leaves the request as it was", async () => {
+    const recorder = createFeedbackRecorder();
+    const original = vi.fn((request: Request) =>
+      request.text().then(() => answer('{"rmse":{"seebeck":{"value":1.5}}}')),
+    );
+    const wrapped = recorder.wrapFetch(
+      original as unknown as typeof fetch,
+      ORIGIN,
+    );
+    const body = JSON.stringify({
+      model: "dpb",
+      measurements: { seebeck: { temperature_k: [300], values: [1e-4] } },
+    });
+
+    await wrapped(
+      new Request(`${ORIGIN}/api/calc`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(recorder.network[0]?.requestBody).not.toBeNull();
+    });
+
+    expect(original).toHaveBeenCalledTimes(1);
+    expect(recorder.network[0]).toMatchObject({
+      requestType: "application/json",
+      requestBody: JSON.stringify({
+        model: "dpb",
+        measurements: {
+          seebeck: {
+            temperature_k: "[1 values omitted]",
+            values: "[1 values omitted]",
+          },
+        },
+      }),
+    });
+  });
+});
+
 describe("bodies that are large, binary or long", () => {
-  test("are left out, or cut where the limit is reached", async () => {
+  test("are left out, or kept as their length", async () => {
     const recorder = createFeedbackRecorder();
     const answers = [
       new Response("x".repeat(10), {
@@ -118,8 +161,9 @@ describe("bodies that are large, binary or long", () => {
 
     expect(recorder.network[0]?.responseBody).toBeNull();
     expect(recorder.network[1]?.responseBody).toBeNull();
-    expect(recorder.network[2]?.responseBody).toMatch(
-      /^z{50000}… \[cut at 50000 characters\]$/,
+    // Not JSON, so only its length.
+    expect(recorder.network[2]?.responseBody).toBe(
+      `[${String(MAX_BODY_CHARACTERS + 100)} characters omitted]`,
     );
   });
 });

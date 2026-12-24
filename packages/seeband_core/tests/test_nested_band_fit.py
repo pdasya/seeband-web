@@ -1,6 +1,7 @@
 """Nested explicit DPB fit (`band_parameters_from="nested"`): one band, then a band 2 grid."""
 
 import dataclasses
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -181,6 +182,94 @@ def test_a_refinement_follows_a_valley_past_its_grid_cell():
     assert result.parameters["band_offset_k"] == pytest.approx(truth["band_gap"], rel=0.02)
     assert result.parameters["B"] == pytest.approx(truth["B"], rel=0.02)
     assert result.parameters["m1"] == pytest.approx(truth["m1"], rel=0.02)
+
+
+@pytest.mark.parametrize("level", ["fermi_energy", "mu_300_k"])
+def test_a_refinement_that_ends_worse_than_its_grid_point_moves_on_to_the_next_point(level):
+    # The demo data, S + ρ with the app's bounds. The best grid point (0.1 eV x 4) rests on B at its
+    # bound, and its refinement, which starts at equal weights, ends far above it. From μ(300 K) the
+    # fit used to return that point, with a χ² of S of 149; the minimum is next to 0.1 eV x 2.
+    from seeband_core.demo_dataset import load_demo_dataset
+
+    demo = load_demo_dataset()
+    start = {
+        "mass_ratio": 1.2,
+        "band_offset_k": 800.0,
+        level: {"fermi_energy": -150.0, "mu_300_k": 200.0}[level],
+        "A": 6e4,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "m1": 1.4,
+        "F": 1000.0,
+        "G": 1.0,
+    }
+    bounds = dict(BOUNDS)
+    bounds[level] = bounds.pop("fermi_energy")
+    request = FitRequest(
+        "dpb_s_rho",
+        {q: demo.measurements[q] for q in ("seebeck", "resistivity")},
+        start,
+        bounds,
+        "acPh",
+        explicit_bands=ExplicitBands("vb_cb", uses_chemical_potential=level == "mu_300_k"),
+        algorithm="fit-engine-v1",
+        band_parameters_from="nested",
+        wall_clock_limits=False,
+    )
+    result = registry.get("dpb").fit(request)
+    truth = demo.true_parameters
+    if level == "mu_300_k":
+        # The first refinement and the next point's: without the second this tests nothing.
+        assert result.diagnostics.engine.nested.refined == 2
+    assert result.status == "converged", result.message
+    assert result.parameters["mass_ratio"] == pytest.approx(truth["m_eff"], rel=0.02)
+    assert result.parameters["band_offset_k"] == pytest.approx(truth["band_gap"], rel=0.02)
+    assert result.parameters["B"] == pytest.approx(truth["B"], rel=0.02)
+
+
+def _scored(chi2: float) -> SimpleNamespace:
+    objectives = {"seebeck": chi2}
+    return SimpleNamespace(
+        status="converged", diagnostics=SimpleNamespace(objectives=objectives), parameters={}
+    )
+
+
+@pytest.mark.parametrize(
+    ("ends", "tried", "kept"),
+    [
+        # χ² of S of each point's refinement by its offset, None for one that failed.
+        ({2.0: 90.0, 3.0: 5.0, 4.0: 1.0}, [2.0, 3.0], 5.0),
+        ({2.0: None, 3.0: 101.0, 4.0: 100.0}, [2.0, 3.0, 4.0], None),
+    ],
+)
+def test_the_next_grid_points_are_refined_best_first_until_one_is_better(ends, tried, kept):
+    import seeband_core.nested_band_fit as nested
+
+    run = object.__new__(nested._NestedDpbRun)
+    run.moves_left = 0
+    refined = []
+
+    def refine(point, offset, ratio):
+        assert run.moves_left == nested.REFINE_MOVES
+        run.moves_left = 0
+        refined.append(offset)
+        return None if ends[offset] is None else _scored(ends[offset])
+
+    run.refine, run.report = refine, lambda *args: None
+    # The best point, 80, is refined already. Of the rest, 5.0 is past the cap of three points and
+    # 6.0 outside the window of 80 + 3·4·(80/20) = 128.
+    scores = {1.0: 80.0, 5.0: 120.0, 3.0: 100.0, 2.0: 90.0, 4.0: 110.0, 6.0: 200.0}
+    by_point = {(int(offset), 0): score for offset, score in scores.items()}
+    others = {
+        (int(offset), 0): (offset, 1.0, score, _scored(score))
+        for offset, score in scores.items()
+        if offset != 1.0
+    }
+    found, count = run.refine_next_points(by_point, others, 80.0, 20)
+    assert refined == tried
+    assert count == sum(ends[offset] is not None for offset in tried)
+    assert (None if found is None else nested.grid_score(found)) == kept
 
 
 def test_a_minimum_left_on_a_cell_side_is_not_determined(monkeypatch):

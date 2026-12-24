@@ -1,12 +1,9 @@
 import { useState } from "react";
 
-import {
-  type HallMassConvention,
-  legacyVector,
-  type SessionFile,
-} from "@entities/session";
+import { type SessionFile } from "@entities/session";
 import { parseNumber } from "@shared/lib/numbers";
 
+import { type HallMassConvention, legacyVector } from "../lib/legacy-dpb";
 import { migrationInputs, migrationMass } from "../lib/legacy-mass";
 
 const savedMultiplicities = (session: SessionFile) => ({

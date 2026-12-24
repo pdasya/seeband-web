@@ -4,6 +4,8 @@ import type { Selection } from "@entities/fit-model/@x/session";
 import type { InterpolationState } from "@entities/measurement/@x/session";
 import type { FitEvent, Quantity } from "@shared/api";
 
+import { withValuesShared } from "../carry";
+import type { SessionTracker } from "./tracker";
 import type {
   CarryNotice,
   DataSourceFiles,
@@ -94,9 +96,14 @@ export const noticeOf = (
   names: readonly string[],
 ): CarryNotice | null => (names.length === 0 ? null : { fromModel, names });
 
+/** A fit's values reach every mode of its model that takes them, as typed values would. */
 export const withFitValues = (
-  parameters: SessionState["parameters"],
-  fitMode: string | null,
+  state: SessionState,
+  {
+    fitMode,
+    modes,
+    inputs,
+  }: Pick<SessionTracker, "fitMode" | "modes" | "inputs">,
   event: FitEvent,
 ): SessionState["parameters"] => {
   const values =
@@ -107,7 +114,7 @@ export const withFitValues = (
         : null;
 
   if (fitMode === null || values === null) {
-    return parameters;
+    return state.parameters;
   }
   const finite: Record<string, number> = {};
   for (const [name, value] of Object.entries(values)) {
@@ -116,27 +123,42 @@ export const withFitValues = (
     }
   }
 
-  return { ...parameters, [fitMode]: { ...parameters[fitMode], ...finite } };
+  // The modes show the parameters of the scattering the fit ran with.
+  return withValuesShared(
+    { ...state, selection: inputs?.selection ?? state.selection },
+    { fitMode, modes },
+    finite,
+  );
 };
 
-/** A fit's values may be replaced by the next estimate; typed values it left stay the user's. */
+/**
+ * In each mode they reached, a fit's values may be replaced by the next estimate; typed values it
+ * left stay the user's.
+ */
 export const withFitGuesses = (
   state: SessionState,
   parameters: SessionState["parameters"],
-  fitMode: string | null,
 ): SessionState["guessedParameters"] => {
-  if (fitMode === null || parameters === state.parameters) {
+  if (parameters === state.parameters) {
     return state.guessedParameters;
   }
-  const before = state.parameters[fitMode] ?? {};
-  const guessed = { ...state.guessedParameters[fitMode] };
-  for (const [name, value] of Object.entries(parameters[fitMode] ?? {})) {
-    if (before[name] !== value || guessed[name] !== undefined) {
-      guessed[name] = value;
+  const next = { ...state.guessedParameters };
+  for (const [id, entry] of Object.entries(parameters)) {
+    const before = state.parameters[id];
+
+    if (entry === before) {
+      continue;
     }
+    const guessed = { ...next[id] };
+    for (const [name, value] of Object.entries(entry)) {
+      if (before?.[name] !== value || guessed[name] !== undefined) {
+        guessed[name] = value;
+      }
+    }
+    next[id] = guessed;
   }
 
-  return { ...state.guessedParameters, [fitMode]: guessed };
+  return next;
 };
 
 type IterationEvent = Extract<FitEvent, { type: "iteration" }>;

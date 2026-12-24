@@ -1,6 +1,8 @@
 /** Text that every layer shows: the app's name, statuses, quantities and units. */
 export const SHARED_STRINGS = {
   appName: "SeeBand",
+  /** The app's header and every page of the site show it. */
+  feedbackButton: "Feedback",
   data: {
     units: {
       K: "K",

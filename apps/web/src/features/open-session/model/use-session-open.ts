@@ -1,10 +1,7 @@
 import { useState } from "react";
 
-import { offersExplicitDpb } from "@entities/fit-model";
+import { NEW_DPB, offersExplicitDpb } from "@entities/fit-model";
 import {
-  convertedSession,
-  type HallMassConvention,
-  legacyVector,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
@@ -16,13 +13,18 @@ import {
 import { apiClient, type Schema, unwrap } from "@shared/api";
 
 import {
+  convertedSession,
+  type HallMassConvention,
+  legacyVector,
+} from "../lib/legacy-dpb";
+import {
   holdsDormantDpb,
   isLegacyDpbFile,
   withoutDormantDpb,
 } from "../lib/session-content";
 
-const EXPLICIT_FERMI = {
-  params: { query: { parameterization: "explicit_fermi_v1" as const } },
+const EXPLICIT_DPB = {
+  params: { query: { parameterization: NEW_DPB } },
 };
 
 export type Problem = SessionFileProblem | "read_failed" | "migration_failed";
@@ -31,7 +33,7 @@ type Catalog = Schema<"ModelsResponse"> | undefined;
 
 const offersExplicit = async (catalog: Catalog): Promise<boolean> =>
   (
-    catalog ?? (await unwrap(apiClient.GET("/api/models", EXPLICIT_FERMI)))
+    catalog ?? (await unwrap(apiClient.GET("/api/models", EXPLICIT_DPB)))
   ).models.some(offersExplicitDpb);
 
 const serverCoreVersion = async (): Promise<string | null> => {

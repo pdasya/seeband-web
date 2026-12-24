@@ -352,11 +352,18 @@ const setStoredBounds = (page: Page, bounds: object) =>
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
-          setCustomBounds: (mode: string, name: string, bounds: object) => void;
+          setCustomBounds: (
+            mode: string,
+            name: string,
+            bounds: object,
+            modes: never[],
+          ) => void;
         };
       };
     };
-    useSessionStore.getState().setCustomBounds("dpb_s_rho", "band_gap", value);
+    useSessionStore
+      .getState()
+      .setCustomBounds("dpb_s_rho", "band_gap", value, []);
   }, bounds);
 
 test("an end left as it is keeps its exact value, and the check uses that", async ({
@@ -381,11 +388,16 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
       useSessionStore: {
         getState: () => {
-          setParameter: (mode: string, name: string, value: number) => void;
+          setParameter: (
+            mode: string,
+            name: string,
+            value: number,
+            modes: never[],
+          ) => void;
         };
       };
     };
-    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005);
+    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005, []);
   });
   await clickRun(page);
   expect((await fitBodies(page))[0]?.bounds).toEqual({

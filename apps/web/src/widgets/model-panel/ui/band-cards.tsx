@@ -300,7 +300,7 @@ export const BandCards = ({
           setPending(null);
         }}
         onConfirm={({ edit }) => {
-          applyEdit(switchTo, edit);
+          applyEdit(context, edit);
         }}
       />
     </div>

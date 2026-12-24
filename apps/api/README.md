@@ -17,16 +17,17 @@ uv run python -m seeband_api
 | `SEEBAND_API_CALC_TIMEOUT_S`              | `30`                             | how long a calculation, parse or guess can run once a worker has it                                                  |
 | `SEEBAND_API_CALC_MAX_WAITING`            | `8`                              | jobs waiting for a worker, beyond one for each                                                                       |
 | `SEEBAND_API_CALC_WAIT_TIMEOUT_S`         | `10`                             | how long a job may wait for a worker                                                                                 |
-| `SEEBAND_API_CALC_MAX_PER_CLIENT`         | `4`                              | calc, parse and guess requests of one client at once, counted before their body is read                              |
+| `SEEBAND_API_CALC_MAX_PER_CLIENT`         | `4`                              | calc, batch, doping-sweep, parse and guess requests of one client at once, counted before their body is read         |
 | `SEEBAND_API_CALC_MAX_RUNNING_PER_CLIENT` | workers − 1                      | jobs of one client running at once, so another client always has a worker                                            |
 | `SEEBAND_API_BODY_TIMEOUT_S`              | `60`                             | how long a request's body may take to arrive in all                                                                  |
 | `SEEBAND_API_BODY_IDLE_TIMEOUT_S`         | `10`                             | how long a request's body may pause                                                                                  |
 | `SEEBAND_API_MAX_CONCURRENT_REQUESTS`     | `100`                            | requests at once, past which 503 `server_busy`; `/api/health` is never refused                                       |
 | `SEEBAND_API_LIMIT_CONCURRENCY`           | `1000`                           | uvicorn's own cap, a backstop: its 503 is plain text and refuses health too; `python -m seeband_api` only            |
-| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once, in each server process                                                                                 |
+| `SEEBAND_API_FIT_MAX_RUNNING`             | `2`                              | fits at once                                                                                                         |
 | `SEEBAND_API_FIT_MAX_WAITING`             | `4`                              | fits waiting, before a 429                                                                                           |
-| `SEEBAND_API_FIT_TIMEOUT_S`               | `180`                            | how long one fit can run                                                                                             |
+| `SEEBAND_API_FIT_TIMEOUT_S`               | `300`                            | how long one fit can run                                                                                             |
 | `SEEBAND_API_FIT_MAX_PER_CLIENT`          | `2`                              | fits running or waiting for one client                                                                               |
+| `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`  | fits − 1                         | fits of one client running at once, so another client's waiting fit always has a slot                                |
 | `SEEBAND_API_MAX_BODY_BYTES`              | `10000000`                       | size of a request to `/api/parse` and any route not below                                                            |
 | `SEEBAND_API_MAX_JSON_BODY_BYTES`         | 1 MB, or what `max_points` needs | size of a request to calc, fit, guess and band-diagram; set below what `max_points` needs, the server warns at start |
 | `SEEBAND_API_MAX_POINTS`                  | `2000`                           | points of a quantity, or rows of a text                                                                              |
@@ -101,11 +102,11 @@ These are fixed by the contract instead of a setting: 2000000 characters of `tex
 - **A trailing slash changes no limit.** `/api/calc/` has the limits of `/api/calc`, which it redirects to.
 
 - **A 413 can arrive as a network error.** The server closes the connection without reading the rest. Node's `fetch` read the 413 for bodies of 11 and 40 MB, and got an `EPIPE` error at 200 MB. So a client should check a file's size before sending it. A browser was not tried.
-- **Why 2000 points:** input size remains bounded independently of the fit deadline. Historical legacy measurements on one Apple Silicon Mac took 7–11 s at 1000 points and 29–49 s at 5000 points; these are not timing estimates for the verified method. P19 adds independent derivative and final-vector audits. Its demo fit exceeded the old 60 s API deadline on a hosted Linux runner, so the default is now 180 s, configurable through `SEEBAND_API_FIT_TIMEOUT_S`. The queue wait does not count, and running/waiting/per-client concurrency limits remain in force.
+- **Why 2000 points:** input size remains bounded independently of the fit deadline. Historical legacy measurements on one Apple Silicon Mac took 7–11 s at 1000 points and 29–49 s at 5000 points; these are not timing estimates for the verified method. P19 adds independent derivative and final-vector audits. Its demo fit exceeded the old 60 s API deadline on a hosted Linux runner, so the default became 180 s, and is now 300 s, configurable through `SEEBAND_API_FIT_TIMEOUT_S`. `fit-engine-v1` may search for 1.25 times its `budget_s` when it fits again without the carrier type from S, so 212.5 s at the largest budget of 170 s, and then assesses the result with no deadline; 60 s are allowed for that, a guess rather than a measurement. A lower limit would end such a fit as `fit_timeout` instead of `budget_reached` with its best point. The server warns at start, `fit_timeout_below_engine_allowance`, when the limit is below 272.5 s. The queue wait does not count, and running/waiting/per-client concurrency limits remain in force.
 - **The rate** is a bucket that refills steadily and holds a minute's requests, so a client can spend them at once. 600 curves a minute allow 10 a second for a slider, and FS6 and FS12 should check that. A refused request takes nothing from the bucket, and one that a route refuses does.
 - **Refusals come early:** rate and size are checked before the body is read or parsed. A row count needs the text to be read first, which for 2000000 characters takes about 0.5 s, or about 1.4 s for very short rows.
 - **A client is an address**, or one /64 for IPv6, as one user usually holds a whole /64. So users behind one router share a limit. The addresses stay only in memory, and are not logged. While requests keep coming, one is dropped within about 2 minutes of its client's last request. With no requests at all, it stays until the next one.
-- **Limits are per server process**, so `--workers 2` doubles them.
+- **Limits are per server process.** `python -m seeband_api` always runs one, whatever `WEB_CONCURRENCY` says, as the queue and the fits live in its memory. Plain `uvicorn --workers 2` would double every limit and start a pool in each.
 - **Behind a proxy, set `SEEBAND_API_TRUSTED_PROXIES` to its address,** in Compose the network of the proxy's container, never `*` on a reachable port. Otherwise every user counts as the proxy's one address, and the per-client limits act as limits for all. The server then takes the client's address from `X-Forwarded-For`, from the right, skipping trusted addresses, so a client cannot choose its own. Without this, the proxy is the only client, and all users share one limit. [I1](https://github.com/pdasya/seeband-web/issues/53) must set it, and must not expose the API directly if it trusts `*`. Plain `uvicorn` uses its own `FORWARDED_ALLOW_IPS` instead.
 
 ## Model descriptions
@@ -124,7 +125,7 @@ The contract holds the real response as its example, so `pnpm mock` serves real 
 
 `POST /api/fit` runs a fit in a new process, and answers with a stream of Server-Sent Events.
 
-- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; legacy DPB does not, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
+- **Algorithm:** `algorithm` is `verified-sequential-v2` for SPB and DPB, its default, and `fit-engine-v1`, the shared fit engine, for three bands. SPB and explicit DPB (`explicit_fermi_v1`, and fixed-density explicit bands) also take `fit-engine-v1`, with the same forward curves, bounds and start checks as the verified fit; `explicit_potential_v1` takes `fit-engine-v1` only. Legacy DPB does not take it, as its two-band relabelling is not derived, and gets 422 `unsupported_algorithm`. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
 - **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; for the verified method, residual adequacy and uncertainty remain `not_assessed` and fits supply no parameter error bars; `fit-engine-v1` (three bands) returns local standard errors in `parameter_errors` and `diagnostics.engine`. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
 - **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or the DPB E_F in the gap, 0 ≤ E_F ≤ E_g, with m_eff > 0: both bands are then empty at 0 K for every such E_F, so the curves are the same to the bit, and the data say only that E_F lies in the gap. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182. A verified fit with E_F inside the gap fails its derivative check, so E_F is `not_assessed` there.
 - **Derived values:** `derived.dos_mass_1_me` is the DOS mass of all N₁ equivalent valleys of Band 1, m_DOS,1 = N₁^(2/3) m_b,1 in mₑ, from the result's single-valley mass (`m1` of DPB, `b1.mass_me` of three bands) and the request's N₁ (TDD §15.5). It is never fitted, and is left out of a result without that mass, as in SPB.
@@ -156,12 +157,13 @@ Refusals come before the stream, as plain errors in JSON:
 | 422 `invalid_fit`       | the request does not fit this mode. See `details`                             |
 | 409 `fit_mode_disabled` | the mode is disabled, and no process starts                                   |
 | 429 `fit_queue_full`    | 2 fits running and 4 waiting by default. It comes at once, with `Retry-After` |
+| 429 `client_fit_limit`  | this client has 2 fits running or waiting, a `/api/start` included            |
 
 So a 200 only means that the fit has a place. A waiting client has its 200 and no event until `started`. These come afterwards, as the code of an `error` event:
 
 | Code               | Meaning                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
-| `fit_timeout`      | the fit ran past 180 s by default, and its process has ended. The wait in the queue does not count |
+| `fit_timeout`      | the fit ran past 300 s by default, and its process has ended. The wait in the queue does not count |
 | `fit_process_died` | the process ended without a result, and trying again is reasonable                                 |
 | `fit_failed`       | the process raised something other than a fit's own failure. The API logs only its type            |
 | `internal_error`   | the API itself failed, and logs the type and code location                                         |
@@ -216,7 +218,7 @@ It has no rate limit and no `ETag`, as it costs almost nothing and is under 10 K
 
 `POST /api/feedback` files a user's report as a **public** GitHub issue (U7, #188), labelled `feedback`, in `SEEBAND_API_FEEDBACK_REPOSITORY` (default `pdasya/seeband-web`).
 
-- **Everything sent is public:** the title, the text, the sender's email, which is required, and each attached file. The app attaches to every report its state, a HAR file of its last calls to `/api` with their bodies, which hold the user's measurements, and its last console errors, besides any files the user adds.
+- **Everything sent is public:** the title, the text, the sender's email, which is required, and each attached file. The app attaches to every report its state, a HAR file of its last calls to `/api` and its last console errors, besides any files the user adds. The HAR keeps each body without the measured values: every list holding a number becomes its count, as does a table's rows, a file's text, a parsed table's cells and its column names (which can name a sample) are left out, and so is a doping sweep's `point`, the sample's values at its temperature (`apps/web/src/features/send-feedback/lib/redact.ts`). It shows what the app asked and what came back: modes, parameters, ranges of temperature, codes and the model's results (RMSE, χ²) stay. Console errors are kept as written, and the app writes none with values. Files the user adds are sent as they are.
 - **The issue comes first, then the files.** GitHub's API cannot attach a file to an issue, so the files of one report become one commit in `feedback/<time>-<random>/` on `SEEBAND_API_FEEDBACK_BRANCH` (default `feedback-attachments`), and the issue is then edited to link to them at that commit. If storing the files fails, the issue says so and the answer is still 201, with `attachments_stored: false`. The API creates the branch without history if it is missing, and a report that loses the race to create it uses the other's.
 - **Files:** at most 8, 4 MB each and 6 MB together, base64 in the JSON body, which may hold 9 MB. Only text, tables, logs, images and PDFs (`txt csv tsv dat asc json har log md png jpg jpeg gif webp pdf`), or a file with no extension that is UTF-8 text, as many measurement files are. Each is published, so archives and programs are refused with `attachment_type`.
 - **Limits:** 3 reports a minute per client, and for all clients together `feedback_per_hour` (30) and `feedback_max_in_flight` (2) at once, per server process: past them, 429 `rate_limited` or 503 `server_busy`, with `Retry-After`.
@@ -444,7 +446,8 @@ resistivity B uses fitted bounds [1e-4, 10000] by default. The empirical
 conductivity prefactor is (N₂/N₁)B/M. Omitting the fixed S-only input
 replays old requests with unit weight.
 
-New explicit DPB sessions request `GET /api/models?parameterization=explicit_fermi_v1`.
+Explicit DPB sessions filled by E_F, all those the app saved before it took the chemical potential
+at 300 K (below), request `GET /api/models?parameterization=explicit_fermi_v1`.
 Send the same discriminator, the band configuration and both positive integer
 valley counts on calculation, fit and diagram requests.
 Include `fermi_energy` in the parameter vector, in kelvin from the first band
@@ -461,6 +464,15 @@ requires `fermi_energy < max(0, band_offset_k)`; CB+CB requires
 includes the detail code `fermi_energy_unoccupied_bands` for a same-type
 pair with zero carrier population, or `fermi_energy_carrier_mismatch` when
 the mixed-band excess conflicts with a supplied historical carrier type.
+
+With `parameterization: "explicit_potential_v1"` the filling is `mu_300_k` instead of
+`fermi_energy`: the chemical potential at 300 K, in kelvin from the first band's edge at 300 K.
+This and the fixed density take `band_offset_slope_ev_per_k`, the change of the band offset
+E₂ − E₁ with temperature, 0 by default and at most 0.002 eV/K in size. `band_offset_k` is then
+the offset at 300 K. A fit holds the slope. E_F at 0 K takes none, as a linear law does not hold
+down to 0 K. New sessions of the app use this filling. With a slope, the chemical-potential kind
+also returns the curve `band_2_edge_k`, and `POST /api/dpb/migrate` gives `mu_300_k` of the point
+it converts.
 
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send

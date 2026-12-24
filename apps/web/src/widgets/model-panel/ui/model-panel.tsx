@@ -6,6 +6,7 @@ import {
   FIT_MODEL_STRINGS,
   modelLabel,
   modelName,
+  NEW_DPB,
   offersExplicitDpb,
   settingsFor,
 } from "@entities/fit-model";
@@ -64,7 +65,7 @@ const ModelPanelView = () => {
         model: model.id,
         ...(offersExplicitDpb(model)
           ? {
-              parameterization: "explicit_fermi_v1" as const,
+              parameterization: NEW_DPB,
               bandConfiguration: "vb_cb" as const,
             }
           : {}),
@@ -88,9 +89,14 @@ const ModelPanelView = () => {
       }
     >
       {isPending && (
-        <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
-          {text.loading}
-        </p>
+        <>
+          <p role="status" className="mt-3 mb-0 text-xs text-muted-foreground">
+            {text.loading}
+          </p>
+          {/* The default model's controls, kept free while they load, so that nothing below
+              them moves. */}
+          <div aria-hidden="true" className="h-[458px]" />
+        </>
       )}
       {isError && (
         <div className="mt-3">

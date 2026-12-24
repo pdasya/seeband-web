@@ -1,26 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { isComposition } from "@entities/fit-model/@x/session";
+import { isComposition, NEW_DPB } from "@entities/fit-model/@x/session";
 import {
   apiClient,
   compositionModelsQuery,
   joinModels,
   modelsQuery,
+  type Schema,
   unwrap,
 } from "@shared/api";
 
-import { useSessionStore } from "../model/store";
+import { type SessionState, useSessionStore } from "../model/store";
+
+type ListedBy = Pick<SessionState["selection"], "model" | "parameterization">;
 
 /**
  * Three bands are listed only with `band_composition_v1`, so that list is asked too; a three-band
  * selection waits for both, and if only it fails the other models stay.
  */
-export const useModels = () => {
-  const parameterization = useSessionStore(
-    (state) => state.selection.parameterization ?? "explicit_fermi_v1",
-  );
-  const threeBand = useSessionStore((state) => isComposition(state.selection));
+export const useModels = () =>
+  useModelsOf(useSessionStore((state) => state.selection));
+
+/** The descriptions a selection was made with, which an earlier fit may not share with the session. */
+export const useModelsOf = (selection: ListedBy) => {
+  const parameterization = selection.parameterization ?? NEW_DPB;
+  const threeBand = isComposition(selection);
   const listed = useQuery({
     ...modelsQuery,
     queryKey: ["models", parameterization],
@@ -48,4 +53,13 @@ export const useModels = () => {
     isPending: listed.isPending || (!failed && !settled),
     isError: listed.isError || failed,
   };
+};
+
+/** The chosen model's modes, which a change of a parameter reaches where they take it. */
+export const useModelModes = ():
+  readonly Schema<"FitModeResponse">[] | undefined => {
+  const { data } = useModels();
+  const model = useSessionStore((state) => state.selection.model);
+
+  return data?.models.find(({ id }) => id === model)?.fit_modes;
 };

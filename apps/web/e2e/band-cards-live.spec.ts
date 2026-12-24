@@ -14,7 +14,12 @@ interface Store {
   getState: () => {
     selection: { fitMode: string | null };
     parameters: Record<string, Record<string, number> | undefined>;
-    setParameter: (mode: string, name: string, value: number) => void;
+    setParameter: (
+      mode: string,
+      name: string,
+      value: number,
+      modes: never[],
+    ) => void;
   };
 }
 
@@ -39,7 +44,7 @@ const setValues = (page: Page, values: Record<string, number>) =>
     const state = useSessionStore.getState();
     const mode = state.selection.fitMode ?? "";
     for (const [name, value] of entries) {
-      state.setParameter(mode, name, value);
+      state.setParameter(mode, name, value, []);
     }
   }, Object.entries(values));
 
@@ -77,7 +82,7 @@ test("removing band 2 of three makes band 3 band 2, with its own values", async 
   const { mode, values } = await store(page);
   expect(mode).toMatch(/^dpb_/);
   expect(values).toMatchObject({
-    fermi_energy: 200,
+    mu_300_k: 200,
     m1: 0.5,
     band_offset_k: -1400,
     mass_ratio: 4,
@@ -105,7 +110,7 @@ test("removing band 1 asks first, then measures every energy from the new band 1
   await expect(typeOf(page, 2)).toHaveAccessibleName("CB");
   const { values } = await store(page);
   expect(values).toMatchObject({
-    fermi_energy: 200 + 1400,
+    mu_300_k: 200 + 1400,
     band_offset_k: 1000 + 1400,
     m1: 2,
     mass_ratio: 0.5,

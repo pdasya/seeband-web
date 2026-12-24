@@ -2,6 +2,120 @@
 
 ## Unreleased
 
+- Core: the array Fermi integrals and their tables run as compiled loops
+  (Numba 0.68.1), with the same floating-point operations as before, so every
+  number stays the same to the last bit, as the 45-fit fingerprint shows. Fits
+  of explicit DPB and three bands take about 40 % less time; the API takes
+  about 1.5 s longer to start, as the loops compile once in each server.
+
+- Fit screen: with more than 500 points of a loaded quantity, a moving slider
+  asks for the curves alone, and the RMSE once the values rest, marked as not
+  current meanwhile, so the curves follow the slider sooner. Fewer points
+  behave as before. No calculated number changes.
+- Site: each page loads about 22 KB (compressed) for the Feedback button
+  instead of 126 KB. The panel, with React, loads when a visitor points at
+  the button, focuses it or clicks it, and opens at once; console errors from
+  before that are kept for the report.
+- Feedback: the report's record of recent requests now holds their bodies,
+  which it had left out for most requests, but without the measured values:
+  each list holding a number is replaced by its count, and a file's text, its
+  column names and a doping sweep's sample point are left out. When a report cannot be sent, the panel says that the text stays in
+  the form and links to opening a GitHub issue by hand; a lost connection and
+  a report too large have their own messages.
+
+- Results: Earlier runs asks for the second run's curve once the first has
+  its answer, so with the page's own curves it stays within the four
+  calculations a client may have at once, and it no longer repeats a refused
+  request at once; a fit running elsewhere no longer recomputes it.
+
+- Fit screen: the tab's copy of the session holds each set of data once, so
+  ten earlier runs on three files of 2000 rows take 0.63 M characters of the
+  browser's 5.2 M rather than 4.6 M, and a reload keeps them. While the model
+  descriptions have not loaded, nothing is kept, and a reload with files
+  loaded now asks first.
+
+- Fit screen: with more than 500 points of a loaded quantity the charts draw
+  each new curve at once instead of gliding to it, as redrawing thousands of
+  points about 30 times a second kept a slower computer from following the
+  slider. Fewer points glide as before.
+- Deploy: every answer asks browsers to use HTTPS only, for a day for now (HSTS),
+  and the site's and the app's pages carry a Content-Security-Policy that
+  allows scripts, data and fonts from the site itself only. The site's
+  header script is now a file of its own rather than inline.
+- Deploy: a merge to main deploys only once CI has passed on it, and not at
+  all if a newer commit has reached main meanwhile, as a deploy ends the fits
+  running then. While the API is down or starting, its requests get a 503 in
+  the API's own error form with a time to try again, and a fit cut by a
+  restart says the connection was lost, as when the server restarts for an
+  update.
+- Deploy: each image tag keeps the Compose file it ran with on the host, so
+  a rollback by tag, from the workflow or by hand, runs it as it was rather
+  than with the newest file, and the rollback inside a failed deploy pulls
+  nothing, as its images are still on the machine.
+- API: one client runs at most one fit fewer than the server's fit slots,
+  `SEEBAND_API_FIT_MAX_RUNNING_PER_CLIENT`, so a client with two fits leaves
+  a slot to another client's waiting fit; its second fit waits for its first.
+  `POST /api/start` now counts as a fit of its client, without waiting behind
+  that client's running fit, can answer the `client_fit_limit` its contract
+  already listed, and ends its process at once when its client leaves. `python -m seeband_api` runs
+  one process whatever `WEB_CONCURRENCY` says. Band diagram and DPB migration
+  errors from the core answer a fixed message and log only the exception's
+  type. A text of hundreds of thousands of lines before its table no longer
+  holds up other requests while its warnings come back from the worker (about
+  0.2 s before, 0.03 s after). No calculated number changes.
+- API: a fit may run 300 s by default, up from 180 s, as a `fit-engine-v1`
+  fit fitted again without the carrier type from S may search for 1.25 times
+  its budget, 212.5 s at the largest, and then assesses its result. Such a fit
+  now ends as `budget_reached` with its best point rather than as
+  `fit_timeout`. The server warns at start when `SEEBAND_API_FIT_TIMEOUT_S` is
+  below 272.5 s. No calculated number changes.
+- DPB in the app takes the chemical potential at 300 K, μ, in place of the Fermi energy at
+  0 K, for its fits, curves and estimates. The curves and the other parameters of a given
+  filling do not depend on which is used. A saved session filled by E_F opens as it was,
+  with E_F. Sessions with μ are saved as version 5, which an older app does not open.
+- The gear of the DPB parameters has a new field, dΔ/dT, a temperature slope of the band
+  offset, 0 by default. A fit never changes it. While it is not 0 it also shows under Δ, in
+  the results and in the exported files, and the μ(T) chart draws band 2's edge as a curve.
+  It goes back to 0 with another number or type of bands.
+- The Result block says when n-type and p-type fit the data about equally well.
+- Explicit DPB, S + ρ and S + ρ + R_H: the grid fit no longer stops at a grid point when a
+  neighbouring one leads to a better fit. The refinement of the best grid point can end worse
+  than the point itself, as it starts from equal band weights; the fit then returned the bare
+  grid point. It now refines up to three next best grid points and keeps the first that beats
+  it. Of 96 made-up samples this happened in 20: 3 of them now fit S better with E_F and 4
+  with μ at 300 K, and none worse. Fits whose first refinement succeeds do not change; the
+  others take up to about half as long again. No formula, weight or bound changes.
+
+- Fit screen: within a model, the last value, bounds, hold or release you set
+  on a parameter, a fit's values (also those a Stop keeps), and Reset, apply
+  in every fit mode that has the parameter and takes that setting (a value
+  within its range, bounds where they can be set, a hold where it is fitted),
+  whatever modes you pass through; a fit changes no bounds or holds. After a
+  fit in S + ρ, S + ρ + R_H had kept its old values, also when reached through
+  S. Explicit DPB S + ρ with C and D held, then S, then S + ρ, had lost both
+  holds and C's bounds, and A set in S + ρ + R_H, then S, which has no A, then
+  S + ρ, showed the old A. Reset in one mode also clears its parameters'
+  settings in the others. A Kane or Kane + parabolic mode keeps its default
+  hold of the Kane gap when a hold first reaches it. Converted DPB sessions
+  keep each mode's archived A–D; a change of model carries as before. No
+  calculated number changes.
+
+- Deploy: Caddy compresses the API's JSON answers (zstd or gzip), so the two
+  models' lists the fit screen loads first shrink from 188 KB to 9 KB (zstd;
+  10 KB with gzip), and still revalidate with a 304. A fit's event stream stays
+  uncompressed, so its events still arrive one by one; CI checks all three.
+
+- Model fit opens sooner and stays still while it loads: the model lists and
+  the charts' library start loading with the app, the charts' library holds
+  only the scatter trace they draw, the results page and the ZIP code leave
+  the first download, and the panels keep their height until the models
+  arrive, so nothing moves. Nothing the app shows or calculates changes.
+
+- The API takes a temperature slope of the DPB band offset, `band_offset_slope_ev_per_k`,
+  and a filling given by the chemical potential at 300 K, `parameterization:
+"explicit_potential_v1"` with the parameter `mu_300_k`. The slope needs that filling or a
+  fixed n − p; a fit holds it. All requests without them are unchanged.
+
 - Valence + conduction band with a gap that opens with temperature (α > 0) and the
   chemical potential given: with no carrier type chosen, the fit now runs for both types.
   The type read from the sign of S in the coolest third can be wrong there, as the lighter

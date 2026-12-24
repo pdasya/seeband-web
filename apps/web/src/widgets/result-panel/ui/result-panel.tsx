@@ -56,7 +56,7 @@ const ResultActions = ({
 );
 
 const useResultState = () => {
-  const { data: models } = useModels();
+  const { data: models, isPending, isError } = useModels();
   const selection = useSessionStore((state) => state.selection);
   const parameters = useSessionStore((state) => state.parameters);
   const data = useSessionStore((state) => state.data);
@@ -67,10 +67,14 @@ const useResultState = () => {
   const exporter = useExport();
   const model = models?.models.find(({ id }) => id === selection.model);
 
+  const mode = fitModeOf(model, selection.fitMode);
+
   return {
     models,
     model,
-    mode: fitModeOf(model, selection.fitMode),
+    mode,
+    waiting:
+      mode === undefined && !isError && (isPending || selection.model === null),
     state: {
       selection,
       parameters,
@@ -87,7 +91,7 @@ const useResultState = () => {
 /** The computed answers, not the gliding curves the charts draw. */
 const ResultPanelView = () => {
   const live = useProvidedLiveCurves();
-  const { models, model, mode, state, exporter } = useResultState();
+  const { models, model, mode, waiting, state, exporter } = useResultState();
   const { selection, fit: fitState } = state;
   const gaps = rmseGaps(state, models?.models);
   const rows = rmseRows(live.measured.result);
@@ -126,6 +130,9 @@ const ResultPanelView = () => {
       <RmseNotes measured={live.measured} rows={rows} gaps={gaps} />
       <Issues issues={issues.filter(({ place }) => place === "curves")} />
       {endNote !== null && <Note>{endNote}</Note>}
+      {/* The model's line and the default model's parameters, which arrive with the models: the
+          space is kept for them, so that the actions under them do not move when they come. */}
+      {waiting && <div aria-hidden="true" className="h-[297px]" />}
       <ParameterTable table={parameterTable({ mode, state })} />
       <Issues issues={issues.filter(({ place }) => place === "fit")} />
       <IterationLog trace={traceOf(fitState)} mode={mode} />

@@ -487,30 +487,35 @@ test("the overview describes the app for search engines", () => {
   assert.match(application.description, /parabolic band/);
 });
 
-test("needs no script but the header's and the feedback panel's, and loads no heavy library", () => {
+test("needs no script but the header's and the feedback panel's, none inline, and loads no heavy library", () => {
   const all = files(outDir);
-  assert.deepEqual(
-    all.filter((path) => path.endsWith(".js")),
-    [],
-    "no script files",
-  );
+  const scriptFiles = all.filter((path) => path.endsWith(".js"));
+  // The shared header's language script, which does nothing with one language. It is a file, as
+  // the Content-Security-Policy in deploy/Caddyfile allows scripts from the site's origin only.
+  assert.equal(scriptFiles.length, 1, "one script file");
+  const header = readFileSync(scriptFiles[0], "utf8");
+  assert.match(header, /seeband_language/);
+  assert.ok(header.length < 1000);
+  const headerSrc = `/${relative(outDir, scriptFiles[0])}`;
+
   for (const path of all.filter((path) => path.endsWith(".html"))) {
     const html = readFileSync(path, "utf8");
-    // The shared header's language script, which does nothing with one language, and the app's
-    // feedback panel, which the app's build serves. Data for search engines is not a script.
+    // And the app's feedback panel, which the app's build serves. Data for search engines is not a
+    // script, and no policy applies to it.
     const scripts = (html.match(/<script[\s\S]*?<\/script>/g) ?? []).filter(
       (script) => !script.includes('type="application/ld+json"'),
     );
-    assert.equal(scripts.length, 2, relative(outDir, path));
-    assert.match(scripts[0], /seeband_language/);
-    assert.ok(scripts[0].length < 1000, relative(outDir, path));
-    assert.equal(
-      scripts[1],
-      '<script type="module" src="/feedback/widget.js"></script>',
+    assert.deepEqual(
+      scripts,
+      [
+        `<script type="module" src="${headerSrc}"></script>`,
+        '<script type="module" src="/feedback/widget.js"></script>',
+      ],
       relative(outDir, path),
     );
     assert.match(html, /<div id="sb-feedback" class="feedback-slot"><\/div>/);
     assert.doesNotMatch(html, /plotly|pyodide/i, relative(outDir, path));
+    assert.doesNotMatch(html, /<[^>]+\son[a-z]+=/, relative(outDir, path));
   }
 });
 

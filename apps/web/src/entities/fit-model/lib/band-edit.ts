@@ -28,7 +28,10 @@ interface BandValues extends Band {
 
 interface Reading {
   bands: BandValues[];
-  /** E_F from band 1's edge, in K. */
+  /**
+   * The level that fills the bands, from band 1's edge, in K: μ at 300 K in DPB and E_F at 0 K
+   * elsewhere. One stands in for the other across an edit, as a start only: a fit moves it.
+   */
   fermiK?: number | undefined;
   /** Band 1's single-valley mass magnitude, in mₑ. */
   massMe?: number | undefined;
@@ -139,7 +142,8 @@ const readBands = (
               crossover: get("D"),
             },
       ),
-      fermiK: get("fermi_energy"),
+      // Sessions saved before μ at 300 K hold E_F.
+      fermiK: get("mu_300_k") ?? get("fermi_energy"),
       massMe: get("m1"),
     };
   }
@@ -222,6 +226,20 @@ const rebased = (reading: Reading, reference: number): Reading => {
   };
 };
 
+/** One band has carriers at 0 K only with E_F inside it, where μ at 300 K may lie outside. */
+const START_INSIDE_BAND_K = 100;
+
+const insideOneBand = (
+  type: BandType | undefined,
+  fermiK: number | undefined,
+): number | undefined => {
+  const sign = type === "vb" ? -1 : 1;
+
+  return fermiK === undefined || sign * fermiK > 0
+    ? fermiK
+    : sign * START_INSIDE_BAND_K;
+};
+
 type Setter = (name: string, value: number | undefined) => void;
 
 const writeOneBand = (model: string, reading: Reading, set: Setter): void => {
@@ -287,14 +305,16 @@ const write = (
       values[name] = value;
     }
   };
-  set("fermi_energy", reading.fermiK);
   set(amplitudeName(scattering), reading.amplitude);
 
   if (model === "spb" || model === "skb") {
+    set("fermi_energy", insideOneBand(reading.bands[0]?.type, reading.fermiK));
     writeOneBand(model, reading, set);
   } else if (model === "dpb") {
+    set("mu_300_k", reading.fermiK);
     writeDpb(reading, scattering, set);
   } else {
+    set("fermi_energy", reading.fermiK);
     writeManyBands(model, reading, set);
   }
 

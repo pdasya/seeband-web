@@ -11,6 +11,7 @@ import {
 import {
   type FitAssumptions,
   SESSION_STRINGS,
+  useModelModes,
   useSessionStore,
 } from "@entities/session";
 import type { Schema } from "@shared/api";
@@ -157,6 +158,8 @@ const EditableBoundsRow = ({
   onValidity: Dispatch<SetStateAction<ReadonlySet<string>>>;
 }) => {
   const setBounds = useSessionStore((state) => state.setCustomBounds);
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <BoundsRow
@@ -169,7 +172,7 @@ const EditableBoundsRow = ({
           defaults != null &&
           next.lower === defaults.lower &&
           next.upper === defaults.upper;
-        setBounds(modeId, parameter.name, same ? null : next);
+        setBounds(modeId, parameter.name, same ? null : next, modes);
       }}
       onValidity={(invalid) => {
         onValidity((rows) => {

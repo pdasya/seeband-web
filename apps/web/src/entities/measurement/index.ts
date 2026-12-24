@@ -6,6 +6,7 @@ export {
   type Role,
 } from "./lib/column-choice";
 export { slotCheck } from "./lib/first-row-check";
+export type { LimitedRange } from "./lib/interpolated-ranges";
 export { limitedRanges } from "./lib/interpolated-ranges";
 export { flagsOf } from "./lib/interpolation-flags";
 export {

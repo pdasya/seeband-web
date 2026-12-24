@@ -266,7 +266,9 @@ class Measurement:
 
 
 BandConfiguration = Literal["vb_vb", "vb_cb", "cb_cb"]
-DpbParameterization = Literal["legacy_fermi", "explicit_density_v1", "explicit_fermi_v1"]
+DpbParameterization = Literal[
+    "legacy_fermi", "explicit_density_v1", "explicit_fermi_v1", "explicit_potential_v1"
+]
 CarrierType = Literal["p", "n"]
 # Whether a band offset's temperature slope is an assumption, a deliberate 0 or a published value.
 SlopeStatus = Literal["unknown", "zero", "from_source"]

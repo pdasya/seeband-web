@@ -6,8 +6,9 @@ import {
   editableParameters,
   FIT_MODEL_STRINGS,
   parameterValues,
+  takesOffsetSlope,
 } from "@entities/fit-model";
-import { isFitActive, useSessionStore } from "@entities/session";
+import { isFitActive, useModelModes, useSessionStore } from "@entities/session";
 import type { Schema } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
@@ -28,13 +29,30 @@ import {
   isExploring,
   storedBounds,
 } from "../lib/bounds-presets";
+import { OffsetSlopeField } from "./offset-slope";
 
 const { parameters: text } = FIT_MODEL_STRINGS;
 
 type Mode = Schema<"FitModeResponse">;
+/** Its name among the invalid rows. */
+const SLOPE_ROW = "band_offset_slope";
 type SetInvalidRows = (
   update: (rows: ReadonlySet<string>) => ReadonlySet<string>,
 ) => void;
+
+const withRow =
+  (name: string, invalid: boolean) =>
+  (rows: ReadonlySet<string>): ReadonlySet<string> => {
+    const next = new Set(rows);
+
+    if (invalid) {
+      next.add(name);
+    } else {
+      next.delete(name);
+    }
+
+    return next;
+  };
 
 const GearButton = ({
   gear,
@@ -85,6 +103,11 @@ const BoundsRows = ({
   const custom = useSessionStore((state) => state.customBounds[mode.id]);
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  const slopeTaken = useSessionStore((state) =>
+    takesOffsetSlope(state.selection),
+  );
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <div className="flex flex-col gap-2">
@@ -100,23 +123,26 @@ const BoundsRows = ({
           bounds={custom?.[parameter.name] ?? defaults}
           disabled={active}
           onChange={(bounds) => {
-            setBounds(mode.id, parameter.name, storedBounds(bounds, defaults));
+            setBounds(
+              mode.id,
+              parameter.name,
+              storedBounds(bounds, defaults),
+              modes,
+            );
           }}
           onValidity={(invalid) => {
-            setInvalidRows((rows) => {
-              const next = new Set(rows);
-
-              if (invalid) {
-                next.add(parameter.name);
-              } else {
-                next.delete(parameter.name);
-              }
-
-              return next;
-            });
+            setInvalidRows(withRow(parameter.name, invalid));
           }}
         />
       ))}
+      {slopeTaken && (
+        <OffsetSlopeField
+          key={`${mode.id}:${String(generation)}`}
+          onValidity={(invalid) => {
+            setInvalidRows(withRow(SLOPE_ROW, invalid));
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -142,6 +168,8 @@ const BoundsFooter = ({
   const setBounds = useSessionStore((state) => state.setCustomBounds);
   const clearBounds = useSessionStore((state) => state.clearCustomBounds);
   const active = useSessionStore((state) => isFitActive(state.fit));
+  // The editor shows a mode of the loaded models, so the list is there.
+  const modes = useModelModes() ?? [];
 
   return (
     <DialogFooter>
@@ -156,6 +184,7 @@ const BoundsFooter = ({
                 mode.id,
                 parameter.name,
                 storedBounds(preset, defaults),
+                modes,
               );
             }
             restart();
@@ -169,7 +198,7 @@ const BoundsFooter = ({
           variant="ghost"
           disabled={active}
           onClick={() => {
-            clearBounds(mode.id);
+            clearBounds(mode.id, modes);
             // This button goes away now, and focus must not go with it.
             restart();
           }}

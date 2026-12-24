@@ -92,6 +92,11 @@ test("Plotly loads on its own, and the test page is not built", () => {
   assert.ok(sizeOf(plotly) > 1_000_000);
   assert.ok(sizeOf(entry) < 1_000_000, String(sizeOf(entry)));
   assert.doesNotMatch(html, /plotly/);
+  // Its sources ask for maplibre's styles, which no scatter chart needs.
+  assert.deepEqual(
+    assets.filter((name) => name.endsWith(".css")),
+    [assets.find((name) => name.endsWith(".css"))],
+  );
   assert.ok(!assets.some((name) => name.includes("fixture")));
 });
 

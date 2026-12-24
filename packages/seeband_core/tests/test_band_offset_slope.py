@@ -130,6 +130,14 @@ def test_a_mirrored_neutral_pair_has_its_potential_at_half_the_gap():
     gap = 0.08 * EV + slope * EV * (t - 300.0)
     assert gap.min() < 0 < gap.max()
     np.testing.assert_allclose(got["chemical_potential_k"], gap / 2, rtol=1e-12, atol=1e-9)
+    np.testing.assert_allclose(got["band_2_edge_k"], gap, rtol=1e-12, atol=1e-9)
+
+
+def test_a_constant_offset_adds_no_edge_curve():
+    got = curves(
+        ExplicitBands("vb_cb", 0.0), parameters(0.1), GRIDS["fifteen"], kind="chemical_potential"
+    )
+    assert set(got) == {"chemical_potential_k"}
 
 
 def test_every_slope_gives_the_same_curves_at_300_k():
