@@ -314,6 +314,20 @@ jobs:
           grep -qi "^content-type: text/event-stream" stream-headers
           if grep -qi "^content-encoding" stream-headers; then exit 1; fi
           grep -q '"type":"started"' stream.txt
+      - name: The API loads the compiled loops from the image's cache
+        run: |
+          docker compose -f deploy/compose.yaml exec -T api python - <<'PY'
+          import seeband_core.band_composition, seeband_core.kane_band
+          from numba.core.registry import CPUDispatcher
+          from seeband_core import charge_kernels, fermi_kernels, kane_kernels
+          compiled = [
+              f for m in (fermi_kernels, charge_kernels, kane_kernels)
+              for f in vars(m).values() if isinstance(f, CPUDispatcher) and f.signatures
+          ]
+          missed = [f.__name__ for f in compiled if f.stats.cache_misses or not f.stats.cache_hits]
+          assert compiled and not missed, f"compiled at start, not loaded: {missed}"
+          print(f"{len(compiled)} compiled loops loaded from the cache")
+          PY
       - name: Containers run hardened
         run: |
           compose="docker compose -f deploy/compose.yaml"

@@ -77,9 +77,12 @@ class KaneMoments:
 
 def _density_terms(eta: np.ndarray, eps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """ln V unscaled and d ln V/dη, compiled except for numpy's `tanh` (see `kane_kernels`)."""
-    eta = _row(eta)
+    eta, eps = _row(eta), _row(eps)
+    if eta.size != eps.size:
+        # The compiled loops check no bounds.
+        raise ValueError("η and ε need one value each per temperature")
     x, w, offset = kane_kernels.grid(eta, _NODES, _WEIGHTS, _SPLITS)
-    log_v, dlog_v = kane_kernels.density_sums(x, w, np.tanh(offset / 2.0), eta, _row(eps))
+    log_v, dlog_v = kane_kernels.density_sums(x, w, np.tanh(offset / 2.0), eta, eps)
     return log_v, dlog_v
 
 

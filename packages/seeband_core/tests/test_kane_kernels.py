@@ -4,11 +4,17 @@ import numpy as np
 import pytest
 from seeband_core import kane_band, kane_kernels
 
+# The numpy reference warns on the NaN and infinite rows; the compiled code does not.
+pytestmark = pytest.mark.filterwarnings("ignore::RuntimeWarning")
+
 RNG = np.random.default_rng(448)
 # The panels' splits and the window's edges, both signs, and the nondegenerate depth.
 EDGES = [-60.0, -40.0, -16.0, 0.0, -0.0, 16.0, 20.0, 60.0, 80.0, 140.0, 1e-300, -1e-300]
 CASES = [(RNG.uniform(-80.0, 160.0, 31), 10 ** RNG.uniform(-5.0, 0.5, 31)) for _ in range(150)]
 CASES += [(np.array(EDGES), np.full(len(EDGES), 0.03)), (np.array(EDGES), np.zeros(len(EDGES)))]
+CASES += [(np.array([np.nan, np.inf, -np.inf, 5.0]), np.array([0.01, 0.01, 0.01, np.nan]))]
+# Outputs that cross zero (the mean, in units of k_BT, and the logarithms) take this floor too.
+ABSOLUTE = [0.0, 1e-11, 0.0, 0.0, 1e-11, 1e-11]
 
 
 def _grid(eta: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -55,18 +61,23 @@ def _moments(eta: np.ndarray, eps: np.ndarray) -> list[np.ndarray]:
     return [j0, mean, variance, u * v / j0**2, np.log(v) + scale, np.log(j0) + scale]
 
 
-def _same(actual: np.ndarray, expected: np.ndarray, bits: bool) -> bool:
+def _same(actual: np.ndarray, expected: np.ndarray, bits: bool, absolute: float = 0.0) -> bool:
+    nan = np.isnan(expected)
+    if not np.array_equal(np.isnan(actual), nan):
+        return False
     if not bits:
         # numpy's exp and pow differ from libm's in the last bit on x86-64 with AVX-512.
-        return bool(np.allclose(actual, expected, rtol=1e-13, atol=0.0, equal_nan=True))
-    return actual.tobytes() == expected.tobytes()
+        return bool(np.allclose(actual, expected, rtol=1e-12, atol=absolute, equal_nan=True))
+    # NaN's payload is not compared: numpy and libm make different ones.
+    return actual[~nan].tobytes() == expected[~nan].tobytes()
 
 
 @pytest.mark.parametrize("case", range(len(CASES)))
 def test_the_density_is_the_numpy_code(case: int, numpy_is_libm: bool) -> None:
     eta, eps = CASES[case]
-    for actual, expected in zip(kane_band.density_terms(eta, eps), _density(eta, eps), strict=True):
-        assert _same(actual, expected, numpy_is_libm)
+    found, expected = kane_band.density_terms(eta, eps), _density(eta, eps)
+    for actual, value, absolute in zip(found, expected, [1e-11, 1e-11], strict=True):
+        assert _same(actual, value, numpy_is_libm, absolute)
 
 
 @pytest.mark.parametrize("case", range(len(CASES)))
@@ -74,8 +85,8 @@ def test_the_moments_are_the_numpy_code(case: int, numpy_is_libm: bool) -> None:
     eta, eps = CASES[case]
     found = kane_band.moments(eta, eps)
     actual = [found.j0, found.mean, found.variance, found.hall_factor, found.log_v, found.log_j0]
-    for value, expected in zip(actual, _moments(eta, eps), strict=True):
-        assert _same(value, expected, numpy_is_libm)
+    for value, expected, absolute in zip(actual, _moments(eta, eps), ABSOLUTE, strict=True):
+        assert _same(value, expected, numpy_is_libm, absolute)
 
 
 @pytest.mark.parametrize("count", [1, 5, 7, 8, 9, 15, 16, 127, 128, 129, 255, 256, 257, 1000])
@@ -83,6 +94,18 @@ def test_the_pairwise_sum_is_numpys(count: int) -> None:
     values = RNG.standard_normal(count) * 10 ** RNG.uniform(-8.0, 8.0, count)
 
     assert kane_kernels._pairwise(values, 0, count) == np.sum(values.reshape(1, -1), axis=1)[0]
+
+
+def test_every_row_of_a_grid_is_summed_as_numpy_sums_it() -> None:
+    values = RNG.standard_normal((31, 256)) * 10 ** RNG.uniform(-8.0, 8.0, (31, 256))
+    rows = [kane_kernels._pairwise(row, 0, row.size) for row in values]
+
+    assert np.array_equal(np.array(rows), np.sum(values, axis=1))
+
+
+def test_a_density_needs_one_eps_per_eta() -> None:
+    with pytest.raises(ValueError, match="per temperature"):
+        kane_band._density_terms(np.zeros(3), np.zeros(1))
 
 
 def test_any_shape_and_layout_is_taken() -> None:

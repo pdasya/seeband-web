@@ -20,6 +20,8 @@ from typing import Any
 import numpy as np
 from numba import njit, types
 
+from seeband_core.kernel_cache import CACHE
+
 _ROW = types.float64[::1]
 _GRID = types.float64[:, ::1]
 _FIXED = types.Array(types.float64, 1, "C", readonly=True)
@@ -36,34 +38,67 @@ _MOMENTS_SIGNATURE: Any = types.UniTuple(_ROW, 6)(  # type: ignore[no-untyped-ca
 _BLOCK = 128
 
 
-@njit(cache=False, error_model="numpy")
-def _pairwise(values: np.ndarray, start: int, count: int) -> float:
-    """numpy's `pairwise_sum` of `count` values from `start`, the order `np.sum` adds a row in."""
+@njit(cache=CACHE, error_model="numpy")
+def _block(values: np.ndarray, start: int, count: int) -> float:
+    """numpy's `pairwise_sum` of at most `_BLOCK` values: eight partial sums above seven."""
     if count < 8:
         total = 0.0
         for i in range(count):
             total += values[start + i]
         return total
-    if count <= _BLOCK:
-        partial = values[start : start + 8].copy()
-        i = 8
-        while i < count - count % 8:
-            for k in range(8):
-                partial[k] += values[start + i + k]
-            i += 8
-        total = ((partial[0] + partial[1]) + (partial[2] + partial[3])) + (
-            (partial[4] + partial[5]) + (partial[6] + partial[7])
-        )
-        while i < count:
-            total += values[start + i]
-            i += 1
-        return float(total)
-    half = count // 2
-    half -= half % 8
-    return _pairwise(values, start, half) + _pairwise(values, start + half, count - half)
+    partial = values[start : start + 8].copy()
+    i = 8
+    while i < count - count % 8:
+        for k in range(8):
+            partial[k] += values[start + i + k]
+        i += 8
+    total = ((partial[0] + partial[1]) + (partial[2] + partial[3])) + (
+        (partial[4] + partial[5]) + (partial[6] + partial[7])
+    )
+    while i < count:
+        total += values[start + i]
+        i += 1
+    return float(total)
 
 
-@njit(cache=False, error_model="numpy")
+@njit(cache=CACHE, error_model="numpy")
+def _pairwise(values: np.ndarray, start: int, count: int) -> float:
+    """numpy's `pairwise_sum` of `count` values from `start`, the order `np.sum` adds a row in.
+
+    Above `_BLOCK` values numpy adds the sums of two halves, the first a multiple of eight long.
+    The halves are walked with a stack, not by recursion, which numba cannot load from a cache.
+    """
+    starts = np.empty(64, dtype=np.int64)
+    counts = np.empty(64, dtype=np.int64)
+    stages = np.zeros(64, dtype=np.int64)
+    lefts = np.empty(64)
+    starts[0], counts[0] = start, count
+    top = 0
+    result = 0.0
+    while top >= 0:
+        here, size = starts[top], counts[top]
+        if size <= _BLOCK:
+            result = _block(values, here, size)
+            top -= 1
+            continue
+        half = size // 2
+        half -= half % 8
+        if stages[top] == 0:
+            stages[top] = 1
+            top += 1
+            starts[top], counts[top], stages[top] = here, half, 0
+        elif stages[top] == 1:
+            lefts[top] = result
+            stages[top] = 2
+            top += 1
+            starts[top], counts[top], stages[top] = here + half, size - half, 0
+        else:
+            result = lefts[top] + result
+            top -= 1
+    return result
+
+
+@njit(cache=CACHE, error_model="numpy")
 def _grid_row(
     eta: float,
     nodes: np.ndarray,
@@ -107,7 +142,7 @@ def _grid_row(
             offset[i] = apart
 
 
-@njit(_GRID_SIGNATURE, cache=False, error_model="numpy")  # type: ignore[untyped-decorator]
+@njit(_GRID_SIGNATURE, cache=CACHE, error_model="numpy")  # type: ignore[untyped-decorator]
 def grid(
     eta: np.ndarray, nodes: np.ndarray, weights: np.ndarray, splits: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -121,7 +156,7 @@ def grid(
     return x, w, offset
 
 
-@njit(_DENSITY_SIGNATURE, cache=False, error_model="numpy")  # type: ignore[untyped-decorator]
+@njit(_DENSITY_SIGNATURE, cache=CACHE, error_model="numpy")  # type: ignore[untyped-decorator]
 def density_sums(
     x: np.ndarray, w: np.ndarray, slope: np.ndarray, eta: np.ndarray, eps: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -143,7 +178,7 @@ def density_sums(
     return log_v, dlog_v
 
 
-@njit(_MOMENTS_SIGNATURE, cache=False, error_model="numpy")  # type: ignore[untyped-decorator]
+@njit(_MOMENTS_SIGNATURE, cache=CACHE, error_model="numpy")  # type: ignore[untyped-decorator]
 def moments(
     eta: np.ndarray, eps: np.ndarray, nodes: np.ndarray, weights: np.ndarray, splits: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
