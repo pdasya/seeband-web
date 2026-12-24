@@ -1,13 +1,18 @@
-"""The Newton loop of `band_composition.ChargeBalance.solve_newton`, compiled, to the last bit.
+"""The Newton loop of `band_composition.ChargeBalance.solve_newton`, compiled.
 
 The loop runs over a few dozen temperatures of two or three bands, and in numpy each of its steps
 was some forty array operations on arrays that small, which cost far more than the arithmetic. Here
 each temperature takes the numpy code's operations one value at a time:
 
 - the integrals through `fermi_kernels`, the tables where they apply and the rules elsewhere;
-- `exp`, `log` and `log1p` from libm, which numpy's agree with on the platforms checked
-  (`tests/test_charge_kernels.py` compares the solve with the numpy loop);
-- sums over a temperature's bands in band order, as numpy sums two or three values;
+- `exp`, `log` and `log1p` from libm, which numpy's equal on macOS and Linux arm64 but not on
+  x86-64 with AVX-512;
+- sums over a temperature's bands in band order, as numpy sums two values; on Linux arm64 numpy
+  adds three otherwise, and three-band roots differ in their last bits (up to 2.9e-14 of μ).
+
+So two bands give the numpy loop's bits on macOS and Linux arm64 (production), and otherwise the
+roots agree to their last bits and pass the same charge check; `tests/test_charge_kernels.py`
+compares both. The owner accepted this last-bit shift (#477).
 - numpy's `minimum`, `maximum` and `clip` as they treat NaN and equal values.
 
 Only the case without Kane bands and with a net carrier excess runs here: numpy's `tanh`, which the
