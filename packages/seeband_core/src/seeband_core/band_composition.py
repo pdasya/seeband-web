@@ -32,15 +32,16 @@ import contextlib
 import contextvars
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from math import exp, isfinite, lgamma, log, pi
+from math import exp, gamma, isfinite, lgamma, log, pi
 from typing import Literal
 
 import numpy as np
 from scipy.special import logsumexp
 
+from seeband_core import fermi_integrals, fermi_tables, kane_band
 from seeband_core import grain_boundary as gb
-from seeband_core import kane_band
 from seeband_core import math_module as mm
+from seeband_core.charge_kernels import newton_balance
 from seeband_core.fermi_integrals import scaled_fermi_integrals
 from seeband_core.fermi_tables import fast_scaled_fermi_integrals
 from seeband_core.lane_roots import brentq_lanes
@@ -420,6 +421,11 @@ class _Solved:
     unrepresentable: np.ndarray
 
 
+def _fermi_rules(order: float) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    """One order's quadrature rules, as `charge_kernels.newton_balance` takes them."""
+    return fermi_integrals._edge_rule(order), fermi_integrals._negative_rule(order)
+
+
 # Newton steps `solve_newton` takes past the charge tolerance (see there).
 _POLISH_STEPS = 2
 
@@ -563,7 +569,7 @@ class ChargeBalance:
             errors,
         )
 
-    def solve_newton(self, guess_k: np.ndarray | None) -> ChemicalPotentials | None:  # noqa: C901, PLR0912, PLR0915 - one Newton loop; splitting it would reorder floating-point steps
+    def solve_newton(self, guess_k: np.ndarray | None) -> ChemicalPotentials | None:
         """μ(T) by safeguarded Newton steps to the same charge tolerance, or None.
 
         The balance is strictly increasing in μ, with d log nᵢ/dμ = sᵢ F₋½(ηᵢ) / (2 T F½(ηᵢ)).
@@ -572,7 +578,7 @@ class ChargeBalance:
         Here the edges may hold one row, and the center one value, per temperature (explicit DPB
         with a band offset slope); `solve` takes one set of edges for all of them.
         """
-        t, edges, signs = self.temperatures, self.edges, self.signs
+        t = self.temperatures
         count = len(t)
         if count == 0:
             return None
@@ -581,6 +587,67 @@ class ChargeBalance:
             mu = np.array(guess_k, dtype=float)
         else:
             mu = np.full(count, self.center, dtype=float)
+        if not self._can_compile():
+            return self._numpy_loop(mu, lanes)
+        return self._checked_roots(mu, lanes) if self._compiled_loop(mu) else None
+
+    def _can_compile(self) -> bool:
+        # numpy's tanh, which the intrinsic balance takes, differs from libm's in the last bit,
+        # and Kane bands have a density of their own.
+        return (
+            not self.intrinsic
+            and not self.kane
+            and np.ndim(self.prefactors) == 1
+            and np.ndim(self.signs) == 1
+        )
+
+    def _compiled_loop(self, mu: np.ndarray) -> bool:
+        """The loop of `_numpy_loop` in compiled code (`charge_kernels`): True where that loop
+        reaches its checks, with the roots in `mu`, and False where it returns None."""
+        t = np.ascontiguousarray(self.temperatures, dtype=float)
+        edges = np.ascontiguousarray(
+            np.broadcast_to(self.edges, (len(t), len(self.signs))), dtype=float
+        )
+        half_edge, half_negative = _fermi_rules(0.5)
+        minus_edge, minus_negative = _fermi_rules(-0.5)
+        return bool(
+            newton_balance(
+                t,
+                edges,
+                np.ascontiguousarray(self.signs, dtype=float),
+                np.ascontiguousarray(self.prefactors, dtype=float),
+                np.ascontiguousarray(self.log_temperature, dtype=float),
+                float(self.target_log),
+                float(np.sign(self.excess)),
+                mu,
+                fermi_tables._table(0.5),
+                fermi_tables._table(-0.5),
+                fermi_tables._LOW,
+                fermi_tables._HIGH,
+                fermi_tables._DEGREE,
+                gamma(1.5),
+                half_edge[0],
+                half_edge[1],
+                half_negative[0],
+                half_negative[1],
+                gamma(0.5),
+                minus_edge[0],
+                minus_edge[1],
+                minus_negative[0],
+                minus_negative[1],
+                fermi_integrals._UNIT_X,
+                fermi_integrals._UNIT_W,
+                fermi_integrals._WINDOW_X,
+                fermi_integrals._WINDOW_W,
+                lgamma(1.5),
+                CHARGE_TOLERANCE,
+                _POLISH_STEPS,
+            )
+        )
+
+    def _numpy_loop(self, mu: np.ndarray, lanes: np.ndarray) -> ChemicalPotentials | None:  # noqa: C901, PLR0912 - one Newton loop; splitting it would reorder floating-point steps
+        t, edges, signs = self.temperatures, self.edges, self.signs
+        count = len(t)
         lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
         done = np.zeros(count, dtype=bool)
         polish = np.zeros(count, dtype=int)
@@ -645,7 +712,10 @@ class ChargeBalance:
             mu = np.where(done | (stuck & converged), mu, new)
         if not done.all():
             return None
-        offsets = mu[:, None] - edges
+        return self._checked_roots(mu, lanes)
+
+    def _checked_roots(self, mu: np.ndarray, lanes: np.ndarray) -> ChemicalPotentials | None:
+        offsets = mu[:, None] - self.edges
         logs = self.log_populations(offsets, lanes)
         with np.errstate(over="ignore", under="ignore"):
             populations = np.exp(logs)

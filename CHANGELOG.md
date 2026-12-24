@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Core: the Newton loop of the charge balance, μ(T) for explicit DPB and three
+  bands without Kane bands or an intrinsic balance, runs as a compiled loop with
+  the numpy loop's operations, so every number stays the same to the last bit,
+  as the 45-fit fingerprint shows. An explicit DPB fit takes about 35 % less
+  time and a three-band fit about 20 %; the API takes about 1.8 s longer to
+  start. The compiled loops now give inf or NaN for a division by zero, as
+  numpy does, instead of raising.
+
 - Core: the array Fermi integrals and their tables run as compiled loops
   (Numba 0.68.1), with the same floating-point operations as before, so every
   number stays the same to the last bit, as the 45-fit fingerprint shows. Fits
