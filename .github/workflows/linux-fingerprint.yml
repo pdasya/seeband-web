@@ -1,0 +1,41 @@
+# One-off: the 45-fit fingerprint on Linux arm64 (production) and x86-64 (CI), in the API's base image.
+name: Linux fingerprint
+on:
+  push:
+    branches: [F-11-linux-fingerprint]
+permissions:
+  contents: read
+jobs:
+  fingerprint:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm, ubuntu-24.04]
+        ref: [dc580881, bc5f96e4, e54e7f9a]
+    runs-on: ${{ matrix.runner }}
+    container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      NUMBA_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - name: Environment
+        run: |
+          pip install -q uv==0.13.7
+          uv sync --locked --no-dev --package seeband-core
+          uname -m; grep -m1 -E "model name|CPU part" /proc/cpuinfo || true
+          grep -m1 -o -E "avx512f" /proc/cpuinfo || echo "no avx512f"
+          uv run --no-sync python -c "import numpy; numpy.show_runtime()"
+      - name: Fingerprint
+        run: |
+          start=$(date +%s)
+          uv run --no-sync python packages/seeband_core/scripts/fit_fingerprint.py fingerprint.txt --jobs 4
+          echo "wall $(( $(date +%s) - start )) s"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-${{ matrix.runner }}-${{ matrix.ref }}
+          path: fingerprint.txt
