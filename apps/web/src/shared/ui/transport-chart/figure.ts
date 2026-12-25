@@ -84,12 +84,13 @@ const DEFAULT_MAX_K = 800;
 const MAX_TICKED_K = 1200;
 export const CHART_HEIGHT_PX = 340;
 
-export const readChartTheme = (root: Element): ChartTheme => {
+const readChartTheme = (root: Element): ChartTheme => {
   const styles = getComputedStyle(root);
   const token = (name: string) => styles.getPropertyValue(name).trim();
 
   return {
-    background: token("--background"),
+    // A chart sits on a card, which in the dark theme is a step above the page.
+    background: token("--card"),
     grid: token("--color-zinc-200"),
     axis: token("--color-zinc-400"),
     tickText: token("--color-zinc-500"),
@@ -105,6 +106,25 @@ export const readChartTheme = (root: Element): ChartTheme => {
     },
     fontFamily: token("--font-family-sans"),
   };
+};
+
+/**
+ * The light theme's colours whatever the page shows, for a picture that leaves the page: a saved
+ * chart or a report goes on paper or into a paper. The class comes off and back within this call,
+ * so no frame is drawn without it.
+ */
+export const readLightChartTheme = (root: Element): ChartTheme => {
+  const page = root.ownerDocument.documentElement;
+
+  if (!page.classList.contains("dark")) {
+    return readChartTheme(root);
+  }
+  page.classList.remove("dark");
+  try {
+    return readChartTheme(root);
+  } finally {
+    page.classList.add("dark");
+  }
 };
 
 const themes = new WeakMap<Element, { rootClass: string; theme: ChartTheme }>();

@@ -36,7 +36,7 @@ export const DemoTry = () => {
     <Button
       variant="ghost"
       size="sm"
-      className="text-blue-700 hover:text-blue-800"
+      className="text-info-foreground hover:text-blue-800 dark:hover:text-blue-100"
       asChild
     >
       <Link to="/fit?demo=1">{text.demoTry}</Link>

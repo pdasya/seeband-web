@@ -5,6 +5,7 @@ import "@seeband/ui/header.css";
 import "../styles/site.css";
 
 import SiteHeader from "@seeband/ui/site-header.astro";
+import { THEME_CHOICES } from "@seeband/ui/theme";
 
 import Footer from "../components/footer.astro";
 import {
@@ -65,6 +66,9 @@ const links = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The theme before the first paint: a classic script, from a file, as the
+         Content-Security-Policy allows no inline script. -->
+    <script is:inline src="/theme-boot.js"></script>
     <title>{title}</title>
     <meta name="description" content={description} />
     {!indexable && <meta name="robots" content="noindex" />}
@@ -89,6 +93,13 @@ const links = [
       stage={STRINGS.stage}
       navigationLabel={STRINGS.navigationLabel}
       links={links}
+      themes={{
+        label: STRINGS.theme.label,
+        options: THEME_CHOICES.map((code) => ({
+          code,
+          name: STRINGS.theme[code],
+        })),
+      }}
     >
       <!-- The app's feedback panel draws here, from its own script and styles in a shadow root.
            Its space is kept, so that the header does not move when the button appears. -->

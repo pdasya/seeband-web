@@ -33,6 +33,7 @@ const siteProxy =
           "^/examples(/|$)",
           "^/_astro/",
           "^/favicon\\.(svg|ico)$",
+          "^/theme-boot\\.js$",
           "^/apple-touch-icon\\.png$",
           "^/robots\\.txt$",
           "^/sitemap\\.xml$",

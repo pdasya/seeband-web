@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Web and site: a dark theme. It follows the system's setting until the user
+  chooses System, Light or Dark from the header's theme button, beside Feedback;
+  the choice is kept in the browser and shared by the site and the app. The
+  palette is checked against WCAG AA, axe finds no contrast fault in dark, and a
+  page never shows the other theme first. Saved chart pictures, the report and
+  printing stay light.
+
 - Core: a Kane band's density and transport moments (KPB, SKB) run as
   compiled loops with the numpy code's operations, its pairwise sums included,
   and numpy's own `tanh`; every number stays the same to the last bit, as the

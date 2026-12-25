@@ -1,5 +1,7 @@
 /* The design's values, as plain CSS, for anything that shows them. */
 :root {
+  color-scheme: light;
+
   --color-zinc-50: #fafafa;
   --color-zinc-100: #f4f4f5;
   --color-zinc-200: #e4e4e7;
@@ -65,4 +67,59 @@
   --font-family-mono:
     "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
   --layout-max-width: 1440px;
+}
+
+/* The dark theme, on the class that the theme script sets on <html> (`theme.ts`). The design has
+   no dark boards: these are checked against WCAG AA, 4.5:1 for text and 3:1 for focus and curves.
+   The zinc scale runs the other way, so that each step keeps its contrast with the background:
+   zinc-600 stays the secondary text, zinc-50 a faint panel, zinc-950 the strongest. */
+:root.dark {
+  color-scheme: dark;
+
+  --color-zinc-50: #26262b;
+  --color-zinc-100: #2e2e34;
+  --color-zinc-200: #38383f;
+  --color-zinc-300: #4a4a52;
+  --color-zinc-400: #62626b;
+  /* 6.6:1 on the background and 5.2:1 on zinc-100, as muted text and the focus ring. */
+  --color-zinc-500: #a0a0aa;
+  --color-zinc-600: #b8b8c1;
+  --color-zinc-700: #d4d4d9;
+  --color-zinc-800: #e2e2e6;
+  --color-zinc-900: #ededf0;
+  --color-zinc-950: #f4f4f6;
+
+  /* The 400 steps: 6.2:1 to 9.1:1 on the background, 5.0:1 at least on zinc-100. */
+  --accent-blue: #60a5fa;
+  --accent-orange: #fb923c;
+  --accent-teal: #2dd4bf;
+  --accent-purple: #a78bfa;
+  --accent-orange-text: #fb923c;
+
+  /* Grey rather than black, and cards a step above the page, as light cards stand out by their
+     border alone. */
+  --background: #1c1c20;
+  --card: #232328;
+  --popover: #2a2a30;
+
+  /* As text, 6.1:1 on the background; behind white text, the components dim it to 60 %. */
+  --destructive: #f87171;
+  --destructive-border: #7f1d1d;
+  --destructive-background: #3a1717;
+  --destructive-foreground: #fecaca;
+  --warning-border: #7c2d12;
+  --warning-background: #3a2412;
+  --warning-foreground: #fed7aa;
+  --warning-badge-foreground: #fdba74;
+  --success-border: #14532d;
+  --success-background: #14301f;
+  --success-foreground: #bbf7d0;
+  --info-border: #1e3a8a;
+  --info-background: #1a2747;
+  --info-foreground: #bfdbfe;
+  --suggestion-border: #581c87;
+  --suggestion-background: #2f1d47;
+  --suggestion-foreground: #e9d5ff;
+
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.3);
 }

@@ -487,16 +487,31 @@ test("the overview describes the app for search engines", () => {
   assert.match(application.description, /parabolic band/);
 });
 
-test("needs no script but the header's and the feedback panel's, none inline, and loads no heavy library", () => {
+test("needs no script but the theme's, the header's and the feedback panel's, none inline, and loads no heavy library", () => {
   const all = files(outDir);
   const scriptFiles = all.filter((path) => path.endsWith(".js"));
-  // The shared header's language script, which does nothing with one language. It is a file, as
-  // the Content-Security-Policy in deploy/Caddyfile allows scripts from the site's origin only.
-  assert.equal(scriptFiles.length, 1, "one script file");
-  const header = readFileSync(scriptFiles[0], "utf8");
+  // The theme's script before the first paint, and the shared header's, for the theme and the
+  // language. Files, as the Content-Security-Policy in deploy/Caddyfile allows scripts from the
+  // site's origin only.
+  assert.deepEqual(
+    scriptFiles.map((path) => relative(outDir, path)).sort(),
+    [
+      relative(
+        outDir,
+        scriptFiles.find((path) => path.includes("_astro")) ?? "",
+      ),
+      "theme-boot.js",
+    ].sort(),
+  );
+  const boot = readFileSync(join(outDir, "theme-boot.js"), "utf8");
+  assert.match(boot, /seeband_theme/);
+  assert.ok(boot.length < 1000);
+  const headerFile = scriptFiles.find((path) => path.includes("_astro"));
+  const header = readFileSync(headerFile, "utf8");
   assert.match(header, /seeband_language/);
-  assert.ok(header.length < 1000);
-  const headerSrc = `/${relative(outDir, scriptFiles[0])}`;
+  assert.match(header, /seeband_theme/);
+  assert.ok(header.length < 3000);
+  const headerSrc = `/${relative(outDir, headerFile)}`;
 
   for (const path of all.filter((path) => path.endsWith(".html"))) {
     const html = readFileSync(path, "utf8");
@@ -508,6 +523,7 @@ test("needs no script but the header's and the feedback panel's, none inline, an
     assert.deepEqual(
       scripts,
       [
+        '<script src="/theme-boot.js"></script>',
         `<script type="module" src="${headerSrc}"></script>`,
         '<script type="module" src="/feedback/widget.js"></script>',
       ],
