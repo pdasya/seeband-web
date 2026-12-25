@@ -120,7 +120,7 @@
 }
 
 /* The theme: the current one's icon, and the three choices in a menu under it while the pointer
-   or the focus is there, so that a keyboard reaches them with Tab. */
+   is there or the button has opened it (`theme-menu.ts`, which also closes it). */
 .sb-header__theme-switch {
   position: relative;
 }
@@ -159,13 +159,13 @@
 }
 
 .sb-header__theme-switch:hover .sb-header__theme-trigger,
-.sb-header__theme-switch:focus-within .sb-header__theme-trigger {
+.sb-header__theme-switch[data-open] .sb-header__theme-trigger {
   background: var(--accent);
   color: var(--accent-foreground);
 }
 
 :root.dark .sb-header__theme-switch:hover .sb-header__theme-trigger,
-:root.dark .sb-header__theme-switch:focus-within .sb-header__theme-trigger {
+:root.dark .sb-header__theme-switch[data-open] .sb-header__theme-trigger {
   background: color-mix(in srgb, var(--input) 50%, transparent);
 }
 
@@ -179,8 +179,8 @@
   padding-top: 4px;
 }
 
-.sb-header__theme-switch:hover .sb-header__theme-menu,
-.sb-header__theme-switch:focus-within .sb-header__theme-menu {
+.sb-header__theme-switch:hover:not([data-dismissed]) .sb-header__theme-menu,
+.sb-header__theme-switch[data-open] .sb-header__theme-menu {
   display: block;
 }
 
@@ -213,10 +213,23 @@
   cursor: pointer;
 }
 
-.sb-header__theme:hover,
-.sb-header__theme[aria-pressed="true"] {
+.sb-header__theme:hover {
   background: var(--muted);
   color: var(--foreground);
+}
+
+.sb-header__theme[aria-pressed="true"] {
+  color: var(--foreground);
+}
+
+/* The current choice's mark: a shape, not only a colour, and apart from the pointer's. */
+.sb-header__theme-check {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.sb-header__theme[aria-pressed="true"] .sb-header__theme-check {
+  visibility: visible;
 }
 
 .sb-header a:focus-visible,

@@ -21,6 +21,7 @@ import {
   type ChartCurve,
   type ChartFitRange,
   type ChartMeasurements,
+  type ChartTheme,
   chartThemeOf,
   curveColor,
   type FigureInput,
@@ -139,6 +140,29 @@ const sampleAnnotations = (
         },
       ];
 
+/**
+ * What is on screen, drawn again in the light theme: the axes keep the ranges the user zoomed to,
+ * which Plotly keeps in the drawn layout only.
+ */
+const lightFigure = (
+  input: FigureInput,
+  theme: ChartTheme,
+  shown: Partial<Layout>,
+): { data: Data[]; layout: Partial<Layout> } => {
+  const { data, layout } = buildFigure(input, theme);
+  const view = (axis: "xaxis" | "yaxis") => ({
+    ...layout[axis],
+    ...(shown[axis]?.range === undefined
+      ? {}
+      : { range: shown[axis].range, autorange: shown[axis].autorange }),
+  });
+
+  return {
+    data,
+    layout: { ...layout, xaxis: view("xaxis"), yaxis: view("yaxis") },
+  };
+};
+
 const imageTraces = (data: Data[]): Data[] =>
   data.map((trace) => ({
     ...trace,
@@ -196,7 +220,7 @@ const saveImage = async (
   const figure =
     drawn.figureInput === undefined
       ? { data: drawn.data, layout: drawn.layout }
-      : buildFigure(drawn.figureInput, theme);
+      : lightFigure(drawn.figureInput, theme, drawn.layout);
 
   // The web font must be in before text is measured with it.
   if (sample !== null) {
@@ -522,10 +546,12 @@ const drawFigure = ({
   // An error thrown here would otherwise take the whole page with it.
   try {
     const { data, layout } = buildFigure(input, chartThemeOf(element));
-    (element as DrawnChart).figureInput = input;
     plotly
       .react(element, data, layout, PLOT_CONFIG)
       .then(() => {
+        // With the drawing it matches, as a save reads both.
+        (element as DrawnChart).figureInput = input;
+
         if (timing !== undefined) {
           measurePaint(timing, startedAtMs, change);
         }
@@ -564,7 +590,7 @@ const useDrawing = ({
     if (plotly === null || element === null) {
       return;
     }
-    frameDraw.request(() => {
+    const draw = () => {
       drawFigure({
         element,
         plotly,
@@ -573,7 +599,19 @@ const useDrawing = ({
         change: { changedAt, painted },
         setFailed,
       });
-    });
+    };
+    frameDraw.request(draw);
+    // Printing turns the page light (`followTheme`, set up first, so it runs first); a frame would
+    // come after the page is printed, so the chart is drawn again at once.
+    const drawForPrint = () => {
+      frameDraw.cancel();
+      draw();
+    };
+    window.addEventListener("beforeprint", drawForPrint);
+
+    return () => {
+      window.removeEventListener("beforeprint", drawForPrint);
+    };
     // The refs and the state setter never change, so they draw nothing again.
   }, [
     frameDraw,

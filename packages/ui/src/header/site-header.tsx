@@ -1,7 +1,8 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import type { ThemeChoice } from "../theme/theme";
 import {
+  CHECK_PATH,
   hasLanguageChoice,
   type HeaderLink,
   type HeaderModel,
@@ -10,7 +11,9 @@ import {
   linkClass,
   LOGO_PATHS,
   THEME_ICON_PATHS,
+  themeTriggerLabel,
 } from "./model";
+import { bindThemeMenu } from "./theme-menu";
 
 export interface SiteHeaderProps extends HeaderModel {
   /** Draws a link, for a router. By default, a plain link. */
@@ -56,39 +59,71 @@ const ThemeSwitch = ({
 }: {
   themes: HeaderThemes;
   onThemeChange: ((choice: ThemeChoice) => void) | undefined;
-}) => (
-  <div
-    className="sb-header__theme-switch"
-    data-theme-current={themes.current ?? "system"}
-  >
-    <button
-      type="button"
-      aria-label={themes.label}
-      className="sb-header__theme-trigger"
+}) => {
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (menu.current === null) {
+      return;
+    }
+
+    return bindThemeMenu(menu.current);
+  }, []);
+
+  return (
+    <div
+      ref={menu}
+      className="sb-header__theme-switch"
+      data-theme-current={themes.current ?? "system"}
     >
-      {themes.options.map((option) => (
-        <ThemeIcon key={option.code} code={option.code} />
-      ))}
-    </button>
-    <div className="sb-header__theme-menu">
-      <div role="group" aria-label={themes.label} className="sb-header__themes">
+      <button
+        type="button"
+        aria-label={themeTriggerLabel(themes)}
+        aria-expanded="false"
+        className="sb-header__theme-trigger"
+      >
         {themes.options.map((option) => (
-          <button
-            key={option.code}
-            type="button"
-            aria-pressed={option.code === themes.current}
-            data-theme-choice={option.code}
-            className="sb-header__theme"
-            onClick={() => onThemeChange?.(option.code)}
-          >
-            <ThemeIcon code={option.code} />
-            <span>{option.name}</span>
-          </button>
+          <ThemeIcon key={option.code} code={option.code} />
         ))}
+      </button>
+      <div className="sb-header__theme-menu">
+        <div
+          role="group"
+          aria-label={themes.label}
+          className="sb-header__themes"
+        >
+          {themes.options.map((option) => (
+            <button
+              key={option.code}
+              type="button"
+              aria-pressed={option.code === themes.current}
+              data-theme-choice={option.code}
+              className="sb-header__theme"
+              onClick={() => onThemeChange?.(option.code)}
+            >
+              <ThemeIcon code={option.code} />
+              <span>{option.name}</span>
+              <svg
+                className="sb-header__theme-check"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={CHECK_PATH} />
+              </svg>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** The header for React. `site-header.astro` draws the same markup, and a test compares them. */
 export const SiteHeader = ({

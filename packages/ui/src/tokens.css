@@ -71,6 +71,8 @@
 
 /* The dark theme, on the class that the theme script sets on <html> (`theme.ts`). The design has
    no dark boards: these are checked against WCAG AA, 4.5:1 for text and 3:1 for focus and curves.
+   What the light theme fades on purpose, such as reference lines and points beyond the fit range
+   (zinc-400), stays as faint: about 2.6:1 in both.
    The zinc scale runs the other way, so that each step keeps its contrast with the background:
    zinc-600 stays the secondary text, zinc-50 a faint panel, zinc-950 the strongest. */
 :root.dark {

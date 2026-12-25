@@ -510,7 +510,7 @@ test("needs no script but the theme's, the header's and the feedback panel's, no
   const header = readFileSync(headerFile, "utf8");
   assert.match(header, /seeband_language/);
   assert.match(header, /seeband_theme/);
-  assert.ok(header.length < 3000);
+  assert.ok(header.length < 5000);
   const headerSrc = `/${relative(outDir, headerFile)}`;
 
   for (const path of all.filter((path) => path.endsWith(".html"))) {

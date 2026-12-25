@@ -33,7 +33,6 @@ const siteProxy =
           "^/examples(/|$)",
           "^/_astro/",
           "^/favicon\\.(svg|ico)$",
-          "^/theme-boot\\.js$",
           "^/apple-touch-icon\\.png$",
           "^/robots\\.txt$",
           "^/sitemap\\.xml$",
@@ -107,6 +106,29 @@ const noMapStyles = (): Plugin => ({
 const WIDGET_PATH = "/feedback/widget.js";
 const WIDGET_ENTRY = "src/app/entrypoint/feedback-widget.tsx";
 
+const THEME_BOOT = fileURLToPath(
+  new URL("../site/public/theme-boot.js", import.meta.url),
+);
+
+/**
+ * The site's `/theme-boot.js`, which the app's page loads and Caddy serves from the site. The dev
+ * server answers it from the site's file, so that tests, with no site, get it too.
+ */
+const themeBoot = (): Plugin => ({
+  name: "seeband-theme-boot",
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.split("?")[0] !== "/theme-boot.js") {
+        next();
+
+        return;
+      }
+      response.setHeader("Content-Type", "text/javascript");
+      response.end(readFileSync(THEME_BOOT, "utf8"));
+    });
+  },
+});
+
 const feedbackWidget = (): Plugin => ({
   name: "seeband-feedback-widget",
   configureServer: (server) => {
@@ -140,7 +162,13 @@ export default defineConfig({
   },
   server: { proxy: { ...apiProxy, ...siteProxy } },
   preview: { proxy: apiProxy },
-  plugins: [react(), tailwindcss(), feedbackWidget(), noMapStyles()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    feedbackWidget(),
+    themeBoot(),
+    noMapStyles(),
+  ],
   build: {
     rollupOptions: {
       input: {

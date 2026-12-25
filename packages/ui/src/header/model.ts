@@ -83,6 +83,19 @@ export const THEME_ICON_PATHS: Record<ThemeChoice, readonly string[]> = {
   dark: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
 };
 
+/** Lucide's check, beside the current choice, so that it is not told by colour alone. */
+export const CHECK_PATH = "M20 6 9 17l-5-5";
+
+/** The theme button's name, with the current choice, such as `Theme: Dark`. */
+export const themeTriggerLabel = (themes: HeaderThemes): string => {
+  const current = themes.current ?? "system";
+  const option = themes.options.find(({ code }) => code === current);
+
+  return option === undefined
+    ? themes.label
+    : `${themes.label}: ${option.name}`;
+};
+
 export const linkClass = (current: boolean | undefined): string =>
   current === true
     ? "sb-header__link sb-header__link--current"
