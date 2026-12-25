@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { ABORTED } from "./support/browsers";
 import { fitBadges } from "./support/fit-screen";
 import { serveModels } from "./support/models";
 import { expect, test } from "./support/test";
@@ -503,7 +504,7 @@ test("a read can be cancelled, which stops its request", async ({ page }) => {
   await expect.poll(() => answer !== undefined).toBe(true);
   await page.getByRole("button", { name: "Cancel reading" }).click();
 
-  expect((await failed).failure()?.errorText).toContain("ABORTED");
+  expect((await failed).failure()?.errorText).toMatch(ABORTED);
   await expect(page.getByText("A table with several columns")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await answer?.().catch(() => undefined);
@@ -530,7 +531,7 @@ test("an older mapping's request is stopped by a newer one", async ({
   await pickRole(page, "rho", "Ignore");
   await pickRole(page, "R_H", "Ignore");
 
-  expect((await failed).failure()?.errorText).toContain("ABORTED");
+  expect((await failed).failure()?.errorText).toMatch(ABORTED);
 });
 
 test("a late answer to an older mapping does not overwrite a newer one", async ({
