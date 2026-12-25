@@ -135,6 +135,10 @@ def _flow_a_candidates(
     from neural_start.fitcheck import physical_values, to_reference_potential
 
     w = _window(request)
+    # The net was trained without grain boundaries (Seto, grain_boundary.py): it reads the
+    # structure under the base law, where they would change S only through the bands' weights.
+    # The fit itself keeps the user's law.
+    w = dataclasses.replace(w, scattering=w.scattering.removesuffix("GB"))
     try:
         net, mean, std, _ = _flow_a(path)
         torch.manual_seed(SEED)
