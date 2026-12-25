@@ -498,7 +498,9 @@ test("a read can be cancelled, which stops its request", async ({ page }) => {
     answer = () => route.fulfill({ json: parsed() });
   });
   await openSingleFile(page);
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/api/parse"),
+  );
 
   await choose(page, "slow.csv");
   await expect.poll(() => answer !== undefined).toBe(true);
@@ -526,7 +528,9 @@ test("an older mapping's request is stopped by a newer one", async ({
   await openSingleFile(page);
   await choose(page);
   await expect(page.getByText("S · 3 points")).toBeVisible();
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/api/parse"),
+  );
 
   await pickRole(page, "rho", "Ignore");
   await pickRole(page, "R_H", "Ignore");

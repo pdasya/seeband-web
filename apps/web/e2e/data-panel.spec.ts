@@ -526,7 +526,9 @@ test("a read can be cancelled, which stops its request and leaves the slot empty
   await page.route("**/api/parse", (route) => {
     answer = () => route.fulfill({ json: parsed() });
   });
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/api/parse"),
+  );
 
   await choose(page, "slow.txt");
   await expect.poll(() => answer !== undefined).toBe(true);
