@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Web: a slider's thumb is a 24 px target around the same 16 px dot, and a
+  neutral badge's text is darker (7.0:1 instead of 4.4:1), as WCAG 2.2 AA asks;
+  axe finds no other fault on the fit and results screens.
+
 - Core: a Kane band's density and transport moments (KPB, SKB) run as
   compiled loops with the numpy code's operations, its pairwise sums included,
   and numpy's own `tanh`; every number stays the same to the last bit, as the
