@@ -14,7 +14,9 @@ and its statuses, as step-1 arm N3-local (release/step1-report.md):
    scattering), seeded from the far fit and from the candidate's own level, m1 and B.
 4. The best 3 distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV, m2/m1 ×/÷ 2,
    cut by the site's box and moved after the minimum while it sits on an inner side (3 moves).
-5. Band 2 kept only if Q drops by more than 3 ln N · max(1, Q/ν) below the far fit (site's rule).
+5. Band 2 counts as needed only if Q drops by more than 3 ln N · max(1, Q/ν) below the far fit
+   (site's rule). Where it is not, the far fit is the result, with band 2 moved inside the user's
+   bounds (Illia, 25.12) and Δ and m2/m1 not determined.
 6. Statuses of Δ and m2/m1 from profiles: each held in turn, stepped 0.03 eV / ×1.3, the other
    refitted; estimated only when all four sides leave the χ² window inside the box.
 
@@ -374,6 +376,36 @@ class _Search:
         return True
 
 
+def _far_in_bounds(
+    search: _Search,
+    far_fit: FitResult,
+    far_score: float,
+    best: FitResult | None,
+    threshold: float,
+) -> tuple[FitResult, float]:
+    """Where band 2 is not needed, the far fit with band 2 moved inside the user's bounds.
+
+    Illia (25.12): a result never leaves the user's bounds. Band 2 goes to the bound on the far
+    side; if it still changes the curves there (Q above the far fit by more than the band-2
+    threshold), the bounds force it in and the best point found inside them is returned instead.
+    """
+    request = search.request
+    inside = dict(far_fit.parameters)
+    for name in ("band_offset_k", "mass_ratio"):
+        limits = request.bounds.get(name)
+        if name not in request.held and limits is not None:
+            inside[name] = min(max(inside[name], limits.lower), limits.upper)
+    if all(inside[n] == far_fit.parameters[n] for n in ("band_offset_k", "mass_ratio")):
+        return far_fit, far_score
+    moved = search.fit_free(inside, {})
+    moved_score = grid_score(moved) if moved is not None else math.inf
+    if moved is not None and moved_score <= far_score + threshold:
+        return moved, moved_score
+    if best is not None:
+        return best, grid_score(best)
+    return (moved, moved_score) if moved is not None else (far_fit, far_score)
+
+
 def fit_dpb_neural(request, mode_id, two_step, on_iteration=None) -> FitResult:
     bands = request.explicit_bands
     if (
@@ -417,6 +449,8 @@ def fit_dpb_neural(request, mode_id, two_step, on_iteration=None) -> FitResult:
     threshold = 3 * math.log(max(nbf.points_of(request, quantities), 2)) * scale
     keep = best is not None and best_score < far_score - threshold
     chosen, chosen_score = (best, best_score) if keep else (far_fit, far_score)
+    if not keep:
+        chosen, chosen_score = _far_in_bounds(search, far_fit, far_score, best, threshold)
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     statuses = dict(chosen.parameter_status)
     if keep:
