@@ -39,7 +39,7 @@ const Slider = ({
       <SliderPrimitive.Track
         data-slot="slider-track"
         className={cn(
-          "relative grow overflow-hidden rounded-full bg-muted data-[orientation=horizontal]:mx-1 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
+          "relative grow overflow-hidden rounded-full bg-muted data-[orientation=horizontal]:mx-1 data-[orientation=vertical]:my-1 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
         )}
       >
         <SliderPrimitive.Range
@@ -57,8 +57,9 @@ const Slider = ({
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
           // A 24 px target around the 16 px dot, the size WCAG 2.5.8 asks for. The track is inset by
-          // the 4 px between them, so the range still ends under the dot at either end.
-          className="group/thumb flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:outline-hidden data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+          // the 4 px between them, so the range still ends under the dot at either end. The root dims
+          // a disabled slider, thumb included.
+          className="group/thumb flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:outline-hidden data-[disabled]:pointer-events-none"
         >
           <span className="block size-4 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] group-hover/thumb:ring-4 group-focus-visible/thumb:ring-4" />
         </SliderPrimitive.Thumb>
