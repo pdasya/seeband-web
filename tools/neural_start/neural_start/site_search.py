@@ -2,12 +2,14 @@
 
 Illia (24.12): the grid search will be removed and only the net will run on the site; until the net
 passes the physics gate this lives on a test branch, switched on by SEEBAND_NEURAL_NET_DIR (the
-folder of flow_c weights) in the API's worker processes. It replaces fit_nested's steps 2–3 and its
-statuses, as step-1 arm N3-local (release/step1-report.md):
+folder of the net's weights) in the API's worker processes. It replaces fit_nested's steps 2–3
+and its statuses, as step-1 arm N3-local (release/step1-report.md):
 
 1. Band 2 far away (the one-band model inside DPB), as the site does.
-2. Candidates: the request's own start (a physical start the net does not choose) and 32 flow_c
-   samples from S (+ R_H). The site's box is a rule: a candidate outside it goes onto its edge.
+2. Candidates: the request's own start (a physical start the net does not choose) and 32 net
+   samples. The site's box is a rule: a candidate outside it goes onto its edge. Illia (25.12)
+   chose flow_a for the test version: it reads S, ρ and R_H, so ρ informs the starts only; the
+   fit, Q and the choice of the result stay the site's. flow_c (S + R_H only) still works.
 3. Each candidate: the site's held-structure two-step point fit (S, + R_H, choose; ρ gives B and the
    scattering), seeded from the far fit and from the candidate's own level, m1 and B.
 4. The best 3 distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV, m2/m1 ×/÷ 2,
@@ -17,7 +19,7 @@ statuses, as step-1 arm N3-local (release/step1-report.md):
    refitted; estimated only when all four sides leave the χ² window inside the box.
 
 With no usable net candidate only the physical start and the far fit remain; the result says so.
-The structure view behind the net covers acPh only: other laws get no net candidates.
+flow_c's structure view covers acPh only: there other laws get no net candidates.
 """
 
 import dataclasses
@@ -35,7 +37,7 @@ from seeband_core.nested_grid import grid_score, score_window
 DISTINCT_EV, DISTINCT_LOG_RATIO, REFINED = 0.03, 0.2, 3
 LOCAL_EV, LOCAL_FACTOR = 0.1, 2.0
 PROFILE_EV, PROFILE_FACTOR, PROFILE_STEPS = 0.03, 1.3, 8
-SAMPLES, SEED = 32, 0
+SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
 STRUCT = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
 NO_NET = "The neural net gave no usable start: the fit started from the current values only"
 
@@ -47,19 +49,136 @@ def _checkpoint(path: str):
     return load_checkpoint(Path(path))
 
 
-def net_candidates(request: FitRequest, level: str) -> tuple[list[dict[str, float]], str | None]:
-    """flow_c samples in the request's coordinates, or none with the reason."""
-    from seeband_core.structure_view import build_structure_view, default_bounds
+@cache
+def _variant(path: str) -> str:
+    import json
 
-    from neural_start.fitcheck import Window, to_fermi_energy, to_reference_potential
-    from neural_start.strict_bridge import candidates_for
+    return str(json.loads((Path(path) / "train.json").read_text())["config"]["variant"])
+
+
+@cache
+def _flow_a(path: str):
+    from neural_start.train import load_net
+
+    return load_net(Path(path))
+
+
+def _window(request: FitRequest):
+    from neural_start.fitcheck import Window
 
     bands = request.explicit_bands
     assert bands is not None
-    cfg = bands.band_configuration
     meas = {q: (list(m.temperature_k), list(m.values)) for q, m in request.measurements.items()}
     n1, n2 = int(request.band_1_degeneracy), int(request.band_2_degeneracy)
-    w = Window(0, 0, cfg, n1, n2, request.scattering, request.fit_mode, meas, {})
+    return Window(
+        0, 0, bands.band_configuration, n1, n2, request.scattering, request.fit_mode, meas, {}
+    )
+
+
+def net_candidates(request: FitRequest, level: str) -> tuple[list[dict[str, float]], str | None]:
+    """Net samples in the request's coordinates, or none with the reason."""
+    path = os.environ["SEEBAND_NEURAL_NET_DIR"]
+    if _variant(path) == "flow_c":
+        return _flow_c_candidates(request, level, path)
+    return _flow_a_candidates(request, level, path)
+
+
+def _flow_a_inputs(w):
+    import torch
+
+    from neural_start.features import (
+        BOLTZMANN_OVER_E_V_PER_K,
+        CONDITION_NAMES,
+        GLOBAL_NAMES,
+        MAX_POINTS,
+    )
+    from neural_start.generate import QUANTITY_NAMES
+    from neural_start.priors import CONFIGURATIONS, MODES, SCATTERING
+
+    pts = np.zeros((1, 3, MAX_POINTS, 3), np.float32)
+    g = np.zeros((1, len(GLOBAL_NAMES)), np.float32)
+    allt = np.concatenate([np.asarray(t) for t, _ in w.measurements.values()])
+    g[0, 4], g[0, 5] = np.log10(allt.min()), np.log10(allt.max())
+    for qi, q in enumerate(QUANTITY_NAMES):
+        if q not in w.measurements:
+            continue
+        t, v = map(np.asarray, w.measurements[q])
+        if t.size > MAX_POINTS:  # training never saw more points: an even subsample
+            idx = np.unique(np.round(np.linspace(0, t.size - 1, MAX_POINTS)).astype(int))
+            t, v = t[idx], v[idx]
+        m = t.size
+        pts[0, qi, :m, 0] = np.log10(t)
+        pts[0, qi, :m, 2] = 1
+        if q == "seebeck":
+            pts[0, qi, :m, 1] = v / BOLTZMANN_OVER_E_V_PER_K
+        elif q == "resistivity":
+            logs = np.log10(v)
+            pts[0, qi, :m, 1] = logs - logs.mean()
+            g[0, 0], g[0, 2] = 1, logs.mean() / 3
+        else:
+            scale = float(np.median(np.abs(v))) or 1e-12
+            pts[0, qi, :m, 1] = np.arcsinh(v / scale)
+            g[0, 1], g[0, 3] = 1, (np.log10(scale) + 3) / 3
+    c = np.zeros((1, len(CONDITION_NAMES)), np.float32)
+    c[0, CONFIGURATIONS.index(w.configuration)] = 1
+    c[0, 3 + SCATTERING.index(w.scattering)] = 1
+    c[0, 3 + len(SCATTERING) + MODES.index(w.mode)] = 1
+    c[0, -2], c[0, -1] = math.log(w.n1) / math.log(12), math.log(w.n2) / math.log(12)
+    return torch.from_numpy(pts), torch.from_numpy(g), torch.from_numpy(c)
+
+
+def _flow_a_candidates(
+    request: FitRequest, level: str, path: str
+) -> tuple[list[dict[str, float]], str | None]:
+    import torch
+
+    from neural_start.fitcheck import physical_values, to_reference_potential
+
+    w = _window(request)
+    try:
+        net, mean, std, _ = _flow_a(path)
+        torch.manual_seed(SEED)
+        with torch.no_grad():
+            samples, probs = net.sample(*_flow_a_inputs(w), SAMPLES)
+    except Exception as error:  # a law or mode the net was not trained on
+        return [], str(error)
+    samples = samples.double().numpy()[0] * std + mean
+    p = probs.double().numpy()[0]
+    branches = [(False, False)]
+    if w.configuration == "vb_cb":
+        branches = [(p[0] > 0.5, p[1] > 0.5)]
+        if 0.2 < p[0] < 0.8:
+            branches.append((p[0] <= 0.5, p[1] > 0.5))
+        if 0.2 < p[1] < 0.8:
+            branches.append((p[0] > 0.5, p[1] <= 0.5))
+    out = []
+    for j in range(SAMPLES):
+        for b, (zero_density, zero_gap) in enumerate(branches):
+            if b and j >= BRANCH_SAMPLES:
+                break
+            values = physical_values(w, samples[j], bool(zero_density), bool(zero_gap), "a")
+            if not values:
+                continue
+            if level != "fermi_energy":
+                try:
+                    values = to_reference_potential(w, values)
+                except Exception:
+                    continue
+            out.append({n: float(values[n]) for n in STRUCT if n in values})
+    return out, None
+
+
+def _flow_c_candidates(
+    request: FitRequest, level: str, path: str
+) -> tuple[list[dict[str, float]], str | None]:
+    from seeband_core.structure_view import build_structure_view, default_bounds
+
+    from neural_start.fitcheck import to_fermi_energy, to_reference_potential
+    from neural_start.strict_bridge import candidates_for
+
+    w = _window(request)
+    cfg, n1, n2 = w.configuration, w.n1, w.n2
+    meas = w.measurements
     settings = ExplicitBands(cfg, uses_chemical_potential=True, band_offset_slope_status="unknown")
     start = dict(request.start)
     if level == "fermi_energy":
@@ -78,9 +197,7 @@ def net_candidates(request: FitRequest, level: str) -> tuple[list[dict[str, floa
         )
     except Exception as error:  # e.g. the view covers acPh only
         return [], str(error)
-    cands = candidates_for(
-        view, checkpoint=_checkpoint(os.environ["SEEBAND_NEURAL_NET_DIR"]), seed=SEED, k=SAMPLES
-    )
+    cands = candidates_for(view, checkpoint=_checkpoint(path), seed=SEED, k=SAMPLES)
     out = []
     for c in cands:
         values = dict(view.values) | dict(c.values)
