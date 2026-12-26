@@ -4,8 +4,9 @@
 `neural_band_fit` uses its proposals in place of the grid of band 2 layouts in the app's nested
 DPB fit (`band_parameters_from` "nested", S + ρ and S + ρ + R_H). The two-step fit, its χ² and the
 test that keeps band 2 are the core's own: the net only chooses where the fits start. Δ and m₂/m₁
-are estimated when their χ² profiles close inside the search range (the grid reported its window
-instead).
+are estimated when their χ² profiles close inside the search range, no fit the search made is lower
+than the choice, and none as good (inside the χ² window) lies outside the range the profiles
+bracket. The grid reported its window instead.
 
 ## What the net is
 
@@ -46,11 +47,12 @@ known minimum within 4·max(1, χ²/ν)): the net finds it in 478 (99.6 %), the 
 +9.8 points, 95 % interval +7.1…+12.7. With R_H: 99.5 against 83.6 % of 183 windows. Median time
 23.5 s against 20.1 s.
 
-Published samples (the 60 explicit DPB fits of the fit benchmark, this core): physics score 80.0
-with 4 hard failures, against 79.46 and 4 for the grid; 5 fits better, 4 worse by the benchmark's
-gate. The same search with the trained torch net's own draws scored 79.52 with 3: where two band 2
-layouts lie within the χ² window of each other (undoped Mg₂Si, 0.37 eV × 0.50 against
-0.45 eV × 1.26, χ² of S and R_H 54.4 against 57.1), which one the 32 draws reach is chance.
+Published samples (the 60 explicit DPB fits of the fit benchmark, this core): physics score 79.8
+with 4 hard failures and no false confidence, against 79.46 and 4 for the grid; 5 fits better,
+4 worse by the benchmark's gate. Where two band 2 layouts lie within the χ² window of each other
+(undoped Mg₂Si, 0.37 eV × 0.50 against 0.45 eV × 1.26, χ² of S and R_H 54.4 against 57.1), which
+one the 32 draws reach is chance (the torch net's own draws found the other, and scored 79.52
+with 3 hard failures); Δ and m₂/m₁ are then not determined.
 
 ## Limits
 
@@ -59,6 +61,5 @@ layouts lie within the χ² window of each other (undoped Mg₂Si, 0.37 eV × 0.
 - It was trained with a band offset that does not change with T; with a held slope it still reads
   the curves as if Δ were constant.
 - Where its proposals miss a minimum, nothing else looks for it: there is no fallback search.
-- A second layout inside the χ² window of the choice, but in another valley, does not yet change
-  the statuses: the profiles stay in the chosen valley.
+- A second valley as good as the choice is seen only if the search fitted a point in it.
 - Resistivity must be positive and every point finite for the net to read the curves.

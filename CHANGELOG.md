@@ -6,12 +6,13 @@
   from the layouts a neural net proposes from the curves, not from a grid of
   offsets and mass ratios. Each layout still starts the same two-step fit, and
   band 2 is kept by the same χ² test of S (+ R_H). Δ and m₂/m₁ are now called
-  estimated when their χ² profiles close inside the search range, and no grid
-  window is shown. On 480 synthetic windows from the net's own training
+  estimated when their χ² profiles close inside the search range and no other
+  fit the search made is as good outside the range they bracket; no grid window
+  is shown. On 480 synthetic windows from the net's own training
   generator it finds the best known minimum in 99.6 % against 89.8 % for the
   grid. On the 60 published DPB fits of the benchmark it is on a par with the
-  grid (physics score 80.0 against 79.5, 4 hard failures against 4; another set
-  of draws gave 79.5 and 3). It takes a median 23.5 s against 20.1 s, and
+  grid (physics score 79.8 against 79.5, 4 hard failures against 4, no false
+  confidence). It takes a median 23.5 s against 20.1 s, and
   there is no other search behind it. Results of these fits change. The fit log
   and the summary name the neural net. See
   `packages/seeband_core/docs/start-net.md`.
