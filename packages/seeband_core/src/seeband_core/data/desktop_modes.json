@@ -1788,7 +1788,7 @@
       "id": "D11",
       "title": "Defaults and steps differ between windows of the same model",
       "desktop": "SPB mass and E_F start at 1.01 and 100 in S, -1.00 and -100 in S + rho, 1.00 and 100 in S + rho + R_H. The G step is 1 in S + rho and 100 in S + rho + R_H, and the F step is 100 and 1000.",
-      "web": "Exact port keeps the defaults. Agree whether to unify them when building the form in FS5.",
+      "web": "Exact port keeps the defaults, except the SPB S mass, now 1 (D37). Agree whether to unify them when building the form in FS5.",
       "resolved_by": "#45 (FS5)",
       "source": [
         "seeband.py:619",
