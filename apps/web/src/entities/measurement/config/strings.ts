@@ -149,7 +149,9 @@ export const MEASUREMENT_STRINGS = {
     hallSignNotice: (positive: boolean) =>
       positive ? "R_H > 0, S says n-type" : "R_H < 0, S says p-type",
     hallSignFitNotice: (positive: boolean) =>
-      positive ? "R_H > 0, the fit gives R_H < 0" : "R_H < 0, the fit gives R_H > 0",
+      positive
+        ? "R_H > 0, the fit gives R_H < 0"
+        : "R_H < 0, the fit gives R_H > 0",
     flipSign: "Flip sign",
     signFlipped: "Sign flipped",
     undoFlip: "Undo",

@@ -233,9 +233,7 @@ class _BandEngineFit(EngineFit):
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
         self.single_band = not fit_mode.id.startswith("dpb")
-        self.mixed_types = (
-            self.explicit is not None and self.explicit.band_configuration == "vb_cb"
-        )
+        self.mixed_types = self.explicit is not None and self.explicit.band_configuration == "vb_cb"
         # Alloy disorder, with or without grain boundaries: amplitude F and band-2 weight G.
         self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the

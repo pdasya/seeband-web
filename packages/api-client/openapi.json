@@ -4848,6 +4848,21 @@
                                   ],
                                   "affects_fit": true,
                                   "condition": "fit_result"
+                                },
+                                {
+                                  "id": "hall_sign_missed",
+                                  "severity": "caution",
+                                  "message_key": "known_issue.hall_sign_missed",
+                                  "fixed_by": "#380",
+                                  "scattering": [],
+                                  "curve_kinds": [
+                                    "measured"
+                                  ],
+                                  "columns": [
+                                    "hall_m3_per_c"
+                                  ],
+                                  "affects_fit": true,
+                                  "condition": "fit_result"
                                 }
                               ],
                               "stages": [
@@ -11105,7 +11120,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"8043c270c462fda12478ec62ddca7ec9\""
+                "example": "\"a0d7fde0a113d198422aa614513c3b08\""
               }
             }
           },

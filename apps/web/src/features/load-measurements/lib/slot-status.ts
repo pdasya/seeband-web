@@ -3,11 +3,13 @@ import { type SessionData } from "@entities/measurement";
 import { type SessionState } from "@entities/session";
 import type { Quantity } from "@shared/api";
 
-export type FitSignConflict = "fit_negative_on_positive" | "fit_positive_on_negative";
+export type FitSignConflict =
+  "fit_negative_on_positive" | "fit_positive_on_negative";
 
 /** A finished fit of bands of both types whose R_H has the other sign than the data's. */
 const fitSignConflictOf = (state: SessionState): FitSignConflict | null => {
   const { fit } = state;
+
   if (
     fit.status !== "done" ||
     !fit.result.known_issues.includes("hall_sign_missed")
