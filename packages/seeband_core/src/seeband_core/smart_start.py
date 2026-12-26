@@ -4,8 +4,8 @@ layout for explicit DPB or a quick pre-fit for the other models.
 The carrier type (the user's, or S in its coolest lobe) places E_F so that at T = 0 only bands of
 that type hold carriers; a model with no band of that type keeps its E_F, so the fit shows the
 mismatch. The answer is the lowest χ² on every point in the fit range of the given start, the
-placed start and the net's layout or the pre-fit, so it is never worse than what it was given. Nothing here
-changes the full fit.
+placed start and the net's layout or the pre-fit, so it is never worse than what it was given.
+Nothing here changes the full fit.
 """
 
 from collections.abc import Collection, Mapping
