@@ -502,8 +502,8 @@ def _another_band_solution(
 ) -> bool:
     """Whether `values` puts a band parameter elsewhere than `best`: an energy (in K) by more than
     a tenth of its value or of T_max, whichever is larger, as the engine counts minima apart, the
-    net doping exponent by a tenth of 1 or more, any other by more than a tenth of its value. A minimum
-    that differs only in the parameters S leaves to the second step is the same band solution."""
+    net doping exponent by a tenth of 1 or more, any other by more than a tenth of its value. A
+    minimum that differs only in the parameters S leaves to the second step is the same band solution."""
     for n in band:
         a, b = float(values[n]), float(best[n])
         energy = "energy" in n or "offset" in n or n == "mu_300_k"

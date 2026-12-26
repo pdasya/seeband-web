@@ -295,9 +295,9 @@ class ExplicitBands:
     α < 0, and a lower valence band 2 that rises towards band 1 has α > 0.
 
     `net_doping_exponent` is γ of D(T) = D₃₀₀·(T/300 K)^γ with D = n − p (experimental): an
-    effective law at constant masses, meant for 300 K and above. S of one band fixes only D/m^(3/2), so
-    without R_H(T) a mass or a gap that changes with T, a second band or minority carriers can give
-    the same γ, and even with R_H it absorbs what the model leaves out. With
+    effective law at constant masses, meant for 300 K and above. S of one band fixes only
+    D/m^(3/2), so without R_H(T) a mass or a gap that changes with T, a second band or minority
+    carriers can give the same γ, and even with R_H it absorbs what the model leaves out. With
     `uses_net_doping_exponent` γ is instead the parameter `net_doping_exponent`, which a fit may
     change. D vanishes or diverges at 0 K, so γ cannot go with E_F(0) either.
     """
