@@ -209,7 +209,7 @@ describe("uncertainties", () => {
             },
           },
         },
-      }) as FitState;
+      }) as unknown as FitState;
     // The neural net's χ² window; without one, no narrower local error takes its place.
     expect(
       uncertainties(
