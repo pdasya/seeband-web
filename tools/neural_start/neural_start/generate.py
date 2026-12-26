@@ -158,9 +158,9 @@ def generate_one(seed: int, index: int, slope: bool = True) -> Generated:
 def _generator(model: str):
     if model == "dpb":
         return generate_one
-    from neural_start import kpb
+    from neural_start import kpb, tpb
 
-    return {"kpb": kpb.generate_one}[model]
+    return {"kpb": kpb.generate_one, "tpb": tpb.generate_one}[model]
 
 
 def _work(args: tuple[int, int, int, bool, str]) -> list[Generated]:
@@ -311,9 +311,9 @@ def _codes(model: str) -> dict[str, tuple[str, ...]]:
             "scattering": SCATTERING,
             "mode": MODES,
         }
-    from neural_start import kpb
+    from neural_start import kpb, tpb
 
-    return {"kpb": kpb.CODES}[model]
+    return {"kpb": kpb.CODES, "tpb": tpb.CODES}[model]
 
 
 def _previous(

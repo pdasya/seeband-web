@@ -140,12 +140,13 @@ class StartNet(nn.Module):
         components: int = 8,
         alpha_condition: bool = False,
         conditions: int = 0,
+        targets: int = 0,
     ) -> None:
         super().__init__()
         if variant not in VARIANTS:
             raise ValueError(f"unknown variant {variant}")
         self.variant = variant
-        self.dim = len(TARGETS)
+        self.dim = targets or len(TARGETS)
         context = 192
         self.encoder = Encoder(variant, context, alpha_condition, conditions)
         self.branch = nn.Linear(context, 2)

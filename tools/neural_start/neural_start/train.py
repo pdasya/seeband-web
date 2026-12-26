@@ -32,6 +32,8 @@ class TrainConfig:
     snapshots_min: tuple[float, ...] = ()
     # Condition columns of a model other than DPB (0: DPB's `CONDITION_NAMES`).
     conditions: int = 0
+    # Target columns of a model other than DPB (0: DPB's `TARGETS`).
+    targets: int = 0
 
 
 def device() -> torch.device:
@@ -104,7 +106,10 @@ def train(
     train_data = Rows(examples, np.asarray(train_index), mean, std)
     val_data = Rows(examples, np.asarray(val_index), mean, std)
     net = StartNet(
-        config.variant, alpha_condition=config.alpha_condition, conditions=config.conditions
+        config.variant,
+        alpha_condition=config.alpha_condition,
+        conditions=config.conditions,
+        targets=config.targets,
     ).to(dev)
     optimizer = torch.optim.AdamW(net.parameters(), lr=config.learning_rate, weight_decay=1e-5)
     # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
@@ -211,6 +216,7 @@ def load_net(path: Path) -> tuple[StartNet, np.ndarray, np.ndarray, dict[str, ob
         saved["config"]["variant"],
         alpha_condition=saved["config"].get("alpha_condition", False),
         conditions=saved["config"].get("conditions", 0),
+        targets=saved["config"].get("targets", 0),
     )
     net.load_state_dict(saved["state"])
     net.eval()

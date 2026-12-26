@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--out", type=Path, default=None, help="results folder")
     parser.add_argument("--count", type=int, default=10_000)
-    parser.add_argument("--model", choices=("dpb", "kpb"), default="dpb")
+    parser.add_argument("--model", choices=("dpb", "kpb", "tpb"), default="dpb")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--processes", type=int, default=0, help="0: fastest from the profile")
     parser.add_argument("--train-count", type=int, default=300_000)
