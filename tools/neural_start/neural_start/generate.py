@@ -155,9 +155,18 @@ def generate_one(seed: int, index: int, slope: bool = True) -> Generated:
     return out
 
 
-def _work(args: tuple[int, int, int, bool]) -> list[Generated]:
-    seed, lo, hi, slope = args
-    return [generate_one(seed, i, slope) for i in range(lo, hi)]
+def _generator(model: str):
+    if model == "dpb":
+        return generate_one
+    from neural_start import kpb
+
+    return {"kpb": kpb.generate_one}[model]
+
+
+def _work(args: tuple[int, int, int, bool, str]) -> list[Generated]:
+    seed, lo, hi, slope, model = args
+    one = _generator(model)
+    return [one(seed, i, slope) for i in range(lo, hi)]
 
 
 def write_shard(path: Path, items: list[Generated]) -> dict[str, int]:
@@ -224,15 +233,18 @@ def generate(
     processes: int,
     progress: bool = True,
     slope: bool = True,
+    model: str = "dpb",
 ) -> dict[str, object]:
     """Structures 0 … count−1 into `out_dir`. A folder that already holds the first ones (same
     seed, generator and slope) is extended: only the new indices are generated, as new shards,
     so a larger set keeps the smaller one as its prefix."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    old = _previous(out_dir, seed, slope, count)
+    if model != "dpb":
+        slope = False
+    old = _previous(out_dir, seed, slope, count, model)
     first = int(old["count"]) if old else 0
     chunk = 25
-    tasks = [(seed, lo, min(lo + chunk, count), slope) for lo in range(first, count, chunk)]
+    tasks = [(seed, lo, min(lo + chunk, count), slope, model) for lo in range(first, count, chunk)]
     start = time.perf_counter()
     buffer: list[Generated] = []
     shards: list[dict[str, object]] = list(old["shards"]) if old else []
@@ -281,15 +293,8 @@ def generate(
             "cpus": os.cpu_count(),
             "python": platform.python_version(),
         },
-        "codes": {
-            "configuration": CONFIGURATIONS,
-            "offset_class": OFFSET_CLASSES,
-            "fill_class": FILL_NAMES,
-            "scattering": SCATTERING,
-            "mode": MODES,
-            "quantity": QUANTITY_NAMES,
-            "status": STATUS,
-        },
+        "model": model,
+        "codes": {**_codes(model), "quantity": QUANTITY_NAMES, "status": STATUS},
         "shards": shards,
         "extended_from": ([*old.get("extended_from", []), int(old["count"])] if old else []),
     }
@@ -297,16 +302,38 @@ def generate(
     return index
 
 
-def _previous(out_dir: Path, seed: int, slope: bool, count: int) -> dict[str, object] | None:
+def _codes(model: str) -> dict[str, tuple[str, ...]]:
+    if model == "dpb":
+        return {
+            "configuration": CONFIGURATIONS,
+            "offset_class": OFFSET_CLASSES,
+            "fill_class": FILL_NAMES,
+            "scattering": SCATTERING,
+            "mode": MODES,
+        }
+    from neural_start import kpb
+
+    return {"kpb": kpb.CODES}[model]
+
+
+def _previous(
+    out_dir: Path, seed: int, slope: bool, count: int, model: str = "dpb"
+) -> dict[str, object] | None:
     path = out_dir / "index.json"
     if not path.exists():
         return None
     old = json.loads(path.read_text())
-    found = (old["seed"], old["generator_version"], old.get("slope", False))
-    if found != (seed, GENERATOR_VERSION, slope) or old["count"] > count:
+    found = (
+        old["seed"],
+        old["generator_version"],
+        old.get("slope", False),
+        old.get("model", "dpb"),
+    )
+    wanted = (seed, GENERATOR_VERSION, slope, model)
+    if found != wanted or old["count"] > count:
         raise SystemExit(
-            f"{out_dir} holds {old['count']} structures of (seed, generator, slope) {found}; "
-            f"it can only be extended to more structures of {(seed, GENERATOR_VERSION, slope)}"
+            f"{out_dir} holds {old['count']} structures of (seed, generator, slope, model) "
+            f"{found}; it can only be extended to more structures of {wanted}"
         )
     return old
 

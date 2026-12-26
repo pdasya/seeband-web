@@ -30,6 +30,8 @@ class TrainConfig:
     # Minutes at which the best weights so far are also kept (snapshots/<m>min/net.pt), to tell
     # the effect of training time from that of the data size.
     snapshots_min: tuple[float, ...] = ()
+    # Condition columns of a model other than DPB (0: DPB's `CONDITION_NAMES`).
+    conditions: int = 0
 
 
 def device() -> torch.device:
@@ -101,7 +103,9 @@ def train(
     mean, std = standardization(examples, train_index)
     train_data = Rows(examples, np.asarray(train_index), mean, std)
     val_data = Rows(examples, np.asarray(val_index), mean, std)
-    net = StartNet(config.variant, alpha_condition=config.alpha_condition).to(dev)
+    net = StartNet(
+        config.variant, alpha_condition=config.alpha_condition, conditions=config.conditions
+    ).to(dev)
     optimizer = torch.optim.AdamW(net.parameters(), lr=config.learning_rate, weight_decay=1e-5)
     # The epoch count is set by the time budget, so the rate drops on a plateau, not on a plan.
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.3, patience=2)
@@ -204,7 +208,9 @@ def train(
 def load_net(path: Path) -> tuple[StartNet, np.ndarray, np.ndarray, dict[str, object]]:
     saved = torch.load(path / "net.pt", map_location="cpu", weights_only=False)
     net = StartNet(
-        saved["config"]["variant"], alpha_condition=saved["config"].get("alpha_condition", False)
+        saved["config"]["variant"],
+        alpha_condition=saved["config"].get("alpha_condition", False),
+        conditions=saved["config"].get("conditions", 0),
     )
     net.load_state_dict(saved["state"])
     net.eval()

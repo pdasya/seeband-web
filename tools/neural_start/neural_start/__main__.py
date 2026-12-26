@@ -44,11 +44,11 @@ def _profile(out: Path) -> int:
     return int(result["best_processes"])
 
 
-def _generate(out: Path, count: int, seed: int, processes: int) -> None:
+def _generate(out: Path, count: int, seed: int, processes: int, model: str = "dpb") -> None:
     from neural_start.generate import generate
 
-    print(f"Generating {count} structures on {processes} processes:", flush=True)
-    generate(out / "dataset", count, seed, processes)
+    print(f"Generating {count} {model} structures on {processes} processes:", flush=True)
+    generate(out / "dataset", count, seed, processes, model=model)
 
 
 def _report(out: Path) -> None:
@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--out", type=Path, default=None, help="results folder")
     parser.add_argument("--count", type=int, default=10_000)
+    parser.add_argument("--model", choices=("dpb", "kpb"), default="dpb")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--processes", type=int, default=0, help="0: fastest from the profile")
     parser.add_argument("--train-count", type=int, default=300_000)
@@ -105,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         _profile(out)
         return 0
     if args.command == "generate":
-        _generate(out, args.count, args.seed, processes)
+        _generate(out, args.count, args.seed, processes, args.model)
         return 0
     if args.command == "report":
         _report(out)

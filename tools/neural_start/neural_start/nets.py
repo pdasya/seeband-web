@@ -75,7 +75,13 @@ class KernelGrid(nn.Module):
 
 
 class Encoder(nn.Module):
-    def __init__(self, variant: str, context: int = 192, alpha_condition: bool = False) -> None:
+    def __init__(
+        self,
+        variant: str,
+        context: int = 192,
+        alpha_condition: bool = False,
+        conditions: int = 0,
+    ) -> None:
         super().__init__()
         self.variant = variant
         self.grid = KernelGrid(learnable=variant != "mlp", width_decades=0.05)
@@ -86,7 +92,8 @@ class Encoder(nn.Module):
         if variant == "flow_c":
             side = len(STRUCTURE_GLOBAL_NAMES) + self.conditions
         else:
-            side = len(GLOBAL_NAMES) + len(CONDITION_NAMES)
+            # Another model (KPB) brings its own condition columns; DPB's are the default.
+            side = len(GLOBAL_NAMES) + (conditions or len(CONDITION_NAMES))
         if variant == "mlp":
             self.body: nn.Module = nn.Sequential(
                 nn.Flatten(), nn.Linear(6 * GRID_NODES, 512), nn.GELU()
@@ -127,14 +134,20 @@ class Encoder(nn.Module):
 
 
 class StartNet(nn.Module):
-    def __init__(self, variant: str, components: int = 8, alpha_condition: bool = False) -> None:
+    def __init__(
+        self,
+        variant: str,
+        components: int = 8,
+        alpha_condition: bool = False,
+        conditions: int = 0,
+    ) -> None:
         super().__init__()
         if variant not in VARIANTS:
             raise ValueError(f"unknown variant {variant}")
         self.variant = variant
         self.dim = len(TARGETS)
         context = 192
-        self.encoder = Encoder(variant, context, alpha_condition)
+        self.encoder = Encoder(variant, context, alpha_condition, conditions)
         self.branch = nn.Linear(context, 2)
         self.components = components
         if variant == "mlp":

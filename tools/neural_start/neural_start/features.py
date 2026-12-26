@@ -98,8 +98,18 @@ def _filling_target(d: dict[str, np.ndarray], variant: str) -> np.ndarray:
     return d["structure_d_tilde_asinh"].copy()
 
 
-def build_examples(d: dict[str, np.ndarray], variant: str = "a") -> Examples:
-    """Every usable window of every kept structure."""
+@dataclass
+class WindowInputs:
+    windows: np.ndarray
+    rows: np.ndarray
+    points: np.ndarray
+    globals_: np.ndarray
+    rho_scale: np.ndarray
+    hall_scale: np.ndarray
+
+
+def window_inputs(d: dict[str, np.ndarray]) -> WindowInputs:
+    """Points and globals of every usable window of every kept structure, for any model."""
     kept = d["structure_status"] == 0
     row_of = {int(i): r for r, i in enumerate(d["structure_index"].astype(np.int64))}
     windows = np.flatnonzero(d["window_usable"] == 1)
@@ -145,6 +155,15 @@ def build_examples(d: dict[str, np.ndarray], variant: str = "a") -> Examples:
                 glob[k, 1] = 1.0
                 glob[k, 3] = (np.log10(scale) + 3.0) / 3.0
     rows = np.array([row_of[int(s)] for s in d["window_structure"][windows]], dtype=np.int64)
+    return WindowInputs(windows, rows, points, glob, rho_scale, hall_scale)
+
+
+def build_examples(d: dict[str, np.ndarray], variant: str = "a") -> Examples:
+    """Every usable window of every kept structure."""
+    w = window_inputs(d)
+    windows, rows, points, glob = w.windows, w.rows, w.points, w.globals_
+    rho_scale, hall_scale = w.rho_scale, w.hall_scale
+    n = windows.size
 
     def col(name: str) -> np.ndarray:
         return d[f"structure_{name}"][rows]
