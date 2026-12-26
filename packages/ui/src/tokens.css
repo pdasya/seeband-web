@@ -49,6 +49,8 @@
   --warning-background: #fff7ed;
   --warning-foreground: #7c2d12;
   --warning-badge-foreground: #9a3412;
+  /* A neutral badge's text: zinc-500 is 4.4:1 on its zinc-100, below 4.5:1; this is 7.0:1. */
+  --neutral-badge-foreground: var(--color-zinc-600);
   --success-border: #bbf7d0;
   --success-background: #f0fdf4;
   --success-foreground: #166534;
