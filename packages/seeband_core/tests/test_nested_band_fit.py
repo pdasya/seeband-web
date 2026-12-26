@@ -29,6 +29,8 @@ def _grid(monkeypatch):
     import seeband_core.neural_band_fit as neural
 
     monkeypatch.setattr(neural, "fit_neural", nested.fit_nested)
+
+
 VB_CB = ExplicitBands("vb_cb")
 # p-type, the conduction band 0.2 eV above the valence band edge (a grid value), so the hole
 # band holds the carriers and the electrons start to count at the top of the window.

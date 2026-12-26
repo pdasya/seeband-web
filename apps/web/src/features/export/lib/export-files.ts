@@ -151,14 +151,19 @@ const nestedQualifier = (fit: FitState): string[] => {
           settled: nested.settled !== false,
           symbols,
         })
-      : (nested.search === "net"
-          ? fitText.algorithm.bandsFromNet
-          : fitText.algorithm.bandsFromGrid)(
-          nested.points,
-          nested.band_2_kept,
-          symbols,
-          searchedBand(nested),
-        ),
+      : nested.search === "net"
+        ? fitText.algorithm.bandsFromNet(
+            nested.proposals ?? 0,
+            nested.band_2_kept,
+            symbols,
+            searchedBand(nested),
+          )
+        : fitText.algorithm.bandsFromGrid(
+            nested.points,
+            nested.band_2_kept,
+            symbols,
+            searchedBand(nested),
+          ),
   ];
 };
 

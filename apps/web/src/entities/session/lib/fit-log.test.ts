@@ -346,6 +346,7 @@ test("a nested DPB fit from the neural net names the net, not a grid", () => {
           window_open: {},
           elapsed_s: 20,
           search: "net",
+          proposals: 32,
         },
       },
     } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
@@ -356,8 +357,8 @@ test("a nested DPB fit from the neural net names the net, not a grid", () => {
     fit: result,
     startNet: null,
   });
-  expect(log[2]?.title).toBe("Neural net: 33 band 2 layouts");
-  expect(log[2]?.text).toContain("proposed by the neural net");
+  expect(log[2]?.title).toBe("Neural net: 32 band 2 layouts");
+  expect(log[2]?.text).toContain("Layouts proposed from the data");
   expect(log[3]?.text).toContain("free near each");
 });
 

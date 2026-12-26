@@ -144,6 +144,17 @@ describe("fitFailureText", () => {
     );
   });
 
+  test("explains a failure after the neural net's note", () => {
+    const inside =
+      "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put on its bound, not fitted there";
+    const noted = `The neural net gave no usable start (no reason). ${inside}`;
+    for (const message of [inside, noted]) {
+      expect(fitFailureText(done({ status: "failed", message }))).toContain(
+        "could not be fitted inside its bounds",
+      );
+    }
+  });
+
   test("is in our words, with a text for an unknown code", () => {
     expect(fitFailureText(failed("fit_timeout"))).toContain("time limit");
     expect(fitFailureText(failed("stream_ended"))).toContain("connection");

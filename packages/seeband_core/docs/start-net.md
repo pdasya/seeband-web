@@ -6,7 +6,9 @@ DPB fit (`band_parameters_from` "nested", S + ρ and S + ρ + R_H). The two-step
 test that keeps band 2 are the core's own: the net only chooses where the fits start. Δ and m₂/m₁
 are estimated when their χ² profiles close inside the search range, no fit the search made is lower
 than the choice, and none as good (inside the χ² window) lies outside the range the profiles
-bracket. The grid reported its window instead.
+bracket. `NestedGrid.window` is then the profiles' range; otherwise it is the span of the fits as
+good as the choice, open at both ends. `NestedGrid.proposals` counts the net's layouts, 0 when it
+gave none.
 
 ## What the net is
 

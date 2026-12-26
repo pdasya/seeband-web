@@ -431,7 +431,7 @@ class _NestedDpbRun:
         if self.on_iteration is not None:
             # One event per fit (band 2 far away, each grid point, each refined minimum), with
             # the S (+ R_H) score that chooses band 2. It has no solver stage, and `start` names
-            # the fit ("far", "grid <n>" or "refined"), so each event is a jump, not a step.
+            # the fit ("far", "grid <n>", "candidate <n>" from the neural net or "refined"), so each event is a jump, not a step.
             point = (
                 f"{kind} {result.parameters['band_offset_k'] / K_PER_EV:.3f} eV"
                 f" x {result.parameters['mass_ratio']:.3g}"

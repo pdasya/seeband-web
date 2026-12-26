@@ -47,7 +47,7 @@ const noneText = (
         nested.bands_kept ?? [],
         nested.settled !== false,
       )
-    : text.noneGrid(
+    : (nested.search === "net" ? text.noneNet : text.noneGrid)(
         nested.band_2_kept,
         searchedBand(nested),
         offsetSymbol(nested),

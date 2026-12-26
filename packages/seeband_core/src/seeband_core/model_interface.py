@@ -830,8 +830,11 @@ class NestedGrid:
     # are not settled and reported not determined.
     settled: bool = True
     # "net": explicit DPB placed band 2 from the neural net's proposals instead of a grid
-    # (`neural_band_fit`); `points` then counts the proposals fitted, and `window` is empty.
+    # (`neural_band_fit`). `points` then counts the layouts fitted (the start and `proposals` of
+    # the net), and `window` is the χ² profiles' range where Δ and m2/m1 are determined, else the
+    # span of the fits inside the χ² window, open on both ends.
     search: Literal["grid", "net"] = "grid"
+    proposals: int = 0
 
 
 @dataclass(frozen=True)

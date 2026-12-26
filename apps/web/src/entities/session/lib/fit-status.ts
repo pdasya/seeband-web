@@ -148,7 +148,15 @@ export const fitFailureText = (fit: FitState): string | null => {
     }
     const fixed: Record<string, string> = text.resultFailures;
 
-    return fixed[fit.result.message ?? ""] ?? text.resultFailed;
+    const message = fit.result.message ?? "";
+    // A note can come before the failure, as when the neural net gave no layouts.
+    const key = Object.keys(fixed).find(
+      (k) => message === k || message.endsWith(`. ${k}`),
+    );
+
+    return key === undefined
+      ? text.resultFailed
+      : (fixed[key] ?? text.resultFailed);
   }
 
   if (fit.status !== "failed") {

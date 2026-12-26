@@ -22,6 +22,7 @@ same curves give the same samples.
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -29,7 +30,7 @@ from importlib import resources
 import numpy as np
 from scipy.special import erf
 
-from seeband_core.model_interface import Measurement
+from seeband_core.model_interface import Measurement, Quantity
 
 FLOW_TRANSFORMS = 5
 BINS = 8
@@ -50,7 +51,8 @@ class NetInputs:
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
-    return 0.5 * x * (1.0 + erf(x / math.sqrt(2.0)))
+    out: np.ndarray = 0.5 * x * (1.0 + erf(x / math.sqrt(2.0)))
+    return out
 
 
 def _conv1d(x: np.ndarray, weight: np.ndarray, bias: np.ndarray) -> np.ndarray:
@@ -59,12 +61,14 @@ def _conv1d(x: np.ndarray, weight: np.ndarray, bias: np.ndarray) -> np.ndarray:
     pad = k // 2
     padded = np.pad(x, ((0, 0), (0, 0), (pad, pad)))
     windows = np.lib.stride_tricks.sliding_window_view(padded, k, axis=2)
-    return np.einsum("bclk,ock->bol", windows, weight) + bias[None, :, None]
+    out: np.ndarray = np.einsum("bclk,ock->bol", windows, weight) + bias[None, :, None]
+    return out
 
 
 def _softmax(x: np.ndarray) -> np.ndarray:
     e = np.exp(x - x.max(axis=-1, keepdims=True))
-    return e / e.sum(axis=-1, keepdims=True)
+    out: np.ndarray = e / e.sum(axis=-1, keepdims=True)
+    return out
 
 
 def _rqs_inverse(y: np.ndarray, phi: np.ndarray) -> np.ndarray:
@@ -117,7 +121,7 @@ class StartNet:
 
     def inputs(
         self,
-        measurements: dict[str, Measurement],
+        measurements: Mapping[Quantity, Measurement],
         configuration: str,
         scattering: str,
         mode: str,
@@ -133,10 +137,11 @@ class StartNet:
         glob[0, self.globals.index("log_t_min")] = np.log10(everything.min())
         glob[0, self.globals.index("log_t_max")] = np.log10(everything.max())
         for qi, quantity in enumerate(self.quantities):
-            if quantity not in measurements:
+            measurement = next((m for q, m in measurements.items() if q == quantity), None)
+            if measurement is None:
                 continue
-            t = np.asarray(measurements[quantity].temperature_k, dtype=float)
-            v = np.asarray(measurements[quantity].values, dtype=float)
+            t = np.asarray(measurement.temperature_k, dtype=np.float64)
+            v = np.asarray(measurement.values, dtype=np.float64)
             if t.size > self.max_points:
                 # Training never saw more points: an even subsample of the window.
                 keep = np.unique(np.round(np.linspace(0, t.size - 1, self.max_points)).astype(int))

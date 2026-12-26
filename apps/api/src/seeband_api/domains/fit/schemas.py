@@ -107,12 +107,12 @@ class FitApiRequest(BandInputs):
     start net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one
     with the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its
     `diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band
-    offsets and mass ratios for bands 2
-    and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor (the band
-    of the majority type), with E_K as requested (`nested_three_band_fit`). It streams one event per
-    layout or grid point, with no stage. With E_F held it searches no grid, as the grid would move E_F: it
-    fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or,
-    with no band parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
+    offsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the
+    band that is not the anchor (the band of the majority type), with E_K as requested
+    (`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With
+    E_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,
+    and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left
+    to fit, `joint`. `joint`, the default, fits every quantity at once,
     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms
     take none of these but `measured_points`."""
 

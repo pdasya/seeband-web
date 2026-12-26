@@ -28,7 +28,7 @@ so.
 import dataclasses
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
@@ -46,6 +46,7 @@ from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_interface import (
     Bounds,
     ExplicitBands,
+    FitDiagnostics,
     FitRequest,
     FitResult,
     IterationCallback,
@@ -89,7 +90,16 @@ LOWER_TOLERANCE = 1e-6
 # Beyond e^700 a scale overflows a float; any bound on it is far inside.
 MAX_LOG_SCALE = 700.0
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
-NO_NET = "The neural net gave no usable start: the fit started from the current values only"
+# Δ and m2/m1: their ranges and whether each end is open.
+Window = tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]]
+NO_NET = (
+    "The neural net gave no usable start: band 2 started from the current values and the fit of"
+    " one band only"
+)
+FORCED_IN = (
+    "Band 2 is not needed, but its bounds keep it close enough to change the curves: the values"
+    " are the best layout found inside them"
+)
 NOT_INSIDE = (
     "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put"
     " on its bound, not fitted there"
@@ -218,7 +228,7 @@ def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float
     net = dpb_start_net()
     try:
         inputs = net.inputs(
-            dict(request.measurements),
+            request.measurements,
             bands.band_configuration,
             (request.scattering or "").removesuffix("GB"),
             request.fit_mode,
@@ -251,7 +261,7 @@ def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float
     return out, None
 
 
-def _box(request: FitRequest, name: str, nodes: list[float]) -> Bounds:
+def _box(request: FitRequest, name: str, nodes: Sequence[float]) -> Bounds:
     """The grid's search range cut by the user's bounds, as an interval; the user's bounds alone
     where they lie outside it."""
     lower, upper = min(nodes), max(nodes)
@@ -344,14 +354,14 @@ class _Search:
         start[run.level] = edge + depth
         if run.fitted_m1:
             m1 = mass / (run.n2 ** (2 / 3) * ratio if band2_major else run.n1 ** (2 / 3))
-            b = request.bounds["m1"]
-            start["m1"] = _clipped(m1, b.lower * 1.01, b.upper * 0.99)
-        b = request.bounds.get("B")
-        if b is not None and "B" in start:
-            start["B"] = _clipped(start["B"], b.lower * 1.01, b.upper * 0.99)
-        b = request.bounds.get(run.level)
-        if b is not None:
-            start[run.level] = _clipped(start[run.level], b.lower + 1.0, b.upper - 1.0)
+            m = request.bounds["m1"]
+            start["m1"] = _clipped(m1, m.lower * 1.01, m.upper * 0.99)
+        shape = request.bounds.get("B")
+        if shape is not None and "B" in start:
+            start["B"] = _clipped(start["B"], shape.lower * 1.01, shape.upper * 0.99)
+        level = request.bounds.get(run.level)
+        if level is not None:
+            start[run.level] = _clipped(start[run.level], level.lower + 1.0, level.upper - 1.0)
         return start
 
     def point(self, cand: Mapping[str, float]) -> FitResult | None:
@@ -439,29 +449,45 @@ class _Search:
 
     def bracketed(
         self, chosen: FitResult, score: float, dof: int, fitted: list[FitResult]
-    ) -> bool:
-        """Whether Δ and m2/m1 are determined: every profile leaves the χ² window inside the
-        search range, no fit found is lower than the choice, and none as good as it (inside the
-        window) lies outside the range the profiles bracket, in another valley that they cannot
-        reach."""
+    ) -> tuple[bool, Window]:
+        """Whether Δ and m2/m1 are determined, and their range in the χ² window.
+
+        Determined: every profile leaves the window inside the search range, no fit found is
+        lower than the choice, and none as good as it (inside the window) lies outside the range
+        the profiles bracket, in another valley that they cannot reach. The range is then the
+        profiles' exits; otherwise the span of the fits inside the window, open on both ends."""
         window = score_window(score, dof)
-        pool = list(fitted)
-        ranges = {}
+        pool = [chosen, *fitted]
+        ranges: dict[str, tuple[float, float]] = {}
         for name in self.box:
             ends = [self._profile_exit(chosen, name, d, window, pool) for d in (-1, 1)]
-            if None in ends:
-                return False
-            ranges[name] = (min(ends), max(ends))
+            low, high = ends
+            if low is None or high is None:
+                return False, _span(pool, window, self.box)
+            ranges[name] = (min(low, high), max(low, high))
         for p in pool:
             q = grid_score(p)
-            if q < score - LOWER_TOLERANCE * max(score, 1.0):
-                return False
-            outside = any(
-                not lo <= p.parameters[name] <= hi for name, (lo, hi) in ranges.items()
+            outside = any(not lo <= p.parameters[name] <= hi for name, (lo, hi) in ranges.items())
+            if q < score - LOWER_TOLERANCE * max(score, 1.0) or (q <= window and outside):
+                return False, _span(pool, window, self.box)
+        return True, (ranges, {name: (False, False) for name in ranges})
+
+
+def _span(pool: list[FitResult], window: float, box: Mapping[str, Bounds]) -> Window:
+    """The span of the fits inside the χ² window, open on both ends: at least this wide."""
+    inside = [p for p in pool if grid_score(p) <= window]
+    ranges = (
+        {
+            name: (
+                min(p.parameters[name] for p in inside),
+                max(p.parameters[name] for p in inside),
             )
-            if q <= window and outside:
-                return False
-        return True
+            for name in box
+        }
+        if inside
+        else {}
+    )
+    return ranges, {name: (True, True) for name in ranges}
 
 
 def _far_in_bounds(
@@ -470,12 +496,12 @@ def _far_in_bounds(
     far_score: float,
     best: FitResult | None,
     threshold: float,
-) -> tuple[FitResult, float]:
+) -> tuple[FitResult, float, bool]:
     """Where band 2 is not needed, the far fit with band 2 moved inside the user's bounds.
 
     A result never leaves the user's bounds. Band 2 goes to the bound on the far side; if it still
     changes the curves there (χ² above the far fit's by more than the band 2 threshold), the bounds
-    force it in and the best point found inside them is returned instead."""
+    force it in and the best point found inside them is returned instead, flagged as forced."""
     request = search.request
     inside = dict(far_fit.parameters)
     for name in ("band_offset_k", "mass_ratio"):
@@ -483,17 +509,17 @@ def _far_in_bounds(
         if name not in request.held and limits is not None:
             inside[name] = min(max(inside[name], limits.lower), limits.upper)
     if all(inside[n] == far_fit.parameters[n] for n in ("band_offset_k", "mass_ratio")):
-        return far_fit, far_score
+        return far_fit, far_score, False
     moved = search.fit_free(inside, {})
     moved_score = grid_score(moved) if moved is not None else math.inf
     if moved is not None and moved_score <= far_score + threshold:
-        return moved, moved_score
+        return moved, moved_score, False
     if best is not None:
-        return best, grid_score(best)
+        return best, grid_score(best), True
     if moved is not None:
-        return moved, moved_score
+        return moved, moved_score, True
     failed = dataclasses.replace(far_fit, parameters=inside, status="failed", message=NOT_INSIDE)
-    return failed, far_score
+    return failed, far_score, False
 
 
 def _distinct_best(points: list[FitResult]) -> list[FitResult]:
@@ -514,7 +540,7 @@ def _distinct_best(points: list[FitResult]) -> list[FitResult]:
 
 def _diagnostics(
     chosen: FitResult, grid: NestedGrid, held_out: set[str], quantities: tuple[Quantity, ...]
-):
+) -> FitDiagnostics | None:
     diagnostics = chosen.diagnostics
     if diagnostics is None:
         return None
@@ -577,18 +603,22 @@ def fit_neural(
     scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
     threshold = 3 * math.log(max(points_of(request, quantities), 2)) * scale
     keep = best is not None and best_score < far_score - threshold
+    forced = False
     if keep:
         assert best is not None
         chosen, chosen_score = best, best_score
     else:
-        chosen, chosen_score = _far_in_bounds(search, far_fit, far_score, best, threshold)
+        chosen, chosen_score, forced = _far_in_bounds(search, far_fit, far_score, best, threshold)
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     statuses = dict(chosen.parameter_status)
+    window: Window = ({}, {})
     if keep:
         fitted = [row[3] for row in run.rows] + refined
-        bracketed = any(chosen is r for r in refined) and search.bracketed(
-            chosen, chosen_score, dof, fitted
-        )
+        if any(chosen is r for r in refined):
+            bracketed, window = search.bracketed(chosen, chosen_score, dof, fitted)
+        else:
+            bracketed = False
+            window = _span([chosen, *fitted], score_window(chosen_score, dof), search.box)
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
@@ -598,7 +628,10 @@ def fit_neural(
         for name in ("B", "G"):
             if name in statuses and statuses[name] not in ("fixed", "held"):
                 statuses[name] = "not_determined"
-        message = chosen.message if chosen.status == "failed" else _band_2_not_needed(quantities)
+        if chosen.status == "failed":
+            message = chosen.message
+        else:
+            message = FORCED_IN if forced else _band_2_not_needed(quantities)
     if not net:
         message = (
             NO_NET + (f" ({refused})" if refused else "") + (f". {message}" if message else "")
@@ -615,10 +648,11 @@ def fit_neural(
         chi2_chosen=chosen_score,
         chi2_threshold=threshold,
         searched={name: (b.lower, b.upper) for name, b in search.box.items()},
-        window={},
-        window_open={},
+        window=window[0],
+        window_open=window[1],
         elapsed_s=time.perf_counter() - run.began,
         search="net",
+        proposals=len(net),
     )
     return dataclasses.replace(
         chosen,

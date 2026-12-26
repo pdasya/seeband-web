@@ -115,7 +115,8 @@ def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outsid
     far = dataclasses.replace(far, parameters=far.parameters | {"band_offset_k": 2.0 * K_PER_EV})
     request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
     search = SimpleNamespace(request=request, fit_free=lambda start, boxes: None)
-    result, _ = neural._far_in_bounds(search, far, 10.0, None, 5.0)
+    result, _, forced = neural._far_in_bounds(search, far, 10.0, None, 5.0)
+    assert not forced
     assert result.status == "failed" and result.message == neural.NOT_INSIDE
     assert result.parameters["band_offset_k"] == 0.5 * K_PER_EV
 
@@ -162,10 +163,52 @@ def test_a_layout_as_good_in_another_valley_leaves_the_bands_not_determined():
     valleys = [(0.37, 0.5, 54.4), (0.6, 5.0, 57.1)]
     chosen = _fake(0.37, 0.5, 54.4)
     other = _fake(0.6, 5.0, 57.1)
-    assert _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
-    assert not _bowl_search(valleys).bracketed(chosen, 54.4, 30, [chosen, other])
+    determined, (ranges, _) = _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
+    assert determined and ranges["band_offset_k"][0] < chosen.parameters["band_offset_k"]
+    determined, (ranges, opened) = _bowl_search(valleys).bracketed(
+        chosen, 54.4, 30, [chosen, other]
+    )
+    # The span of the fits as good as the choice, open at both ends.
+    low, high = ranges["mass_ratio"]
+    assert not determined and low <= 0.5 and high == 5.0
+    assert opened["mass_ratio"] == (True, True)
 
 
 def test_a_profile_fit_lower_than_the_choice_leaves_the_bands_not_determined():
     lower = [(0.37, 0.5, 54.4), (0.43, 0.5, 40.0)]
-    assert not _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])
+    assert not _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])[0]
+
+
+@pytest.mark.parametrize(
+    "mode, held, statuses",
+    [
+        ("dpb_s_rho_rh", frozenset({"m1"}), "estimated"),
+        # S and ρ alone: another layout fits as well, so the bands are not determined.
+        ("dpb_s_rho", frozenset(), "not_determined"),
+    ],
+)
+def test_the_net_fit_result_is_pinned(mode, held, statuses):
+    # Pinned results of this path, regenerated with the net or the search: the net's draws are
+    # seeded and the fit has no wall-clock limits, so the result depends on the code alone.
+    request = _request(fit_mode=mode, held=held, wall_clock_limits=False)
+    if mode == "dpb_s_rho":
+        data = {q: m for q, m in request.measurements.items() if q != "hall"}
+        request = dataclasses.replace(request, measurements=data)
+    result = registry.get("dpb").fit(request)
+    for name in ("band_offset_k", "mass_ratio", "fermi_energy", "A", "B"):
+        assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-6), name
+    assert result.parameter_status["band_offset_k"] == statuses
+    assert result.parameter_status["mass_ratio"] == statuses
+    assert result.diagnostics.engine.nested.points == 33
+
+
+def test_bounds_that_force_band_2_in_say_so(monkeypatch):
+    far = _fake(2.0, 1.0, 100.0)
+    best = _fake(0.4, 1.0, 130.0)
+    request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
+    from types import SimpleNamespace
+
+    moved = _fake(0.5, 1.0, 200.0)
+    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: moved)
+    result, _, forced = neural._far_in_bounds(search, far, 100.0, best, 10.0)
+    assert result is best and forced

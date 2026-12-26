@@ -2,13 +2,14 @@
 
 ## Unreleased
 
-- Core and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
+- Core 0.5.0 and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
   from the layouts a neural net proposes from the curves, not from a grid of
   offsets and mass ratios. Each layout still starts the same two-step fit, and
   band 2 is kept by the same χ² test of S (+ R_H). Δ and m₂/m₁ are now called
   estimated when their χ² profiles close inside the search range and no other
-  fit the search made is as good outside the range they bracket; no grid window
-  is shown. On 480 synthetic windows from the net's own training
+  fit the search made is as good outside the range they bracket. The ± column
+  shows that range as the χ² window, and where Δ and m₂/m₁ are not determined,
+  the span of the fitted layouts as good as the result, open at both ends. On 480 synthetic windows from the net's own training
   generator it finds the best known minimum in 99.6 % against 89.8 % for the
   grid. On the 60 published DPB fits of the benchmark it is on a par with the
   grid (physics score 79.8 against 79.5, 4 hard failures against 4, no false

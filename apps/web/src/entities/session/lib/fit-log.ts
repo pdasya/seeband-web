@@ -147,8 +147,8 @@ const searchStep = (grid: NestedGrid, three: boolean): LogStep => {
 
   return grid.search === "net"
     ? {
-        title: log.nestedNet(grid.points, searchedBand(grid)),
-        text: log.nestedNetText(offsetSymbol(grid)),
+        title: log.nestedNet(grid.proposals ?? 0, searchedBand(grid)),
+        text: log.nestedNetText(offsetSymbol(grid), grid.proposals ?? 0),
       }
     : {
         title: log.nestedGrid(grid.points, searchedBand(grid)),
