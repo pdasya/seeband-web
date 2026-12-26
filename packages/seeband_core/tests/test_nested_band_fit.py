@@ -1,4 +1,7 @@
-"""Nested explicit DPB fit (`band_parameters_from="nested"`): one band, then a band 2 grid."""
+"""The band 2 grid of the nested explicit DPB fit: one band, then a grid of band 2 layouts.
+
+The app's nested DPB fit now places band 2 from the neural net (`test_neural_band_fit.py`); the
+grid stays tested here until it is removed, routed in by `_grid`."""
 
 import dataclasses
 from types import SimpleNamespace
@@ -18,6 +21,14 @@ from seeband_core.nested_band_fit import NESTED_REFUSAL
 from seeband_core.nested_grid import K_PER_EV
 
 T = np.linspace(300.0, 700.0, 9)
+
+
+@pytest.fixture(autouse=True)
+def _grid(monkeypatch):
+    import seeband_core.nested_band_fit as nested
+    import seeband_core.neural_band_fit as neural
+
+    monkeypatch.setattr(neural, "fit_neural", nested.fit_nested)
 VB_CB = ExplicitBands("vb_cb")
 # p-type, the conduction band 0.2 eV above the valence band edge (a grid value), so the hole
 # band holds the carriers and the electrons start to count at the top of the window.

@@ -829,6 +829,9 @@ class NestedGrid:
     # False when TPB's two searched bands moved each other between grid searches, so their places
     # are not settled and reported not determined.
     settled: bool = True
+    # "net": explicit DPB placed band 2 from the neural net's proposals instead of a grid
+    # (`neural_band_fit`); `points` then counts the proposals fitted, and `window` is empty.
+    search: Literal["grid", "net"] = "grid"
 
 
 @dataclass(frozen=True)

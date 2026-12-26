@@ -1,0 +1,591 @@
+"""Explicit DPB fit with band 2 placed from the neural net's proposals instead of a grid.
+
+The fit of `band_parameters_from` "nested" for explicit DPB S + ρ (+ R_H). It keeps the steps of the
+nested fit around the search and replaces the grid of band 2 layouts with the start net
+(`start_net`):
+
+1. Band 2 far away (the one-band model inside DPB), as the nested fit does.
+2. Proposals: the request's own start and `SAMPLES` net samples, turned into band offset, mass
+   ratio, filling and B; for VB + CB also from the other branch (no net carriers, or bands
+   touching) where the net is unsure of it. The search range of the grid, cut by the user's bounds,
+   is a rule: a proposal outside it goes onto its edge.
+3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
+   and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
+4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
+   m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while it sits on an inner side.
+5. Band 2 is kept only if it lowers the χ² of S (+ R_H) by more than 3 ln N · max(1, χ²/ν) below
+   the far fit (the nested fit's rule). Where it is not, the far fit is the result, with band 2
+   moved inside the user's bounds, and Δ and m2/m1 are not determined.
+6. Δ and m2/m1 are estimated only when profiles (each held in turn, stepped 0.03 eV or ×1.3, the
+   other refitted) leave the χ² window on all four sides inside the search range.
+
+The net reads the structure under the base scattering law: it was trained without grain
+boundaries, which change S only through the bands' weights. The fit keeps the user's law. With no
+usable proposal from the net, only the request's start and the far fit remain, and the result says
+so.
+"""
+
+import dataclasses
+import math
+import time
+from collections.abc import Mapping
+
+import numpy as np
+
+from seeband_core import math_module as mm
+from seeband_core.explicit_transport import (
+    density_at_potential,
+    density_settings,
+    explicit_curves,
+    fermi_energy_at_density,
+    independent_explicit_potentials,
+    potential_at_density,
+    zero_temperature_density,
+)
+from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.model_interface import (
+    Bounds,
+    ExplicitBands,
+    FitRequest,
+    FitResult,
+    IterationCallback,
+    NestedGrid,
+    Quantity,
+)
+from seeband_core.nested_band_fit import (
+    FAR_OUT_OF_BOUNDS,
+    NESTED_MODES,
+    NESTED_REFUSAL,
+    _band_2_not_needed,
+    _chosen_by,
+    _clipped,
+    _majority,
+    _NestedDpbRun,
+    _points,
+)
+from seeband_core.nested_grid import (
+    K_PER_EV,
+    POINT_STARTS,
+    RATIOS,
+    REFINE_MOVES,
+    REFINE_STARTS,
+    BandFit,
+    fit_off_grid,
+    grid_score,
+    held_level,
+    points_of,
+    score_window,
+)
+from seeband_core.start_net import dpb_start_net
+
+DISTINCT_EV, DISTINCT_LOG_RATIO, REFINED = 0.03, 0.2, 3
+LOCAL_EV, LOCAL_FACTOR = 0.1, 2.0
+PROFILE_EV, PROFILE_FACTOR, PROFILE_STEPS = 0.03, 1.3, 8
+SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
+# The net's branch probability between these is unsure: the other branch is proposed too.
+UNSURE_BRANCH = (0.2, 0.8)
+STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
+NO_NET = "The neural net gave no usable start: the fit started from the current values only"
+
+
+def _scale_from(
+    request: FitRequest, values: dict[str, float], name: str, quantity: Quantity, slope: float
+) -> dict[str, float]:
+    """The scale `name` (m1) that best matches `quantity` in log space, with the exponent measured
+    from two curves (y ∝ name^k at a fixed E_F), not assumed."""
+    if quantity not in request.measurements or name not in values:
+        return values
+    measurement = request.measurements[quantity]
+    data = np.asarray(measurement.values, dtype=float)
+    bands = request.explicit_bands
+    assert bands is not None
+    n1, n2 = request.band_1_degeneracy, request.band_2_degeneracy
+
+    def curve(scale: float) -> np.ndarray:
+        p = values | {name: scale}
+        settings = density_settings(ExplicitBands(bands.band_configuration), p, n1, n2)
+        if slope:
+            settings = dataclasses.replace(settings, band_offset_slope_ev_per_k=slope)
+        curves = explicit_curves(
+            *(settings, request.fit_mode, p, np.asarray(measurement.temperature_k, dtype=float)),
+            *(request.scattering.removesuffix("GB") if request.scattering else None, n1, n2),
+            kind="measured",
+        )
+        return np.asarray(curves[CURVE_NAMES[quantity]])
+
+    try:
+        y1, y2 = curve(1.0), curve(2.0)
+    except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
+        return values
+    # Signs compared, not products: products of large curves overflow.
+    ok = (
+        np.isfinite(y1)
+        & np.isfinite(y2)
+        & (np.sign(y1) == np.sign(data))
+        & (np.sign(y2) == np.sign(y1))
+        & (y1 != 0)
+    )
+    if ok.sum() < 1:
+        return values
+    k = float(np.median(np.log(y2[ok] / y1[ok]) / math.log(2.0)))
+    if abs(k) < 0.05:
+        return values
+    return values | {name: math.exp(float(np.median(np.log(data[ok] / y1[ok]))) / k)}
+
+
+def _filling_density(
+    configuration: str, p: dict[str, float], offset: float, filling: float, n1: float, n2: float
+) -> float:
+    """n − p from the net's filling target: μ at 300 K, in units of 3 asinh of k_B·300 K, from the
+    intrinsic level for VB + CB, else from the innermost edge of the majority bands."""
+    f = 3.0 * math.sinh(filling)
+    if configuration == "vb_cb":
+        mu = potential_at_density(configuration, p, 0.0, 300.0, n1, n2) + 300.0 * f
+    elif configuration == "cb_cb":
+        mu = min(0.0, offset) + 300.0 * f
+    else:
+        mu = max(0.0, offset) - 300.0 * f
+    return density_at_potential(configuration, p, mu, 300.0, n1, n2, resolve_compensation=True)
+
+
+def _proposal(
+    request: FitRequest,
+    level: str,
+    theta: dict[str, float],
+    zero_density: bool,
+    zero_gap: bool,
+) -> dict[str, float] | None:
+    """One net sample in the request's parameters, or None where it has no physical layout."""
+    bands = request.explicit_bands
+    assert bands is not None
+    cfg, n1, n2 = bands.band_configuration, request.band_1_degeneracy, request.band_2_degeneracy
+    # The deeper valence band 2 lies below band 1: the net's offset is a depth in eV.
+    deeper = -1.0 if cfg == "vb_vb" else 1.0
+    offset = 0.0 if zero_gap else theta["offset_ev"] * deeper * K_PER_EV
+    ratio = 10.0 ** theta["log_mass_ratio"]
+    m1 = request.start.get("m1", 1.0)
+    p = {"m1": m1, "mass_ratio": ratio, "band_offset_k": offset}
+    try:
+        if zero_density and cfg == "vb_cb":
+            density = 0.0
+        else:
+            density = _filling_density(cfg, p, offset, theta["filling"], n1, n2)
+        if cfg != "vb_cb" and density == 0.0:
+            return None
+        fermi = fermi_energy_at_density(cfg, p, density, n1, n2)
+    except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
+        return None
+    base = {k: v for k, v in request.start.items() if k != "mu_300_k"}
+    values = base | {"m1": m1, "mass_ratio": ratio, "band_offset_k": offset, "fermi_energy": fermi}
+    law = (request.scattering or "").removesuffix("GB")
+    values["G" if law == "dis" else "B"] = 10.0 ** theta["log_shape"]
+    if law == "acPhDis":
+        values["C"], values["D"] = 10.0 ** theta["log_c"], 10.0 ** theta["log_d"]
+    if request.fit_mode == "dpb_s_rho_rh" and "m1" not in request.held:
+        values = _scale_from(request, values, "m1", "hall", bands.band_offset_slope_ev_per_k)
+    for name, b in request.bounds.items():
+        if name in values and name not in request.held:
+            values[name] = min(max(values[name], b.lower), b.upper)
+    if level == "mu_300_k":
+        part = {k: values[k] for k in ("m1", "mass_ratio", "band_offset_k")}
+        try:
+            excess = zero_temperature_density(
+                cfg, part, values.pop("fermi_energy"), n1, n2, resolve_compensation=True
+            )
+            values["mu_300_k"] = potential_at_density(cfg, part, excess, 300.0, n1, n2)
+        except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
+            return None
+    return {n: float(values[n]) for n in STRUCTURE if n in values}
+
+
+def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float]], str | None]:
+    """The net's samples in the request's parameters, or none with the reason."""
+    bands = request.explicit_bands
+    assert bands is not None
+    net = dpb_start_net()
+    try:
+        inputs = net.inputs(
+            dict(request.measurements),
+            bands.band_configuration,
+            (request.scattering or "").removesuffix("GB"),
+            request.fit_mode,
+            request.band_1_degeneracy,
+            request.band_2_degeneracy,
+        )
+    except ValueError as error:
+        return [], str(error)
+    samples, probabilities = net.sample(inputs, SAMPLES, SEED)
+    p = probabilities[0]
+    branches = [(False, False)]
+    if bands.band_configuration == "vb_cb":
+        branches = [(bool(p[0] > 0.5), bool(p[1] > 0.5))]
+        if UNSURE_BRANCH[0] < p[0] < UNSURE_BRANCH[1]:
+            branches.append((bool(p[0] <= 0.5), bool(p[1] > 0.5)))
+        if UNSURE_BRANCH[0] < p[1] < UNSURE_BRANCH[1]:
+            branches.append((bool(p[0] > 0.5), bool(p[1] <= 0.5)))
+    out = []
+    for j in range(SAMPLES):
+        theta = dict(zip(net.targets, (float(x) for x in samples[0, j]), strict=True))
+        for b, (zero_density, zero_gap) in enumerate(branches):
+            if b and j >= BRANCH_SAMPLES:
+                break
+            values = _proposal(request, level, theta, zero_density, zero_gap)
+            if values:
+                out.append(values)
+    return out, None
+
+
+def _box(request: FitRequest, name: str, nodes: list[float]) -> Bounds:
+    """The grid's search range cut by the user's bounds, as an interval; the user's bounds alone
+    where they lie outside it."""
+    lower, upper = min(nodes), max(nodes)
+    limits = request.bounds.get(name)
+    if limits is None:
+        return Bounds(lower, upper)
+    lower, upper = max(lower, limits.lower), min(upper, limits.upper)
+    return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
+
+
+def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
+    limits = request.bounds.get(name)
+    if limits is None:
+        return False
+    tolerance = 1e-6 * max(abs(limits.lower), abs(limits.upper), 1.0)
+    return min(abs(value - limits.lower), abs(value - limits.upper)) <= tolerance
+
+
+class _Search:
+    def __init__(self, run: _NestedDpbRun) -> None:
+        self.run = run
+        self.request = run.request
+        self.box: dict[str, Bounds] = {}
+        if not run.held_offset:
+            self.box["band_offset_k"] = _box(
+                run.request, "band_offset_k", _points(run.configuration)[0]
+            )
+        if not run.held_ratio:
+            self.box["mass_ratio"] = _box(run.request, "mass_ratio", RATIOS)
+
+    def fit_free(self, start: Mapping[str, float], boxes: Mapping[str, Bounds]) -> FitResult | None:
+        request = self.request
+        held = request.held | ({"band_offset_k", "mass_ratio"} - set(boxes))
+        bounds = {k: v for k, v in request.bounds.items() if k not in held} | dict(boxes)
+        step = dataclasses.replace(
+            request,
+            start=dict(start),
+            held=frozenset(held),
+            bounds=bounds,
+            band_parameters_from="seebeck",
+            starts=REFINE_STARTS,
+            budget_s=self.run.point_budget,
+        )
+        try:
+            with mm.independent_chemical_potential(), independent_explicit_potentials():
+                result = self.run.two_step(step)
+        except ValueError:
+            return None
+        return result if math.isfinite(grid_score(result)) else None
+
+    def candidates(self, net: list[dict[str, float]]) -> list[dict[str, float]]:
+        request, run = self.request, self.run
+        physical = {k: request.start[k] for k in STRUCTURE if k in request.start}
+        out: list[dict[str, float]] = []
+        for c in [physical, *net]:
+            c = dict(c)
+            for name, b in self.box.items():
+                c[name] = min(max(c[name], b.lower), b.upper)
+            if run.held_offset:
+                c["band_offset_k"] = request.start["band_offset_k"]
+            if run.held_ratio:
+                c["mass_ratio"] = request.start["mass_ratio"]
+            if not any(
+                abs(c["band_offset_k"] - o["band_offset_k"]) < 1e-3
+                and abs(math.log(c["mass_ratio"] / o["mass_ratio"])) < 1e-3
+                for o in out
+            ):
+                out.append(c)
+        return out
+
+    def _own_seed(self, cand: Mapping[str, float]) -> tuple[dict[str, float], float, float] | None:
+        run = self.run
+        if run.level not in cand:
+            return None
+        major, edge = _majority(run.configuration, run.n_type, cand["band_offset_k"])
+        mass = cand.get("m1", 1.0) * (
+            (run.n2 ** (2 / 3)) * cand["mass_ratio"] if major else run.n1 ** (2 / 3)
+        )
+        base = dict(run.seeds[0][0])
+        if "B" in cand and "B" in base and "B" not in self.request.held:
+            base["B"] = cand["B"]
+        return (base, cand[run.level] - edge, mass)
+
+    def _start(
+        self, base: Mapping[str, float], depth: float, mass: float, offset: float, ratio: float
+    ) -> dict[str, float]:
+        run, request = self.run, self.request
+        band2_major, edge = _majority(run.configuration, run.n_type, offset)
+        start = dict(base) | {"band_offset_k": offset, "mass_ratio": ratio}
+        start[run.level] = edge + depth
+        if run.fitted_m1:
+            m1 = mass / (run.n2 ** (2 / 3) * ratio if band2_major else run.n1 ** (2 / 3))
+            b = request.bounds["m1"]
+            start["m1"] = _clipped(m1, b.lower * 1.01, b.upper * 0.99)
+        b = request.bounds.get("B")
+        if b is not None and "B" in start:
+            start["B"] = _clipped(start["B"], b.lower * 1.01, b.upper * 0.99)
+        b = request.bounds.get(run.level)
+        if b is not None:
+            start[run.level] = _clipped(start[run.level], b.lower + 1.0, b.upper - 1.0)
+        return start
+
+    def point(self, cand: Mapping[str, float]) -> FitResult | None:
+        run = self.run
+        offset, ratio = cand["band_offset_k"], cand["mass_ratio"]
+        seeds = list(run.seeds)
+        own = self._own_seed(cand)
+        if own is not None:
+            seeds.append(own)
+        found = None
+        for base, depth, mass in seeds:
+            try:
+                result = run.run(self._start(base, depth, mass, offset, ratio), POINT_STARTS)
+            except ValueError:
+                continue
+            if found is None or grid_score(result) < grid_score(found):
+                found = result
+        if found is not None and math.isfinite(grid_score(found)):
+            run.report(found, grid_score(found), f"candidate {len(run.rows) + 1}")
+            run.rows.append((offset, ratio, grid_score(found), found))
+            return found
+        return None
+
+    def _local(self, centre: Mapping[str, float]) -> dict[str, Bounds]:
+        box = {}
+        for name, b in self.box.items():
+            v = centre[name]
+            if name == "band_offset_k":
+                lo, hi = v - LOCAL_EV * K_PER_EV, v + LOCAL_EV * K_PER_EV
+            else:
+                lo, hi = v / LOCAL_FACTOR, v * LOCAL_FACTOR
+            box[name] = Bounds(max(lo, b.lower), min(hi, b.upper))
+        return box
+
+    def _inner(self, result: FitResult, box: Mapping[str, Bounds]) -> bool:
+        """Whether the result sits on a side of `box` that is not a side of the search range."""
+        for name, b in box.items():
+            tolerance = 1e-6 * max(abs(b.lower), abs(b.upper), 1.0)
+            v = result.parameters[name]
+            for side, outer in ((b.lower, self.box[name].lower), (b.upper, self.box[name].upper)):
+                if abs(v - side) <= tolerance and abs(side - outer) > tolerance:
+                    return True
+        return False
+
+    def refine(self, point: FitResult) -> FitResult | None:
+        if not self.box:
+            return None
+        best, centre = None, dict(point.parameters)
+        for _ in range(REFINE_MOVES + 1):
+            box = self._local(centre)
+            result = self.fit_free(centre, box)
+            if result is None:
+                break
+            if best is None or grid_score(result) < grid_score(best):
+                best = result
+            if not self._inner(result, box):
+                break
+            centre = dict(result.parameters)
+        return best
+
+    def _profile_closes(self, chosen: FitResult, name: str, direction: int, window: float) -> bool:
+        other = {k: v for k, v in self.box.items() if k != name}
+        start, value = dict(chosen.parameters), chosen.parameters[name]
+        for _ in range(PROFILE_STEPS):
+            if name == "band_offset_k":
+                value += direction * PROFILE_EV * K_PER_EV
+            else:
+                value *= PROFILE_FACTOR**direction
+            b = self.box[name]
+            if not b.lower <= value <= b.upper:
+                return False
+            start[name] = value
+            result = self.fit_free(start, other)
+            if result is None:
+                return False
+            start = dict(result.parameters) | {name: value}
+            if grid_score(result) > window:
+                return True
+        return False
+
+    def profiles(self, chosen: FitResult, score: float, dof: int) -> bool:
+        """Whether every profile of Δ and m2/m1 leaves the χ² window inside the search range."""
+        window = score_window(score, dof)
+        return all(
+            self._profile_closes(chosen, name, direction, window)
+            for name in self.box
+            for direction in (-1, 1)
+        )
+
+
+def _far_in_bounds(
+    search: _Search,
+    far_fit: FitResult,
+    far_score: float,
+    best: FitResult | None,
+    threshold: float,
+) -> tuple[FitResult, float]:
+    """Where band 2 is not needed, the far fit with band 2 moved inside the user's bounds.
+
+    A result never leaves the user's bounds. Band 2 goes to the bound on the far side; if it still
+    changes the curves there (χ² above the far fit's by more than the band 2 threshold), the bounds
+    force it in and the best point found inside them is returned instead."""
+    request = search.request
+    inside = dict(far_fit.parameters)
+    for name in ("band_offset_k", "mass_ratio"):
+        limits = request.bounds.get(name)
+        if name not in request.held and limits is not None:
+            inside[name] = min(max(inside[name], limits.lower), limits.upper)
+    if all(inside[n] == far_fit.parameters[n] for n in ("band_offset_k", "mass_ratio")):
+        return far_fit, far_score
+    moved = search.fit_free(inside, {})
+    moved_score = grid_score(moved) if moved is not None else math.inf
+    if moved is not None and moved_score <= far_score + threshold:
+        return moved, moved_score
+    if best is not None:
+        return best, grid_score(best)
+    return (moved, moved_score) if moved is not None else (far_fit, far_score)
+
+
+def _distinct_best(points: list[FitResult]) -> list[FitResult]:
+    picked: list[FitResult] = []
+    for p in sorted(points, key=grid_score):
+        o, r = p.parameters["band_offset_k"], p.parameters["mass_ratio"]
+        if any(
+            abs(o - q.parameters["band_offset_k"]) < DISTINCT_EV * K_PER_EV
+            and abs(math.log(r / q.parameters["mass_ratio"])) < DISTINCT_LOG_RATIO
+            for q in picked
+        ):
+            continue
+        picked.append(p)
+        if len(picked) >= REFINED:
+            break
+    return picked
+
+
+def _diagnostics(
+    chosen: FitResult, grid: NestedGrid, held_out: set[str], quantities: tuple[Quantity, ...]
+):
+    diagnostics = chosen.diagnostics
+    if diagnostics is None:
+        return None
+    engine = diagnostics.engine
+    if engine is not None:
+        engine = dataclasses.replace(
+            engine,
+            band_parameters_from="nested",
+            conditional_on=tuple(dict.fromkeys((*sorted(held_out), *engine.conditional_on))),
+            nested=grid,
+        )
+    return dataclasses.replace(
+        diagnostics,
+        engine=engine,
+        termination=(
+            f"neural net: {grid.points} band 2 layouts fitted, chosen by the χ² of"
+            f" {_chosen_by(quantities)}"
+            f" ({'band 2 kept' if grid.band_2_kept else 'band 2 not needed'}); at the choice: "
+            + diagnostics.termination
+        ),
+    )
+
+
+def fit_neural(
+    request: FitRequest,
+    mode_id: str,
+    two_step: BandFit,
+    on_iteration: IterationCallback | None = None,
+) -> FitResult:
+    bands = request.explicit_bands
+    if (
+        mode_id not in NESTED_MODES
+        or request.algorithm != "fit-engine-v1"
+        or bands is None
+        or bands.filling_parameter is None
+    ):
+        raise ValueError(NESTED_REFUSAL)
+    held = held_level(request)
+    if held is not None:
+        return fit_off_grid(request, held, two_step, on_iteration)
+    run = _NestedDpbRun(request, bands, two_step, on_iteration)
+    if run.far_type_out_of_bounds():
+        return fit_off_grid(request, FAR_OUT_OF_BOUNDS, two_step, on_iteration)
+    far_fit, far_score, _ = run.far_fit()
+    quantities: tuple[Quantity, ...] = tuple(
+        q for q in ("seebeck", "hall") if q in request.measurements
+    )
+    dof = max(points_of(request, quantities) - 4, 1)
+    search = _Search(run)
+    net, refused = net_proposals(request, run.level)
+    points = [p for p in (search.point(c) for c in search.candidates(net)) if p is not None]
+    picked = _distinct_best(points)
+    refined = [r for r in (search.refine(p) for p in picked) if r is not None]
+    for r in refined:
+        run.report(r, grid_score(r), "refined")
+    pool = picked + refined
+    best = min(pool, key=grid_score) if pool else None
+    best_score = grid_score(best) if best is not None else math.inf
+    # BIC's 3 ln N on the χ² scale of the window, as in the nested fit.
+    scale = max(1.0, best_score / dof) if math.isfinite(best_score) else 1.0
+    threshold = 3 * math.log(max(points_of(request, quantities), 2)) * scale
+    keep = best is not None and best_score < far_score - threshold
+    if keep:
+        assert best is not None
+        chosen, chosen_score = best, best_score
+    else:
+        chosen, chosen_score = _far_in_bounds(search, far_fit, far_score, best, threshold)
+    held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
+    statuses = dict(chosen.parameter_status)
+    if keep:
+        bracketed = search.profiles(chosen, chosen_score, dof) and any(chosen is r for r in refined)
+        for name in held_out:
+            statuses[name] = "estimated" if bracketed else "not_determined"
+        message = chosen.message
+    else:
+        for name in held_out:
+            statuses[name] = "not_determined"
+        for name in ("B", "G"):
+            if name in statuses and statuses[name] not in ("fixed", "held"):
+                statuses[name] = "not_determined"
+        message = _band_2_not_needed(quantities)
+    if not net:
+        message = (
+            NO_NET + (f" ({refused})" if refused else "") + (f". {message}" if message else "")
+        )
+    determined = keep and all(statuses.get(n) == "estimated" for n in held_out)
+    status = chosen.status
+    if status == "converged" and not determined:
+        status = "not_determined"
+    grid = NestedGrid(
+        points=len(run.rows),
+        refined=len(refined),
+        band_2_kept=keep,
+        chi2_far=far_score,
+        chi2_chosen=chosen_score,
+        chi2_threshold=threshold,
+        searched={name: (b.lower, b.upper) for name, b in search.box.items()},
+        window={},
+        window_open={},
+        elapsed_s=time.perf_counter() - run.began,
+        search="net",
+    )
+    return dataclasses.replace(
+        chosen,
+        status=status,
+        message=message,
+        held=tuple(h for h in chosen.held if h not in held_out),
+        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out)
+        + tuple(sorted(n for n in held_out if _on_user_bound(request, n, chosen.parameters[n]))),
+        parameter_status=statuses,
+        diagnostics=_diagnostics(chosen, grid, held_out, quantities),
+    )
+
+
+__all__ = ["fit_neural", "net_proposals"]

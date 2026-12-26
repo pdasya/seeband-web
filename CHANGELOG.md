@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Core and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
+  from the layouts a neural net proposes from the curves, not from a grid of
+  offsets and mass ratios. The fit, its χ² and the choice are as before; the
+  net only chooses where the two-step fits start. On 480 synthetic windows it
+  finds the best known minimum in 99.6 % against 89.8 % for the grid; on the 60
+  published DPB fits of the benchmark its physics score is 79.5 against 79.5,
+  with 3 hard failures against 4. Results of these fits change. The fit log and
+  the summary name the neural net. See `packages/seeband_core/docs/start-net.md`.
+
 - Web and site: a dark theme. It follows the system's setting until the user
   chooses System, Light or Dark from the header's theme button, beside Feedback;
   the choice is kept in the browser and shared by the site and the app. The

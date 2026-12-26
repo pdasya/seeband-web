@@ -140,6 +140,32 @@ const nestedChosenText = (grid: NestedGrid): string => {
     : log.nestedNotNeeded(searchedBand(grid));
 };
 
+const searchStep = (grid: NestedGrid, three: boolean): LogStep => {
+  if (three) {
+    return { title: log.nestedGrids(grid.points), text: log.nestedGridsText };
+  }
+
+  return grid.search === "net"
+    ? {
+        title: log.nestedNet(grid.points, searchedBand(grid)),
+        text: log.nestedNetText(offsetSymbol(grid)),
+      }
+    : {
+        title: log.nestedGrid(grid.points, searchedBand(grid)),
+        text: log.nestedGridText(offsetSymbol(grid)),
+      };
+};
+
+const refinedText = (grid: NestedGrid, three: boolean): string => {
+  if (three) {
+    return log.nestedRefinedBoth;
+  }
+
+  return grid.search === "net"
+    ? log.nestedRefinedNetText(offsetSymbol(grid))
+    : log.nestedRefinedText(offsetSymbol(grid));
+};
+
 const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
   const chosenBy = ["seebeck", "hall"]
     .filter((quantity) => quantity in engine.errors)
@@ -156,19 +182,12 @@ const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
         : log.nestedFar(searchedBand(grid)),
       text: log.nestedFarText,
     },
-    three
-      ? { title: log.nestedGrids(grid.points), text: log.nestedGridsText }
-      : {
-          title: log.nestedGrid(grid.points, searchedBand(grid)),
-          text: log.nestedGridText(offsetSymbol(grid)),
-        },
+    searchStep(grid, three),
     ...(grid.refined > 0
       ? [
           {
             title: log.nestedRefined(grid.refined),
-            text: three
-              ? log.nestedRefinedBoth
-              : log.nestedRefinedText(offsetSymbol(grid)),
+            text: refinedText(grid, three),
           },
         ]
       : []),

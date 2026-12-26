@@ -102,13 +102,15 @@ class FitApiRequest(BandInputs):
     band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
     E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
     impurities keep the start's weights, and held weights keep their value. Band masses that only
-    set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the engine)
-    fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a grid of
-    band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H, or the
-    one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for bands 2
+    set n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1
+    alone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural
+    start net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one
+    with the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its
+    `diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band
+    offsets and mass ratios for bands 2
     and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor (the band
     of the majority type), with E_K as requested (`nested_three_band_fit`). It streams one event per
-    grid point, with no stage. With E_F held it searches no grid, as the grid would move E_F: it
+    layout or grid point, with no stage. With E_F held it searches no grid, as the grid would move E_F: it
     fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or,
     with no band parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms

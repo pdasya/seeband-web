@@ -151,7 +151,9 @@ const nestedQualifier = (fit: FitState): string[] => {
           settled: nested.settled !== false,
           symbols,
         })
-      : fitText.algorithm.bandsFromGrid(
+      : (nested.search === "net"
+          ? fitText.algorithm.bandsFromNet
+          : fitText.algorithm.bandsFromGrid)(
           nested.points,
           nested.band_2_kept,
           symbols,

@@ -29,6 +29,11 @@ const nestedDetail = (
   if (point !== null) {
     return text.gridPoint(point[1] ?? "");
   }
+  const proposal = /^candidate (\d+) /.exec(start);
+
+  if (proposal !== null) {
+    return text.netPoint(proposal[1] ?? "");
+  }
 
   if (start.startsWith("refined ")) {
     return text.gridRefining;

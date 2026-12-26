@@ -1,0 +1,96 @@
+"""Explicit DPB nested fit with band 2 placed from the neural net's proposals."""
+
+import dataclasses
+
+import numpy as np
+import pytest
+import seeband_core.neural_band_fit as neural
+from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.nested_grid import K_PER_EV
+
+T = np.linspace(300.0, 700.0, 9)
+VB_CB = ExplicitBands("vb_cb")
+# p-type, the conduction band 0.2 eV above the valence band edge: the electrons start to count at
+# the top of the window.
+TRUTH = {
+    "mass_ratio": 2.0,
+    "band_offset_k": 0.2 * K_PER_EV,
+    "fermi_energy": -300.0,
+    "A": 3e4,
+    "B": 1.0,
+    "m1": 1.0,
+    "F": 1000.0,
+    "G": 1.0,
+}
+BOUNDS = {
+    "mass_ratio": Bounds(0.01, 100.0),
+    "band_offset_k": Bounds(-34813.0, 34813.0),
+    "fermi_energy": Bounds(-34813.0, 34813.0),
+    "A": Bounds(0.1, 1e7),
+    "B": Bounds(0.1, 10.0),
+}
+
+
+def _request(scattering: str = "acPh", **changes) -> FitRequest:
+    mode = "dpb_s_rho_rh"
+    calc = CurveRequest(
+        mode, TRUTH, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    request = FitRequest(
+        mode,
+        data,
+        TRUTH | {"band_offset_k": 1000.0, "fermi_energy": -100.0},
+        dict(BOUNDS),
+        scattering,
+        explicit_bands=VB_CB,
+        algorithm="fit-engine-v1",
+        held=frozenset({"m1", "mass_ratio"}),
+        band_parameters_from="nested",
+    )
+    return dataclasses.replace(request, **changes)
+
+
+def test_the_net_places_band_2_of_a_known_answer():
+    result = registry.get("dpb").fit(_request())
+    search = result.diagnostics.engine.nested
+    assert search.search == "net" and search.band_2_kept and search.points > 1
+    assert result.diagnostics.termination.startswith("neural net: ")
+    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=0.02)
+
+
+def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
+    result = registry.get("dpb").fit(_request())
+    assert result.message.startswith(neural.NO_NET + " (a reason)")
+    assert result.diagnostics.engine.nested.points == 1
+
+
+def test_proposals_keep_the_held_and_bounded_values():
+    request = _request(bounds=dict(BOUNDS) | {"B": Bounds(0.5, 2.0)})
+    proposals, refused = neural.net_proposals(request, "fermi_energy")
+    assert refused is None and proposals
+    for p in proposals:
+        assert p["m1"] == TRUTH["m1"]
+        assert 0.5 <= p["B"] <= 2.0
+        assert BOUNDS["fermi_energy"].lower <= p["fermi_energy"] <= BOUNDS["fermi_energy"].upper
+
+
+def test_proposals_for_the_chemical_potential_give_it_at_300_k():
+    bands = ExplicitBands("vb_cb", uses_chemical_potential=True)
+    proposals, _ = neural.net_proposals(_request(explicit_bands=bands), "mu_300_k")
+    assert proposals and all("mu_300_k" in p and "fermi_energy" not in p for p in proposals)
+
+
+def test_grain_boundaries_are_read_under_the_base_law():
+    proposals, refused = neural.net_proposals(_request("acPhGB"), "fermi_energy")
+    assert refused is None and proposals

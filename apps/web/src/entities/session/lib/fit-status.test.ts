@@ -44,6 +44,9 @@ describe("fitBadge", () => {
       detail: "grid 12",
     });
     expect(
+      fitBadge({ ...fit, lastStart: "candidate 7 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "layout 7" });
+    expect(
       fitBadge({ ...fit, lastStart: "refined 0.150 eV x 0.25" }, true),
     ).toEqual({ status: "running", detail: "refining" });
     expect(

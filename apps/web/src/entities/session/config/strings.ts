@@ -280,6 +280,13 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
+      bandsFromNet: (
+        points: number,
+        kept: boolean,
+        symbols: string,
+        band: number,
+      ) =>
+        `Band ${String(band)} placed from ${String(points)} layouts proposed by the neural net, chosen by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromGrids: ({
         points,
         searched,
@@ -454,6 +461,7 @@ export const SESSION_STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     gridPoint: (point: string) => `grid ${point}`,
+    netPoint: (point: string) => `layout ${point}`,
     gridRefining: "refining",
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
@@ -1083,6 +1091,13 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Grid of ${String(points)} band ${String(band)} layouts, ${String(refined)} best refined, ${elapsed} s`,
+      searchNet: (
+        points: number,
+        refined: number,
+        elapsed: string,
+        band: number,
+      ) =>
+        `Neural net: ${String(points)} band ${String(band)} layouts, ${String(refined)} best refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
         `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
       noneGrid: (kept: boolean, band: number, offset: string) =>
@@ -1148,6 +1163,12 @@ export const SESSION_STRINGS = {
         `Grid of ${String(points)} band ${String(band)} layouts`,
       nestedGridText: (offset: string) =>
         `${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
+      nestedNet: (points: number, band: number) =>
+        `Neural net: ${String(points)} band ${String(band)} layouts`,
+      nestedNetText: (offset: string) =>
+        `Layouts proposed by the neural net from the data; ${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
+      nestedRefinedNetText: (offset: string) =>
+        `${offset} and m₂/m₁ free near each, moved on while the minimum lies on a side`,
       nestedRefined: (count: number) =>
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
       nestedRefinedText: (offset: string) =>

@@ -432,7 +432,7 @@ export const searchFacts = (
         grid !== null && grid !== undefined
           ? (grid.bands ?? 2) === 3
             ? text.searchGrids(grid.points, grid.refined, shown(grid.elapsed_s))
-            : text.searchGrid(
+            : (grid.search === "net" ? text.searchNet : text.searchGrid)(
                 grid.points,
                 grid.refined,
                 shown(grid.elapsed_s),
