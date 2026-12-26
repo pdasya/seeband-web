@@ -1,3 +1,4 @@
+import { nextControlKey } from "./support/browsers";
 import { serveModels } from "./support/models";
 import { expect, test } from "./support/test";
 
@@ -80,6 +81,7 @@ test("links to the public site leave the app", async ({ page }) => {
 
 test("the logo and the name lead to the overview, by mouse and by keyboard", async ({
   page,
+  browserName,
 }) => {
   await serveModels(page);
   // The overview belongs to the public site, which is not served here: a stand-in answers for it,
@@ -105,7 +107,7 @@ test("the logo and the name lead to the overview, by mouse and by keyboard", asy
   // Next after the skip link, the first stop of the page.
   await page.goto("/fit");
   await page.getByRole("link", { name: "Skip to content" }).focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControlKey(browserName));
   await expect(home).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveTitle("Overview");
