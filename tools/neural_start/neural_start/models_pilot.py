@@ -8,7 +8,9 @@ Fits on real samples are run afterwards in the cloud, with the nets brought back
 
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -19,6 +21,16 @@ from neural_start.generate import GENERATOR_VERSION, generate, load
 
 TRAIN_SEED, TEST_SEED = 1, 2
 VAL_FRACTION, VAL_BLOCK = 0.05, 200_000
+
+
+def _commit() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=Path(__file__).parent
+        )
+        return out.stdout.strip() or "unknown"
+    except OSError:
+        return "unknown"
 
 
 def _say(text: str) -> None:
@@ -71,7 +83,7 @@ def _status_counts(data: dict) -> dict[str, int]:
 def run_model(
     out: Path, model: str, train_count: int, test_count: int, budget_min: float, processes: int
 ) -> dict[str, object]:
-    from neural_start.evaluate import metrics, noisy_points, predict
+    from neural_start.evaluate import NOISE_SEED, metrics, noisy_points, predict
     from neural_start.train import TrainConfig, load_net, train
 
     folder = out / model
@@ -117,6 +129,37 @@ def run_model(
     }
     (folder / "summary.json").write_text(json.dumps(summary, indent=2))
     np.savez_compressed(folder / "test_predictions.npz", samples=samples, probs=probs)
+    # Everything an independent check needs without regenerating the test set: truths, masks,
+    # band types, structure and window ids, modes and branch labels, row for row with the samples.
+    np.savez_compressed(
+        folder / "test_truth.npz",
+        targets=te.targets,
+        target_mask=te.target_mask,
+        target_names=np.array(targets),
+        conditions=te.conditions,
+        condition_names=np.array(conditions),
+        structure=te.structure,
+        window=te.window,
+        mode=te.mode,
+        zero_density=te.zero_density,
+        zero_gap=te.zero_gap,
+        inputs_sha256=np.array(
+            hashlib.sha256(np.ascontiguousarray(te.points).tobytes()).hexdigest()
+        ),
+    )
+    (folder / "test_manifest.json").write_text(
+        json.dumps(
+            {
+                "model": model,
+                "test_seed": TEST_SEED,
+                "test_count": test_count,
+                "generator_version": GENERATOR_VERSION,
+                "noise_seed": NOISE_SEED,
+                "code_commit": _commit(),
+            },
+            indent=2,
+        )
+    )
     return summary
 
 
