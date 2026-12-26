@@ -21,6 +21,12 @@ if ! "$PY" -c "import torch, zuko, numpy, scipy" 2>/dev/null; then
   echo "No training venv at $WORK/venv-train (made by the pilots). Stop and send a photo."
   exit 1
 fi
+# The core compiles its Fermi integrals with numba (added after the pilots): installed offline from
+# the wheels in this bundle, only if missing.
+if ! "$PY" -c "import numba" 2>/dev/null; then
+  echo "Installing numba (offline, from wheels/) ..."
+  "$PY" -m pip install --no-index --find-links "$HERE/wheels" --quiet numba
+fi
 
 export PYTHONPATH="$WORK/code-models/seeband_core:$WORK/code-models/neural_start"
 export NEURAL_START_COMMIT="$(cat "$HERE/COMMIT")"
