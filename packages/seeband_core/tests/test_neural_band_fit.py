@@ -114,7 +114,12 @@ def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outsid
     far = registry.get("dpb").fit(_request(band_parameters_from="seebeck"))
     far = dataclasses.replace(far, parameters=far.parameters | {"band_offset_k": 2.0 * K_PER_EV})
     request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
-    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: None)
+    search = SimpleNamespace(
+        request=request,
+        fit_free=lambda start, boxes: None,
+        offset="band_offset_k",
+        ratio="mass_ratio",
+    )
     result, _, forced = neural._far_in_bounds(search, far, 10.0, None, 5.0)
     assert not forced
     assert result.status == "failed" and result.message == neural.NOT_INSIDE
@@ -209,6 +214,11 @@ def test_bounds_that_force_band_2_in_say_so(monkeypatch):
     from types import SimpleNamespace
 
     moved = _fake(0.5, 1.0, 200.0)
-    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: moved)
+    search = SimpleNamespace(
+        request=request,
+        fit_free=lambda start, boxes: moved,
+        offset="band_offset_k",
+        ratio="mass_ratio",
+    )
     result, _, forced = neural._far_in_bounds(search, far, 100.0, best, 10.0)
     assert result is best and forced

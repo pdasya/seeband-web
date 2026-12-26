@@ -127,6 +127,7 @@ class StartNet:
         mode: str,
         n1: float,
         n2: float,
+        extra: Mapping[str, float] | None = None,
     ) -> NetInputs:
         """The net's inputs for measured curves, as the training tool builds them: S in k_B/e, log ρ
         about its mean, R_H as asinh of R_H over its median magnitude; a law or mode outside the
@@ -172,6 +173,9 @@ class StartNet:
             cond[0, self.conditions.index(name)] = 1.0
         cond[0, self.conditions.index("log_n1")] = math.log(n1) / LOG_DEGENERACY_SCALE
         cond[0, self.conditions.index("log_n2")] = math.log(n2) / LOG_DEGENERACY_SCALE
+        # Model-specific conditions, already scaled as in training (KPB: kane_first, log_kane_gap).
+        for name, value in (extra or {}).items():
+            cond[0, self.conditions.index(name)] = value
         # The trained net read float32 inputs.
         return NetInputs(
             points.astype(np.float32), glob.astype(np.float32), cond.astype(np.float32)
@@ -234,11 +238,21 @@ class StartNet:
         return standardized * self.std + self.mean, probabilities
 
 
-@cache
-def dpb_start_net() -> StartNet:
-    path = resources.files("seeband_core") / "data" / "start_nets" / "dpb.npz"
+def _load(name: str) -> StartNet:
+    path = resources.files("seeband_core") / "data" / "start_nets" / f"{name}.npz"
     with resources.as_file(path) as file, np.load(file, allow_pickle=False) as z:
         return StartNet({k: z[k] for k in z.files})
 
 
-__all__ = ["NetInputs", "StartNet", "dpb_start_net"]
+@cache
+def dpb_start_net() -> StartNet:
+    return _load("dpb")
+
+
+@cache
+def kpb_start_net() -> StartNet:
+    """Kane + parabolic, trained on the KPB generator (fp4kor ad667157, export 76fda2d0)."""
+    return _load("kpb")
+
+
+__all__ = ["NetInputs", "StartNet", "dpb_start_net", "kpb_start_net"]

@@ -281,9 +281,13 @@ def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
 
 
 class _Search:
+    # The parameters that place band 2: its offset (K) and its mass ratio.
+    offset, ratio = "band_offset_k", "mass_ratio"
+
     def __init__(self, run: _NestedDpbRun) -> None:
         self.run = run
         self.request = run.request
+        self.point_budget = run.point_budget
         self.box: dict[str, Bounds] = {}
         if not run.held_offset:
             self.box["band_offset_k"] = _box(
@@ -294,7 +298,7 @@ class _Search:
 
     def fit_free(self, start: Mapping[str, float], boxes: Mapping[str, Bounds]) -> FitResult | None:
         request = self.request
-        held = request.held | ({"band_offset_k", "mass_ratio"} - set(boxes))
+        held = request.held | ({self.offset, self.ratio} - set(boxes))
         bounds = {k: v for k, v in request.bounds.items() if k not in held} | dict(boxes)
         step = dataclasses.replace(
             request,
@@ -303,14 +307,17 @@ class _Search:
             bounds=bounds,
             band_parameters_from="seebeck",
             starts=REFINE_STARTS,
-            budget_s=self.run.point_budget,
+            budget_s=self.point_budget,
         )
         try:
-            with mm.independent_chemical_potential(), independent_explicit_potentials():
-                result = self.run.two_step(step)
+            result = self._fit(step)
         except ValueError:
             return None
         return result if math.isfinite(grid_score(result)) else None
+
+    def _fit(self, step: FitRequest) -> FitResult:
+        with mm.independent_chemical_potential(), independent_explicit_potentials():
+            return self.run.two_step(step)
 
     def candidates(self, net: list[dict[str, float]]) -> list[dict[str, float]]:
         request, run = self.request, self.run
@@ -389,7 +396,7 @@ class _Search:
         box = {}
         for name, b in self.box.items():
             v = centre[name]
-            if name == "band_offset_k":
+            if name == self.offset:
                 lo, hi = v - LOCAL_EV * K_PER_EV, v + LOCAL_EV * K_PER_EV
             else:
                 lo, hi = v / LOCAL_FACTOR, v * LOCAL_FACTOR
@@ -430,7 +437,7 @@ class _Search:
         other = {k: v for k, v in self.box.items() if k != name}
         start, value = dict(chosen.parameters), chosen.parameters[name]
         for _ in range(PROFILE_STEPS):
-            if name == "band_offset_k":
+            if name == self.offset:
                 value += direction * PROFILE_EV * K_PER_EV
             else:
                 value *= PROFILE_FACTOR**direction
@@ -504,11 +511,12 @@ def _far_in_bounds(
     force it in and the best point found inside them is returned instead, flagged as forced."""
     request = search.request
     inside = dict(far_fit.parameters)
-    for name in ("band_offset_k", "mass_ratio"):
+    names = (search.offset, search.ratio)
+    for name in names:
         limits = request.bounds.get(name)
         if name not in request.held and limits is not None:
             inside[name] = min(max(inside[name], limits.lower), limits.upper)
-    if all(inside[n] == far_fit.parameters[n] for n in ("band_offset_k", "mass_ratio")):
+    if all(inside[n] == far_fit.parameters[n] for n in names):
         return far_fit, far_score, False
     moved = search.fit_free(inside, {})
     moved_score = grid_score(moved) if moved is not None else math.inf
@@ -522,13 +530,15 @@ def _far_in_bounds(
     return failed, far_score, False
 
 
-def _distinct_best(points: list[FitResult]) -> list[FitResult]:
+def _distinct_best(
+    points: list[FitResult], offset: str = "band_offset_k", ratio: str = "mass_ratio"
+) -> list[FitResult]:
     picked: list[FitResult] = []
     for p in sorted(points, key=grid_score):
-        o, r = p.parameters["band_offset_k"], p.parameters["mass_ratio"]
+        o, r = p.parameters[offset], p.parameters[ratio]
         if any(
-            abs(o - q.parameters["band_offset_k"]) < DISTINCT_EV * K_PER_EV
-            and abs(math.log(r / q.parameters["mass_ratio"])) < DISTINCT_LOG_RATIO
+            abs(o - q.parameters[offset]) < DISTINCT_EV * K_PER_EV
+            and abs(math.log(r / q.parameters[ratio])) < DISTINCT_LOG_RATIO
             for q in picked
         ):
             continue

@@ -1,4 +1,7 @@
-"""Nested KPB fit (`band_parameters_from="nested"`): the anchor band, then the other on a grid."""
+"""Nested KPB fit (`band_parameters_from="nested"`): the anchor band, then the other on a grid.
+
+The app places band 2 from the neural net (`neural_kane_fit`, tested in `test_neural_kane_fit`); the
+grid stays tested here until it is removed, routed in by `_grid`."""
 
 import dataclasses
 
@@ -16,6 +19,16 @@ from seeband_core.nested_grid import K_PER_EV
 from seeband_core.nested_three_band_fit import NESTED_KANE_PARABOLIC_REFUSAL
 
 MODEL = KaneParabolicModel()
+
+
+@pytest.fixture(autouse=True)
+def _grid(monkeypatch):
+    import seeband_core.nested_three_band_fit as nested
+    import seeband_core.neural_kane_fit as neural
+
+    monkeypatch.setattr(neural, "fit_neural_kane", nested.fit_nested_kane_parabolic)
+
+
 T = np.linspace(300.0, 750.0, 10)
 # p-type: a Kane valence band 1 (L, four valleys) with E_F in it and a heavier parabolic valence
 # band 2 (Σ, twelve valleys) 0.1 eV below it, a grid value, as in p-PbTe.

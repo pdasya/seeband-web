@@ -422,9 +422,9 @@ class KaneParabolicModel(CompositionModel):
     def fit_nested(
         self, request: FitRequest, mode_id: str, on_iteration: IterationCallback | None
     ) -> FitResult:
-        from seeband_core.nested_three_band_fit import fit_nested_kane_parabolic
+        from seeband_core.neural_kane_fit import fit_neural_kane
 
-        return fit_nested_kane_parabolic(request, mode_id, self.fit, on_iteration)
+        return fit_neural_kane(request, mode_id, self.fit, on_iteration)
 
     def check_algorithm(self, request: FitRequest) -> None:
         if request.algorithm != ENGINE_ALGORITHM:
