@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Core and web: on loading data, explicit DPB fills its parameters from the
+  neural net instead of a quick fit on five points. Of the net's samples, the
+  one with the lowest χ² on S (and R_H) is taken, with ρ setting only the scale
+  A (F for dislocations) in closed form; held values stay, and the answer is
+  never worse on the points in the fit range than the start it was given. The
+  button beside Fit reads "Neural net" for DPB and adds no badge. The other
+  models keep the carrier type from S and the quick fit. The start endpoint's
+  `source` gains `net`.
+
 - Core 0.5.0 and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
   from the layouts a neural net proposes from the curves, not from a grid of
   offsets and mass ratios. Each layout still starts the same two-step fit, and

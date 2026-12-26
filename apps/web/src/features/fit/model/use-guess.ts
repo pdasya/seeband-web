@@ -17,10 +17,12 @@ const guessTitle = ({
   offered,
   loaded,
   doubted,
+  neural,
 }: {
   offered: boolean;
   loaded: boolean;
   doubted: boolean;
+  neural: boolean;
 }): string => {
   if (!offered) {
     return text.guessUnavailable;
@@ -30,7 +32,11 @@ const guessTitle = ({
     return text.guessNeedsData;
   }
 
-  return doubted ? text.guessUnitInDoubt : text.guessHint;
+  if (doubted) {
+    return text.guessUnitInDoubt;
+  }
+
+  return neural ? text.guessNeuralHint : text.guessHint;
 };
 
 export const useGuess = () => {
@@ -75,14 +81,14 @@ export const useGuess = () => {
   }, [model, models, seebeck, resistivity, hall, doubted]);
 
   const offered = model !== undefined;
-  const title = guessTitle({ offered, loaded: seebeck !== undefined, doubted });
-
   // Explicit DPB starts from the neural net (`seeband_core.smart_start.net_start`).
   const neural = model?.id === "dpb";
+  const loaded = seebeck !== undefined;
+  const title = guessTitle({ offered, loaded, doubted, neural });
 
   return {
     neural,
-    title: neural && title === text.guessHint ? text.guessNeuralHint : title,
+    title,
     disabled: !offered || seebeck === undefined || doubted || active || pending,
     run: () => {
       if (

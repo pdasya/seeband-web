@@ -23,6 +23,12 @@ describe("guessBadge", () => {
       guessBadge({ kind: "not_finite", warnings: [] }, { status: "idle" }),
     ).toBeNull();
   });
+
+  test("a start from the neural net adds no badge: the button already says it", () => {
+    expect(
+      guessBadge({ ...APPLIED, neural: true }, { status: "idle" }),
+    ).toBeNull();
+  });
 });
 
 describe("guessMessages", () => {

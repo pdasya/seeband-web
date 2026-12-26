@@ -336,8 +336,8 @@ def net_start(model_id: str, request: FitRequest, start: Mapping[str, float]) ->
     proposals, reason = net_proposals(replace(request, start=dict(start)), level)
     if not proposals:
         raise ValueError(reason or "The neural net gave no usable start")
-    scale = "F" if base_scattering(request.scattering) == "dis" else "A"
-    scale = None if scale in request.held else scale
+    name = "F" if base_scattering(request.scattering) == "dis" else "A"
+    scale = None if name in request.held else name
     best: tuple[float, dict[str, float]] | None = None
     for proposal in proposals:
         values = dict(start) | {k: v for k, v in proposal.items() if k not in request.held}

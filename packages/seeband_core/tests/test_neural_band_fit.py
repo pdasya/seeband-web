@@ -212,3 +212,30 @@ def test_bounds_that_force_band_2_in_say_so(monkeypatch):
     search = SimpleNamespace(request=request, fit_free=lambda start, boxes: moved)
     result, _, forced = neural._far_in_bounds(search, far, 100.0, best, 10.0)
     assert result is best and forced
+
+
+def test_the_start_on_load_comes_from_the_net_with_rho_setting_only_the_scale(monkeypatch):
+    from seeband_core import smart_start as start_module
+
+    def no_prefit(*_args, **_kwargs):
+        raise AssertionError("explicit DPB has no pre-fit")
+
+    monkeypatch.setattr(start_module, "prefit", no_prefit)
+    request = _request()
+    found = start_module.smart_start("dpb", request)
+    assert found.source == "net"
+    assert found.values["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=0.05)
+    assert found.values["A"] == pytest.approx(TRUTH["A"], rel=0.05)
+    assert found.values["mass_ratio"] == request.start["mass_ratio"]
+    assert found.values["m1"] == request.start["m1"]
+    assert found.chi2 is not None and found.chi2_given is not None
+    assert found.chi2 < found.chi2_given
+
+
+def test_without_net_samples_the_start_on_load_keeps_the_placed_values(monkeypatch):
+    from seeband_core import neural_band_fit
+    from seeband_core import smart_start as start_module
+
+    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_: ([], "no net"))
+    found = start_module.smart_start("dpb", _request())
+    assert found.source in {"given", "carrier_type"}
