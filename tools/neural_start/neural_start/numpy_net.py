@@ -29,7 +29,7 @@ BOUND = 5.0
 MIN_SLOPE = 1e-3
 
 
-def export(net_dir: Path, out: Path) -> None:
+def export(net_dir: Path, out: Path, model: str = "dpb") -> None:
     """Weights of a trained `flow` net (net.pt) as a numpy archive."""
     import torch
 
@@ -46,15 +46,20 @@ def export(net_dir: Path, out: Path) -> None:
         arrays[key] = tensor.numpy().astype(np.float32 if tensor.is_floating_point() else np.int64)
     arrays["target_mean"] = np.asarray(saved["mean"], dtype=np.float64)
     arrays["target_std"] = np.asarray(saved["std"], dtype=np.float64)
-    arrays |= {f"layout.{k}": np.asarray(v) for k, v in layout().items()}
+    arrays |= {f"layout.{k}": np.asarray(v) for k, v in layout(model).items()}
     np.savez_compressed(out, **arrays)
 
 
-def layout() -> dict[str, object]:
+def layout(model: str = "dpb") -> dict[str, object]:
     """How the net's inputs and targets are laid out, stored with the weights so that a reader
     outside this package (the core) takes them from the file instead of copying them."""
     from neural_start.features import CONDITION_NAMES, GLOBAL_NAMES, MAX_POINTS, TARGETS
     from neural_start.generate import QUANTITY_NAMES
+
+    if model == "kpb":
+        from neural_start.kpb_features import CONDITION_NAMES, TARGETS
+    elif model == "tpb":
+        from neural_start.tpb_features import CONDITION_NAMES, TARGETS
 
     return {
         "quantities": list(QUANTITY_NAMES),
