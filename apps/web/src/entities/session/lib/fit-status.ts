@@ -29,6 +29,11 @@ const nestedDetail = (
   if (point !== null) {
     return text.gridPoint(point[1] ?? "");
   }
+  const proposal = /^candidate (\d+) /.exec(start);
+
+  if (proposal !== null) {
+    return text.netPoint(proposal[1] ?? "");
+  }
 
   if (start.startsWith("refined ")) {
     return text.gridRefining;
@@ -143,7 +148,15 @@ export const fitFailureText = (fit: FitState): string | null => {
     }
     const fixed: Record<string, string> = text.resultFailures;
 
-    return fixed[fit.result.message ?? ""] ?? text.resultFailed;
+    const message = fit.result.message ?? "";
+    // A note can come before the failure, as when the neural net gave no layouts.
+    const key = Object.keys(fixed).find(
+      (k) => message === k || message.endsWith(`. ${k}`),
+    );
+
+    return key === undefined
+      ? text.resultFailed
+      : (fixed[key] ?? text.resultFailed);
   }
 
   if (fit.status !== "failed") {

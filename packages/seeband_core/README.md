@@ -8,6 +8,8 @@ These modules, `neural_nets`, the neural net weights and the Fermi table keep th
 
 SPB numerical initial estimates and DPB neural guesses are described in [Initial guess](docs/initial-guess.md).
 
+[Start net](docs/start-net.md) describes the neural net that places band 2 in the nested explicit DPB fit (`start_net`, `neural_band_fit`), how it was trained and checked, and its limits. Its weights are under the project license.
+
 ## Calculation versions
 
 Core `0.4.2` restores `acPhDis` mixed acoustic/alloy scattering as the fourth public

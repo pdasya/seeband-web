@@ -124,6 +124,8 @@ type Parameter = Schema<"FitModeResponse">["parameters"][number];
 
 interface UncertaintySources {
   grid: Record<string, number[] | undefined>;
+  // The neural net's search: its χ² window, and no narrower local error in its place.
+  net: readonly string[] | null;
   open: Record<string, [boolean, boolean] | undefined>;
   profiles: NonNullable<EngineReport["profiles"]>;
   spans: Record<string, number[] | undefined>;
@@ -133,7 +135,7 @@ interface UncertaintySources {
 // A window that reaches an end of the searched grid is open there.
 const gridUncertainty = (
   parameter: Parameter,
-  { grid, open }: UncertaintySources,
+  { grid, open, net }: UncertaintySources,
 ): Uncertainty | null => {
   const window = grid[parameter.name]?.map((v) => coreToDisplay(parameter, v));
 
@@ -145,7 +147,7 @@ const gridUncertainty = (
 
   return {
     text: withUnit(
-      text.gridRange(
+      (net === null ? text.gridRange : text.netRange)(
         shown(Math.min(low, high)),
         shown(Math.max(low, high)),
         low <= high ? lowOpen : highOpen,
@@ -196,6 +198,10 @@ const uncertaintyOf = (
   if (fromGrid !== null) {
     return fromGrid;
   }
+
+  if (sources.net?.includes(parameter.name) === true) {
+    return null;
+  }
   const range = profileText(sources.profiles[parameter.name], (v) =>
     coreToDisplay(parameter, v),
   );
@@ -215,6 +221,10 @@ const uncertaintySources = (
   profiles: report.profiles ?? {},
   errors,
   grid: report.nested?.window ?? {},
+  net:
+    report.nested?.search === "net"
+      ? Object.keys(report.nested.searched)
+      : null,
   open: report.nested?.window_open ?? {},
 });
 
@@ -432,8 +442,8 @@ export const searchFacts = (
         grid !== null && grid !== undefined
           ? (grid.bands ?? 2) === 3
             ? text.searchGrids(grid.points, grid.refined, shown(grid.elapsed_s))
-            : text.searchGrid(
-                grid.points,
+            : (grid.search === "net" ? text.searchNet : text.searchGrid)(
+                grid.search === "net" ? (grid.proposals ?? 0) : grid.points,
                 grid.refined,
                 shown(grid.elapsed_s),
                 searchedBand(grid),

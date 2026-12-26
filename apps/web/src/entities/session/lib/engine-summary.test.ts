@@ -190,6 +190,37 @@ describe("uncertainties", () => {
     expect(
       uncertainties(edge, mode, "acPh").get("b3.edge_offset_k")?.text,
     ).toBe("≤ -0,3447 … -0,05 (grid window) eV");
+    const net = (window: Record<string, number[]>) =>
+      ({
+        ...grid,
+        result: {
+          ...RESULT,
+          diagnostics: {
+            ...RESULT.diagnostics,
+            engine: {
+              ...engine,
+              nested: {
+                ...engine.nested,
+                search: "net",
+                proposals: 32,
+                window,
+                window_open: { "b3.edge_offset_k": [true, true] },
+              },
+            },
+          },
+        },
+      }) as unknown as FitState;
+    // The neural net's χ² window; without one, no narrower local error takes its place.
+    expect(
+      uncertainties(
+        net({ "b3.edge_offset_k": [-1740.8, -580.27] }),
+        mode,
+        "acPh",
+      ).get("b3.edge_offset_k")?.text,
+    ).toBe("≤ -0,15 … ≥ -0,05 (χ² window) eV");
+    expect(
+      uncertainties(net({}), mode, "acPh").get("b3.edge_offset_k"),
+    ).toBeUndefined();
   });
 });
 
@@ -290,6 +321,34 @@ test("searchFacts sums up a nested grid in place of the starts", () => {
   );
   expect(facts[0]?.value).toBe(
     "Grid of 40 band 2 layouts, 3 best refined, 21,5 s",
+  );
+});
+
+test("searchFacts names the neural net and says when it gave no layouts", () => {
+  const net = (proposals: number) =>
+    searchFacts(
+      {
+        ...ENGINE,
+        nested: {
+          points: proposals + 1,
+          refined: 2,
+          band_2_kept: true,
+          chi2_far: 120,
+          chi2_chosen: 30,
+          chi2_threshold: 12,
+          searched: {},
+          window: {},
+          window_open: {},
+          elapsed_s: 21.5,
+          search: "net",
+          proposals,
+        },
+      },
+      (q) => q,
+    )[0]?.value;
+  expect(net(32)).toBe("Neural net: 32 band 2 layouts, 2 best refined, 21,5 s");
+  expect(net(0)).toBe(
+    "Neural net gave no band 2 layouts; start values fitted, 21,5 s",
   );
 });
 
