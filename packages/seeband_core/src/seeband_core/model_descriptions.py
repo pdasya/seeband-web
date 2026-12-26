@@ -268,7 +268,10 @@ def _fit_mode(entry: dict[str, Any]) -> FitMode:
         curve_kinds=CURVE_KINDS[entry["id"]],
         known_issues=issues_for_mode(entry["id"])
         + fit_warnings.declared(
-            (entry["id"],), FIT_MODE_QUANTITIES[entry["fit_mode"]], entry["id"].startswith("spb")
+            (entry["id"],),
+            FIT_MODE_QUANTITIES[entry["fit_mode"]],
+            entry["id"].startswith("spb"),
+            mixed_types=entry["id"].startswith("dpb"),
         ),
         unavailable_curves=tuple(
             UnavailableCurve(kind, reason) for kind, reason in UNAVAILABLE_CURVES[entry["id"]]

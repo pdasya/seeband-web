@@ -30,6 +30,12 @@ const nestedDetail = (
     return text.gridPoint(point[1] ?? "");
   }
 
+  const candidate = /^candidate (\d+) /.exec(start);
+
+  if (candidate !== null) {
+    return text.netCandidate(candidate[1] ?? "");
+  }
+
   if (start.startsWith("refined ")) {
     return text.gridRefining;
   }

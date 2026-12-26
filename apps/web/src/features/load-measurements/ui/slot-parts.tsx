@@ -15,6 +15,10 @@ import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 import { Button } from "@shared/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 
+import type { hallSignConflictOf } from "../lib/slot-status";
+
+type SignConflictCode = NonNullable<ReturnType<typeof hallSignConflictOf>>;
+
 const { data: text } = MEASUREMENT_STRINGS;
 
 const TEMPERATURE_FORMAT = new Intl.NumberFormat("en", {
@@ -107,13 +111,24 @@ const MessageList = ({ messages }: { messages: readonly string[] }) => (
   </ul>
 );
 
+const signNoticeText = (conflict: SignConflictCode | null): string => {
+  switch (conflict) {
+    case "fit_negative_on_positive":
+      return text.hallSignFitNotice(true);
+    case "fit_positive_on_negative":
+      return text.hallSignFitNotice(false);
+    default:
+      return text.hallSignNotice(conflict === "hall_positive_on_n");
+  }
+};
+
 export const SignNotice = ({
   flipped,
-  hallPositiveOnN,
+  conflict,
   onFlip,
 }: {
   flipped: boolean;
-  hallPositiveOnN: boolean;
+  conflict: SignConflictCode | null;
   onFlip: () => void;
 }) => (
   <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -124,7 +139,7 @@ export const SignNotice = ({
       )}
     >
       <Subscripted
-        text={flipped ? text.signFlipped : text.hallSignNotice(hallPositiveOnN)}
+        text={flipped ? text.signFlipped : signNoticeText(conflict)}
       />
     </p>
     <Button

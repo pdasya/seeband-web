@@ -454,6 +454,7 @@ export const SESSION_STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     gridPoint: (point: string) => `grid ${point}`,
+    netCandidate: (point: string) => `net start ${point}`,
     gridRefining: "refining",
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
@@ -599,6 +600,8 @@ export const SESSION_STRINGS = {
         "The model misses the temperature trend of ρ: χ² per point is above 2 and the misfit keeps one sign over long runs.",
       "known_issue.misses_trend_hall":
         "The model misses the temperature trend of R_H: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+      "known_issue.hall_sign_missed":
+        "The fitted R_H has the other sign than the data at most points. Bands of both types can give S and R_H opposite signs, but a file with |R_H| or another sign convention gives this too: check the sign of R_H.",
       "known_issue.data_suggest_bipolar":
         "|R_H| falls more than twofold, |S| turns over, or S or R_H changes sign. One band at fixed doping cannot do this: carriers may be added across the gap or from dopants, which this model leaves out.",
       "known_issue.three_band_near_coincident_edges":

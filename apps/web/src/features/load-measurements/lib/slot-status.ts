@@ -3,20 +3,47 @@ import { type SessionData } from "@entities/measurement";
 import { type SessionState } from "@entities/session";
 import type { Quantity } from "@shared/api";
 
-/** The last start estimate found R_H against the carrier type of the S still on screen. */
+export type FitSignConflict =
+  "fit_negative_on_positive" | "fit_positive_on_negative";
+
+/** A finished fit of bands of both types whose R_H has the other sign than the data's. */
+const fitSignConflictOf = (state: SessionState): FitSignConflict | null => {
+  const { fit } = state;
+
+  if (
+    fit.status !== "done" ||
+    !fit.result.known_issues.includes("hall_sign_missed")
+  ) {
+    return null;
+  }
+  const values = state.data.hall?.measurement.values ?? [];
+  const positive = values.filter((value) => value > 0).length;
+
+  return positive * 2 >= values.length
+    ? "fit_negative_on_positive"
+    : "fit_positive_on_negative";
+};
+
+/** The last start estimate found R_H against the carrier type of the S still on screen, or the
+ * last fit missed the sign of R_H. */
 export const hallSignConflictOf = (
   state: SessionState,
   quantity: Quantity,
-): NonNullable<SessionState["hallSignConflict"]>["code"] | null => {
+):
+  | NonNullable<SessionState["hallSignConflict"]>["code"]
+  | FitSignConflict
+  | null => {
   const seen = state.hallSignConflict;
 
-  return quantity === "hall" &&
-    seen !== null &&
-    !isLegacyDpb(state.selection) &&
+  if (quantity !== "hall" || isLegacyDpb(state.selection)) {
+    return null;
+  }
+
+  return seen !== null &&
     seen.seebeck === state.data.seebeck?.measurement &&
     seen.hallTemperatures === state.data.hall?.measurement.temperature_k
     ? seen.code
-    : null;
+    : fitSignConflictOf(state);
 };
 
 type SlotState =

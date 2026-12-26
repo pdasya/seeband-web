@@ -9,6 +9,7 @@ import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from math import exp, isfinite, lgamma, log, pi
+from typing import Literal
 
 import numpy as np
 from scipy.optimize import brentq
@@ -37,6 +38,10 @@ _LOG_TINY = log(np.finfo(float).tiny)
 _ROOT_CACHE: contextvars.ContextVar[
     dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None
 ] = contextvars.ContextVar("explicit_density_root_cache", default=None)
+
+# "seebeck_hall": S and R_H from the bands' conductivity shares, for the strict structure step
+# only; not a curve the app offers.
+TransportKind = CurveKind | Literal["seebeck_hall"]
 
 
 @contextmanager
@@ -757,7 +762,7 @@ def explicit_curves(
     scattering: str | None,
     n1: float,
     n2: float,
-    kind: CurveKind = "measured",
+    kind: TransportKind = "measured",
 ) -> dict[str, np.ndarray]:
     return _explicit_curves(settings, fit_mode, parameters, temperatures, scattering, n1, n2, kind)[
         0
@@ -774,7 +779,7 @@ def fast_explicit_curves(
     n2: float,
     guess_k: np.ndarray | None = None,
     cache: dict[tuple[object, ...], tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
-    kind: CurveKind = "measured",
+    kind: TransportKind = "measured",
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
     """`explicit_curves` of `kind` for fits only, and μ(T) in K to warm-start the next call.
 
@@ -878,7 +883,7 @@ def _explicit_curves(
     scattering: str | None,
     n1: float,
     n2: float,
-    kind: CurveKind,
+    kind: TransportKind,
     *,
     fast: bool = False,
     guess_k: np.ndarray | None = None,
@@ -995,10 +1000,32 @@ def _scattering_log_weights(
     return log_weights
 
 
+def _structure_curves(
+    signs: tuple[int, int],
+    log_hall: list[np.ndarray],
+    log_weights: np.ndarray,
+    log_total: np.ndarray,
+    seebeck_parts: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """S and R_H from the bands' conductivity shares alone, before σ and ρ are formed.
+
+    In weak field R_H = Σ fᵢ² Rᵢ with fᵢ = σᵢ/Σσⱼ, so a factor common to every band, the amplitude
+    A included, cancels: the structure step judges the bands by S and R_H without A or ρ, which
+    may lie outside the floating-point range where S and R_H do not."""
+    with np.errstate(over="ignore", under="ignore"):
+        hall_terms = np.exp(np.asarray(log_hall).T + 2 * log_weights - 2 * log_total[:, None])
+    if not np.isfinite(hall_terms).all():
+        raise mm.ChemicalPotentialError(None, "explicit Hall coefficient is not representable")
+    return {
+        "seebeck_v_per_k": np.sum(seebeck_parts, axis=1),
+        "hall_m3_per_c": hall_terms @ -np.asarray(signs),
+    }
+
+
 def _conductivity_curves(
     fit_mode: str,
     t: np.ndarray,
-    kind: CurveKind,
+    kind: TransportKind,
     signs: tuple[int, int],
     sigma_log: tuple[float, np.ndarray, np.ndarray],
     log_hall: list[np.ndarray],
@@ -1063,7 +1090,7 @@ def _curves_from_potentials(
     scattering: str | None,
     n1: float,
     n2: float,
-    kind: CurveKind,
+    kind: TransportKind,
     signs: tuple[int, int],
     masses: np.ndarray,
     offsets: np.ndarray,
@@ -1134,6 +1161,8 @@ def _curves_from_potentials(
         return {"seebeck_v_per_k": np.sum(seebeck_parts, axis=1)}
     if kind == "seebeck_by_band":
         return {f"seebeck_band_{i + 1}_v_per_k": seebeck_parts[:, i] for i in range(2)}
+    if kind == "seebeck_hall":
+        return _structure_curves(signs, log_hall, log_weights, log_total, seebeck_parts)
     if kind == "lorenz_number":
         return {
             "lorenz_number_w_ohm_per_k2": total_l,
