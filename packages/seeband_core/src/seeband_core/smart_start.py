@@ -185,7 +185,7 @@ def _checked_level(
 ) -> float:
     """The placed `level` of `start` moved into its bounds. For μ(300 K), the `given` one where that
     has no net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed
-    in. E_F(0) needs no such check: its sign is that of T = 0."""
+    in. E_F(0) is only clipped: its bounds can leave no carriers of that sign."""
     limits = request.bounds.get(level)
     mu = start[level]
     if limits is not None:
@@ -339,7 +339,7 @@ def net_start(model_id: str, request: FitRequest, start: Mapping[str, float]) ->
     from seeband_core.neural_band_fit import net_proposals
 
     level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"
-    proposals, reason = net_proposals(replace(request, start=dict(start)), level)
+    proposals, reason = net_proposals(replace(request, start=dict(start)), level, refill=True)
     if not proposals:
         raise ValueError(reason or "The neural net gave no usable start")
     name = "F" if base_scattering(request.scattering) == "dis" else "A"

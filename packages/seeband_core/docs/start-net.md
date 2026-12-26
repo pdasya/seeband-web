@@ -29,10 +29,14 @@ deviation, and the layout of the inputs and targets).
   k_B·300 K), log10 B (G for dis), log10 C and log10 D; and the probabilities of the two VB + CB
   branches, no net carriers and touching bands. Only Δ, m₂/m₁, the filling and B become
   starts; G, C and D are not used.
-- Each proposal keeps held values and stays inside the bounds of the request. Where Δ or m₂/m₁ is
-  moved, the net's level (μ at 300 K or E_F) stays and is then moved into its own bounds; a
-  proposal without net carriers takes the intrinsic level of the layout it ends in. m₁ comes last,
-  from R_H at exactly the values proposed. The start's χ² is computed after all of this.
+- Each proposal keeps held values and stays inside the bounds of the request. Where a held Δ or
+  m₂/m₁ replaces the net's, μ(300 K) stays; where a bound moves one, E_F(0) stays and μ(300 K)
+  follows. The level then goes into its own bounds. A proposal without net carriers takes the
+  intrinsic level of the layout it ends in, unless a held level or its bounds exclude it. m₁ comes
+  last, from R_H at the values proposed (under the base law with grain boundaries).
+- The start on loading data also tries each moved sample with the net's own n − p in the moved
+  layout, as a conduction band moved up would lose its electrons at the old level. The start's χ²
+  on S (and R_H) chooses.
 - A fit takes 32 seeded samples (seed 0), and up to 8 more on a VB + CB branch whose probability
   is between 0.2 and 0.8. The same curves always give the same proposals.
 

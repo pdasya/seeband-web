@@ -123,7 +123,9 @@ def _scale_from(
     def curve(scale: float) -> np.ndarray:
         p = values | {name: scale}
         filled = ExplicitBands(
-            bands.band_configuration, uses_chemical_potential="mu_300_k" in values
+            bands.band_configuration,
+            bands.net_electron_density_per_m3,
+            uses_chemical_potential="mu_300_k" in values,
         )
         settings = density_settings(filled, p, n1, n2)
         if slope:
@@ -187,8 +189,8 @@ def _allowed_layout(
 ) -> dict[str, float]:
     """The net's layout and level, each held or inside its bounds.
 
-    The level is the net's own, not one refilled to the net's n − p in the allowed layout: that
-    gave higher start χ² on real data where the layout was moved."""
+    A held Δ or m2/m1 leaves μ at 300 K where the net put it; one moved by a bound leaves E_F(0)
+    there, and μ follows."""
     layout = {name: _allowed(request, name, value) for name, value in net.items()}
     if level != "mu_300_k":
         return layout | {"fermi_energy": _allowed(request, "fermi_energy", fermi)}
@@ -207,8 +209,10 @@ def _proposal(
     theta: dict[str, float],
     zero_density: bool,
     zero_gap: bool,
+    refilled: bool = False,
 ) -> dict[str, float] | None:
-    """One net sample in the request's parameters, or None where it has no physical layout."""
+    """One net sample in the request's parameters, or None where it has no physical layout. With
+    `refilled`, its n − p fills the layout proposed, instead of its level staying there."""
     bands = request.explicit_bands
     assert bands is not None
     cfg, n1, n2 = bands.band_configuration, request.band_1_degeneracy, request.band_2_degeneracy
@@ -221,14 +225,14 @@ def _proposal(
         "band_offset_k": offset,
     }
     try:
-        if zero_density and cfg == "vb_cb":
-            # Compensated in the layout proposed: its intrinsic level moves with the edges.
-            net = {name: _allowed(request, name, value) for name, value in net.items()}
-            density = 0.0
-        else:
-            density = _filling_density(cfg, net, offset, theta["filling"], n1, n2)
+        compensated = zero_density and cfg == "vb_cb"
+        density = (
+            0.0 if compensated else _filling_density(cfg, net, offset, theta["filling"], n1, n2)
+        )
         if cfg != "vb_cb" and density == 0.0:
             return None
+        if refilled or compensated:
+            net = {name: _allowed(request, name, value) for name, value in net.items()}
         fermi = fermi_energy_at_density(cfg, net, density, n1, n2)
         placed = _allowed_layout(request, level, net, fermi)
     except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
@@ -246,8 +250,25 @@ def _proposal(
     return out if all(math.isfinite(v) for v in out.values()) else None
 
 
-def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float]], str | None]:
-    """The net's samples in the request's parameters, or none with the reason."""
+def _branches(configuration: str, p: np.ndarray) -> list[tuple[bool, bool]]:
+    """(no net carriers, bands touching): the likelier branch, then the others where p is unsure."""
+    if configuration != "vb_cb":
+        return [(False, False)]
+    branches = [(bool(p[0] > 0.5), bool(p[1] > 0.5))]
+    if UNSURE_BRANCH[0] < p[0] < UNSURE_BRANCH[1]:
+        branches.append((bool(p[0] <= 0.5), bool(p[1] > 0.5)))
+    if UNSURE_BRANCH[0] < p[1] < UNSURE_BRANCH[1]:
+        branches.append((bool(p[0] > 0.5), bool(p[1] <= 0.5)))
+    return branches
+
+
+def net_proposals(
+    request: FitRequest, level: str, refill: bool = False
+) -> tuple[list[dict[str, float]], str | None]:
+    """The net's samples in the request's parameters, or none with the reason.
+
+    With `refill`, a sample whose layout a held value or a bound moves is also given with its own
+    n − p there: at the level it had, a conduction band moved up loses its electrons."""
     bands = request.explicit_bands
     assert bands is not None
     net = dpb_start_net()
@@ -263,26 +284,20 @@ def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float
     except ValueError as error:
         return [], str(error)
     samples, probabilities = net.sample(inputs, SAMPLES, SEED)
-    p = probabilities[0]
-    branches = [(False, False)]
-    if bands.band_configuration == "vb_cb":
-        branches = [(bool(p[0] > 0.5), bool(p[1] > 0.5))]
-        if UNSURE_BRANCH[0] < p[0] < UNSURE_BRANCH[1]:
-            branches.append((bool(p[0] <= 0.5), bool(p[1] > 0.5)))
-        if UNSURE_BRANCH[0] < p[1] < UNSURE_BRANCH[1]:
-            branches.append((bool(p[0] > 0.5), bool(p[1] <= 0.5)))
-    out = []
+    branches = _branches(bands.band_configuration, probabilities[0])
+    out: list[dict[str, float]] = []
     for j in range(SAMPLES):
         theta = dict(zip(net.targets, (float(x) for x in samples[0, j]), strict=True))
         for b, (zero_density, zero_gap) in enumerate(branches):
             if b and j >= BRANCH_SAMPLES:
                 break
-            try:
-                values = _proposal(request, level, theta, zero_density, zero_gap)
-            except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
-                continue
-            if values:
-                out.append(values)
+            for refilled in (False, True) if refill else (False,):
+                try:
+                    values = _proposal(request, level, theta, zero_density, zero_gap, refilled)
+                except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
+                    continue
+                if values and not (refilled and out and values == out[-1]):
+                    out.append(values)
     return out, None
 
 

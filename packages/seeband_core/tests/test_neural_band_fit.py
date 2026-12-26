@@ -236,7 +236,7 @@ def test_without_net_samples_the_start_on_load_keeps_the_placed_values(monkeypat
     from seeband_core import neural_band_fit
     from seeband_core import smart_start as start_module
 
-    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_: ([], "no net"))
+    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_, **__: ([], "no net"))
     found = start_module.smart_start("dpb", _request())
     assert found.source in {"given", "carrier_type"}
 
@@ -289,7 +289,7 @@ HELD = {
 
 @pytest.mark.parametrize(
     "name, scattering",
-    # Dislocations alone have no B.
+    # Disorder scattering alone has no B.
     [(n, s) for n in HELD for s in ("acPh", "dis", "acPhDis") if (n, s) != ("B", "dis")],
 )
 def test_the_mass_from_r_h_is_read_with_the_values_proposed(name, scattering, monkeypatch):
@@ -353,3 +353,43 @@ def test_a_scale_on_its_bound_is_not_a_rounding_step_outside_it(scattering, scal
         scored = _structure_chi2("dpb", request, dict(request.start), scale)
         assert scored is not None and limits.lower <= scored[1][scale] <= limits.upper
         assert scored[1][scale] == pytest.approx(bound, rel=1e-12)
+
+
+def test_an_n_type_start_keeps_its_electrons_under_a_held_higher_gap():
+    from seeband_core.explicit_transport import density_at_potential
+
+    held = {"band_offset_k": 0.3 * K_PER_EV, "mass_ratio": 1.0}
+    base = _mu_request()
+    request = dataclasses.replace(base, start=base.start | held, held=frozenset(held))
+    theta = {"offset_ev": 0.1, "log_mass_ratio": 0.0, "filling": 0.4, "log_shape": 0.0}
+
+    def density(refilled):
+        p = neural._proposal(request, "mu_300_k", theta, False, False, refilled)
+        assert p is not None and p["band_offset_k"] == held["band_offset_k"]
+        return density_at_potential("vb_cb", p, p["mu_300_k"], 300.0, 1.0, 1.0)
+
+    own = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 0.1 * K_PER_EV}
+    net = neural._filling_density("vb_cb", own, own["band_offset_k"], 0.4, 1.0, 1.0)
+    assert net > 0 > density(False)
+    # `_mu_request` frees m1 for R_H, so the density scales with m1^1.5: compare at m1 held.
+    request = dataclasses.replace(request, held=request.held | {"m1"})
+    assert density(True) == pytest.approx(net, rel=1e-9)
+
+
+def test_layouts_the_request_leaves_alone_are_not_proposed_twice():
+    request = _mu_request()
+    once, _ = neural.net_proposals(request, "mu_300_k")
+    assert neural.net_proposals(request, "mu_300_k", refill=True)[0] == once
+
+
+def test_the_mass_is_read_at_a_fixed_density():
+    # Few net carriers and a narrow gap, so that the thermal ones, which grow with m1, set R_H.
+    bands = ExplicitBands("vb_cb", -3e23)
+    truth = TRUTH | {"m1": 1.6, "band_offset_k": 1000.0}
+    calc = CurveRequest(
+        "dpb_s_rho_rh", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+    )
+    hall = registry.get("dpb").calculate(calc).curves[CURVE_NAMES["hall"]]
+    request = _request(explicit_bands=bands, measurements={"hall": Measurement(T, hall)})
+    values = neural._scale_from(request, truth | {"m1": 1.0}, "m1", "hall", 0.0)
+    assert values["m1"] == pytest.approx(1.6, rel=0.05)
