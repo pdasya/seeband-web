@@ -94,3 +94,27 @@ def test_proposals_for_the_chemical_potential_give_it_at_300_k():
 def test_grain_boundaries_are_read_under_the_base_law():
     proposals, refused = neural.net_proposals(_request("acPhGB"), "fermi_energy")
     assert refused is None and proposals
+
+
+def test_a_resistivity_that_is_not_positive_gives_no_proposals_and_says_why():
+    request = _request()
+    rho = request.measurements["resistivity"]
+    values = np.array(rho.values, dtype=float)
+    values[0] = -values[0]
+    measurements = dict(request.measurements) | {"resistivity": Measurement(T, values)}
+    proposals, refused = neural.net_proposals(
+        dataclasses.replace(request, measurements=measurements), "fermi_energy"
+    )
+    assert proposals == [] and refused == "The neural net needs positive resistivity"
+
+
+def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outside_them():
+    from types import SimpleNamespace
+
+    far = registry.get("dpb").fit(_request(band_parameters_from="seebeck"))
+    far = dataclasses.replace(far, parameters=far.parameters | {"band_offset_k": 2.0 * K_PER_EV})
+    request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
+    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: None)
+    result, _ = neural._far_in_bounds(search, far, 10.0, None, 5.0)
+    assert result.status == "failed" and result.message == neural.NOT_INSIDE
+    assert result.parameters["band_offset_k"] == 0.5 * K_PER_EV

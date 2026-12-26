@@ -141,6 +141,10 @@ class StartNet:
                 # Training never saw more points: an even subsample of the window.
                 keep = np.unique(np.round(np.linspace(0, t.size - 1, self.max_points)).astype(int))
                 t, v = t[keep], v[keep]
+            if not (np.isfinite(v).all() and np.isfinite(t).all() and (t > 0).all()):
+                raise ValueError(f"The neural net needs finite {quantity} points")
+            if quantity == "resistivity" and not (v > 0).all():
+                raise ValueError("The neural net needs positive resistivity")
             m = t.size
             points[0, qi, :m, 0] = np.log10(t)
             points[0, qi, :m, 2] = 1.0

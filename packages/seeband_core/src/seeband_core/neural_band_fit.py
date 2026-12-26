@@ -84,8 +84,14 @@ PROFILE_EV, PROFILE_FACTOR, PROFILE_STEPS = 0.03, 1.3, 8
 SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
 # The net's branch probability between these is unsure: the other branch is proposed too.
 UNSURE_BRANCH = (0.2, 0.8)
+# Beyond e^700 a scale overflows a float; any bound on it is far inside.
+MAX_LOG_SCALE = 700.0
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
 NO_NET = "The neural net gave no usable start: the fit started from the current values only"
+NOT_INSIDE = (
+    "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put"
+    " on its bound, not fitted there"
+)
 
 
 def _scale_from(
@@ -130,7 +136,11 @@ def _scale_from(
     k = float(np.median(np.log(y2[ok] / y1[ok]) / math.log(2.0)))
     if abs(k) < 0.05:
         return values
-    return values | {name: math.exp(float(np.median(np.log(data[ok] / y1[ok]))) / k)}
+    log_scale = float(np.median(np.log(data[ok] / y1[ok]))) / k
+    bounds = request.bounds.get(name)
+    if bounds is not None:
+        log_scale = min(max(log_scale, math.log(bounds.lower)), math.log(bounds.upper))
+    return values | {name: math.exp(min(log_scale, MAX_LOG_SCALE))}
 
 
 def _filling_density(
@@ -195,7 +205,8 @@ def _proposal(
             values["mu_300_k"] = potential_at_density(cfg, part, excess, 300.0, n1, n2)
         except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
             return None
-    return {n: float(values[n]) for n in STRUCTURE if n in values}
+    out = {n: float(values[n]) for n in STRUCTURE if n in values}
+    return out if all(math.isfinite(v) for v in out.values()) else None
 
 
 def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float]], str | None]:
@@ -229,7 +240,10 @@ def net_proposals(request: FitRequest, level: str) -> tuple[list[dict[str, float
         for b, (zero_density, zero_gap) in enumerate(branches):
             if b and j >= BRANCH_SAMPLES:
                 break
-            values = _proposal(request, level, theta, zero_density, zero_gap)
+            try:
+                values = _proposal(request, level, theta, zero_density, zero_gap)
+            except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
+                continue
             if values:
                 out.append(values)
     return out, None
@@ -452,7 +466,10 @@ def _far_in_bounds(
         return moved, moved_score
     if best is not None:
         return best, grid_score(best)
-    return (moved, moved_score) if moved is not None else (far_fit, far_score)
+    if moved is not None:
+        return moved, moved_score
+    failed = dataclasses.replace(far_fit, parameters=inside, status="failed", message=NOT_INSIDE)
+    return failed, far_score
 
 
 def _distinct_best(points: list[FitResult]) -> list[FitResult]:
@@ -544,7 +561,7 @@ def fit_neural(
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     statuses = dict(chosen.parameter_status)
     if keep:
-        bracketed = search.profiles(chosen, chosen_score, dof) and any(chosen is r for r in refined)
+        bracketed = any(chosen is r for r in refined) and search.profiles(chosen, chosen_score, dof)
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
@@ -554,7 +571,7 @@ def fit_neural(
         for name in ("B", "G"):
             if name in statuses and statuses[name] not in ("fixed", "held"):
                 statuses[name] = "not_determined"
-        message = _band_2_not_needed(quantities)
+        message = chosen.message if chosen.status == "failed" else _band_2_not_needed(quantities)
     if not net:
         message = (
             NO_NET + (f" ({refused})" if refused else "") + (f". {message}" if message else "")
