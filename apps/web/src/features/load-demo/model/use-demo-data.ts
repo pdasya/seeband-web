@@ -54,7 +54,6 @@ export const demoEntries = (
 
 interface ConvertedSource {
   configuration: Schema<"ConvertedDpbPoint">["band_configuration"];
-  mass: number;
   mu300K: number;
   band1: number;
   band2: number;
@@ -77,7 +76,7 @@ const sourceValues = (
   return { values, mass };
 };
 
-/** This project-owned synthetic source supplies its absolute scale; measurements never do. */
+/** μ at 300 K does not depend on the source's m₁, which only R_H can give and is left to the fit. */
 const convertedSource = async (
   demo: Schema<"DemoResponse">,
   signal: AbortSignal | undefined,
@@ -107,13 +106,8 @@ const convertedSource = async (
     }),
   );
 
-  if (point.parameters.m1 === undefined) {
-    throw new Error("Converted synthetic source mass unavailable");
-  }
-
   return {
     configuration: point.band_configuration,
-    mass: point.parameters.m1,
     mu300K: point.mu_300_k,
     band1,
     band2,
@@ -154,7 +148,7 @@ const explicitSelection = (converted: ConvertedSource | null) =>
 const setConvertedParameters = (
   state: SessionState,
   model: Schema<"ModelResponse">,
-  { mass, mu300K }: ConvertedSource,
+  { mu300K }: ConvertedSource,
 ): void => {
   // Each mode gets its values here, so none is shared from another.
   for (const mode of model.fit_modes) {
@@ -162,11 +156,12 @@ const setConvertedParameters = (
       mode.id,
       {
         ...Object.fromEntries(
-          Object.entries(state.parameters[mode.id] ?? {}).filter(([name]) =>
-            mode.parameters.some((parameter) => parameter.name === name),
+          Object.entries(state.parameters[mode.id] ?? {}).filter(
+            ([name]) =>
+              name !== "m1" &&
+              mode.parameters.some((parameter) => parameter.name === name),
           ),
         ),
-        m1: mass,
         mu_300_k: mu300K,
       },
       [],
@@ -228,6 +223,28 @@ export const applyDemo = async (
   }
   for (const [quantity, data] of demoEntries(demo)) {
     state.setData(quantity, data);
+  }
+};
+
+/** Values set for the demo would start the next file's fit; with a file of the user's they stay. */
+export const clearDemo = (): void => {
+  const { data, removeData } = useSessionStore.getState();
+
+  for (const quantity of QUANTITIES) {
+    if (data[quantity]?.source.kind === "demo") {
+      removeData(quantity);
+    }
+  }
+  const state = useSessionStore.getState();
+
+  if (holdsFiles(state) || readsFiles(state)) {
+    return;
+  }
+  const modes = new Set(
+    [state.parameters, state.held, state.customBounds].flatMap(Object.keys),
+  );
+  for (const mode of modes) {
+    state.resetParameters(mode, []);
   }
 };
 

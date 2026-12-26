@@ -216,6 +216,8 @@ def test_deviation_references_exist(table: dict[str, Any]) -> None:
         for parameter in mode["parameters"]:
             if "web_fit_bounds" in parameter:
                 assert parameter["web_fit_bounds"]["reason"] in ids
+            if "web_default" in parameter:
+                assert parameter["web_default"]["reason"] in ids
 
 
 def test_dpb_hall_g_records_the_deviation(table: dict[str, Any]) -> None:
