@@ -6,8 +6,9 @@ connection is how a client stops a fit, so a fit needs no id, and the API keeps 
 `POST /api/start`: start values from the data, for the selected model and fit mode.
 
 It takes the body of `POST /api/fit` and answers at once, without a stream. The carrier type comes
-from the sign of S (or the one chosen), and a short pre-fit on a few points of each quantity in the
-fit range refines the start. The answer is never worse on the points in the fit range than the
+from the sign of S (or the one chosen). Explicit DPB then takes the neural net's best layout; the
+other models refine the start with a short pre-fit on a few points of each quantity in the fit
+range. The answer is never worse on the points in the fit range than the
 start it was sent (`seeband_core.smart_start`).
 """
 

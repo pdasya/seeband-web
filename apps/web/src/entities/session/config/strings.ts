@@ -418,6 +418,9 @@ export const SESSION_STRINGS = {
     result: "Result",
     panelTitle: "Fit",
     guess: "Initial guess",
+    guessNeural: "Neural net",
+    guessNeuralHint:
+      "Start values from the neural net: band 2 placed from the shape of S (and R_H), ρ setting only its scale. Held values stay.",
     guessHint:
       "Estimate start values from the data in the fit range: carrier type from the sign of S, then a quick fit on a few points. Held values stay.",
     guessUnsupported: {
@@ -818,7 +821,7 @@ export const SESSION_STRINGS = {
       fromNet: (minK: string, maxK: string) =>
         `the neural net's guess from its net for ${minK}-${maxK} K where it gave a value, else the fit screen`,
       fromNumerical:
-        "the start estimated from the data (carrier type from S, a quick fit on a few points) where it gave a value, else the fit screen",
+        "the start estimated from the data (explicit DPB: the neural net's best layout, or the carrier type from S; other models: the carrier type from S and a quick fit on a few points) where it gave a value, else the fit screen",
       fromScreen: "the values on the fit screen",
       start: (source: string, values: string) =>
         `Start values, from ${source}: ${values}`,

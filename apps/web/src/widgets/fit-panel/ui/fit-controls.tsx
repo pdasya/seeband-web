@@ -128,7 +128,7 @@ export const FitActions = ({
       onClick={guess.run}
     >
       <SparklesIcon aria-hidden="true" />
-      {text.guess}
+      {guess.neural ? text.guessNeural : text.guess}
     </Button>
     {control.active ? (
       <Button

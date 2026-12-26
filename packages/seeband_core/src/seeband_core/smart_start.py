@@ -1,16 +1,17 @@
-"""Start values from the data, for any model: the carrier type from S, then a quick pre-fit.
+"""Start values from the data, for any model: the carrier type from S, then the neural net's best
+layout for explicit DPB or a quick pre-fit for the other models.
 
 The carrier type (the user's, or S in its coolest lobe) places E_F so that at T = 0 only bands of
 that type hold carriers; a model with no band of that type keeps its E_F, so the fit shows the
 mismatch. The answer is the lowest χ² on every point in the fit range of the given start, the
-placed start and a short pre-fit, so it is never worse than what it was given. Nothing here
-changes the full fit.
+placed start and the net's layout or the pre-fit, so it is never worse than what it was given.
+Nothing here changes the full fit.
 """
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from math import isfinite
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -18,6 +19,7 @@ from seeband_core.band_models import DpbModel
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.engine_search import error_model
 from seeband_core.explicit_transport import density_at_potential
+from seeband_core.grain_boundary import base_scattering
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
@@ -40,7 +42,7 @@ PLACEMENT_K = 100.0
 # Curve points for the χ² comparison, interpolated to the measured temperatures.
 _CURVE_POINTS = 241
 
-StartSource = Literal["prefit", "carrier_type", "given"]
+StartSource = Literal["net", "prefit", "carrier_type", "given"]
 
 _CURVE_NAMES: Mapping[Quantity, str] = {
     "seebeck": "seebeck_v_per_k",
@@ -214,17 +216,15 @@ def _thinned(measurement: Measurement, count: int) -> Measurement:
     return Measurement(t[keep], y[keep])
 
 
-def chi2_in_range(model_id: str, request: FitRequest, values: Mapping[str, float]) -> float | None:
-    """χ² of `values` on every point of `request` with the engine's default relative errors, or
-    None where the model has no finite curve there."""
-    model = registry.get(model_id)
+def _curves(model_id: str, request: FitRequest, values: Mapping[str, float]) -> Any:
+    """The model's curves over the fit range of `request`, or None where it has none."""
     measurements = request.measurements
     low = min(float(np.min(m.temperature_k)) for m in measurements.values())
     high = max(float(np.max(m.temperature_k)) for m in measurements.values())
     if not high > low:
         return None
     try:
-        curves = model.calculate(
+        return registry.get(model_id).calculate(
             CurveRequest(
                 fit_mode=request.fit_mode,
                 parameters=values,
@@ -240,19 +240,36 @@ def chi2_in_range(model_id: str, request: FitRequest, values: Mapping[str, float
         )
     except (ArithmeticError, ValueError):
         return None
+
+
+def _predicted(curves: Any, quantity: Quantity, measurement: Measurement) -> np.ndarray | None:
+    curve = curves.curves.get(_CURVE_NAMES[quantity])
+    if curve is None:
+        return None
+    predicted = np.interp(measurement.temperature_k, curves.temperature_k, curve)
+    return predicted if np.all(np.isfinite(predicted)) else None
+
+
+def _chi2(request: FitRequest, curves: Any, quantities: Collection[Quantity]) -> float | None:
+    measurements = request.measurements
     errors = error_model(list(measurements), request.relative_errors, request.error_scales)
     total = 0.0
-    for quantity, measurement in measurements.items():
-        curve = curves.curves.get(_CURVE_NAMES[quantity])
-        if curve is None:
+    for quantity in quantities:
+        measurement = measurements[quantity]
+        predicted = _predicted(curves, quantity, measurement)
+        if predicted is None:
             return None
         data = np.asarray(measurement.values, dtype=float)
-        predicted = np.interp(measurement.temperature_k, curves.temperature_k, curve)
-        if not np.all(np.isfinite(predicted)):
-            return None
         sigma = errors.sigma(quantity, predicted, data)
         total += float(np.sum(((predicted - data) / sigma) ** 2))
     return total if isfinite(total) else None
+
+
+def chi2_in_range(model_id: str, request: FitRequest, values: Mapping[str, float]) -> float | None:
+    """χ² of `values` on every point of `request` with the engine's default relative errors, or
+    None where the model has no finite curve there."""
+    curves = _curves(model_id, request, values)
+    return None if curves is None else _chi2(request, curves, list(request.measurements))
 
 
 def prefit(model_id: str, request: FitRequest, start: Mapping[str, float]) -> dict[str, float]:
@@ -281,6 +298,64 @@ def prefit(model_id: str, request: FitRequest, start: Mapping[str, float]) -> di
     return dict(start) | values
 
 
+def _structure_chi2(
+    model_id: str, request: FitRequest, values: dict[str, float], scale: str | None
+) -> tuple[float, dict[str, float]] | None:
+    """χ² on S (and R_H) alone, with ρ setting only `scale` (A or F): ρ ∝ 1/scale exactly and S
+    and R_H do not depend on it, so the scale that matches ρ in log space is closed-form. Band
+    structure comes from S and R_H, never from ρ. None where the model has no finite curve."""
+    structural = [q for q in request.measurements if q != "resistivity"]
+    if not structural:
+        return None
+    probe = values | {scale: 1.0} if scale is not None and scale in values else values
+    curves = _curves(model_id, request, probe)
+    if curves is None:
+        return None
+    chi2 = _chi2(request, curves, structural)
+    if chi2 is None:
+        return None
+    rho = request.measurements.get("resistivity")
+    if rho is not None and probe is not values and scale is not None:
+        predicted = _predicted(curves, "resistivity", rho)
+        data = np.asarray(rho.values, dtype=float)
+        if predicted is not None and np.all(predicted > 0) and np.all(data > 0):
+            log_scale = float(np.mean(np.log(predicted / data)))
+            bounds = request.bounds.get(scale)
+            if bounds is not None:
+                log_scale = min(max(log_scale, np.log(bounds.lower)), np.log(bounds.upper))
+            return chi2, values | {scale: float(np.exp(log_scale))}
+    return chi2, values
+
+
+def net_start(model_id: str, request: FitRequest, start: Mapping[str, float]) -> dict[str, float]:
+    """The neural net's best layout for explicit DPB, merged into `start`: the sample with the
+    lowest χ² on S (and R_H), ρ setting only its scale. Held values stay. Raises `ValueError`
+    where the net gives no usable sample."""
+    from seeband_core.neural_band_fit import net_proposals
+
+    level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"
+    proposals, reason = net_proposals(replace(request, start=dict(start)), level)
+    if not proposals:
+        raise ValueError(reason or "The neural net gave no usable start")
+    name = "F" if base_scattering(request.scattering) == "dis" else "A"
+    scale = None if name in request.held else name
+    best: tuple[float, dict[str, float]] | None = None
+    for proposal in proposals:
+        # Only the mode's own parameters: a proposal also carries E_F where the mode has none.
+        values = dict(start) | {
+            k: v for k, v in proposal.items() if k in start and k not in request.held
+        }
+        try:
+            scored = _structure_chi2(model_id, request, values, scale)
+        except (ArithmeticError, ValueError, KeyError):
+            continue
+        if scored is not None and (best is None or scored[0] < best[0]):
+            best = scored
+    if best is None:
+        raise ValueError("No neural net sample has a finite curve")
+    return best[1]
+
+
 def smart_start(
     model_id: str, request: FitRequest, hall_check: Measurement | None = None
 ) -> SmartStart:
@@ -298,8 +373,13 @@ def smart_start(
     placed = placed_start(request, carrier)
     if placed != given:
         candidates.append(("carrier_type", placed))
+    # Explicit DPB starts from the neural net and has no pre-fit; other models keep the pre-fit.
+    net = isinstance(registry.get(model_id), DpbModel) and request.explicit_bands is not None
     try:
-        candidates.append(("prefit", prefit(model_id, request, placed)))
+        if net:
+            candidates.append(("net", net_start(model_id, request, placed)))
+        else:
+            candidates.append(("prefit", prefit(model_id, request, placed)))
     except (ArithmeticError, ValueError):
         pass
     scored = [(chi2_in_range(model_id, request, v), source, v) for source, v in candidates]

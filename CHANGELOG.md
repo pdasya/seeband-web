@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Core and web: on loading data, explicit DPB fills its parameters from the
+  neural net instead of a quick fit on five points. Of the net's samples, the
+  one with the lowest χ² on S (and R_H) is taken, with ρ setting only the scale
+  A (F for dislocations) in closed form; held values stay, and the answer is
+  never worse on the points in the fit range than the start it was given. The
+  button beside Fit reads "Neural net" for DPB and adds no badge. The other
+  models keep the carrier type from S and the quick fit. The start endpoint's
+  `source` gains `net`.
 - Core and web: the mass of band 1 is 1 mₑ in size at the start in every model and fit mode.
   The demo no longer fills in the 1.4 mₑ its data were made with, so m₁ comes
   from its R_H as for a file, and SPB S and the single Kane band's S start at 1

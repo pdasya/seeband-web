@@ -143,6 +143,9 @@ export type GuessOutcome =
   | {
       kind: "applied";
       netRange?: Schema<"NetRange">;
+      neural?: boolean;
+      // DPB shows only its button's label, whichever candidate won.
+      plain?: boolean;
       warnings: GuessWarnings;
       fitModes?: readonly string[];
     }

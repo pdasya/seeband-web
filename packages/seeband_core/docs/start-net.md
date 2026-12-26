@@ -10,6 +10,10 @@ bracket. `NestedGrid.window` is then the profiles' range; otherwise it is the sp
 good as the choice, open at both ends. `NestedGrid.proposals` counts the net's layouts, 0 when it
 gave none.
 
+The same samples give the start on loading data (`smart_start.net_start`, `source` "net"): the one
+with the lowest χ² on S (and R_H), with ρ setting only A or F, which it scales as 1/A exactly, so
+the best scale in log space is closed-form. Explicit DPB has no quick pre-fit any more.
+
 ## What the net is
 
 A conditional normalising flow (neural spline flow, zuko 1.6) on an encoder of the curves, run
