@@ -276,7 +276,7 @@ SlopeStatus = Literal["unknown", "zero", "from_source"]
 REFERENCE_TEMPERATURE_K = 300.0
 # Catches a slope typed in meV/K. It says nothing about where a linear law holds.
 MAX_OFFSET_SLOPE_EV_PER_K = 2e-3
-# Far above any measured growth of a doped sample (about 1 for BiCuSeO, 5 for intrinsic ZnSb).
+# Catches a wrong input. The Hall density of doped BiCuSeO grows with an exponent of about 1.
 MAX_NET_DOPING_EXPONENT = 10.0
 
 
@@ -295,9 +295,11 @@ class ExplicitBands:
     α < 0, and a lower valence band 2 that rises towards band 1 has α > 0.
 
     `net_doping_exponent` is γ of D(T) = D₃₀₀·(T/300 K)^γ with D = n − p (experimental): an
-    effective law for a net doping that grows on heating, whatever the reason, meant for 300 K and
-    above. With `uses_net_doping_exponent` γ is instead the parameter `net_doping_exponent`, which
-    a fit may change. D vanishes or diverges at 0 K, so γ cannot go with E_F(0) either.
+    effective law at constant masses, meant for 300 K and above. S of one band fixes only D/m^(3/2), so
+    without R_H(T) a mass or a gap that changes with T, a second band or minority carriers can give
+    the same γ, and even with R_H it absorbs what the model leaves out. With
+    `uses_net_doping_exponent` γ is instead the parameter `net_doping_exponent`, which a fit may
+    change. D vanishes or diverges at 0 K, so γ cannot go with E_F(0) either.
     """
 
     band_configuration: BandConfiguration
@@ -897,6 +899,9 @@ class FitResult:
     parameters at bounds or held. `estimated` in `parameter_status` means only that no signal said
     otherwise.
 
+    `net_doping_exponent` is the fitted or given γ of a net doping that varies, else None; the
+    n − p below is then the one at 300 K.
+
     `net_electron_density_per_m3` is the n − p of a fit in `mu_300_k` or at a fixed n − p, and
     `derived_mu_300_k` the μ(300 K) in K from band 1's edge that a fixed n − p gives with the
     result's bands: neither fitted nor held. Keep n − p with the result: at exact compensation it is
@@ -919,6 +924,7 @@ class FitResult:
     net_electron_density_per_m3: float | None = None
     band_offset_slope: BandOffsetSlope | None = None
     derived_mu_300_k: float | None = None
+    net_doping_exponent: float | None = None
 
 
 @dataclass(frozen=True)

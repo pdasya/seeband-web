@@ -34,6 +34,7 @@ from seeband_core.model_descriptions import (
     load_desktop_descriptions,
 )
 from seeband_core.model_interface import (
+    MAX_NET_DOPING_EXPONENT,
     REFERENCE_TEMPERATURE_K,
     BandDiagramRequest,
     BandDiagramResult,
@@ -297,6 +298,11 @@ def _check_fitted(request: FitRequest, fit_mode: FitMode) -> None:
         missing = fitted - request.held - request.bounds.keys()
         if missing:
             raise ValueError(f"Choose fit bounds for {sorted(missing)}")
+        growth = request.bounds.get("net_doping_exponent")
+        if growth and max(abs(growth.lower), abs(growth.upper)) > MAX_NET_DOPING_EXPONENT:
+            raise ValueError(
+                f"The bounds of net_doping_exponent must be within ±{MAX_NET_DOPING_EXPONENT:g}"
+            )
         if any(request.start.get(n, 0.0) <= 0 for n in ("m1", "mass_ratio")):
             raise ValueError("The single-valley masses must be positive")
     not_fitted = sorted(name for name in request.held if name not in fitted)
@@ -349,8 +355,9 @@ def _explicit_curve_result(
 
 
 def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
-    """The result with the held slope of its band offset and both forms of its filling: the n − p
-    a μ(300 K) stands for, or a fixed n − p as given and the μ(300 K) it gives."""
+    """The result with the held slope of its band offset, the exponent of its net doping and both
+    forms of its filling: the n − p a μ(300 K) stands for, or a fixed n − p as given and the
+    μ(300 K) it gives."""
     from seeband_core.explicit_transport import density_settings, potential_at_density
 
     bands = request.explicit_bands
@@ -364,6 +371,9 @@ def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
     result = dataclasses.replace(result, band_offset_slope=slope)
     if bands.uses_fermi_energy or result.status == "failed":
         return result
+    if bands.net_doping_varies:
+        gamma = result.parameters.get("net_doping_exponent", bands.net_doping_exponent)
+        result = dataclasses.replace(result, net_doping_exponent=float(gamma))
     valleys = (request.band_1_degeneracy, request.band_2_degeneracy)
     if bands.uses_chemical_potential:
         density = density_settings(bands, result.parameters, *valleys).net_electron_density_per_m3

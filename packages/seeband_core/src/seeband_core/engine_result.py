@@ -589,7 +589,9 @@ class EngineFit:
                 self.bounds,
                 {q: y / sigma[q] * weight.get(q, 1.0) for q, (_, y) in self.data.items()},
                 domain_errors=(OutsideDomain,),
-                scale_floors={n: self.energy_floor for n in self.energies if n in assessed},
+                # γ multiplies ln(T/300 K), so its natural scale is 1, also where it is near 0.
+                scale_floors={n: self.energy_floor for n in self.energies if n in assessed}
+                | ({"net_doping_exponent": 1.0} if "net_doping_exponent" in assessed else {}),
                 noise_floor=1.0,
                 counts=self.request.measured_points,
                 # Interpolated values all depend on every measurement, so leaving a range of

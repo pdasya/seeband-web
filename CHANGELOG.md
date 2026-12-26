@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Core: explicit DPB can take a net doping that grows on heating, n − p ∝
-  (T/300 K)^γ, with γ given or fitted (0 to 2) on `fit-engine-v1`. It is
-  experimental and off: the API and the site do not offer it, and without it
+  (T/300 K)^γ, with an effective γ given or fitted (0 to 2) on
+  `fit-engine-v1`. It is experimental and off: the API and the site do not offer it, and without it
   every number stays the same to the last bit, as the 45-fit fingerprint shows.
 - Core: with grain boundaries, G and E_b count among the parameters that the ρ
   points of an SPB or DPB fit must outnumber, so a fit through as many points

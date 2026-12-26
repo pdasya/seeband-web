@@ -384,7 +384,7 @@ def _net_doping_exponent(template: ParameterSpec) -> ParameterSpec:
     return replace(
         template,
         name="net_doping_exponent",
-        meaning="Growth exponent γ of the net doping, n − p ∝ (T/300 K)^γ",
+        meaning="Effective growth exponent γ of n − p at constant masses, n − p ∝ (T/300 K)^γ",
         unit="",
         role="fitted",
         scattering=(),

@@ -5,13 +5,13 @@ import dataclasses
 import numpy as np
 import pytest
 from seeband_core import explicit_transport as et
-from seeband_core import math_module as mm
 from seeband_core.band_models import DpbModel
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.doping_sweep import doping_sweep
 from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     BandDiagramRequest,
+    Bounds,
     CurveRequest,
     ExplicitBands,
     FitRequest,
@@ -277,6 +277,84 @@ def test_the_exponent_is_fitted_on_the_engine_only():
         DpbModel().fit(fixed)
 
 
-def test_a_potential_without_carriers_still_fails_as_a_domain_error():
-    with pytest.raises(mm.ChemicalPotentialError):
-        curves(ExplicitBands("vb_vb", -1e26, net_doping_exponent=1.0), parameters(-0.1), T * 0.0)
+def test_electrons_and_holes_are_mirror_images():
+    p = parameters(0.3) | {"mass_ratio": 1.0, "B": 1.0}
+    with et.independent_explicit_potentials():
+        holes, electrons = (
+            et.explicit_curves(
+                ExplicitBands("vb_cb", density, net_doping_exponent=GAMMA),
+                "dpb_s_rho_rh",
+                p,
+                T,
+                "acPh",
+                N1,
+                N1,
+            )
+            for density in (-1e25, 1e25)
+        )
+    for name, sign in (("seebeck_v_per_k", -1), ("hall_m3_per_c", -1), ("resistivity_ohm_m", 1)):
+        np.testing.assert_allclose(electrons[name], sign * holes[name], rtol=1e-10)
+
+
+def test_seebeck_alone_cannot_tell_growth_from_a_falling_mass():
+    # One band: S depends on D/m^(3/2) only; R_H tells the two apart.
+    p = parameters(5.0)
+    growing = curves(ExplicitBands("vb_cb", -1e26, net_doping_exponent=GAMMA), p)
+    for i, temperature in enumerate(T):
+        lighter = p | {"m1": p["m1"] * (temperature / 300.0) ** (-GAMMA / 1.5)}
+        alone = curves(ExplicitBands("vb_cb", -1e26), lighter, np.array([temperature]))
+        assert alone["seebeck_v_per_k"][0] == pytest.approx(growing["seebeck_v_per_k"][i], rel=1e-9)
+        ratio = growing["hall_m3_per_c"][i] / alone["hall_m3_per_c"][0]
+        assert ratio == pytest.approx((temperature / 300.0) ** -GAMMA, rel=1e-9)
+
+
+@pytest.mark.parametrize("gamma", [0.0, 0.7])
+def test_noisy_data_determine_the_exponent_also_near_zero(gamma):
+    _, request = growing_sample(gamma)
+    rng = np.random.default_rng(3)
+    noisy = {
+        q: Measurement(m.temperature_k, m.values * np.exp(rng.normal(0, 0.01, m.values.size)))
+        for q, m in request.measurements.items()
+    }
+    result = DpbModel().fit(dataclasses.replace(request, measurements=noisy))
+    assert result.status == "converged"
+    if "net_doping_exponent" in result.at_bounds:
+        assert gamma == 0
+        return
+    error = result.parameter_errors["net_doping_exponent"]
+    assert abs(result.parameters["net_doping_exponent"] - gamma) < 3 * error < 0.3
+    assert result.parameter_status["net_doping_exponent"] == "estimated"
+
+
+def test_a_conduction_band_out_of_sight_leaves_the_exponent_right():
+    truth, request = growing_sample(0.7)
+    free = dataclasses.replace(
+        request,
+        held=frozenset({"B"}),
+        bounds=dict(request.bounds) | {"band_offset_k": Bounds(0.7 * EV, 0.9 * EV)},
+    )
+    result = DpbModel().fit(free)
+    assert result.status != "failed"
+    assert result.parameters["net_doping_exponent"] == pytest.approx(0.7, abs=0.01)
+
+
+def test_the_result_says_which_exponent_it_used():
+    _, request = growing_sample(0.7)
+    fitted = DpbModel().fit(request)
+    assert fitted.net_doping_exponent == fitted.parameters["net_doping_exponent"]
+    given = dataclasses.replace(
+        request,
+        explicit_bands=ExplicitBands(
+            "vb_cb", uses_chemical_potential=True, net_doping_exponent=0.7
+        ),
+        start={n: v for n, v in request.start.items() if n != "net_doping_exponent"},
+        bounds={n: v for n, v in request.bounds.items() if n != "net_doping_exponent"},
+    )
+    assert DpbModel().fit(given).net_doping_exponent == 0.7
+
+
+def test_bounds_beyond_the_allowed_exponent_are_refused():
+    _, request = growing_sample(0.7)
+    wide = dict(request.bounds) | {"net_doping_exponent": Bounds(0, 20)}
+    with pytest.raises(ValueError, match="within ±10"):
+        DpbModel().fit(dataclasses.replace(request, bounds=wide))

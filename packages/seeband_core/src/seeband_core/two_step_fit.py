@@ -501,13 +501,14 @@ def _another_band_solution(
     values: Mapping[str, float], best: Mapping[str, float], band: Sequence[str], t_max: float
 ) -> bool:
     """Whether `values` puts a band parameter elsewhere than `best`: an energy (in K) by more than
-    a tenth of its value or of T_max, whichever is larger, as the engine counts minima apart, any
-    other by more than a tenth of its value. A minimum that differs only in the parameters S
-    leaves to the second step is the same band solution."""
+    a tenth of its value or of T_max, whichever is larger, as the engine counts minima apart, the
+    net doping exponent by a tenth of 1 or more, any other by more than a tenth of its value. A minimum
+    that differs only in the parameters S leaves to the second step is the same band solution."""
     for n in band:
         a, b = float(values[n]), float(best[n])
         energy = "energy" in n or "offset" in n or n == "mu_300_k"
-        if abs(a - b) > 0.1 * max(abs(b), t_max if energy else 0.0):
+        floor = t_max if energy else 1.0 if n == "net_doping_exponent" else 0.0
+        if abs(a - b) > 0.1 * max(abs(b), floor):
             return True
     return False
 
