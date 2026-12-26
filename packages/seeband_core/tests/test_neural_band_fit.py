@@ -382,14 +382,21 @@ def test_layouts_the_request_leaves_alone_are_not_proposed_twice():
     assert neural.net_proposals(request, "mu_300_k", refill=True)[0] == once
 
 
-def test_the_mass_is_read_at_a_fixed_density():
-    # Few net carriers and a narrow gap, so that the thermal ones, which grow with m1, set R_H.
-    bands = ExplicitBands("vb_cb", -3e23)
-    truth = TRUTH | {"m1": 1.6, "band_offset_k": 1000.0}
+def test_a_fixed_density_start_still_takes_its_mass_from_r_h():
+    from seeband_core.smart_start import net_start
+
+    # One band dominates, so that R_H at a fixed n − p says almost nothing about m1 itself.
+    bands = ExplicitBands("vb_cb", -3e25)
+    truth = {k: v for k, v in TRUTH.items() if k != "fermi_energy"}
+    truth |= {"m1": 6.0, "band_offset_k": 0.4 * K_PER_EV}
     calc = CurveRequest(
         "dpb_s_rho_rh", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
     )
-    hall = registry.get("dpb").calculate(calc).curves[CURVE_NAMES["hall"]]
-    request = _request(explicit_bands=bands, measurements={"hall": Measurement(T, hall)})
-    values = neural._scale_from(request, truth | {"m1": 1.0}, "m1", "hall", 0.0)
-    assert values["m1"] == pytest.approx(1.6, rel=0.05)
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    request = _request(
+        explicit_bands=bands, measurements=data, held=frozenset(), start=truth | {"m1": 1.0}
+    )
+    request = dataclasses.replace(request, bounds=bounds | {"m1": Bounds(0.01, 100.0)})
+    assert net_start("dpb", request, request.start)["m1"] == pytest.approx(6.0, rel=0.1)

@@ -9,7 +9,7 @@
   its bound no longer passes it by a rounding step, and for every model with several bands an
   E_F(0) placed for the carrier type stays inside its bounds. The starts change where a value is
   held or a bound is active, and for disorder and mixed scattering with R_H. The nested DPB fit
-  gets the same proposals but the refilled ones; the 60 published fits of the benchmark, where
+  gets the same proposals without the refilled ones; the 60 published fits of the benchmark, where
   nothing is held, keep their results.
 
 - Core and web: on loading data, explicit DPB fills its parameters from the

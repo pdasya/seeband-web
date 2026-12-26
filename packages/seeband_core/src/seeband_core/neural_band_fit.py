@@ -122,10 +122,10 @@ def _scale_from(
 
     def curve(scale: float) -> np.ndarray:
         p = values | {name: scale}
+        # At the net's level for a fixed n − p too: there n ∝ m1^1.5, so R_H gives m1, while at a
+        # fixed n − p R_H hardly depends on it.
         filled = ExplicitBands(
-            bands.band_configuration,
-            bands.net_electron_density_per_m3,
-            uses_chemical_potential="mu_300_k" in values,
+            bands.band_configuration, uses_chemical_potential="mu_300_k" in values
         )
         settings = density_settings(filled, p, n1, n2)
         if slope:
@@ -190,7 +190,7 @@ def _allowed_layout(
     """The net's layout and level, each held or inside its bounds.
 
     A held Δ or m2/m1 leaves μ at 300 K where the net put it; one moved by a bound leaves E_F(0)
-    there, and μ follows."""
+    there, and μ follows. Where E_F(0) is the parameter, it stays in both cases."""
     layout = {name: _allowed(request, name, value) for name, value in net.items()}
     if level != "mu_300_k":
         return layout | {"fermi_energy": _allowed(request, "fermi_energy", fermi)}

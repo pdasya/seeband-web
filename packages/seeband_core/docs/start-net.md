@@ -31,7 +31,7 @@ deviation, and the layout of the inputs and targets).
   starts; G, C and D are not used.
 - Each proposal keeps held values and stays inside the bounds of the request. Where a held Δ or
   m₂/m₁ replaces the net's, μ(300 K) stays; where a bound moves one, E_F(0) stays and μ(300 K)
-  follows. The level then goes into its own bounds. A proposal without net carriers takes the
+  follows. With E_F(0) as the parameter, it stays in both cases. The level then goes into its own bounds. A proposal without net carriers takes the
   intrinsic level of the layout it ends in, unless a held level or its bounds exclude it. m₁ comes
   last, from R_H at the values proposed (under the base law with grain boundaries).
 - The start on loading data also tries each moved sample with the net's own n − p in the moved
