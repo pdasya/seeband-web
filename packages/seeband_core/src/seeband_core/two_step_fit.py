@@ -47,7 +47,7 @@ TWO_STEP_MODES = (
 # parameters as `explicit_transport` does.
 _BAND_PARAMETERS = {
     "spb": ("fermi_energy",),
-    "dpb": ("mass_ratio", "band_offset_k", "fermi_energy", "mu_300_k"),
+    "dpb": ("mass_ratio", "band_offset_k", "fermi_energy", "mu_300_k", "net_doping_exponent"),
     "tpb": (
         "fermi_energy",
         "b2.edge_offset_k",

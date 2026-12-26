@@ -123,7 +123,8 @@ def _at(request: CurveRequest, temperature_k: float, value: float, density: bool
     )
     if density:
         assert request.explicit_bands is not None
-        bands = request.explicit_bands.with_density(value)
+        # The swept n − p is the one at this temperature, whatever its growth from 300 K.
+        bands = request.explicit_bands.with_density(value).with_doping_exponent(0.0)
         return dataclasses.replace(single, explicit_bands=bands)
     changed = dataclasses.replace(single, parameters={**request.parameters, "fermi_energy": value})
     explicit = request.explicit_bands

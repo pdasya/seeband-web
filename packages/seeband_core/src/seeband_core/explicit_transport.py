@@ -115,6 +115,9 @@ def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; sp
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Roots μ in kelvin, each band's certified μ − edge in kelvin, and populations in m^-3.
 
+    A net doping that grows as g(T) is solved as Σᵢ sᵢCᵢ/g(T) = D(300 K): the same root, with the
+    target the same at every temperature. The populations returned are Cᵢ.
+
     One temperature after another: the reference for `_solve_potentials`, which solves them all
     at once to the same bits, and its fallback. `edges` holds the two edges, or one row per
     temperature.
@@ -142,14 +145,20 @@ def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; sp
     intrinsic = settings.band_configuration == "vb_cb" and doping == 0
     midpoint = float(edges[1] / 2) if intrinsic else 0.0
     roots, offsets, populations = [], [], []
-    for temperature in temperatures:
+    for temperature, growth in zip(
+        temperatures, settings.log_doping_growth(temperatures), strict=True
+    ):
 
         def log_populations(
-            offset: np.ndarray, temperature: float = float(temperature)
+            offset: np.ndarray,
+            temperature: float = float(temperature),
+            growth: float = float(growth),
         ) -> np.ndarray:
             eta = signs * offset / temperature
             return np.asarray(
-                prefactors + 1.5 * log(temperature) + np.array([_log_fhalf(x) for x in eta])
+                prefactors
+                + (1.5 * log(temperature) - growth)
+                + np.array([_log_fhalf(x) for x in eta])
             )
 
         def balance(offset: np.ndarray) -> float:
@@ -243,7 +252,7 @@ def _solve_potentials_one(  # noqa: C901, PLR0915 - the reference root solve; sp
                 residual,
             )
         with np.errstate(over="ignore", under="ignore"):
-            pop = np.exp(logs)
+            pop = np.exp(logs + growth)
         if not np.isfinite(pop).all():
             raise mm.ChemicalPotentialError(
                 float(temperature), "explicit density overflow", residual
@@ -322,7 +331,10 @@ class _LaneBalance:
         self.signs = signs
         self.doping = doping
         self.prefactors = _log_prefactors(masses, valleys)
-        self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
+        self.growth = settings.log_doping_growth(temperatures)
+        self.log_temperature = (
+            1.5 * np.array([log(float(value)) for value in temperatures]) - self.growth
+        )
         self.target_log = log(abs(doping)) if doping else -np.inf
         self.intrinsic = settings.band_configuration == "vb_cb" and doping == 0
         self.midpoint = self.edges[:, 1] / 2 if self.intrinsic else np.zeros(len(temperatures))
@@ -437,7 +449,7 @@ class _LaneBalance:
         underflow = (
             np.zeros(count, dtype=bool) if self.intrinsic else logsumexp_rows(logs) < _LOG_TINY
         )
-        populations = np.exp(logs)
+        populations = np.exp(logs + self.growth[:, None])
         bad = (residual > 1e-12) | ~np.isfinite(root) | underflow
         bad |= ~np.isfinite(populations).all(axis=1)
         if bad.any():
@@ -507,6 +519,7 @@ def _potentials(
         *valleys,
         *edges,
         settings.band_offset_slope_ev_per_k,
+        settings.net_doping_exponent,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
@@ -673,7 +686,10 @@ def density_settings(
 
     EF is the signed T=0 chemical potential relative to band 1, including overlaps.
     At compensation D=0 either carrier selection gives the same intrinsic state.
+    An exponent of n-p that is a parameter is resolved to its value too.
     """
+    if settings.uses_net_doping_exponent:
+        settings = settings.with_doping_exponent(float(parameters["net_doping_exponent"]))
     if settings.uses_chemical_potential:
         return _density_from_reference_potential(settings, parameters, n1, n2)
     if not settings.uses_fermi_energy:
@@ -813,6 +829,7 @@ def _fast_potentials(
         *valleys,
         *edges,
         settings.band_offset_slope_ev_per_k,
+        settings.net_doping_exponent,
         temperatures.tobytes(),
     )
     if cache is not None and key in cache:
@@ -855,11 +872,16 @@ def _fast_potentials_uncached(
         intrinsic,
         rows[..., 1] / 2 if intrinsic else 0.0,
     )
+    # As in `_solve_potentials_one`: the populations over the growth, against the 300 K target.
+    growth = settings.log_doping_growth(temperatures)
+    balance.log_temperature = balance.log_temperature - growth
     with np.errstate(all="ignore"):
         solved = balance.solve_newton(guess_k)
     if solved is None:
         return _potentials(settings, masses, valleys, edges, temperatures)
-    return solved.mu_k, solved.offsets_k, solved.populations_per_m3
+    with np.errstate(over="ignore", under="ignore"):
+        populations = solved.populations_per_m3 * np.exp(growth)[:, None]
+    return solved.mu_k, solved.offsets_k, populations
 
 
 class _SignsAndEdges:
@@ -1160,12 +1182,16 @@ def explicit_diagram(
 ) -> BandDiagramResult:
     """Physical k in inverse angstroms, single-valley masses and T=0 root/interval.
 
-    Bands filled by μ at 300 K, or with a band offset slope, are drawn at 300 K instead: the edges
-    and μ there (`mu_300_k`), also at compensation."""
+    Bands filled by μ at 300 K, or with a band offset slope or a varying n − p, are drawn at
+    300 K instead: the edges and μ there (`mu_300_k`), also at compensation."""
     supplied_ef = parameters["fermi_energy"] if settings.uses_fermi_energy else None
     signs, masses, _, edges = _bands(settings.band_configuration, parameters, n1, n2)
     doping = settings.net_electron_density_per_m3
-    at_reference = settings.uses_chemical_potential or settings.band_offset_slope_ev_per_k != 0
+    at_reference = (
+        settings.uses_chemical_potential
+        or settings.band_offset_slope_ev_per_k != 0
+        or settings.net_doping_varies
+    )
     if at_reference:
         density = density_settings(settings, parameters, n1, n2).net_electron_density_per_m3
         assert density is not None

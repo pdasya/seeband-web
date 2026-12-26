@@ -952,6 +952,8 @@ class DpbModel(_BandModel):
 
             if request.explicit_bands.uses_chemical_potential:
                 raise ValueError("The chemical potential at 300 K is fitted on fit-engine-v1 only")
+            if request.explicit_bands.uses_net_doping_exponent:
+                raise ValueError("The net doping exponent is fitted on fit-engine-v1 only")
             with reuse_explicit_potentials():
                 return fit_verified(request, fit_mode, on_iteration)
         return fit_verified(request, fit_mode, on_iteration)

@@ -6,7 +6,7 @@ Values in requests and results are in core units: the values the calculations ta
 
 from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
-from math import isfinite
+from math import isfinite, log
 from numbers import Real
 from typing import Literal, Protocol, get_args, runtime_checkable
 
@@ -276,6 +276,8 @@ SlopeStatus = Literal["unknown", "zero", "from_source"]
 REFERENCE_TEMPERATURE_K = 300.0
 # Catches a slope typed in meV/K. It says nothing about where a linear law holds.
 MAX_OFFSET_SLOPE_EV_PER_K = 2e-3
+# Far above any measured growth of a doped sample (about 1 for BiCuSeO, 5 for intrinsic ZnSb).
+MAX_NET_DOPING_EXPONENT = 10.0
 
 
 @dataclass(frozen=True)
@@ -291,6 +293,11 @@ class ExplicitBands:
     measured from the edges at 0 K, where a linear law does not hold, so a slope needs one of the
     other two fillings. α > 0 raises band 2: a valence–conduction gap that closes on heating has
     α < 0, and a lower valence band 2 that rises towards band 1 has α > 0.
+
+    `net_doping_exponent` is γ of D(T) = D₃₀₀·(T/300 K)^γ with D = n − p (experimental): an
+    effective law for a net doping that grows on heating, whatever the reason, meant for 300 K and
+    above. With `uses_net_doping_exponent` γ is instead the parameter `net_doping_exponent`, which
+    a fit may change. D vanishes or diverges at 0 K, so γ cannot go with E_F(0) either.
     """
 
     band_configuration: BandConfiguration
@@ -301,6 +308,8 @@ class ExplicitBands:
     band_offset_slope_ev_per_k: float = 0.0
     band_offset_slope_status: SlopeStatus = "unknown"
     band_offset_slope_source: str | None = None
+    uses_net_doping_exponent: bool = False
+    net_doping_exponent: float = 0.0
 
     @property
     def uses_fermi_energy(self) -> bool:
@@ -313,13 +322,31 @@ class ExplicitBands:
             return "mu_300_k"
         return "fermi_energy" if self.uses_fermi_energy else None
 
+    @property
+    def net_doping_varies(self) -> bool:
+        """Whether n − p may change with temperature."""
+        return self.uses_net_doping_exponent or self.net_doping_exponent != 0
+
+    def log_doping_growth(self, temperature_k: np.ndarray) -> np.ndarray:
+        """ln[D(T)/D(300 K)] = γ·ln(T/300 K) at each temperature, 0 for a constant n − p."""
+        gamma = self.net_doping_exponent
+        if gamma == 0:
+            return np.zeros(len(temperature_k))
+        return np.array([gamma * log(float(t) / REFERENCE_TEMPERATURE_K) for t in temperature_k])
+
+    def with_doping_exponent(self, net_doping_exponent: float) -> "ExplicitBands":
+        """The same bands with γ given by value."""
+        return replace(
+            self, uses_net_doping_exponent=False, net_doping_exponent=net_doping_exponent
+        )
+
     def band_offset_shift_k(self, temperature_k: np.ndarray) -> np.ndarray:
         """(α/k_B)·(T − 300 K), what the slope adds to `band_offset_k` at each temperature."""
         slope = self.band_offset_slope_ev_per_k / BOLTZMANN_EV_PER_K
         return np.asarray(slope * (np.asarray(temperature_k) - REFERENCE_TEMPERATURE_K))
 
     def with_density(self, net_electron_density_per_m3: float) -> "ExplicitBands":
-        """The same bands and slope at a fixed n − p."""
+        """The same bands, slope and growth of n − p at a fixed n − p (at 300 K where it grows)."""
         return replace(
             self,
             net_electron_density_per_m3=net_electron_density_per_m3,
@@ -354,8 +381,24 @@ class ExplicitBands:
                 "A band offset slope needs the chemical potential at 300 K or n − p, not E_F(0)"
             )
 
+    def _check_doping_exponent(self) -> None:
+        gamma = self.net_doping_exponent
+        if isinstance(gamma, bool | np.bool_) or not isinstance(gamma, Real):
+            raise ValueError("The net doping exponent must be a number")
+        if not isfinite(gamma) or abs(gamma) > MAX_NET_DOPING_EXPONENT:
+            raise ValueError(
+                f"The net doping exponent must be finite and within ±{MAX_NET_DOPING_EXPONENT:g}"
+            )
+        if self.uses_net_doping_exponent and gamma != 0:
+            raise ValueError("Give the net doping exponent as a parameter or by value, not both")
+        if self.net_doping_varies and self.uses_fermi_energy:
+            raise ValueError(
+                "A varying net doping needs the chemical potential at 300 K or n − p, not E_F(0)"
+            )
+
     def __post_init__(self) -> None:
         self._check_filling_and_slope()
+        self._check_doping_exponent()
         d = self.net_electron_density_per_m3
         if self.carrier_type is not None:
             if (
