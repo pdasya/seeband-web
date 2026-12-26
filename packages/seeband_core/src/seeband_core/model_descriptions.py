@@ -374,17 +374,43 @@ def _reference_potential(p: ParameterSpec) -> ParameterSpec:
 
 def explicit_mode_description(bands: ExplicitBands) -> ModelDescription:
     """Explicit DPB with the parameters of the way `bands` gives its filling."""
-    return explicit_dpb_description(bands.uses_fermi_energy, bands.uses_chemical_potential)
+    return explicit_dpb_description(
+        bands.uses_fermi_energy, bands.uses_chemical_potential, bands.uses_net_doping_exponent
+    )
+
+
+def _net_doping_exponent(template: ParameterSpec) -> ParameterSpec:
+    """γ of n − p ∝ (T/300 K)^γ, with every scale 1. A physicist has not confirmed its range."""
+    return replace(
+        template,
+        name="net_doping_exponent",
+        meaning="Effective growth exponent γ of n − p at constant masses, n − p ∝ (T/300 K)^γ",
+        unit="",
+        role="fitted",
+        scattering=(),
+        value_range=ValueRange(0, 2, 0.01, 0),
+        display_scale=1,
+        fit_scale=1,
+        calc_scale=1,
+        fit_bounds=Bounds(0, 2),
+        bounds_editable=True,
+    )
 
 
 @cache
 def explicit_dpb_description(
-    fermi_energy: bool = False, chemical_potential: bool = False
+    fermi_energy: bool = False,
+    chemical_potential: bool = False,
+    net_doping_exponent: bool = False,
 ) -> ModelDescription:
-    """Explicit DPB filled by E_F(0), by μ at 300 K, or with neither by a fixed n − p."""
+    """Explicit DPB filled by E_F(0), by μ at 300 K, or with neither by a fixed n − p; with
+    `net_doping_exponent`, n − p grows from 300 K with a fitted exponent."""
     if fermi_energy and chemical_potential:
         raise ValueError("The filling is E_F(0) or the chemical potential at 300 K, not both")
+    if fermi_energy and net_doping_exponent:
+        raise ValueError("E_F(0) takes no growth of the net doping")
     filling = ("fermi_energy",) if fermi_energy else ("mu_300_k",) if chemical_potential else ()
+    growth = ("net_doping_exponent",) if net_doping_exponent else ()
     desktop = load_desktop_descriptions()["dpb"]
     hall_mass = next(p for p in desktop.fit_mode("dpb_s_rho_rh").parameters if p.name == "m1")
     modes = []
@@ -396,6 +422,9 @@ def explicit_dpb_description(
                 explicit = _reference_potential(explicit)
             if explicit is not None:
                 parameters.append(explicit)
+        if growth:
+            weight = next(p for p in desktop.fit_modes[1].parameters if p.name == "B")
+            parameters.append(_net_doping_exponent(weight))
         if "hall" not in mode.quantities:
             parameters.append(
                 replace(hall_mass, role="fixed", fit_bounds=None, bounds_editable=False)
@@ -480,7 +509,7 @@ def explicit_dpb_description(
                     stages=tuple(
                         replace(
                             stage,
-                            parameters=("mass_ratio", "band_offset_k", *filling),
+                            parameters=("mass_ratio", "band_offset_k", *filling, *growth),
                         )
                         if stage.quantity == "seebeck"
                         else replace(stage, repeats=mode.iterative)

@@ -154,6 +154,8 @@ def fit_nested(
         or bands.filling_parameter is None
     ):
         raise ValueError(NESTED_REFUSAL)
+    if bands.net_doping_varies:
+        raise ValueError("A nested band fit takes a constant net doping only")
     held = held_level(request)
     if held is not None:
         return fit_off_grid(request, held, two_step, on_iteration)

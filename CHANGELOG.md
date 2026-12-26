@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Core: explicit DPB can take a net doping that grows on heating, n − p ∝
+  (T/300 K)^γ, with an effective γ given or fitted (0 to 2) on
+  `fit-engine-v1`. It is experimental and off: the API and the site do not offer it, and without it
+  every number stays the same to the last bit, as the 45-fit fingerprint shows.
+
 - Web and site: a dark theme. It follows the system's setting until the user
   chooses System, Light or Dark from the header's theme button, beside Feedback;
   the choice is kept in the browser and shared by the site and the app. The
