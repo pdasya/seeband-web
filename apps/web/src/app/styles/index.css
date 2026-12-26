@@ -5,7 +5,7 @@
 @import "@seeband/ui/theme.css";
 @import "@seeband/ui/header.css";
 
-/* The components' `dark:` classes must not follow the system's setting, as there are no dark tokens. */
+/* The components' `dark:` classes follow the theme's class on <html>, as the tokens do. */
 @custom-variant dark (&:is(.dark *));
 
 @layer base {

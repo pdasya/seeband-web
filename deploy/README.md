@@ -68,8 +68,9 @@ Base images are pinned by digest. Dependabot proposes new digests and patch rele
   - On the site's and the app's pages, a `Content-Security-Policy`: scripts, data and fonts
     from this origin only, inline styles (the charts and the feedback panel write their own),
     and pictures also from `data:` and `blob:` (a chart saved as an image, the report). The
-    site's build therefore keeps every script in a file of its own. The API's answers get none,
-    as `/api/docs` loads Swagger from a CDN.
+    site's build therefore keeps every script in a file of its own. The app's pages also load
+    the site's `/theme-boot.js`, which sets the colour theme before the first paint, from the
+    site's root. The API's answers get none, as `/api/docs` loads Swagger from a CDN.
 
 **Logs**
 

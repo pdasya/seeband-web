@@ -119,6 +119,119 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 }
 
+/* The theme: the current one's icon, and the three choices in a menu under it while the pointer
+   is there or the button has opened it (`theme-menu.ts`, which also closes it). */
+.sb-header__theme-switch {
+  position: relative;
+}
+
+/* A 32 px square, drawn as the app's outline button beside it, Feedback: a target above WCAG
+   2.5.8's 24 px. */
+.sb-header__theme-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+:root.dark .sb-header__theme-trigger {
+  border-color: var(--input);
+  background: color-mix(in srgb, var(--input) 30%, transparent);
+}
+
+.sb-header__theme-trigger svg {
+  display: none;
+}
+
+.sb-header__theme-switch[data-theme-current="system"] [data-icon="system"],
+.sb-header__theme-switch[data-theme-current="light"] [data-icon="light"],
+.sb-header__theme-switch[data-theme-current="dark"] [data-icon="dark"] {
+  display: block;
+}
+
+.sb-header__theme-switch:hover .sb-header__theme-trigger,
+.sb-header__theme-switch[data-open] .sb-header__theme-trigger {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+:root.dark .sb-header__theme-switch:hover .sb-header__theme-trigger,
+:root.dark .sb-header__theme-switch[data-open] .sb-header__theme-trigger {
+  background: color-mix(in srgb, var(--input) 50%, transparent);
+}
+
+/* Its padding bridges the gap, so the pointer can move down to the menu without closing it. */
+.sb-header__theme-menu {
+  display: none;
+  position: absolute;
+  z-index: 50;
+  top: 100%;
+  right: 0;
+  padding-top: 4px;
+}
+
+.sb-header__theme-switch:hover:not([data-dismissed]) .sb-header__theme-menu,
+.sb-header__theme-switch[data-open] .sb-header__theme-menu {
+  display: block;
+}
+
+.sb-header__themes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+
+.sb-header__theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-zinc-600);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-header__theme:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.sb-header__theme[aria-pressed="true"] {
+  color: var(--foreground);
+}
+
+/* The current choice's mark: a shape, not only a colour, and apart from the pointer's. */
+.sb-header__theme-check {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.sb-header__theme[aria-pressed="true"] .sb-header__theme-check {
+  visibility: visible;
+}
+
 .sb-header a:focus-visible,
 .sb-header button:focus-visible {
   outline: 2px solid var(--ring);

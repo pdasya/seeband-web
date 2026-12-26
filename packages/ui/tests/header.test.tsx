@@ -64,10 +64,23 @@ const renderAstro = async (model: HeaderModel): Promise<string> => {
   });
 };
 
+const WITH_THEMES: HeaderModel = {
+  ...MODEL,
+  themes: {
+    label: "Theme",
+    options: [
+      { code: "system", name: "As the system" },
+      { code: "light", name: "Light" },
+      { code: "dark", name: "Dark" },
+    ],
+  },
+};
+
 describe("both wrappers", () => {
   test.each([
     ["no language choice", MODEL],
     ["a language choice", WITH_LANGUAGES],
+    ["a theme choice", WITH_THEMES],
   ])("draw the same markup with %s", async (_, model) => {
     const astro = normalise(await renderAstro(model));
     const react = normalise(renderToStaticMarkup(<SiteHeader {...model} />));

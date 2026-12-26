@@ -31,6 +31,12 @@ export const STRINGS = {
   homeLabel: "SeeBand, overview",
   stage: "web · prototype",
   navigationLabel: "Sections",
+  theme: {
+    label: "Theme",
+    system: "System",
+    light: "Light",
+    dark: "Dark",
+  },
   navigation: {
     overview: "Overview",
     fit: "Model fit",

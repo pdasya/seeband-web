@@ -6,6 +6,19 @@
   (T/300 K)^γ, with an effective γ given or fitted (0 to 2) on
   `fit-engine-v1`. It is experimental and off: the API and the site do not offer it, and without it
   every number stays the same to the last bit, as the 45-fit fingerprint shows.
+
+- Web and site: a dark theme. It follows the system's setting until the user
+  chooses System, Light or Dark from the header's theme button, beside Feedback;
+  the choice is kept in the browser and shared by the site and the app. The
+  palette is checked against WCAG AA, axe finds no contrast fault in dark on the
+  fit, results and site pages it was run on, and a page never shows the other
+  theme first. Saved chart pictures, the report and
+  printing stay light.
+
+- Web: a slider's thumb is a 24 px target around the same 16 px dot, and a
+  neutral badge's text is darker (7.0:1 instead of 4.4:1), as WCAG 2.2 AA asks;
+  axe finds no other fault on the fit and results screens.
+
 - Core: with grain boundaries, G and E_b count among the parameters that the ρ
   points of an SPB or DPB fit must outnumber, so a fit through as many points
   as parameters no longer calls them assessed.
