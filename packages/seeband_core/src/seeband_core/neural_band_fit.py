@@ -84,6 +84,8 @@ PROFILE_EV, PROFILE_FACTOR, PROFILE_STEPS = 0.03, 1.3, 8
 SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
 # The net's branch probability between these is unsure: the other branch is proposed too.
 UNSURE_BRANCH = (0.2, 0.8)
+# A fit lower than the choice by more than this share is a lower minimum, not rounding.
+LOWER_TOLERANCE = 1e-6
 # Beyond e^700 a scale overflows a float; any bound on it is far inside.
 MAX_LOG_SCALE = 700.0
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
@@ -410,7 +412,11 @@ class _Search:
             centre = dict(result.parameters)
         return best
 
-    def _profile_closes(self, chosen: FitResult, name: str, direction: int, window: float) -> bool:
+    def _profile_exit(
+        self, chosen: FitResult, name: str, direction: int, window: float, pool: list[FitResult]
+    ) -> float | None:
+        """Where the profile of `name` first leaves the χ² window, or None where it does not
+        inside the search range; every profile fit joins `pool`."""
         other = {k: v for k, v in self.box.items() if k != name}
         start, value = dict(chosen.parameters), chosen.parameters[name]
         for _ in range(PROFILE_STEPS):
@@ -420,24 +426,42 @@ class _Search:
                 value *= PROFILE_FACTOR**direction
             b = self.box[name]
             if not b.lower <= value <= b.upper:
-                return False
+                return None
             start[name] = value
             result = self.fit_free(start, other)
             if result is None:
-                return False
+                return None
+            pool.append(result)
             start = dict(result.parameters) | {name: value}
             if grid_score(result) > window:
-                return True
-        return False
+                return value
+        return None
 
-    def profiles(self, chosen: FitResult, score: float, dof: int) -> bool:
-        """Whether every profile of Δ and m2/m1 leaves the χ² window inside the search range."""
+    def bracketed(
+        self, chosen: FitResult, score: float, dof: int, fitted: list[FitResult]
+    ) -> bool:
+        """Whether Δ and m2/m1 are determined: every profile leaves the χ² window inside the
+        search range, no fit found is lower than the choice, and none as good as it (inside the
+        window) lies outside the range the profiles bracket, in another valley that they cannot
+        reach."""
         window = score_window(score, dof)
-        return all(
-            self._profile_closes(chosen, name, direction, window)
-            for name in self.box
-            for direction in (-1, 1)
-        )
+        pool = list(fitted)
+        ranges = {}
+        for name in self.box:
+            ends = [self._profile_exit(chosen, name, d, window, pool) for d in (-1, 1)]
+            if None in ends:
+                return False
+            ranges[name] = (min(ends), max(ends))
+        for p in pool:
+            q = grid_score(p)
+            if q < score - LOWER_TOLERANCE * max(score, 1.0):
+                return False
+            outside = any(
+                not lo <= p.parameters[name] <= hi for name, (lo, hi) in ranges.items()
+            )
+            if q <= window and outside:
+                return False
+        return True
 
 
 def _far_in_bounds(
@@ -561,7 +585,10 @@ def fit_neural(
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     statuses = dict(chosen.parameter_status)
     if keep:
-        bracketed = any(chosen is r for r in refined) and search.profiles(chosen, chosen_score, dof)
+        fitted = [row[3] for row in run.rows] + refined
+        bracketed = any(chosen is r for r in refined) and search.bracketed(
+            chosen, chosen_score, dof, fitted
+        )
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message

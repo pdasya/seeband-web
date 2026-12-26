@@ -118,3 +118,54 @@ def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outsid
     result, _ = neural._far_in_bounds(search, far, 10.0, None, 5.0)
     assert result.status == "failed" and result.message == neural.NOT_INSIDE
     assert result.parameters["band_offset_k"] == 0.5 * K_PER_EV
+
+
+def _fake(offset_ev: float, ratio: float, chi2: float):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        status="converged",
+        parameters={"band_offset_k": offset_ev * K_PER_EV, "mass_ratio": ratio},
+        diagnostics=SimpleNamespace(objectives={"seebeck": chi2}),
+    )
+
+
+def _bowl_search(valleys):
+    """A search whose profile fits follow χ² = min over `valleys` of a bowl around each."""
+    search = object.__new__(neural._Search)
+    search.box = {
+        "band_offset_k": Bounds(0.0, 1.0 * K_PER_EV),
+        "mass_ratio": Bounds(0.01, 100.0),
+    }
+
+    def chi2(offset_ev, ratio):
+        return min(
+            q + 4000 * (offset_ev - o) ** 2 + 40 * np.log(ratio / r) ** 2 for o, r, q in valleys
+        )
+
+    def fit_free(start, boxes):
+        o, r = start["band_offset_k"] / K_PER_EV, start["mass_ratio"]
+        # The free parameter goes to the bottom of the nearest valley, as a local fit would.
+        free = next(iter(boxes))
+        o0, r0, _ = min(valleys, key=lambda v: abs(v[0] - o) + abs(np.log(v[1] / r)))
+        if free == "band_offset_k":
+            o = o0
+        else:
+            r = r0
+        return _fake(o, r, chi2(o, r))
+
+    search.fit_free = fit_free
+    return search
+
+
+def test_a_layout_as_good_in_another_valley_leaves_the_bands_not_determined():
+    valleys = [(0.37, 0.5, 54.4), (0.6, 5.0, 57.1)]
+    chosen = _fake(0.37, 0.5, 54.4)
+    other = _fake(0.6, 5.0, 57.1)
+    assert _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
+    assert not _bowl_search(valleys).bracketed(chosen, 54.4, 30, [chosen, other])
+
+
+def test_a_profile_fit_lower_than_the_choice_leaves_the_bands_not_determined():
+    lower = [(0.37, 0.5, 54.4), (0.43, 0.5, 40.0)]
+    assert not _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])
