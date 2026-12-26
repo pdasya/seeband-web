@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="neural_start")
     parser.add_argument(
         "command",
-        choices=("check", "profile", "generate", "report", "all", "pilot", "fitreport"),
+        choices=("check", "profile", "generate", "report", "all", "pilot", "fitreport", "models"),
     )
     parser.add_argument("--out", type=Path, default=None, help="results folder")
     parser.add_argument("--count", type=int, default=10_000)
@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         "--big-budget", type=float, default=15.0, help="minutes at the largest size"
     )
     parser.add_argument("--fit-windows", type=int, default=480)
+    parser.add_argument("--models", default="kpb,tpb", help="models for the models command")
     parser.add_argument(
         "--variant-size", type=int, default=0, help="size for the other heads; 0: largest"
     )
@@ -108,6 +109,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         _generate(out, args.count, args.seed, processes, args.model)
         return 0
+    if args.command == "models":
+        from neural_start.models_pilot import run as run_models
+
+        return run_models(
+            out,
+            tuple(args.models.split(",")),
+            args.train_count,
+            args.test_count,
+            args.big_budget,
+            processes,
+        )
     if args.command == "report":
         _report(out)
         return 0
