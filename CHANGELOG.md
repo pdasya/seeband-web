@@ -5,6 +5,29 @@
 - Core: with grain boundaries, G and E_b count among the parameters that the ρ
   points of an SPB or DPB fit must outnumber, so a fit through as many points
   as parameters no longer calls them assessed.
+- Core: a Kane band's density and transport moments (KPB, SKB) run as
+  compiled loops with the numpy code's operations, its pairwise sums included,
+  and numpy's own `tanh`; every number stays the same to the last bit, as the
+  45-fit fingerprint shows, on macOS and on Linux arm64. A KPB fit takes about
+  20 % less time and an SKB fit about a third less.
+- API: the image holds the core's compiled loops, built for any CPU of its
+  architecture, so the API no longer compiles them when it starts: the core
+  imports in about 0.35 s instead of 3.1 s. The numbers are the same.
+
+- Core: the Newton loop of the charge balance, μ(T) for explicit DPB and three
+  bands without Kane bands or an intrinsic balance, runs as a compiled loop. An
+  explicit DPB fit takes about 35 % less time and a three-band fit about 20 %;
+  the API takes about 1.8 s longer to start. **Numbers change for three bands.**
+  On Linux arm64 (production), explicit DPB and every other model give the same
+  bits as before, as the 45-fit fingerprint shows; three-band roots μ(T) differ
+  in their last bits (at most 2.9e-14 relative), because numpy adds three terms
+  in another order. Three-band fits that stall or end undetermined are this
+  sensitive to rounding: 8 of the 9 three-band fingerprint fits change, about as
+  much as they already differ between Linux arm64, Linux x86-64 and macOS (for
+  example 03_AWI32_SI seebeck: converged, χ² 157066, now not determined, χ²
+  207672). The owner accepted the shift. The compiled loops now give inf or NaN
+  for a division by zero, as numpy does, instead of raising.
+
 - Core: the array Fermi integrals and their tables run as compiled loops
   (Numba 0.68.1), with the same floating-point operations as before, so every
   number stays the same to the last bit, as the 45-fit fingerprint shows. Fits
