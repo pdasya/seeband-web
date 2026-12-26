@@ -7,7 +7,7 @@ import { QUANTITIES } from "@shared/api";
 import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
 
-import { useDemoData } from "../model/use-demo-data";
+import { clearDemo, useDemoData } from "../model/use-demo-data";
 
 const { data: text } = MEASUREMENT_STRINGS;
 
@@ -49,7 +49,6 @@ export const DemoNotice = () => {
   const { loading, failed } = useDemoData();
   const data = useSessionStore((state) => state.data);
   const hasFiles = useSessionStore(holdsFiles);
-  const removeData = useSessionStore((state) => state.removeData);
 
   const demo = QUANTITIES.filter(
     (quantity) => data[quantity]?.source.kind === "demo",
@@ -75,11 +74,7 @@ export const DemoNotice = () => {
             onClick={() => {
               // The slots must show their empty state before focus moves, or it lands on a demo
               // card that is about to go, and falls to the page.
-              flushSync(() => {
-                for (const quantity of demo) {
-                  removeData(quantity);
-                }
-              });
+              flushSync(clearDemo);
               // The button goes away with the demo, so focus moves on to the first slot's control.
               document
                 .querySelector<HTMLElement>(

@@ -3105,7 +3105,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "8043c270c462fda12478ec62ddca7ec9" */
+                    /** @example "0a0bbaeb163df528744922f6efffae5d" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

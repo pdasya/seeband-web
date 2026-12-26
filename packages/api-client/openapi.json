@@ -617,19 +617,19 @@
                                     "minimum": -300.0,
                                     "maximum": 300.0,
                                     "step": 1.0,
-                                    "default": 101.0
+                                    "default": 100.0
                                   },
                                   "display_range": {
                                     "minimum": -3.0,
                                     "maximum": 3.0,
                                     "step": 0.01,
-                                    "default": 1.01
+                                    "default": 1.0
                                   },
                                   "core_range": {
                                     "minimum": -3.0,
                                     "maximum": 3.0,
                                     "step": 0.01,
-                                    "default": 1.01
+                                    "default": 1.0
                                   },
                                   "display_scale": 0.01,
                                   "fit_scale": 0.01,
@@ -4910,19 +4910,19 @@
                                     "minimum": -300.0,
                                     "maximum": 300.0,
                                     "step": 1.0,
-                                    "default": 101.0
+                                    "default": 100.0
                                   },
                                   "display_range": {
                                     "minimum": -3.0,
                                     "maximum": 3.0,
                                     "step": 0.01,
-                                    "default": 1.01
+                                    "default": 1.0
                                   },
                                   "core_range": {
                                     "minimum": -3.0,
                                     "maximum": 3.0,
                                     "step": 0.01,
-                                    "default": 1.01
+                                    "default": 1.0
                                   },
                                   "display_scale": 0.01,
                                   "fit_scale": 0.01,
@@ -11105,7 +11105,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "\"8043c270c462fda12478ec62ddca7ec9\""
+                "example": "\"0a0bbaeb163df528744922f6efffae5d\""
               }
             }
           },
