@@ -43,8 +43,11 @@ known minimum within 4·max(1, χ²/ν)): the net finds it in 478 (99.6 %), the 
 +9.8 points, 95 % interval +7.1…+12.7. With R_H: 99.5 against 83.6 % of 183 windows. Median time
 23.5 s against 20.1 s.
 
-Published samples (the 60 explicit DPB fits of the fit benchmark): physics score 79.52 with 3 hard
-failures, against 79.46 and 4 for the grid.
+Published samples (the 60 explicit DPB fits of the fit benchmark, this core): physics score 80.0
+with 4 hard failures, against 79.46 and 4 for the grid; 5 fits better, 4 worse by the benchmark's
+gate. The same search with the trained torch net's own draws scored 79.52 with 3: where two band 2
+layouts lie within the χ² window of each other (undoped Mg₂Si, 0.37 eV × 0.50 against
+0.45 eV × 1.26, χ² of S and R_H 54.4 against 57.1), which one the 32 draws reach is chance.
 
 ## Limits
 

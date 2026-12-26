@@ -7,8 +7,8 @@
   offsets and mass ratios. The fit, its χ² and the choice are as before; the
   net only chooses where the two-step fits start. On 480 synthetic windows it
   finds the best known minimum in 99.6 % against 89.8 % for the grid; on the 60
-  published DPB fits of the benchmark its physics score is 79.5 against 79.5,
-  with 3 hard failures against 4. Results of these fits change. The fit log and
+  published DPB fits of the benchmark its physics score is 80.0 against 79.5
+  for the grid, with 4 hard failures against 4. Results of these fits change. The fit log and
   the summary name the neural net. See `packages/seeband_core/docs/start-net.md`.
 
 - Web and site: a dark theme. It follows the system's setting until the user
