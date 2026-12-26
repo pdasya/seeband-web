@@ -28,7 +28,11 @@ deviation, and the layout of the inputs and targets).
   intrinsic level for VB + CB, else from the innermost majority edge, in 3·asinh units of
   k_B·300 K), log10 B (G for dis), log10 C and log10 D; and the probabilities of the two VB + CB
   branches, no net carriers and touching bands. Only Δ, m₂/m₁, the filling and B become
-  starts; G, C and D only enter the m1 that R_H gives.
+  starts; G, C and D are not used.
+- Each proposal keeps held values and stays inside the bounds of the request. Where Δ or m₂/m₁ is
+  moved, the net's level (μ at 300 K or E_F) stays and is then moved into its own bounds; a
+  proposal without net carriers takes the intrinsic level of the layout it ends in. m₁ comes last,
+  from R_H at exactly the values proposed. The start's χ² is computed after all of this.
 - A fit takes 32 seeded samples (seed 0), and up to 8 more on a VB + CB branch whose probability
   is between 0.2 and 0.8. The same curves always give the same proposals.
 

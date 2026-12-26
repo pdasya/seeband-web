@@ -89,6 +89,7 @@ UNSURE_BRANCH = (0.2, 0.8)
 LOWER_TOLERANCE = 1e-6
 # Beyond e^700 a scale overflows a float; any bound on it is far inside.
 MAX_LOG_SCALE = 700.0
+FILLINGS = ("fermi_energy", "mu_300_k")
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
 # Δ and m2/m1: their ranges and whether each end is open.
 Window = tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]]
@@ -110,7 +111,7 @@ def _scale_from(
     request: FitRequest, values: dict[str, float], name: str, quantity: Quantity, slope: float
 ) -> dict[str, float]:
     """The scale `name` (m1) that best matches `quantity` in log space, with the exponent measured
-    from two curves (y ∝ name^k at a fixed E_F), not assumed."""
+    from two curves (y ∝ name^k at a fixed level: μ at 300 K where given, else E_F), not assumed."""
     if quantity not in request.measurements or name not in values:
         return values
     measurement = request.measurements[quantity]
@@ -121,7 +122,10 @@ def _scale_from(
 
     def curve(scale: float) -> np.ndarray:
         p = values | {name: scale}
-        settings = density_settings(ExplicitBands(bands.band_configuration), p, n1, n2)
+        filled = ExplicitBands(
+            bands.band_configuration, uses_chemical_potential="mu_300_k" in values
+        )
+        settings = density_settings(filled, p, n1, n2)
         if slope:
             settings = dataclasses.replace(settings, band_offset_slope_ev_per_k=slope)
         curves = explicit_curves(
@@ -170,6 +174,33 @@ def _filling_density(
     return density_at_potential(configuration, p, mu, 300.0, n1, n2, resolve_compensation=True)
 
 
+def _allowed(request: FitRequest, name: str, value: float) -> float:
+    """The held value where `name` is held, else `value` moved into its bounds."""
+    if name in request.held and name in request.start:
+        return request.start[name]
+    limits = request.bounds.get(name)
+    return value if limits is None else min(max(value, limits.lower), limits.upper)
+
+
+def _allowed_layout(
+    request: FitRequest, level: str, net: dict[str, float], fermi: float
+) -> dict[str, float]:
+    """The net's layout and level, each held or inside its bounds.
+
+    The level is the net's own, not one refilled to the net's n − p in the allowed layout: that
+    gave higher start χ² on real data where the layout was moved."""
+    layout = {name: _allowed(request, name, value) for name, value in net.items()}
+    if level != "mu_300_k":
+        return layout | {"fermi_energy": _allowed(request, "fermi_energy", fermi)}
+    bands = request.explicit_bands
+    assert bands is not None
+    cfg, n1, n2 = bands.band_configuration, request.band_1_degeneracy, request.band_2_degeneracy
+    read = {name: net[name] if name in request.held else layout[name] for name in net}
+    excess = zero_temperature_density(cfg, read, fermi, n1, n2, resolve_compensation=True)
+    mu = potential_at_density(cfg, read, excess, 300.0, n1, n2)
+    return layout | {"mu_300_k": _allowed(request, "mu_300_k", mu)}
+
+
 def _proposal(
     request: FitRequest,
     level: str,
@@ -184,39 +215,33 @@ def _proposal(
     # The deeper valence band 2 lies below band 1: the net's offset is a depth in eV.
     deeper = -1.0 if cfg == "vb_vb" else 1.0
     offset = 0.0 if zero_gap else theta["offset_ev"] * deeper * K_PER_EV
-    ratio = 10.0 ** theta["log_mass_ratio"]
-    m1 = request.start.get("m1", 1.0)
-    p = {"m1": m1, "mass_ratio": ratio, "band_offset_k": offset}
+    net = {
+        "m1": request.start.get("m1", 1.0),
+        "mass_ratio": 10.0 ** theta["log_mass_ratio"],
+        "band_offset_k": offset,
+    }
     try:
         if zero_density and cfg == "vb_cb":
+            # Compensated in the layout proposed: its intrinsic level moves with the edges.
+            net = {name: _allowed(request, name, value) for name, value in net.items()}
             density = 0.0
         else:
-            density = _filling_density(cfg, p, offset, theta["filling"], n1, n2)
+            density = _filling_density(cfg, net, offset, theta["filling"], n1, n2)
         if cfg != "vb_cb" and density == 0.0:
             return None
-        fermi = fermi_energy_at_density(cfg, p, density, n1, n2)
+        fermi = fermi_energy_at_density(cfg, net, density, n1, n2)
+        placed = _allowed_layout(request, level, net, fermi)
     except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
         return None
-    base = {k: v for k, v in request.start.items() if k != "mu_300_k"}
-    values = base | {"m1": m1, "mass_ratio": ratio, "band_offset_k": offset, "fermi_energy": fermi}
-    law = (request.scattering or "").removesuffix("GB")
-    values["G" if law == "dis" else "B"] = 10.0 ** theta["log_shape"]
-    if law == "acPhDis":
-        values["C"], values["D"] = 10.0 ** theta["log_c"], 10.0 ** theta["log_d"]
+    # The other level of the start, where it has one, would fill the bands otherwise.
+    values = {k: v for k, v in request.start.items() if k not in FILLINGS} | placed
+    # The net's G, C and D are not proposed, so m1 must not be read with them either.
+    if (request.scattering or "").removesuffix("GB") != "dis":
+        values["B"] = _allowed(request, "B", 10.0 ** theta["log_shape"])
+    # Last: R_H gives m1 for exactly the values proposed.
     if request.fit_mode == "dpb_s_rho_rh" and "m1" not in request.held:
         values = _scale_from(request, values, "m1", "hall", bands.band_offset_slope_ev_per_k)
-    for name, b in request.bounds.items():
-        if name in values and name not in request.held:
-            values[name] = min(max(values[name], b.lower), b.upper)
-    if level == "mu_300_k":
-        part = {k: values[k] for k in ("m1", "mass_ratio", "band_offset_k")}
-        try:
-            excess = zero_temperature_density(
-                cfg, part, values.pop("fermi_energy"), n1, n2, resolve_compensation=True
-            )
-            values["mu_300_k"] = potential_at_density(cfg, part, excess, 300.0, n1, n2)
-        except (ValueError, ArithmeticError, mm.ChemicalPotentialError):
-            return None
+        values["m1"] = _allowed(request, "m1", values["m1"])
     out = {n: float(values[n]) for n in STRUCTURE if n in values}
     return out if all(math.isfinite(v) for v in out.values()) else None
 

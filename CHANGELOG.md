@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Core: the neural net's start for explicit DPB stays inside the bounds of μ(300 K); before, with
+  narrow bounds, it could leave them, and Run fit refused to start. m₁ from R_H is now read at the
+  values proposed, held ones included, and with the start's own G, C and D, and a scale A or F on
+  its bound no longer passes it by a rounding step. The starts change where a value is held or a
+  bound is active, and for dislocation scattering with R_H.
 - Core and web: on loading data, explicit DPB fills its parameters from the
   neural net instead of a quick fit on five points. Of the net's samples, the
   one with the lowest χ² on S (and R_H) is taken, with ρ setting only the scale

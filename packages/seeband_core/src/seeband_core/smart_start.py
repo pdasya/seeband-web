@@ -175,21 +175,23 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         limit = min([max(own), *other])
         if start[level] >= limit:
             start[level] = limit - PLACEMENT_K
-    if level == "mu_300_k" and start[level] != given:
-        start[level] = _checked_potential(request, start, sign, given)
+    if start[level] != given:
+        start[level] = _checked_level(request, start, level, sign, given)
     return start
 
 
-def _checked_potential(
-    request: FitRequest, start: Mapping[str, float], sign: float, given: float
+def _checked_level(
+    request: FitRequest, start: dict[str, float], level: str, sign: float, given: float
 ) -> float:
-    """The placed μ(300 K) of `start` moved into its bounds, or the `given` one where that has no
-    net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed in.
-    E_F(0) needs neither: its sign is that of T = 0, and the engine clips it."""
-    limits = request.bounds.get("mu_300_k")
-    mu = start["mu_300_k"]
+    """The placed `level` of `start` moved into its bounds. For μ(300 K), the `given` one where that
+    has no net carriers of the `sign`: at 300 K a much heavier band can outweigh the one μ is placed
+    in. E_F(0) needs no such check: its sign is that of T = 0."""
+    limits = request.bounds.get(level)
+    mu = start[level]
     if limits is not None:
         mu = min(max(mu, limits.lower), limits.upper)
+    if level != "mu_300_k":
+        return mu
     assert request.explicit_bands is not None
     try:
         excess = density_at_potential(
@@ -321,9 +323,12 @@ def _structure_chi2(
         if predicted is not None and np.all(predicted > 0) and np.all(data > 0):
             log_scale = float(np.mean(np.log(predicted / data)))
             bounds = request.bounds.get(scale)
-            if bounds is not None:
-                log_scale = min(max(log_scale, np.log(bounds.lower)), np.log(bounds.upper))
-            return chi2, values | {scale: float(np.exp(log_scale))}
+            if bounds is None:
+                return chi2, values | {scale: float(np.exp(log_scale))}
+            log_scale = min(max(log_scale, np.log(bounds.lower)), np.log(bounds.upper))
+            # Again after exp: exp(log(bound)) can lie one rounding step outside the bound.
+            inside = min(max(float(np.exp(log_scale)), bounds.lower), bounds.upper)
+            return chi2, values | {scale: inside}
     return chi2, values
 
 
