@@ -236,6 +236,167 @@ def test_without_net_samples_the_start_on_load_keeps_the_placed_values(monkeypat
     from seeband_core import neural_band_fit
     from seeband_core import smart_start as start_module
 
-    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_: ([], "no net"))
+    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_, **__: ([], "no net"))
     found = start_module.smart_start("dpb", _request())
     assert found.source in {"given", "carrier_type"}
+
+
+MU_VB_CB = ExplicitBands("vb_cb", uses_chemical_potential=True)
+
+
+def _mu_request(mu_ev: float = -0.02, **changes) -> FitRequest:
+    base = _request(explicit_bands=MU_VB_CB, held=frozenset())
+    start = {k: v for k, v in base.start.items() if k != "fermi_energy"}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    return dataclasses.replace(
+        base,
+        start=start | {"mu_300_k": mu_ev * K_PER_EV},
+        bounds=bounds
+        | {"m1": Bounds(0.01, 100.0), "mu_300_k": Bounds(-3 * K_PER_EV, 3 * K_PER_EV)},
+        **changes,
+    )
+
+
+@pytest.mark.parametrize("level", ["mu_300_k", "fermi_energy"])
+@pytest.mark.parametrize("window_ev", [(-3.0, -0.15), (0.05, 3.0), (-0.021, -0.019)])
+def test_no_start_from_the_net_leaves_the_bounds_of_the_level(level, window_ev):
+    from seeband_core.smart_start import chi2_in_range, smart_start
+
+    limits = Bounds(window_ev[0] * K_PER_EV, window_ev[1] * K_PER_EV)
+    request = _mu_request() if level == "mu_300_k" else _request(held=frozenset())
+    inside = min(max(request.start[level], limits.lower), limits.upper)
+    request = dataclasses.replace(
+        request,
+        start=request.start | {level: inside},
+        bounds=dict(request.bounds) | {level: limits},
+    )
+    proposals, _ = neural.net_proposals(request, level)
+    assert proposals and all(limits.lower <= p[level] <= limits.upper for p in proposals)
+    found = smart_start("dpb", request)
+    for name, b in request.bounds.items():
+        assert b.lower <= found.values[name] <= b.upper, name
+    assert found.chi2 == chi2_in_range("dpb", request, found.values)
+
+
+HELD = {
+    "band_offset_k": 0.31 * K_PER_EV,
+    "mass_ratio": 3.3,
+    "mu_300_k": 0.01 * K_PER_EV,
+    "B": 2.5,
+    "m1": 1.7,
+}
+
+
+@pytest.mark.parametrize(
+    "name, scattering",
+    # Disorder scattering alone has no B.
+    [(n, s) for n in HELD for s in ("acPh", "dis", "acPhDis") if (n, s) != ("B", "dis")],
+)
+def test_the_mass_from_r_h_is_read_with_the_values_proposed(name, scattering, monkeypatch):
+    base = _mu_request(scattering=scattering)
+    weights = {"C": 1.5, "D": 0.7, "G": 1.3}
+    request = dataclasses.replace(
+        base,
+        start=base.start | weights | {name: HELD[name]},
+        bounds={k: v for k, v in base.bounds.items() if k != name},
+        held=frozenset({name}),
+    )
+    read = []
+    scale_from = neural._scale_from
+
+    def spy(request, values, *args):
+        read.append(dict(values))
+        return scale_from(request, values, *args)
+
+    monkeypatch.setattr(neural, "_scale_from", spy)
+    proposals, _ = neural.net_proposals(request, "mu_300_k")
+    assert proposals and all(p[name] == HELD[name] for p in proposals)
+    if name == "m1":
+        assert not read
+        return
+    shown = [{k: v for k, v in p.items() if k != "m1"} for p in proposals]
+    for values in read:
+        assert {k: values[k] for k in weights} == weights
+        assert {k: v for k, v in values.items() if k in shown[0]} in shown
+
+
+def test_the_compensated_branch_stays_compensated_in_a_held_layout():
+    from seeband_core.explicit_transport import density_at_potential
+
+    held = {"band_offset_k": 0.31 * K_PER_EV, "mass_ratio": 3.3}
+    base = _mu_request()
+    request = dataclasses.replace(base, start=base.start | held, held=frozenset(held))
+    theta = {"offset_ev": 0.1, "log_mass_ratio": -0.5, "filling": 0.4, "log_shape": 0.0}
+    p = neural._proposal(request, "mu_300_k", theta, zero_density=True, zero_gap=False)
+    assert p is not None and p["band_offset_k"] == held["band_offset_k"]
+    density = density_at_potential(
+        "vb_cb", p, p["mu_300_k"], 300.0, 1.0, 1.0, resolve_compensation=True
+    )
+    assert density == 0.0
+
+
+@pytest.mark.parametrize("scattering, scale, bound", [("acPh", "A", 9030.0), ("dis", "F", 0.0301)])
+def test_a_scale_on_its_bound_is_not_a_rounding_step_outside_it(scattering, scale, bound):
+    from seeband_core.smart_start import _structure_chi2
+
+    for limits in (Bounds(bound * 1e-6, bound), Bounds(bound, bound * 1e6)):
+        # ρ asks for a scale far past the bound on either side.
+        factor = 1e8 if limits.upper == bound else 1e-8
+        request = _mu_request(scattering=scattering)
+        rho = request.measurements["resistivity"]
+        data = dict(request.measurements) | {
+            "resistivity": Measurement(T, np.asarray(rho.values) / factor)
+        }
+        request = dataclasses.replace(
+            request, measurements=data, bounds=dict(request.bounds) | {scale: limits}
+        )
+        scored = _structure_chi2("dpb", request, dict(request.start), scale)
+        assert scored is not None and limits.lower <= scored[1][scale] <= limits.upper
+        assert scored[1][scale] == pytest.approx(bound, rel=1e-12)
+
+
+def test_an_n_type_start_keeps_its_electrons_under_a_held_higher_gap():
+    from seeband_core.explicit_transport import density_at_potential
+
+    held = {"band_offset_k": 0.3 * K_PER_EV, "mass_ratio": 1.0}
+    base = _mu_request()
+    request = dataclasses.replace(base, start=base.start | held, held=frozenset(held))
+    theta = {"offset_ev": 0.1, "log_mass_ratio": 0.0, "filling": 0.4, "log_shape": 0.0}
+
+    def density(refilled):
+        p = neural._proposal(request, "mu_300_k", theta, False, False, refilled)
+        assert p is not None and p["band_offset_k"] == held["band_offset_k"]
+        return density_at_potential("vb_cb", p, p["mu_300_k"], 300.0, 1.0, 1.0)
+
+    own = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 0.1 * K_PER_EV}
+    net = neural._filling_density("vb_cb", own, own["band_offset_k"], 0.4, 1.0, 1.0)
+    assert net > 0 > density(False)
+    # `_mu_request` frees m1 for R_H, so the density scales with m1^1.5: compare at m1 held.
+    request = dataclasses.replace(request, held=request.held | {"m1"})
+    assert density(True) == pytest.approx(net, rel=1e-9)
+
+
+def test_layouts_the_request_leaves_alone_are_not_proposed_twice():
+    request = _mu_request()
+    once, _ = neural.net_proposals(request, "mu_300_k")
+    assert neural.net_proposals(request, "mu_300_k", refill=True)[0] == once
+
+
+def test_a_fixed_density_start_still_takes_its_mass_from_r_h():
+    from seeband_core.smart_start import net_start
+
+    # One band dominates, so that R_H at a fixed n − p says almost nothing about m1 itself.
+    bands = ExplicitBands("vb_cb", -3e25)
+    truth = {k: v for k, v in TRUTH.items() if k != "fermi_energy"}
+    truth |= {"m1": 6.0, "band_offset_k": 0.4 * K_PER_EV}
+    calc = CurveRequest(
+        "dpb_s_rho_rh", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    request = _request(
+        explicit_bands=bands, measurements=data, held=frozenset(), start=truth | {"m1": 1.0}
+    )
+    request = dataclasses.replace(request, bounds=bounds | {"m1": Bounds(0.01, 100.0)})
+    assert net_start("dpb", request, request.start)["m1"] == pytest.approx(6.0, rel=0.1)

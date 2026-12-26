@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Core: the neural net's start for explicit DPB stays inside the bounds of μ(300 K); before, with
+  narrow bounds, it could leave them, and Run fit refused to start. m₁ from R_H is now read at the
+  values proposed, held ones included, and with the start's own G, C and D. Where Δ or m₂/m₁ is
+  held or on a bound, the net's n − p in that layout is tried beside its level. A scale A or F on
+  its bound no longer passes it by a rounding step, and for every model with several bands an
+  E_F(0) placed for the carrier type stays inside its bounds. The starts change where a value is
+  held or a bound is active, and for disorder and mixed scattering with R_H. The nested DPB fit
+  gets the same proposals without the refilled ones; the 60 published fits of the benchmark, where
+  nothing is held, keep their results.
+
 - Core and web: on loading data, explicit DPB fills its parameters from the
   neural net instead of a quick fit on five points. Of the net's samples, the
   one with the lowest χ² on S (and R_H) is taken, with ρ setting only the scale
