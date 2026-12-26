@@ -13,7 +13,10 @@ export const guessBadge = (
   outcome: GuessOutcome | null,
   fit: FitState,
 ): FitBadge | null =>
-  outcome?.kind === "applied" && fit.status === "idle" && !outcome.neural
+  outcome?.kind === "applied" &&
+  fit.status === "idle" &&
+  !outcome.neural &&
+  !outcome.plain
     ? {
         status: "suggested",
         detail: outcome.netRange

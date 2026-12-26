@@ -192,6 +192,7 @@ const applyAnswer = ({
     {
       kind: "applied",
       neural: answer.source === "net",
+      plain: model.id === "dpb",
       fitModes: changed.map(({ fitMode }) => fitMode),
       warnings: [...warnings],
     },

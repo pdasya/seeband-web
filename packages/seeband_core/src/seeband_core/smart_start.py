@@ -1,9 +1,10 @@
-"""Start values from the data, for any model: the carrier type from S, then a quick pre-fit.
+"""Start values from the data, for any model: the carrier type from S, then the neural net's best
+layout for explicit DPB or a quick pre-fit for the other models.
 
 The carrier type (the user's, or S in its coolest lobe) places E_F so that at T = 0 only bands of
 that type hold carriers; a model with no band of that type keeps its E_F, so the fit shows the
 mismatch. The answer is the lowest χ² on every point in the fit range of the given start, the
-placed start and a short pre-fit, so it is never worse than what it was given. Nothing here
+placed start and the net's layout or the pre-fit, so it is never worse than what it was given. Nothing here
 changes the full fit.
 """
 
@@ -340,7 +341,10 @@ def net_start(model_id: str, request: FitRequest, start: Mapping[str, float]) ->
     scale = None if name in request.held else name
     best: tuple[float, dict[str, float]] | None = None
     for proposal in proposals:
-        values = dict(start) | {k: v for k, v in proposal.items() if k not in request.held}
+        # Only the mode's own parameters: a proposal also carries E_F where the mode has none.
+        values = dict(start) | {
+            k: v for k, v in proposal.items() if k in start and k not in request.held
+        }
         try:
             scored = _structure_chi2(model_id, request, values, scale)
         except (ArithmeticError, ValueError, KeyError):

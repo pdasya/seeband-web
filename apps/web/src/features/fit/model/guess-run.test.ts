@@ -122,6 +122,16 @@ describe("runGuess", () => {
     expect(guess?.kind === "applied" && guess.neural).toBe(true);
   });
 
+  test("a pre-fit answer is not marked as the neural net's", async () => {
+    vi.spyOn(apiClient, "POST").mockReturnValue(answered(ANSWER));
+
+    await runGuess(spb, models, S);
+
+    const guess = currentGuess(state());
+    expect(guess?.kind === "applied" && guess.neural).toBe(false);
+    expect(guess?.kind === "applied" && guess.plain).toBe(false);
+  });
+
   test("an answer that keeps the start it was sent changes no mode", async () => {
     vi.spyOn(apiClient, "POST").mockReturnValue(
       answered({

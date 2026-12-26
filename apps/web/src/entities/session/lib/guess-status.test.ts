@@ -28,6 +28,9 @@ describe("guessBadge", () => {
     expect(
       guessBadge({ ...APPLIED, neural: true }, { status: "idle" }),
     ).toBeNull();
+    expect(
+      guessBadge({ ...APPLIED, plain: true }, { status: "idle" }),
+    ).toBeNull();
   });
 });
 
