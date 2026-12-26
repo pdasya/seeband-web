@@ -77,8 +77,12 @@ export const useGuess = () => {
   const offered = model !== undefined;
   const title = guessTitle({ offered, loaded: seebeck !== undefined, doubted });
 
+  // Explicit DPB starts from the neural net (`seeband_core.smart_start.net_start`).
+  const neural = model?.id === "dpb";
+
   return {
-    title,
+    neural,
+    title: neural && title === text.guessHint ? text.guessNeuralHint : title,
     disabled: !offered || seebeck === undefined || doubted || active || pending,
     run: () => {
       if (

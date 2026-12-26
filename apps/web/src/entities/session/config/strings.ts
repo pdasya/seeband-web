@@ -418,6 +418,9 @@ export const SESSION_STRINGS = {
     result: "Result",
     panelTitle: "Fit",
     guess: "Initial guess",
+    guessNeural: "Neural net",
+    guessNeuralHint:
+      "Start values from the neural net: band 2 placed from the shape of S (and R_H), ρ setting only its scale. Held values stay.",
     guessHint:
       "Estimate start values from the data in the fit range: carrier type from the sign of S, then a quick fit on a few points. Held values stay.",
     guessUnsupported: {

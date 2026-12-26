@@ -2887,7 +2887,9 @@ export interface components {
          * @description Start values in core units, by the parameter names of the fit mode, every parameter of the
          *     start included. `source` says which candidate has the lowest χ² on the points in the fit range,
          *     with the engine's default errors: `given` the start sent, `carrier_type` that start with its
-         *     bands set for the carrier type, `prefit` a short fit on a few points of each quantity.
+         *     bands set for the carrier type, `net` the neural net's best layout (explicit DPB: lowest χ² on
+         *     S and R_H, ρ setting only the scale A or F), `prefit` a short fit on a few points of each
+         *     quantity (the other models).
          *     `carrier_type` is the one used, None where neither S nor the request gives one, and
          *     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
          *     and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
@@ -2917,7 +2919,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "prefit" | "carrier_type" | "given";
+            source: "net" | "prefit" | "carrier_type" | "given";
             /** Carrier Type */
             carrier_type: ("p" | "n") | null;
             /** Carrier Type From S */

@@ -191,6 +191,7 @@ const applyAnswer = ({
     modes,
     {
       kind: "applied",
+      neural: answer.source === "net",
       fitModes: changed.map(({ fitMode }) => fitMode),
       warnings: [...warnings],
     },

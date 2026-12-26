@@ -143,6 +143,7 @@ export type GuessOutcome =
   | {
       kind: "applied";
       netRange?: Schema<"NetRange">;
+      neural?: boolean;
       warnings: GuessWarnings;
       fitModes?: readonly string[];
     }
