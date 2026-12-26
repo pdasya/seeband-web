@@ -454,6 +454,7 @@ export const SESSION_STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     gridPoint: (point: string) => `grid ${point}`,
+    netCandidate: (point: string) => `net start ${point}`,
     gridRefining: "refining",
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,

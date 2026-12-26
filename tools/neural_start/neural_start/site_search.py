@@ -7,7 +7,8 @@ and its statuses, as step-1 arm N3-local (release/step1-report.md):
 
 1. Band 2 far away (the one-band model inside DPB), as the site does.
 2. Candidates: the request's own start (a physical start the net does not choose) and 32 net
-   samples. The site's box is a rule: a candidate outside it goes onto its edge. Illia (25.12)
+   samples. The site's box (its search range cut by the user's bounds) is a rule: a candidate
+   outside it goes onto its edge. Illia (25.12)
    chose flow_a for the test version: it reads S, ρ and R_H, so ρ informs the starts only; the
    fit, Q and the choice of the result stay the site's. flow_c (S + R_H only) still works.
 3. Each candidate: the site's held-structure two-step point fit (S, + R_H, choose; ρ gives B and the
@@ -216,15 +217,40 @@ def _flow_c_candidates(
     return out, None
 
 
+def _box(request: FitRequest, name: str, nodes) -> Bounds:
+    """The site's search range cut by the user's bounds, as intervals.
+
+    Cutting the grid's nodes instead left a single node where the bounds hold only one (Δ 0.6–0.9 eV
+    holds only 0.65 eV), and every candidate and refinement was pinned there (Illia, 26.12).
+    """
+    lower, upper = min(nodes), max(nodes)
+    limits = request.bounds.get(name)
+    if limits is None:
+        return Bounds(lower, upper)
+    lower, upper = max(lower, limits.lower), min(upper, limits.upper)
+    return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
+
+
+def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
+    """Whether Δ or m2/m1 ends on the user's bound; the search's own boxes are not reported."""
+    limits = request.bounds.get(name)
+    if limits is None:
+        return False
+    tolerance = 1e-6 * max(abs(limits.lower), abs(limits.upper), 1.0)
+    return min(abs(value - limits.lower), abs(value - limits.upper)) <= tolerance
+
+
 class _Search:
     def __init__(self, run: nbf._NestedDpbRun) -> None:
         self.run = run
         self.request = run.request
         self.box: dict[str, Bounds] = {}
         if not run.held_offset:
-            self.box["band_offset_k"] = Bounds(min(run.offsets), max(run.offsets))
+            self.box["band_offset_k"] = _box(
+                run.request, "band_offset_k", nbf._points(run.configuration)[0]
+            )
         if not run.held_ratio:
-            self.box["mass_ratio"] = Bounds(min(run.ratios), max(run.ratios))
+            self.box["mass_ratio"] = _box(run.request, "mass_ratio", nbf.RATIOS)
 
     def fit_free(self, start: Mapping[str, float], boxes: Mapping[str, Bounds]) -> FitResult | None:
         request = self.request
@@ -308,7 +334,7 @@ class _Search:
             if found is None or grid_score(result) < grid_score(found):
                 found = result
         if found is not None and math.isfinite(grid_score(found)):
-            run.report(found, grid_score(found))
+            run.report(found, grid_score(found), f"candidate {len(run.rows) + 1}")
             run.rows.append((offset, ratio, grid_score(found), found))
             return found
         return None
@@ -478,7 +504,8 @@ def fit_dpb_neural(request, mode_id, two_step, on_iteration=None) -> FitResult:
         status=status,
         message=message,
         held=tuple(h for h in chosen.held if h not in held_out),
-        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out),
+        at_bounds=tuple(a for a in chosen.at_bounds if a not in held_out)
+        + tuple(sorted(n for n in held_out if _on_user_bound(request, n, chosen.parameters[n]))),
         parameter_status=statuses,
     )
 
