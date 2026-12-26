@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Core: with grain boundaries, G and E_b count among the parameters that the ρ
+  points of an SPB or DPB fit must outnumber, so a fit through as many points
+  as parameters no longer calls them assessed.
 - Core: a Kane band's density and transport moments (KPB, SKB) run as
   compiled loops with the numpy code's operations, its pairwise sums included,
   and numpy's own `tanh`; every number stays the same to the last bit, as the
