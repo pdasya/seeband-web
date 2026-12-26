@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Web and site: a dark theme. It follows the system's setting until the user
+  chooses System, Light or Dark from the header's theme button, beside Feedback;
+  the choice is kept in the browser and shared by the site and the app. The
+  palette is checked against WCAG AA, axe finds no contrast fault in dark on the
+  fit, results and site pages it was run on, and a page never shows the other
+  theme first. Saved chart pictures, the report and
+  printing stay light.
+
 - Web: a slider's thumb is a 24 px target around the same 16 px dot, and a
   neutral badge's text is darker (7.0:1 instead of 4.4:1), as WCAG 2.2 AA asks;
   axe finds no other fault on the fit and results screens.
