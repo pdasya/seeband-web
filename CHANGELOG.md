@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Core and web: the mass of band 1 is 1 mₑ in size at the start in every model and fit mode.
+  The demo no longer fills in the 1.4 mₑ its data were made with, so m₁ comes
+  from its R_H as for a file, and SPB S and the single Kane band's S start at 1
+  instead of the desktop's 1.01 (D37), which changes no curve. Clear demo data
+  now also returns the parameters to their defaults, unless a file is loaded.
 - Core 0.5.0 and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
   from the layouts a neural net proposes from the curves, not from a grid of
   offsets and mass ratios. Each layout still starts the same two-step fit, and
