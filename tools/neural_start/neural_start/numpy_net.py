@@ -46,7 +46,23 @@ def export(net_dir: Path, out: Path) -> None:
         arrays[key] = tensor.numpy().astype(np.float32 if tensor.is_floating_point() else np.int64)
     arrays["target_mean"] = np.asarray(saved["mean"], dtype=np.float64)
     arrays["target_std"] = np.asarray(saved["std"], dtype=np.float64)
+    arrays |= {f"layout.{k}": np.asarray(v) for k, v in layout().items()}
     np.savez_compressed(out, **arrays)
+
+
+def layout() -> dict[str, object]:
+    """How the net's inputs and targets are laid out, stored with the weights so that a reader
+    outside this package (the core) takes them from the file instead of copying them."""
+    from neural_start.features import CONDITION_NAMES, GLOBAL_NAMES, MAX_POINTS, TARGETS
+    from neural_start.generate import QUANTITY_NAMES
+
+    return {
+        "quantities": list(QUANTITY_NAMES),
+        "globals": list(GLOBAL_NAMES),
+        "conditions": list(CONDITION_NAMES),
+        "targets": list(TARGETS),
+        "max_points": MAX_POINTS,
+    }
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
@@ -104,7 +120,7 @@ def _rqs_inverse(y: np.ndarray, phi: np.ndarray) -> np.ndarray:
 class NumpyStartNet:
     def __init__(self, path: Path) -> None:
         with np.load(path) as z:
-            self.p = {k: z[k].astype(np.float64) for k in z.files}
+            self.p = {k: z[k].astype(np.float64) for k in z.files if not k.startswith("layout.")}
         self.mean = self.p["target_mean"]
         self.std = self.p["target_std"]
         self.dim = self.p["flow.base.loc"].shape[0]
