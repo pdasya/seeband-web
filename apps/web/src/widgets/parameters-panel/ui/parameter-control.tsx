@@ -7,7 +7,6 @@ import {
   displayToCore,
   entryRange,
   FIT_MODEL_STRINGS,
-  isShownValue,
   parameterHint,
   parameterSymbol,
   shownValue,
@@ -74,8 +73,9 @@ const useParameterDraft = ({
     if (typed !== null) {
       setDraft(null);
 
-      // An unchanged number keeps the value as it is, to the last bit, and any result.
-      if (!isShownValue(parameter, displayed, typed)) {
+      // A field only left, with nothing typed, has no draft. A number typed as it shows counts: it
+      // drops the digits that do not show.
+      if (typed !== displayed) {
         onChange(displayToCore(parameter, typed));
       }
     }

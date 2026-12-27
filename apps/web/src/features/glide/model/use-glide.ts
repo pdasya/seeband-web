@@ -183,25 +183,62 @@ const useGlide = <T>(
 export const useGlidingValues = (values: Values, moving: boolean): Values =>
   useGlide(values, moving, blendValues, valuesNear);
 
-const useGlidingCalc = (live: LiveCalc, moving: boolean): LiveCalc => {
+/**
+ * Whether this answer follows a curve shown as outdated: it then comes at once, as a glide would
+ * draw the curves between the two as if they were current. A fit's iterations always glide.
+ */
+const useReplacesOutdated = (live: LiveCalc, fitting: boolean): boolean => {
+  const [seen, setSeen] = useState({
+    result: live.result,
+    outdated: false,
+    replaces: false,
+  });
+  const outdated = live.outdated === true && !fitting;
+
+  if (seen.result !== live.result) {
+    const next = { result: live.result, outdated, replaces: seen.outdated };
+    setSeen(next);
+
+    return next.replaces;
+  }
+
+  if (seen.outdated !== outdated) {
+    setSeen({ ...seen, outdated });
+  }
+
+  return seen.replaces;
+};
+
+const useGlidingCalc = (
+  live: LiveCalc,
+  { moving, fitting }: ChartMotion,
+): LiveCalc => {
+  const replaces = useReplacesOutdated(live, fitting);
   const result = useGlide<Schema<"CalcResponse"> | null>(
     live.result,
-    moving,
+    moving && !replaces,
     blendCalc,
     calcNear,
   );
 
   return useMemo(
-    () => (result === live.result ? live : { ...live, result }),
+    () => (result === live.result ? live : { ...live, result, behind: true }),
     [live, result],
   );
 };
 
+interface ChartMotion {
+  moving: boolean;
+  fitting: boolean;
+}
+
 /** Only the curves glide; the RMSE and issues are those of the latest answer. */
 export const useGlidingCurves = (
   live: LiveCurves,
-  moving: boolean,
+  moves: boolean,
 ): LiveCurves => {
+  const fitting = useSessionStore((state) => state.fit.status === "running");
+  const moving = { moving: moves, fitting };
   const measured = useGlidingCalc(live.measured, moving);
   const { derived } = live;
   const chemical = useGlidingCalc(derived.chemical_potential, moving);

@@ -56,6 +56,8 @@ export interface FigureInput {
   xAxisLog?: boolean | undefined;
   outsideRangeLabel?: string | undefined;
   yLimit?: YLimit | null | undefined;
+  /** The curves are of earlier values, so they show pale until those of the current ones come. */
+  outdated?: boolean | undefined;
 }
 
 export interface YLimit {
@@ -331,6 +333,7 @@ const outsideRangeShapes = (
 // The model beyond the fit range: drawn, but plainly not what was fitted.
 const OUTSIDE_LINE_WIDTH = 1.5;
 const OUTSIDE_LINE_OPACITY = 0.4;
+export const OUTDATED_OPACITY = 0.3;
 
 /** A line cannot show a finite point with no finite neighbour, so that one gets a marker. */
 const loneMarkerSizes = (values: readonly (number | null)[]): number[] => {
@@ -460,13 +463,14 @@ const curveTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
   input.curves.flatMap((curve, index) => {
     const color = theme.curves[curveColor(curve, index)];
     const parts = splitAtFitRange(curve, input.fitRange);
+    const shown = input.outdated === true ? OUTDATED_OPACITY : 1;
 
     if (parts === null) {
       return [
         curveTrace(curve, color, {
           values: curve.values,
           width: 2,
-          opacity: 1,
+          opacity: shown,
         }),
       ];
     }
@@ -475,11 +479,15 @@ const curveTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
       curveTrace(curve, color, {
         values: parts.outside,
         width: OUTSIDE_LINE_WIDTH,
-        opacity: OUTSIDE_LINE_OPACITY,
+        opacity: OUTSIDE_LINE_OPACITY * shown,
         joins: parts.insideRange,
         suffix: input.outsideRangeLabel,
       }),
-      curveTrace(curve, color, { values: parts.inside, width: 2, opacity: 1 }),
+      curveTrace(curve, color, {
+        values: parts.inside,
+        width: 2,
+        opacity: shown,
+      }),
     ];
   });
 

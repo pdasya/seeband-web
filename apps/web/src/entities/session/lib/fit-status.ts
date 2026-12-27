@@ -35,8 +35,13 @@ const nestedDetail = (
     return text.netPoint(proposal[1] ?? "");
   }
 
-  if (start.startsWith("refined ")) {
+  if (/^refin(ed|ing) /.test(start)) {
     return text.gridRefining;
+  }
+  const range = /^range (\d+) /.exec(start);
+
+  if (range !== null) {
+    return text.netRange(range[1] ?? "");
   }
 
   if (start.startsWith("far ")) {

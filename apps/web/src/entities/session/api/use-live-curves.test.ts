@@ -361,6 +361,17 @@ describe("curves with the RMSE of an answer at rest", () => {
     ).toBe(true);
   });
 
+  test("is behind with the points made from the data, unless their request failed", () => {
+    const curves = calc(answer(1, []));
+    const rmse = { ...calc(answer(2, [])), behind: true };
+    const failed = new ApiError(422, "calculation_failed", "no result");
+
+    expect(withRmseOf(curves, rmse, false).behind).toBe(true);
+    expect(withRmseOf(curves, { ...rmse, error: failed }, false).behind).toBe(
+      false,
+    );
+  });
+
   test("has no result without curves", () => {
     expect(
       withRmseOf(calc(null), calc(answer(2, [])), false).result,

@@ -227,6 +227,10 @@ def _noted(result: FitResult, note: str) -> FitResult:
     return replace(result, diagnostics=replace(result.diagnostics, termination=termination))
 
 
+# The starts of a nested fit's updates that name no new fit.
+_PROGRESS_ONLY = ("refining ", "range ")
+
+
 class _Feed:
     """The updates of both fits as one run: iterations count on, and one result ends it."""
 
@@ -242,7 +246,10 @@ class _Feed:
             return None
 
         def forward(update: IterationUpdate) -> None:
-            if limit_s is not None and self.elapsed() > limit_s:
+            # A fit past its search is let finish: what it says of its progress there does not
+            # decide whether the types are compared.
+            searching = not (update.start or "").startswith(_PROGRESS_ONLY)
+            if limit_s is not None and searching and self.elapsed() > limit_s:
                 raise _OutOfTimeError
             if callback is None or update.stage == "result":
                 return

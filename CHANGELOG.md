@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Web: energies show to 0.001 eV, and below that to two digits, as the sign of S of a narrow gap
+  can turn within 0.01 eV. A number typed counts as typed, also where it is the one the field
+  shows; a field only left still changes nothing.
+- Web: when the curves have waited 0.6 s for the answer to the current values, or it failed, they
+  and their legend show pale, and the new ones then come at once instead of gliding. A chart is
+  saved, as a picture or as data, only once it shows the current values.
+- Core and web: the neural net's DPB fit says when it starts to refine each of its best layouts
+  and at each step of the range check, instead of nothing until the end. No fitted number changes.
+
 - Web: Other solutions no longer points to the range of Δ and m₂/m₁ where the neural net's search
   has none to show.
 
