@@ -84,17 +84,22 @@ describe("fitIterations", () => {
   });
 });
 
+const LIMIT_20 = { ...modeOf("dpb_s_rho"), max_iterations: 20 };
+
 describe("fitEndNote", () => {
   test("says nothing of a fit that converged, or has not ended", () => {
-    expect(fitEndNote(done({}), 20)).toBeNull();
-    expect(fitEndNote({ status: "idle" }, 20)).toBeNull();
+    expect(fitEndNote(done({}), LIMIT_20)).toBeNull();
+    expect(fitEndNote({ status: "idle" }, LIMIT_20)).toBeNull();
     expect(
-      fitEndNote({ status: "running", iteration: 1, lastParameters: null }, 20),
+      fitEndNote(
+        { status: "running", iteration: 1, lastParameters: null },
+        LIMIT_20,
+      ),
     ).toBeNull();
   });
 
   test("names the limit, if it is known", () => {
-    expect(fitEndNote(done({ status: "iteration_limit" }), 20)).toContain(
+    expect(fitEndNote(done({ status: "iteration_limit" }), LIMIT_20)).toContain(
       "limit of 20 iterations",
     );
     expect(fitEndNote(done({ status: "iteration_limit" }), null)).toContain(
@@ -106,22 +111,22 @@ describe("fitEndNote", () => {
     expect(
       fitEndNote(
         { status: "stopped", iteration: null, lastParameters: null },
-        20,
+        LIMIT_20,
       ),
     ).toContain("the values it started from");
     expect(
       fitEndNote(
         { status: "stopped", iteration: 1, lastParameters: { A: 1 } },
-        20,
+        LIMIT_20,
       ),
     ).toContain("its last values");
     expect(
       fitEndNote(
         { status: "stopped", iteration: 3, lastParameters: { A: 1 }, kept: 1 },
-        20,
+        LIMIT_20,
       ),
     ).toContain("the lowest χ² so far in the stage it was in");
-    expect(fitEndNote(done({ status: "stopped" }), 20)).toContain(
+    expect(fitEndNote(done({ status: "stopped" }), LIMIT_20)).toContain(
       "its last values",
     );
   });
@@ -129,14 +134,14 @@ describe("fitEndNote", () => {
   test("a failure of either kind is no fitted result", () => {
     const text =
       "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.";
-    expect(fitEndNote(done({ status: "failed" }), 20)).toBe(text);
+    expect(fitEndNote(done({ status: "failed" }), LIMIT_20)).toBe(text);
     expect(
       fitEndNote(
         {
           status: "failed",
           failure: { code: "x", message: "x", details: [] },
         },
-        20,
+        LIMIT_20,
       ),
     ).toBe(text);
   });

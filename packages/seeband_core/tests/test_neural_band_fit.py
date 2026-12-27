@@ -163,20 +163,48 @@ def test_a_layout_as_good_in_another_valley_leaves_the_bands_not_determined():
     valleys = [(0.37, 0.5, 54.4), (0.6, 5.0, 57.1)]
     chosen = _fake(0.37, 0.5, 54.4)
     other = _fake(0.6, 5.0, 57.1)
-    determined, (ranges, _) = _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
-    assert determined and ranges["band_offset_k"][0] < chosen.parameters["band_offset_k"]
-    determined, (ranges, opened) = _bowl_search(valleys).bracketed(
-        chosen, 54.4, 30, [chosen, other]
-    )
+    reason, (ranges, _) = _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
+    assert reason is None and ranges["band_offset_k"][0] < chosen.parameters["band_offset_k"]
+    reason, (ranges, opened) = _bowl_search(valleys).bracketed(chosen, 54.4, 30, [chosen, other])
     # The span of the fits as good as the choice, open at both ends.
     low, high = ranges["mass_ratio"]
-    assert not determined and low <= 0.5 and high == 5.0
+    assert reason.reason == "equal_fit_elsewhere" and low <= 0.5 and high == 5.0
+    assert reason.layout == other.parameters
     assert opened["mass_ratio"] == (True, True)
 
 
 def test_a_profile_fit_lower_than_the_choice_leaves_the_bands_not_determined():
     lower = [(0.37, 0.5, 54.4), (0.43, 0.5, 40.0)]
-    assert not _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])[0]
+    reason, _ = _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])
+    assert reason.reason == "lower_fit_found"
+    assert reason.layout["band_offset_k"] == pytest.approx(0.43 * K_PER_EV)
+
+
+def _open_reason(search, offset_ev=0.5):
+    return search.bracketed(_fake(offset_ev, 0.5, 54.4), 54.4, 30, [])[0]
+
+
+def test_a_profile_that_finds_no_end_says_why():
+    near_edge = _bowl_search([(0.02, 0.5, 54.4)])
+    reason = _open_reason(near_edge, 0.02)
+    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
+
+    flat = _bowl_search([(0.5, 0.5, 54.4)])
+    flat.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 54.4)
+    reason = _open_reason(flat)
+    assert (reason.reason, reason.parameter) == ("range_past_steps", "band_offset_k")
+    assert reason.checked == pytest.approx((0.26 * K_PER_EV, 0.5 * K_PER_EV))
+
+    failing = _bowl_search([(0.5, 0.5, 54.4)])
+    failing.fit_free = lambda start, boxes: None
+    reason = _open_reason(failing)
+    assert (reason.reason, reason.parameter) == ("profile_fit_failed", "band_offset_k")
+
+
+def test_a_lower_fit_is_the_reason_even_where_a_profile_found_no_end():
+    search = _bowl_search([(0.5, 0.5, 54.4)])
+    search.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 40.0)
+    assert _open_reason(search).reason == "lower_fit_found"
 
 
 @pytest.mark.parametrize(
@@ -199,6 +227,8 @@ def test_the_net_fit_result_is_pinned(mode, held, statuses):
         assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-6), name
     assert result.parameter_status["band_offset_k"] == statuses
     assert result.parameter_status["mass_ratio"] == statuses
+    reason = result.diagnostics.engine.nested.open_reason
+    assert (reason is None) == (statuses == "estimated")
     assert result.diagnostics.engine.nested.points == 33
 
 

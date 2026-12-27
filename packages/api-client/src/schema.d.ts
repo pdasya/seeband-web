@@ -2412,6 +2412,39 @@ export interface components {
              * @default 0
              */
             proposals?: number;
+            open_reason?: components["schemas"]["NestedOpenReason"] | null;
+        };
+        /**
+         * NestedOpenReason
+         * @description Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.
+         *
+         *     `band_2_not_needed`: one band fits S (+ R_H) as well, or the user's bounds force band 2 in.
+         *     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
+         *     profile was run. The next three stop at the first profile that gives no end of the range, that
+         *     of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
+         *     edge of the search range; `range_past_steps` stayed inside it for every step allowed, over
+         *     `checked` (in core units, from the choice); `profile_fit_failed` had a fit without a result.
+         *     `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
+         *     inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
+         *     offset (K) and mass ratio.
+         */
+        NestedOpenReason: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "band_2_not_needed" | "range_not_checked" | "range_to_search_edge" | "range_past_steps" | "profile_fit_failed" | "lower_fit_found" | "equal_fit_elsewhere";
+            /** Parameter */
+            parameter?: string | null;
+            /** Checked */
+            checked?: [
+                number,
+                number
+            ] | null;
+            /** Layout */
+            layout?: {
+                [key: string]: number;
+            };
         };
         /**
          * NetRange

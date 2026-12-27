@@ -636,6 +636,22 @@ export const SESSION_STRINGS = {
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
         "The data do not determine every fitted parameter: they fit about as well along some direction near these values, or at another minimum, so they are not a unique result.",
+      openReasons: {
+        notNeeded: (symbols: readonly string[]) =>
+          `Band 2 is not needed, so ${symbols.join(" and ")} ${symbols.length === 1 ? "has" : "have"} no meaning here.`,
+        notChecked: (symbols: readonly string[]) =>
+          `${symbols.join(" and ")}: range not checked. The best fit is one of the starting layouts; refining did not improve it.`,
+        toSearchEdge: (symbol: string, searched: string) =>
+          `${symbol}: range open. χ² stays as good up to the edge of the search (${searched}).`,
+        pastSteps: (symbol: string, checked: string) =>
+          `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
+        profileFailed: (symbol: string) =>
+          `${symbol}: range not found, as a fit on the way failed.`,
+        lowerFit: (layout: string) =>
+          `A layout with a lower χ² was found while checking the range (${layout}).`,
+        equalFit: (layout: string) =>
+          `Another layout fits as well (${layout}).`,
+      },
       typesTie:
         "n-type and p-type fit about equally well; the values shown are one of the two solutions.",
       budgetReached:

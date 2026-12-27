@@ -23,7 +23,7 @@ import { formatNumber } from "@shared/lib/numbers";
 import { SESSION_STRINGS } from "../config/strings";
 import type { FitState, SessionState } from "../model/store";
 import { quantityCurve } from "./chart-tabs";
-import { carrierTypesTie } from "./engine-summary";
+import { notDeterminedNote } from "./open-reason";
 
 const { fit: text } = SESSION_STRINGS;
 const { parameters: parameterText, explicitDpb: slopeText } = FIT_MODEL_STRINGS;
@@ -56,17 +56,15 @@ const stoppedNote = (fit: StoppedFit): string =>
 
 const doneNote = (
   fit: DoneFit,
-  maxIterations: number | null,
+  mode: Schema<"FitModeResponse"> | null,
 ): string | null => {
   switch (fit.result.status) {
     case "stalled":
       return text.diagnostics.stalled;
     case "iteration_limit":
-      return text.endNotes.iterationLimit(maxIterations);
+      return text.endNotes.iterationLimit(mode?.max_iterations ?? null);
     case "not_determined":
-      return carrierTypesTie(fit.result)
-        ? text.endNotes.typesTie
-        : text.endNotes.notDetermined;
+      return notDeterminedNote(fit.result, mode);
     case "budget_reached":
       return text.endNotes.budgetReached;
     case "stopped":
@@ -80,7 +78,7 @@ const doneNote = (
 
 export const fitEndNote = (
   fit: FitState,
-  maxIterations: number | null,
+  mode: Schema<"FitModeResponse"> | null,
 ): string | null => {
   if (fit.status === "failed") {
     return text.endNotes.failed;
@@ -90,7 +88,7 @@ export const fitEndNote = (
     return stoppedNote(fit);
   }
 
-  return fit.status === "done" ? doneNote(fit, maxIterations) : null;
+  return fit.status === "done" ? doneNote(fit, mode) : null;
 };
 
 /** ρ from a σ file is named ρ = 1/σ, as its RMSE compares with 1/σ, not what was loaded (D31). */
