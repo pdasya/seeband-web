@@ -13,6 +13,7 @@ import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
 import { engineReport } from "./engine-summary";
 import { boundLimitedText } from "./fit-status";
+import { notDeterminedNote } from "./open-reason";
 
 const { results: text } = SESSION_STRINGS;
 const { data: dataText } = SHARED_STRINGS;
@@ -68,13 +69,6 @@ const unsettledStep = (
     };
   }
 
-  if (status === "not_determined") {
-    return {
-      title: SHARED_STRINGS.status.notDetermined,
-      text: SESSION_STRINGS.fit.endNotes.notDetermined,
-    };
-  }
-
   if (status === "budget_reached") {
     return {
       title: SHARED_STRINGS.status.budgetReached,
@@ -96,6 +90,13 @@ const endOf = (
 
   if (fit.status === "stopped" || status === "stopped") {
     return stoppedStep(iterations);
+  }
+
+  if (fit.status === "done" && status === "not_determined") {
+    return {
+      title: SHARED_STRINGS.status.notDetermined,
+      text: notDeterminedNote(fit.result, mode),
+    };
   }
 
   return status === "converged"

@@ -51,6 +51,7 @@ from seeband_core.model_interface import (
     FitResult,
     IterationCallback,
     NestedGrid,
+    NestedOpenReason,
     Quantity,
 )
 from seeband_core.nested_band_fit import (
@@ -464,53 +465,88 @@ class _Search:
 
     def _profile_exit(
         self, chosen: FitResult, name: str, direction: int, window: float, pool: list[FitResult]
-    ) -> float | None:
-        """Where the profile of `name` first leaves the χ² window, or None where it does not
-        inside the search range; every profile fit joins `pool`."""
+    ) -> float | NestedOpenReason | None:
+        """Where the profile of `name` first leaves the χ² window, or why it does not inside the
+        search range (None where the choice lies off the edge by less than one step, so nothing
+        shows the χ² between them); every profile fit joins `pool`."""
         other = {k: v for k, v in self.box.items() if k != name}
         start, value = dict(chosen.parameters), chosen.parameters[name]
-        for _ in range(PROFILE_STEPS):
+        for step in range(PROFILE_STEPS):
             if name == "band_offset_k":
                 value += direction * PROFILE_EV * K_PER_EV
             else:
                 value *= PROFILE_FACTOR**direction
             b = self.box[name]
             if not b.lower <= value <= b.upper:
-                return None
+                edge = b.lower if direction < 0 else b.upper
+                tolerance = 1e-6 * max(abs(b.lower), abs(b.upper), 1.0)
+                shown = step > 0 or abs(chosen.parameters[name] - edge) <= tolerance
+                return NestedOpenReason("range_to_search_edge", parameter=name) if shown else None
             start[name] = value
             result = self.fit_free(start, other)
             if result is None:
-                return None
+                return NestedOpenReason("profile_fit_failed", parameter=name)
             pool.append(result)
             start = dict(result.parameters) | {name: value}
             if grid_score(result) > window:
                 return value
-        return None
+        low, high = sorted((chosen.parameters[name], value))
+        return NestedOpenReason("range_past_steps", parameter=name, checked=(low, high))
 
     def bracketed(
         self, chosen: FitResult, score: float, dof: int, fitted: list[FitResult]
-    ) -> tuple[bool, Window]:
-        """Whether Δ and m2/m1 are determined, and their range in the χ² window.
+    ) -> tuple[bool, Window, NestedOpenReason | None]:
+        """Whether Δ and m2/m1 are determined, their range in the χ² window, and why they are not
+        determined, where the profiles show it.
 
         Determined: every profile leaves the window inside the search range, no fit found is
         lower than the choice, and none as good as it (inside the window) lies outside the range
         the profiles bracket, in another valley that they cannot reach. The range is then the
-        profiles' exits; otherwise the span of the fits inside the window, open on both ends."""
+        profiles' exits; otherwise the span of the fits inside the window, open on both ends. A
+        lower fit is the reason given wherever there is one: the choice is then not the minimum."""
         window = score_window(score, dof)
         pool = [chosen, *fitted]
         ranges: dict[str, tuple[float, float]] = {}
+        determined, reason = True, None
         for name in self.box:
-            ends = [self._profile_exit(chosen, name, d, window, pool) for d in (-1, 1)]
-            low, high = ends
-            if low is None or high is None:
-                return False, _span(pool, window, self.box)
-            ranges[name] = (min(low, high), max(low, high))
-        for p in pool:
-            q = grid_score(p)
-            outside = any(not lo <= p.parameters[name] <= hi for name, (lo, hi) in ranges.items())
-            if q < score - LOWER_TOLERANCE * max(score, 1.0) or (q <= window and outside):
-                return False, _span(pool, window, self.box)
-        return True, (ranges, {name: (False, False) for name in ranges})
+            ends: list[float] = []
+            for direction in (-1, 1):
+                end = self._profile_exit(chosen, name, direction, window, pool)
+                if isinstance(end, float):
+                    ends.append(end)
+                else:
+                    determined, reason = False, reason or end
+            if not determined:
+                break
+            ranges[name] = (min(ends), max(ends))
+        best = min(pool, key=grid_score)
+        if grid_score(best) < score - LOWER_TOLERANCE * max(score, 1.0):
+            determined, reason = False, NestedOpenReason("lower_fit_found", layout=_layout(best))
+        elif determined:
+            reason = _equal_elsewhere(pool, window, ranges)
+            determined = reason is None
+        if not determined:
+            return False, _span(pool, window, self.box), reason
+        return True, (ranges, {name: (False, False) for name in ranges}), None
+
+
+def _layout(result: FitResult) -> dict[str, float]:
+    return {name: result.parameters[name] for name in ("band_offset_k", "mass_ratio")}
+
+
+def _equal_elsewhere(
+    pool: list[FitResult], window: float, ranges: Mapping[str, tuple[float, float]]
+) -> NestedOpenReason | None:
+    """The best fit inside the χ² window that lies outside `ranges`, as a reason."""
+    outside = [
+        p
+        for p in pool
+        if grid_score(p) <= window
+        and any(not lo <= p.parameters[name] <= hi for name, (lo, hi) in ranges.items())
+    ]
+    if not outside:
+        return None
+    return NestedOpenReason("equal_fit_elsewhere", layout=_layout(min(outside, key=grid_score)))
 
 
 def _span(pool: list[FitResult], window: float, box: Mapping[str, Bounds]) -> Window:
@@ -652,17 +688,21 @@ def fit_neural(
     held_out = {n for n in ("band_offset_k", "mass_ratio") if n not in request.held}
     statuses = dict(chosen.parameter_status)
     window: Window = ({}, {})
+    reason: NestedOpenReason | None = None
     if keep:
         fitted = [row[3] for row in run.rows] + refined
         if any(chosen is r for r in refined):
-            bracketed, window = search.bracketed(chosen, chosen_score, dof, fitted)
+            bracketed, window, reason = search.bracketed(chosen, chosen_score, dof, fitted)
         else:
-            bracketed = False
+            bracketed, reason = False, NestedOpenReason("range_not_checked")
             window = _span([chosen, *fitted], score_window(chosen_score, dof), search.box)
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
     else:
+        # With Δ held, the far fit has band 2 at that Δ with m2/m1 = 1: it is not one band alone.
+        if best is not None and not forced and "band_offset_k" in held_out:
+            reason = NestedOpenReason("band_2_not_needed")
         for name in held_out:
             statuses[name] = "not_determined"
         for name in ("B", "G"):
@@ -693,6 +733,7 @@ def fit_neural(
         elapsed_s=time.perf_counter() - run.began,
         search="net",
         proposals=len(net),
+        open_reason=reason if held_out else None,
     )
     return dataclasses.replace(
         chosen,

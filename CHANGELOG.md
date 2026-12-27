@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: where an explicit DPB fit does not determine Δ or m₂/m₁, the fit log and the note
+  on Results say why, in place of one text for every cause: band 2 is not needed, the range was
+  not checked, it stays open to the edge of the search or as far as it was checked, a fit on the
+  way failed, or another layout has a lower or an equal χ². The core gives the reason as
+  `diagnostics.engine.nested.open_reason`; no value, status or range changes. A tie of the carrier
+  types now has its own text in the fit log too.
+
 - Core: the neural net's start for explicit DPB stays inside the bounds of μ(300 K); before, with
   narrow bounds, it could leave them, and Run fit refused to start. m₁ from R_H is now read at the
   values proposed, held ones included, and with the start's own G, C and D. Where Δ or m₂/m₁ is

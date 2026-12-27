@@ -132,5 +132,5 @@ export const fitProgress = ({
   selection: Selection;
 }) => ({
   iterative: mode?.iterative === true && countsIterations(fitState, selection),
-  endNote: fitEndNote(fitState, mode?.max_iterations ?? null),
+  endNote: fitEndNote(fitState, mode ?? null),
 });

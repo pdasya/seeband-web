@@ -244,7 +244,7 @@ const resultFacts = (
     measured: measured.result?.known_issues ?? [],
     derived: [],
   });
-  const endNote = fitEndNote(fit, mode.max_iterations ?? null);
+  const endNote = fitEndNote(fit, mode);
   const subtitle = resultSubtitle({
     demo: demo.length > 0,
     modelId: model.id,
