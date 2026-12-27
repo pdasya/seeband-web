@@ -313,12 +313,15 @@ def _box(request: FitRequest, name: str, nodes: Sequence[float]) -> Bounds:
     return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
 
 
-def _offsets(configuration: str) -> list[float]:
-    """The offsets that span the search, K: the grid's, and for VB + CB a gap down to 0. The grid's
-    smallest gap, 0.03 eV, is its first node and no physical limit: Bi–Sb alloys have smaller ones.
-    Overlapping bands are not searched."""
-    offsets = _points(configuration)[0]
-    return [0.0, *offsets] if configuration == "vb_cb" else offsets
+def _offset_box(request: FitRequest, configuration: str) -> Bounds:
+    """The search range of the offset at 300 K, K: the grid's, and for VB + CB a gap down to 0. The
+    grid's smallest gap, 0.03 eV, is its first node and no physical limit. Overlapping bands are
+    searched only within bounds of the user that end below that node."""
+    nodes = _points(configuration)[0]
+    limits = request.bounds.get("band_offset_k")
+    if configuration != "vb_cb" or (limits is not None and limits.upper <= min(nodes)):
+        return _box(request, "band_offset_k", nodes)
+    return _box(request, "band_offset_k", [0.0, *nodes])
 
 
 def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
@@ -336,9 +339,7 @@ class _Search:
         self.box: dict[str, Bounds] = {}
         self.checks = 0
         if not run.held_offset:
-            self.box["band_offset_k"] = _box(
-                run.request, "band_offset_k", _offsets(run.configuration)
-            )
+            self.box["band_offset_k"] = _offset_box(run.request, run.configuration)
         if not run.held_ratio:
             self.box["mass_ratio"] = _box(run.request, "mass_ratio", RATIOS)
 

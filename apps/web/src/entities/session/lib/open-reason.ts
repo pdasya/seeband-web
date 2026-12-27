@@ -118,7 +118,7 @@ const reasonText = (mode: Mode, grid: NestedGrid): string | null => {
 // Below what shows as anything but 0, in K.
 const AT_ZERO_K = 1e-3;
 
-/** A gap that ended on 0 can be an overlap that the search leaves out, so 0 is not a finding. */
+/** An offset that ended on 0 may lie below it, where the search did not look: 0 is no finding. */
 const gapAtZero = (
   result: Schema<"FitResponse">,
   grid: NestedGrid,

@@ -242,10 +242,12 @@ export const tidy = (value: number): number => Number(value.toPrecision(12));
 
 const ENERGY_DECIMALS = 3;
 const SMALLEST_SHOWN_ENERGY = 10 ** -ENERGY_DECIMALS;
+// A fit that ends on a bound at 0 leaves up to 1e-11 eV of rounding, not a finding.
+const ROUNDING_ENERGY = 1e-9;
 
 /**
  * Energies to 1 meV, finer than their step, as a narrow gap's S can change sign within 0.01 eV. One
- * below 1 meV keeps two digits, so that it does not pass for zero. The session keeps every digit.
+ * below 1 meV keeps two digits, so that it does not pass for zero, unless it is a fit's rounding. The session keeps every digit.
  */
 export const shownValue = (
   parameter: Schema<"ParameterResponse">,
@@ -253,6 +255,10 @@ export const shownValue = (
 ): number => {
   if (parameter.display_factor === 1) {
     return shortened(value);
+  }
+
+  if (Math.abs(value) < ROUNDING_ENERGY) {
+    return 0;
   }
 
   // Adding 0 turns -0 into 0, so that no "-0" shows.

@@ -39,9 +39,7 @@ BOUNDS = {
 }
 
 
-def _request(
-    scattering: str = "acPh", truth: dict[str, float] = TRUTH, **changes
-) -> FitRequest:
+def _request(scattering: str = "acPh", truth: dict[str, float] = TRUTH, **changes) -> FitRequest:
     mode = "dpb_s_rho_rh"
     calc = CurveRequest(
         mode, truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
@@ -94,10 +92,38 @@ def test_a_gap_below_the_first_node_of_the_grid_is_found():
     assert result.parameters["band_offset_k"] == pytest.approx(0.012 * K_PER_EV, rel=0.02)
 
 
-def test_only_a_gap_between_unlike_bands_is_searched_from_0():
-    assert min(neural._offsets("vb_cb")) == 0.0
+def test_a_gap_that_ends_on_the_edge_at_0_is_not_determined():
+    # Bands that overlap by 0.02 eV lie outside the search.
+    truth = TRUTH | {"band_offset_k": -0.02 * K_PER_EV, "fermi_energy": -50.0}
+    result = registry.get("dpb").fit(_request(truth=truth))
+    assert result.parameters["band_offset_k"] == pytest.approx(0.0, abs=1e-3)
+    assert result.status == "not_determined"
+
+
+@pytest.mark.parametrize(
+    ("typed_ev", "searched_ev"),
+    [
+        (None, (0.0, 1.3)),
+        ((-0.1, 0.5), (0.0, 0.5)),
+        ((0.01, 0.5), (0.01, 0.5)),
+        ((-0.1, 0.02), (-0.1, 0.02)),
+        ((-0.1, 0.0), (-0.1, 0.0)),
+    ],
+)
+def test_a_gap_is_searched_from_0_and_overlap_only_within_the_users_bounds(typed_ev, searched_ev):
+    request = _request()
+    if typed_ev is not None:
+        low, high = (x * K_PER_EV for x in typed_ev)
+        request = _request(bounds=dict(request.bounds) | {"band_offset_k": Bounds(low, high)})
+    box = neural._offset_box(request, "vb_cb")
+    assert (box.lower, box.upper) == pytest.approx([x * K_PER_EV for x in searched_ev])
+
+
+def test_the_offset_of_like_bands_keeps_the_range_of_the_grid():
     for alike in ("vb_vb", "cb_cb"):
-        assert neural._offsets(alike) == neural._points(alike)[0]
+        nodes = neural._points(alike)[0]
+        box = neural._offset_box(_request(), alike)
+        assert (box.lower, box.upper) == (min(nodes), max(nodes))
 
 
 def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):

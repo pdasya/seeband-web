@@ -60,7 +60,7 @@ describe("notDeterminedNote", () => {
     [0, 0.03, true, false],
     [0, 0, false, false],
   ])(
-    "a gap of %d eV with the search from %d eV, band 2 kept: %s, says that overlap was not tried: %s",
+    "a gap of %d eV with the search from %d eV, band 2 kept: %s, says that less was not tried: %s",
     (gap, from, kept, says) => {
       const fit = {
         status: "not_determined",
@@ -79,7 +79,7 @@ describe("notDeterminedNote", () => {
 
       expect(
         notDeterminedNote(fit, explicitMode).endsWith(
-          "Δ is at 0, the edge of the search: overlapping bands (Δ < 0) were not tried.",
+          "Δ at 300 K is 0, the edge of the search: Δ < 0 was not tried.",
         ),
       ).toBe(says);
     },

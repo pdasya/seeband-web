@@ -645,7 +645,7 @@ export const SESSION_STRINGS = {
         toSearchEdge: (symbol: string, searched: string) =>
           `${symbol}: range open. χ² stays as good up to the edge of the search (${searched}).`,
         gapAtZero: (symbol: string) =>
-          `${symbol} is at 0, the edge of the search: overlapping bands (${symbol} < 0) were not tried.`,
+          `${symbol} at 300 K is 0, the edge of the search: ${symbol} < 0 was not tried.`,
         pastSteps: (symbol: string, checked: string) =>
           `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
         profileFailed: (symbol: string) =>
