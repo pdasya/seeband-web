@@ -54,6 +54,37 @@ const result = (
   }) as unknown as Schema<"FitResponse">;
 
 describe("notDeterminedNote", () => {
+  test.each([
+    [0, 0, true, true],
+    [0.2, 0, true, false],
+    [0, 0.03, true, false],
+    [0, 0, false, false],
+  ])(
+    "a gap of %d eV with the search from %d eV, band 2 kept: %s, says that less was not tried: %s",
+    (gap, from, kept, says) => {
+      const fit = {
+        status: "not_determined",
+        parameters: { band_offset_k: gap * K_PER_EV },
+        diagnostics: {
+          engine: {
+            nested: {
+              search: "net",
+              band_2_kept: kept,
+              searched: { band_offset_k: [from * K_PER_EV, 1.3 * K_PER_EV] },
+              open_reason: { reason: "range_not_checked" },
+            },
+          },
+        },
+      } as unknown as Schema<"FitResponse">;
+
+      expect(
+        notDeterminedNote(fit, explicitMode).endsWith(
+          "Δ at 300 K is 0, the edge of the search: Δ < 0 was not tried.",
+        ),
+      ).toBe(says);
+    },
+  );
+
   test.each<[Schema<"NestedOpenReason">, string]>([
     [
       { reason: "band_2_not_needed" },

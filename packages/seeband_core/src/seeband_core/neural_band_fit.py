@@ -7,8 +7,8 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 1. Band 2 far away (the one-band model inside DPB), as the nested fit does.
 2. Proposals: the request's own start and `SAMPLES` net samples, turned into band offset, mass
    ratio, filling and B; for VB + CB also from the other branch (no net carriers, or bands
-   touching) where the net is unsure of it. The search range of the grid, cut by the user's bounds,
-   is a rule: a proposal outside it goes onto its edge.
+   touching) where the net is unsure of it. The search range of the grid, for VB + CB taken down to
+   a gap of 0, cut by the user's bounds, is a rule: a proposal outside it goes onto its edge.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
 4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
@@ -313,6 +313,17 @@ def _box(request: FitRequest, name: str, nodes: Sequence[float]) -> Bounds:
     return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
 
 
+def _offset_box(request: FitRequest, configuration: str) -> Bounds:
+    """The search range of the offset at 300 K, K: the grid's, and for VB + CB a gap down to 0. The
+    grid's smallest gap, 0.03 eV, is its first node and no physical limit. Overlapping bands are
+    searched only within bounds of the user that end below that node."""
+    nodes = _points(configuration)[0]
+    limits = request.bounds.get("band_offset_k")
+    if configuration != "vb_cb" or (limits is not None and limits.upper <= min(nodes)):
+        return _box(request, "band_offset_k", nodes)
+    return _box(request, "band_offset_k", [0.0, *nodes])
+
+
 def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
     limits = request.bounds.get(name)
     if limits is None:
@@ -328,9 +339,7 @@ class _Search:
         self.box: dict[str, Bounds] = {}
         self.checks = 0
         if not run.held_offset:
-            self.box["band_offset_k"] = _box(
-                run.request, "band_offset_k", _points(run.configuration)[0]
-            )
+            self.box["band_offset_k"] = _offset_box(run.request, run.configuration)
         if not run.held_ratio:
             self.box["mass_ratio"] = _box(run.request, "mass_ratio", RATIOS)
 
