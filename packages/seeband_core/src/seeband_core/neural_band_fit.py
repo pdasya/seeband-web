@@ -7,8 +7,8 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 1. Band 2 far away (the one-band model inside DPB), as the nested fit does.
 2. Proposals: the request's own start and `SAMPLES` net samples, turned into band offset, mass
    ratio, filling and B; for VB + CB also from the other branch (no net carriers, or bands
-   touching) where the net is unsure of it. The search range of the grid, cut by the user's bounds,
-   is a rule: a proposal outside it goes onto its edge.
+   touching) where the net is unsure of it. The search range of the grid, for VB + CB taken down to
+   a gap of 0, cut by the user's bounds, is a rule: a proposal outside it goes onto its edge.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
 4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
@@ -313,6 +313,14 @@ def _box(request: FitRequest, name: str, nodes: Sequence[float]) -> Bounds:
     return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
 
 
+def _offsets(configuration: str) -> list[float]:
+    """The offsets that span the search, K: the grid's, and for VB + CB a gap down to 0. The grid's
+    smallest gap, 0.03 eV, is its first node and no physical limit: Bi–Sb alloys have smaller ones.
+    Overlapping bands are not searched."""
+    offsets = _points(configuration)[0]
+    return [0.0, *offsets] if configuration == "vb_cb" else offsets
+
+
 def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
     limits = request.bounds.get(name)
     if limits is None:
@@ -329,7 +337,7 @@ class _Search:
         self.checks = 0
         if not run.held_offset:
             self.box["band_offset_k"] = _box(
-                run.request, "band_offset_k", _points(run.configuration)[0]
+                run.request, "band_offset_k", _offsets(run.configuration)
             )
         if not run.held_ratio:
             self.box["mass_ratio"] = _box(run.request, "mass_ratio", RATIOS)

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: the neural net's explicit DPB fit with a valence and a conduction band searches
+  gaps from 0 instead of 0.03 eV, so a narrow gap no longer ends on 0.03 eV. On 195 synthetic
+  curves the gap came within 5 meV of the true one in 94 instead of 46. The 22 published fits of
+  the benchmark with such bands keep their score; one, ZrNiSn, moves from 0.13 to 0.17 eV, not
+  determined either way, with ρ fitted worse. Where a gap ends at 0, the fit log says that
+  overlapping bands were not tried. TPB, Kane + parabolic and the grid search keep their range.
+
 - Web: energies show to 0.001 eV, and below that to two digits, as the sign of S of a narrow gap
   can turn within 0.01 eV. A number typed counts as typed, also where it is the one the field
   shows; a field only left still changes nothing.

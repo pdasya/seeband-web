@@ -115,6 +115,20 @@ const reasonText = (mode: Mode, grid: NestedGrid): string | null => {
   }
 };
 
+// Below what shows as anything but 0, in K.
+const AT_ZERO_K = 1e-3;
+
+/** A gap that ended on 0 can be an overlap that the search leaves out, so 0 is not a finding. */
+const gapAtZero = (
+  result: Schema<"FitResponse">,
+  grid: NestedGrid,
+): string | null =>
+  grid.band_2_kept &&
+  grid.searched[OFFSET]?.[0] === 0 &&
+  Math.abs(result.parameters[OFFSET] ?? Infinity) < AT_ZERO_K
+    ? openReasons.gapAtZero(parameterSymbol(OFFSET))
+    : null;
+
 /** Why a fit is not determined, where the core says; else what the status means in general. */
 export const notDeterminedNote = (
   result: Schema<"FitResponse">,
@@ -125,7 +139,9 @@ export const notDeterminedNote = (
   }
   const grid = result.diagnostics?.engine?.nested;
 
-  return (
-    (mode && grid ? reasonText(mode, grid) : null) ?? endNotes.notDetermined
-  );
+  const why =
+    (mode && grid ? reasonText(mode, grid) : null) ?? endNotes.notDetermined;
+  const atZero = grid ? gapAtZero(result, grid) : null;
+
+  return atZero === null ? why : `${why} ${atZero}`;
 };

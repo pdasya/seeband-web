@@ -644,6 +644,8 @@ export const SESSION_STRINGS = {
           `${symbols.join(" and ")}: range not checked. The best fit is one of the starting layouts; refining did not improve it.`,
         toSearchEdge: (symbol: string, searched: string) =>
           `${symbol}: range open. χ² stays as good up to the edge of the search (${searched}).`,
+        gapAtZero: (symbol: string) =>
+          `${symbol} is at 0, the edge of the search: overlapping bands (${symbol} < 0) were not tried.`,
         pastSteps: (symbol: string, checked: string) =>
           `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
         profileFailed: (symbol: string) =>

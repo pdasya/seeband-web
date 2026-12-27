@@ -39,10 +39,12 @@ BOUNDS = {
 }
 
 
-def _request(scattering: str = "acPh", **changes) -> FitRequest:
+def _request(
+    scattering: str = "acPh", truth: dict[str, float] = TRUTH, **changes
+) -> FitRequest:
     mode = "dpb_s_rho_rh"
     calc = CurveRequest(
-        mode, TRUTH, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
+        mode, truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
     )
     curves = registry.get("dpb").calculate(calc).curves
     data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
@@ -81,6 +83,21 @@ def test_each_refinement_and_range_check_is_an_update_of_its_own():
     # The values shown stay the chosen ones while its range is checked.
     offsets = {u.parameters["band_offset_k"] for u in ranges}
     assert offsets == {result.parameters["band_offset_k"]}
+
+
+def test_a_gap_below_the_first_node_of_the_grid_is_found():
+    # Such as Bi–Sb: 0.012 eV, under the grid's smallest gap of 0.03 eV.
+    truth = TRUTH | {"band_offset_k": 0.012 * K_PER_EV, "fermi_energy": -50.0}
+    result = registry.get("dpb").fit(_request(truth=truth))
+    low, high = result.diagnostics.engine.nested.searched["band_offset_k"]
+    assert low == 0.0 and high == pytest.approx(1.3 * K_PER_EV)
+    assert result.parameters["band_offset_k"] == pytest.approx(0.012 * K_PER_EV, rel=0.02)
+
+
+def test_only_a_gap_between_unlike_bands_is_searched_from_0():
+    assert min(neural._offsets("vb_cb")) == 0.0
+    for alike in ("vb_vb", "cb_cb"):
+        assert neural._offsets(alike) == neural._points(alike)[0]
 
 
 def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
