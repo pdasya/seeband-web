@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Web: Other solutions no longer points to the range of Δ and m₂/m₁ where the neural net's search
+  has none to show.
+
 - Core and web: where an explicit DPB fit does not determine Δ or m₂/m₁, the fit log and the note
   on Results say why, in place of one text for every cause: band 2 is not needed, the range was
   not checked, it stays open to the edge of the search or as far as it was checked, a fit on the
