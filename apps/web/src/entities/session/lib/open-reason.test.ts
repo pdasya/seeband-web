@@ -5,7 +5,9 @@ import { MODELS } from "@e2e/support/models";
 import type { Schema } from "@shared/api";
 
 import { SESSION_STRINGS } from "../config/strings";
+import { fitLog } from "./fit-log";
 import { notDeterminedNote } from "./open-reason";
+import { fitEndNote } from "./result-summary";
 
 const K_PER_EV = 11604.518;
 const { endNotes } = SESSION_STRINGS.fit;
@@ -44,6 +46,7 @@ const result = (
     status: "not_determined",
     diagnostics: {
       engine: {
+        errors: {},
         alternatives: [{ start }],
         nested: { search: "net", searched, open_reason },
       },
@@ -111,5 +114,21 @@ describe("notDeterminedNote", () => {
         explicitMode,
       ),
     ).toBe(endNotes.typesTie);
+  });
+
+  test("is the end of the fit log and the note under the results", () => {
+    const fit = {
+      status: "done",
+      result: result({ reason: "profile_fit_failed", parameter: "mass_ratio" }),
+    } as const;
+    const text = "m₂/m₁: range not found, as a fit on the way failed.";
+    const log = fitLog({
+      mode: explicitMode,
+      scattering: "acPh",
+      fit,
+      startNet: null,
+    });
+    expect(log.at(-1)?.text).toBe(text);
+    expect(fitEndNote(fit, explicitMode)).toBe(text);
   });
 });

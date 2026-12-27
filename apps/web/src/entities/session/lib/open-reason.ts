@@ -3,9 +3,9 @@ import type { Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
-import { carrierTypesTie } from "./engine-summary";
+import { carrierTypesTie, withUnit } from "./engine-summary";
 
-const { endNotes, valueUnits } = SESSION_STRINGS.fit;
+const { boundsRange, endNotes } = SESSION_STRINGS.fit;
 const { openReasons } = endNotes;
 
 type Mode = Schema<"FitModeResponse">;
@@ -27,20 +27,22 @@ const shown = (mode: Mode, name: string, core: number): string => {
   );
 };
 
-const unitOf = (mode: Mode, name: string): string => {
-  const units: Record<string, string> = valueUnits;
-  const unit = mode.parameters.find((each) => each.name === name)?.display_unit;
-  const symbol = unit === undefined ? undefined : units[unit];
-
-  return symbol === undefined ? "" : ` ${symbol}`;
-};
+const inUnit = (mode: Mode, name: string, text: string): string =>
+  withUnit(
+    text,
+    mode.parameters.find((each) => each.name === name)?.display_unit ?? "",
+  );
 
 const rangeText = (
   mode: Mode,
   name: string,
   [low, high]: readonly [number, number],
 ): string =>
-  `${shown(mode, name, low)} … ${shown(mode, name, high)}${unitOf(mode, name)}`;
+  inUnit(
+    mode,
+    name,
+    boundsRange(shown(mode, name, low), shown(mode, name, high)),
+  );
 
 const layoutText = (
   mode: Mode,
@@ -53,7 +55,10 @@ const layoutText = (
       return value === undefined
         ? []
         : [
-            `${parameterSymbol(name)} ${shown(mode, name, value)}${unitOf(mode, name)}`,
+            openReasons.value(
+              parameterSymbol(name),
+              inUnit(mode, name, shown(mode, name, value)),
+            ),
           ];
     })
     .join(", ");

@@ -647,6 +647,7 @@ export const SESSION_STRINGS = {
           `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
         profileFailed: (symbol: string) =>
           `${symbol}: range not found, as a fit on the way failed.`,
+        value: (symbol: string, value: string) => `${symbol} ${value}`,
         lowerFit: (layout: string) =>
           `A layout with a lower χ² was found while checking the range (${layout}).`,
         equalFit: (layout: string) =>

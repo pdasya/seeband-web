@@ -2418,7 +2418,7 @@ export interface components {
          * NestedOpenReason
          * @description Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.
          *
-         *     `band_2_not_needed`: one band fits S (+ R_H) as well, or the user's bounds force band 2 in.
+         *     `band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.
          *     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
          *     profile was run. The next three stop at the first profile that gives no end of the range, that
          *     of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the

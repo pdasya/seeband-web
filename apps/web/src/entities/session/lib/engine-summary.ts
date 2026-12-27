@@ -36,7 +36,7 @@ export const engineReport = (fit: FitState): EngineReport | null => {
 const shown = (value: number): string =>
   formatNumber(Number(value.toPrecision(4)));
 
-const withUnit = (value: string, unit: string): string => {
+export const withUnit = (value: string, unit: string): string => {
   const units: Record<string, string> = SESSION_STRINGS.fit.valueUnits;
   const shownUnit = units[unit];
 

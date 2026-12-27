@@ -465,19 +465,20 @@ class _Search:
 
     def _profile_exit(
         self, chosen: FitResult, name: str, direction: int, window: float, pool: list[FitResult]
-    ) -> float | NestedOpenReason:
+    ) -> float | NestedOpenReason | None:
         """Where the profile of `name` first leaves the χ² window, or why it does not inside the
-        search range; every profile fit joins `pool`."""
+        search range (None where the choice lies within one step of the edge, so nothing was
+        fitted on that side); every profile fit joins `pool`."""
         other = {k: v for k, v in self.box.items() if k != name}
         start, value = dict(chosen.parameters), chosen.parameters[name]
-        for _ in range(PROFILE_STEPS):
+        for step in range(PROFILE_STEPS):
             if name == "band_offset_k":
                 value += direction * PROFILE_EV * K_PER_EV
             else:
                 value *= PROFILE_FACTOR**direction
             b = self.box[name]
             if not b.lower <= value <= b.upper:
-                return NestedOpenReason("range_to_search_edge", parameter=name)
+                return NestedOpenReason("range_to_search_edge", parameter=name) if step else None
             start[name] = value
             result = self.fit_free(start, other)
             if result is None:
@@ -491,9 +492,9 @@ class _Search:
 
     def bracketed(
         self, chosen: FitResult, score: float, dof: int, fitted: list[FitResult]
-    ) -> tuple[NestedOpenReason | None, Window]:
-        """Why Δ and m2/m1 are not determined (None where they are), and their range in the χ²
-        window.
+    ) -> tuple[bool, Window, NestedOpenReason | None]:
+        """Whether Δ and m2/m1 are determined, their range in the χ² window, and why they are not
+        determined, where the profiles show it.
 
         Determined: every profile leaves the window inside the search range, no fit found is
         lower than the choice, and none as good as it (inside the window) lies outside the range
@@ -503,26 +504,27 @@ class _Search:
         window = score_window(score, dof)
         pool = [chosen, *fitted]
         ranges: dict[str, tuple[float, float]] = {}
-        reason = None
+        determined, reason = True, None
         for name in self.box:
             ends: list[float] = []
             for direction in (-1, 1):
                 end = self._profile_exit(chosen, name, direction, window, pool)
-                if isinstance(end, NestedOpenReason):
-                    reason = reason or end
-                else:
+                if isinstance(end, float):
                     ends.append(end)
-            if reason is not None:
+                else:
+                    determined, reason = False, reason or end
+            if not determined:
                 break
             ranges[name] = (min(ends), max(ends))
         best = min(pool, key=grid_score)
         if grid_score(best) < score - LOWER_TOLERANCE * max(score, 1.0):
-            reason = NestedOpenReason("lower_fit_found", layout=_layout(best))
-        elif reason is None:
+            determined, reason = False, NestedOpenReason("lower_fit_found", layout=_layout(best))
+        elif determined:
             reason = _equal_elsewhere(pool, window, ranges)
-        if reason is not None:
-            return reason, _span(pool, window, self.box)
-        return None, (ranges, {name: (False, False) for name in ranges})
+            determined = reason is None
+        if not determined:
+            return False, _span(pool, window, self.box), reason
+        return True, (ranges, {name: (False, False) for name in ranges}), None
 
 
 def _layout(result: FitResult) -> dict[str, float]:
@@ -687,15 +689,17 @@ def fit_neural(
     if keep:
         fitted = [row[3] for row in run.rows] + refined
         if any(chosen is r for r in refined):
-            reason, window = search.bracketed(chosen, chosen_score, dof, fitted)
+            bracketed, window, reason = search.bracketed(chosen, chosen_score, dof, fitted)
         else:
-            reason = NestedOpenReason("range_not_checked")
+            bracketed, reason = False, NestedOpenReason("range_not_checked")
             window = _span([chosen, *fitted], score_window(chosen_score, dof), search.box)
         for name in held_out:
-            statuses[name] = "estimated" if reason is None else "not_determined"
+            statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message
     else:
-        reason = NestedOpenReason("band_2_not_needed")
+        # With Δ held, the far fit has band 2 at that Δ with m2/m1 = 1: it is not one band alone.
+        if best is not None and not forced and "band_offset_k" in held_out:
+            reason = NestedOpenReason("band_2_not_needed")
         for name in held_out:
             statuses[name] = "not_determined"
         for name in ("B", "G"):
