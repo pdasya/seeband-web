@@ -82,7 +82,11 @@ test("rounds a Δχ² that χ²/dof scaled", () => {
 
 test("points to the range of a net's search only where the table shows one", () => {
   const name = "b3.edge_offset_k";
-  const shown = (window: [number, number], kept = true) => {
+  const shown = (
+    window: [number, number],
+    kept = true,
+    search: "net" | "grid" = "net",
+  ) => {
     cleanup();
     render(
       <OtherSolutions
@@ -99,7 +103,7 @@ test("points to the range of a net's search only where the table shows one", () 
             window: kept ? { [name]: window } : {},
             window_open: kept ? { [name]: [true, true] } : {},
             elapsed_s: 20,
-            search: "net",
+            search,
             proposals: 32,
           },
         })}
@@ -114,4 +118,6 @@ test("points to the range of a net's search only where the table shows one", () 
   expect(shown([1000, 1000])).not.toContain("range shown");
   expect(shown([1000, 1000])).toContain("Neural net: 32 band 2 layouts");
   expect(shown([0, 0], false)).toContain("Band 2 is not needed");
+  // A grid's window reaches its neighbours, so its line stays as it was.
+  expect(shown([1000, 1000], true, "grid")).toContain("are the ± range of");
 });
