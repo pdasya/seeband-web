@@ -311,7 +311,9 @@ def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
         if len(asked) == 2:
             assert callback is not None
             time.sleep(limit)
-            callback(IterationUpdate(1, {}))
+            # Progress past the search does not end the fit.
+            callback(IterationUpdate(1, {}, start="range 1 0.100 eV x 1"))
+            callback(IterationUpdate(2, {}))
             pytest.fail("the second fit went on")
         return solution
 

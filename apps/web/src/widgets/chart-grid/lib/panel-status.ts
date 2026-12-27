@@ -117,8 +117,12 @@ export const panelStatus = ({
     failures: failuresOf(requests),
     busy: (usesMeasured && measured.busy) || onTab.busy,
     behind: fitting || requests.some(({ behind }) => behind === true),
-    // A fit's curves follow its iterations, and pale between two would blink.
-    outdated: !fitting && requests.some(({ outdated }) => outdated === true),
+    // A fit's curves follow its iterations, and pale between two would blink; a failed one does
+    // not follow them.
+    outdated: requests.some(
+      ({ outdated, error }) =>
+        outdated === true && (!fitting || error !== null),
+    ),
     changedAtMs: drawnChangedAtMs(requests),
   };
 };

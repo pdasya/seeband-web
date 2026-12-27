@@ -42,9 +42,9 @@ export const committedBounds = (
   if (lowerTyped === null || upperTyped === null) {
     return null;
   }
-  // An unchanged text keeps the exact value, which it shows shortened.
-  const lowerSame = lowerText === shownBound(parameter, bounds.lower);
-  const upperSame = upperText === shownBound(parameter, bounds.upper);
+  // An end with nothing typed keeps the exact value, which it shows shortened.
+  const lowerSame = drafts.lower === null;
+  const upperSame = drafts.upper === null;
   const next = {
     lower: lowerSame
       ? bounds.lower

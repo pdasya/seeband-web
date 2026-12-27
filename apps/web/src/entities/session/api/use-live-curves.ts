@@ -200,7 +200,7 @@ const useLongPending = (pending: boolean): boolean => {
 };
 
 /** No answer of any kind for a while. A drag's curves follow it, so they are not late. */
-const useLate = (pending: boolean, answers: unknown): boolean => {
+export const useLate = (pending: boolean, answers: unknown): boolean => {
   const [lateSince, setLateSince] = useState<{ answers: unknown } | null>(null);
 
   if (!pending && lateSince !== null) {
@@ -803,6 +803,12 @@ export const withRmseOf = (
     stale:
       curves.stale === true ||
       (result !== null && (rmseWaits || rmse.busy || rmse.stale === true)),
+    // The points made from the data come with the RMSE, so a chart of them is behind with it.
+    behind:
+      curves.behind === true ||
+      (result !== null &&
+        rmse.error === null &&
+        (rmseWaits || rmse.behind === true)),
     error: curves.error ?? rmse.error,
   };
 };
