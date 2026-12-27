@@ -8,7 +8,8 @@ are estimated when their χ² profiles close inside the search range, no fit the
 than the choice, and none as good (inside the χ² window) lies outside the range the profiles
 bracket. `NestedGrid.window` is then the profiles' range; otherwise it is the span of the fits as
 good as the choice, open at both ends. `NestedGrid.proposals` counts the net's layouts, 0 when it
-gave none.
+gave none. Where Δ or m₂/m₁ was free and is not determined, `NestedGrid.open_reason` says which of
+these conditions failed.
 
 The same samples give the start on loading data (`smart_start.net_start`, `source` "net"): the one
 with the lowest χ² on S (and R_H), with ρ setting only A or F, which it scales as 1/A exactly, so
