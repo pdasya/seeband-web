@@ -196,7 +196,9 @@ def test_a_profile_that_finds_no_end_says_why():
     reason = _open_reason(near_edge, 0.04)
     assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
 
-    # Within one step of the edge nothing was fitted on that side, so nothing is claimed of it.
+    # A choice on the edge is as good there; one less than a step off it shows nothing between.
+    reason = _open_reason(_bowl_search([(0.0, 0.5, 54.4)]), 0.0)
+    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
     assert _open_reason(_bowl_search([(0.02, 0.5, 54.4)]), 0.02) is None
 
     flat = _bowl_search([(0.5, 0.5, 54.4)])

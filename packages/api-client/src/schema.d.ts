@@ -2422,8 +2422,9 @@ export interface components {
          *     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
          *     profile was run. The next three stop at the first profile that gives no end of the range, that
          *     of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
-         *     edge of the search range; `range_past_steps` stayed inside it for every step allowed, over
-         *     `checked` (in core units, from the choice); `profile_fit_failed` had a fit without a result.
+         *     edge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it
+         *     for every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`
+         *     had a fit without a result.
          *     `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
          *     inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
          *     offset (K) and mass ratio.

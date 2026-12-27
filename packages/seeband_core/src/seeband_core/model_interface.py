@@ -802,8 +802,9 @@ class NestedOpenReason:
     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
     profile was run. The next three stop at the first profile that gives no end of the range, that
     of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
-    edge of the search range; `range_past_steps` stayed inside it for every step allowed, over
-    `checked` (in core units, from the choice); `profile_fit_failed` had a fit without a result.
+    edge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it
+    for every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`
+    had a fit without a result.
     `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
     inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
     offset (K) and mass ratio.
@@ -866,7 +867,7 @@ class NestedGrid:
     proposals: int = 0
     # Set by the "net" search only, where Δ or m2/m1 was free and is not determined. None there
     # too where no reason above holds: bounds force band 2 in, Δ is held and m2/m1 = 1 fits as
-    # well, no layout could be fitted, or the choice lies within one profile step of an edge.
+    # well, no layout could be fitted, or the choice lies off an edge by less than a profile step.
     open_reason: NestedOpenReason | None = None
 
 

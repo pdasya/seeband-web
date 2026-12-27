@@ -467,8 +467,8 @@ class _Search:
         self, chosen: FitResult, name: str, direction: int, window: float, pool: list[FitResult]
     ) -> float | NestedOpenReason | None:
         """Where the profile of `name` first leaves the χ² window, or why it does not inside the
-        search range (None where the choice lies within one step of the edge, so nothing was
-        fitted on that side); every profile fit joins `pool`."""
+        search range (None where the choice lies off the edge by less than one step, so nothing
+        shows the χ² between them); every profile fit joins `pool`."""
         other = {k: v for k, v in self.box.items() if k != name}
         start, value = dict(chosen.parameters), chosen.parameters[name]
         for step in range(PROFILE_STEPS):
@@ -478,7 +478,10 @@ class _Search:
                 value *= PROFILE_FACTOR**direction
             b = self.box[name]
             if not b.lower <= value <= b.upper:
-                return NestedOpenReason("range_to_search_edge", parameter=name) if step else None
+                edge = b.lower if direction < 0 else b.upper
+                tolerance = 1e-6 * max(abs(b.lower), abs(b.upper), 1.0)
+                shown = step > 0 or abs(chosen.parameters[name] - edge) <= tolerance
+                return NestedOpenReason("range_to_search_edge", parameter=name) if shown else None
             start[name] = value
             result = self.fit_free(start, other)
             if result is None:
