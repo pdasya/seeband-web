@@ -274,6 +274,13 @@ def test_band_2_is_called_not_needed_only_where_one_band_is_the_answer(
     assert (nested.open_reason and nested.open_reason.reason) == open_reason
 
 
+def test_no_fitted_layout_does_not_show_that_band_2_is_not_needed(monkeypatch):
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], None))
+    monkeypatch.setattr(neural._Search, "point", lambda self, cand: None)
+    nested = registry.get("dpb").fit(_request()).diagnostics.engine.nested
+    assert not nested.band_2_kept and nested.open_reason is None
+
+
 def test_bounds_that_force_band_2_in_say_so(monkeypatch):
     far = _fake(2.0, 1.0, 100.0)
     best = _fake(0.4, 1.0, 130.0)
