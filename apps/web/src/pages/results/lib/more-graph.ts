@@ -123,6 +123,13 @@ export const graphBusy = (sources: Sources): boolean => {
   return derived.busy || (fromMeasured(sources) && measured.busy);
 };
 
+/** Not yet, or not at all, the curves of the current values. */
+export const graphBehind = (sources: Sources): boolean =>
+  sourcesOf(sources).some(({ behind }) => behind === true);
+
+export const graphOutdated = (sources: Sources): boolean =>
+  sourcesOf(sources).some(({ outdated }) => outdated === true);
+
 /** The x axis of a chart: temperature with the fit range, unless the view draws another. */
 export const xAxisProps = (
   view: View,

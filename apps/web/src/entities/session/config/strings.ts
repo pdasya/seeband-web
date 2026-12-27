@@ -466,6 +466,7 @@ export const SESSION_STRINGS = {
     gridPoint: (point: string) => `grid ${point}`,
     netPoint: (point: string) => `layout ${point}`,
     gridRefining: "refining",
+    netRange: (step: string) => `range check ${step}`,
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {

@@ -186,7 +186,7 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   await expect(row(page, "m₂/m₁")).toContainText("single-valley mass ratio");
   await expect(row(page, "m₂/m₁")).toContainText("0,5");
   await expect(row(page, "m₂/m₁")).toContainText("estimated");
-  await expect(row(page, "Eg")).toContainText("0,08 eV");
+  await expect(row(page, "Eg")).toContainText("0,078 eV");
   await expect(row(page, "N₁, N₂")).toContainText("1, 1");
   await expect(row(page, "N₁, N₂")).toContainText("fixed");
   await expect(row(page, "m₁")).toContainText("single-valley mass |m₁|");
@@ -1570,7 +1570,7 @@ test("during a fit, the curve before it still comes from its start, and the file
   });
   await expect(
     page.getByRole("textbox", { name: "Eg", exact: true }),
-  ).toHaveValue("0,08");
+  ).toHaveValue("0,082");
 
   // The curve before the fit is in the full summary.
   const lines = (await inFormat(page, "Text", "Data to file", true))

@@ -234,7 +234,7 @@ test("an iterative fit: status, counter, moving values and Stop", async ({
   });
   await expect(page.getByText("Fitting… iteration 1")).toBeVisible();
   await expect(field(page, "m₂/m₁")).toHaveValue("1,5");
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
   await expect(field(page, "m₂/m₁")).toBeDisabled();
   await expect(slider(page, "Eg")).toHaveAttribute("data-disabled");
 
@@ -254,7 +254,7 @@ test("an iterative fit: status, counter, moving values and Stop", async ({
   expect(await aborted(page)).toBe(1);
   // Stop keeps the last parameters, and the controls are back.
   await expect(field(page, "m₂/m₁")).toHaveValue("1,25");
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,069");
   await expect(field(page, "Eg")).toBeEnabled();
   await expect(run(page)).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -319,7 +319,7 @@ test("Stop before any iteration keeps the start values", async ({ page }) => {
   await stop(page).click();
 
   await expect(badge(page, "Stopped")).toBeVisible();
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
 });
 
 test("the curves follow the fit, and end on its values", async ({ page }) => {
@@ -349,7 +349,7 @@ test("the curves follow the fit, and end on its values", async ({ page }) => {
     page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
   await expect.poll(() => bodies.at(-1)?.parameters.m_eff).toBe(0.5);
-  await expect(field(page, "EF")).toHaveValue("0");
+  await expect(field(page, "EF")).toHaveValue("-0,004");
   await expect(run(page)).toBeEnabled();
 });
 
@@ -378,7 +378,7 @@ test("reaching the limit says so, and keeps the values", async ({ page }) => {
   });
 
   await expect(badge(page, "Iteration limit reached")).toBeVisible();
-  await expect(field(page, "Eg")).toHaveValue("0,08");
+  await expect(field(page, "Eg")).toHaveValue("0,078");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -395,7 +395,7 @@ test("a value that is not finite leaves the last one", async ({ page }) => {
     parameters: { m_eff: null, band_gap: 850 },
   });
 
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
   await expect(field(page, "m₂/m₁")).toHaveValue("2");
 });
 
@@ -414,16 +414,15 @@ test("a long value shows short, and stays exact", async ({ page }) => {
     type: "done",
     result: { ...RESULT, parameters: { band_gap: 651.553903512 } },
   });
-  await expect(field(page, "Eg")).toHaveValue("0,06");
+  await expect(field(page, "Eg")).toHaveValue("0,056");
   await expect(field(page, "Eg")).toHaveAttribute("title", "0,0561465712481");
   await expect
     .poll(() => bodies.at(-1)?.parameters.band_gap)
     .toBe(651.553903512);
   const count = bodies.length;
 
-  // Typing what is shown is no change, so the exact value and the result stay. It is written
-  // differently, as filling in the same text sends no input event.
-  await field(page, "Eg").fill("0,060");
+  // Leaving the field with nothing typed is no change, so the exact value and the result stay.
+  await field(page, "Eg").focus();
   await field(page, "Eg").blur();
 
   // Well past the debounce of up to 300 ms.
@@ -447,7 +446,7 @@ test("a value that a fit moves ends a refused number", async ({ page }) => {
     parameters: { band_gap: 850 },
   });
 
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -463,7 +462,7 @@ test("a value beyond the control's range shows, with the slider at its end", asy
   });
 
   // 15000 K, beyond the slider's 12000 K.
-  await expect(field(page, "Eg")).toHaveValue("1,29");
+  await expect(field(page, "Eg")).toHaveValue("1,293");
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuenow",
     "1.0340799914574215",
@@ -574,8 +573,8 @@ test("Reset goes back to the defaults, and to manual", async ({ page }) => {
 
   await reset(page).click();
 
-  await expect(field(page, "Eg")).toHaveValue("0,09");
-  await expect(field(page, "EF")).toHaveValue("-0,01");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
+  await expect(field(page, "EF")).toHaveValue("-0,009");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(fitBadges(page)).toHaveCount(0);
 });
@@ -590,10 +589,10 @@ test("Reset restores the defaults in view, which another fit mode then takes", a
   await expect(field(page, "Eg")).toHaveValue("0,05");
 
   await reset(page).click();
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
 
   await page.getByRole("radio", { name: "S + ρ", exact: true }).click();
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
 });
 
 test("Reset during a fit stops it", async ({ page }) => {
@@ -604,12 +603,12 @@ test("Reset during a fit stops it", async ({ page }) => {
     iteration: 1,
     parameters: { band_gap: 850 },
   });
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
 
   await reset(page).click();
 
   expect(await aborted(page)).toBe(1);
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
   await expect(run(page)).toBeEnabled();
 });
 
@@ -649,7 +648,7 @@ test("its own values moving do not stop a fit", async ({ page }) => {
     parameters: { band_gap: 850 },
   });
 
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
   // Well past what a change of inputs would take to stop it.
   await page.waitForTimeout(800);
   expect(await aborted(page)).toBe(0);
@@ -670,7 +669,7 @@ test("a fit goes on while another screen is open", async ({ page }) => {
 
   expect(await aborted(page)).toBe(0);
   await expect(page.getByText("Fitting… iteration 1")).toBeVisible();
-  await expect(field(page, "Eg")).toHaveValue("0,07");
+  await expect(field(page, "Eg")).toHaveValue("0,073");
 
   await send(page, { type: "done", result: RESULT });
   await expect(

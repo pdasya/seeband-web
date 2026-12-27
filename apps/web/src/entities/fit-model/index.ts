@@ -58,7 +58,6 @@ export {
   editableParameters,
   entryRange,
   explorationBounds,
-  isShownValue,
   parameterSymbol,
   parameterValues,
   shownValue,

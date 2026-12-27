@@ -25,9 +25,11 @@ import { beyondFitRange, SweepTemperatureField } from "@widgets/chart-grid";
 
 import {
   exportedCurves,
+  graphBehind,
   graphBusy,
   graphFailures,
   graphIssues,
+  graphOutdated,
   savedAsDrawn,
   xAxisProps,
 } from "../lib/more-graph";
@@ -109,16 +111,19 @@ const ExportGraphButton = ({
 const GraphChart = ({
   plotRef,
   view,
+  outdated,
   fitRange,
 }: {
   plotRef: RefObject<HTMLDivElement | null>;
   view: View;
+  outdated: boolean;
   fitRange: FitRange;
 }) => (
   <TransportChart
     plotRef={plotRef}
     empty={view.empty}
     curves={view.curves}
+    outdated={outdated}
     measurements={view.measurements}
     interpolated={view.interpolated}
     referenceLines={view.referenceLines}
@@ -224,6 +229,7 @@ export const MoreGraph = (props: GraphProps) => {
   });
   const sources = { tab, mode, data: graph.data, measured, derived, sweep };
   const failures = graphFailures(sources);
+  const behind = graphBehind(sources);
   const exporting = graphExport({ props, view, issues, total: graph.total });
 
   return (
@@ -247,11 +253,12 @@ export const MoreGraph = (props: GraphProps) => {
               plotRef={graph.plotRef}
               name={chartText.tabs[tab]}
               sample={graph.sample}
+              disabled={behind}
             />
           )}
           <ExportGraphButton
             tab={tab}
-            disabled={exporting.disabled}
+            disabled={exporting.disabled || behind}
             onClick={exporting.save}
           />
         </div>
@@ -264,6 +271,7 @@ export const MoreGraph = (props: GraphProps) => {
       <GraphChart
         plotRef={graph.plotRef}
         view={view}
+        outdated={graphOutdated(sources)}
         fitRange={graph.fitRange}
       />
       <GraphNotes note={view.note} issues={issues} />

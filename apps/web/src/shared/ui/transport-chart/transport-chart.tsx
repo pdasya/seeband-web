@@ -26,6 +26,7 @@ import {
   curveColor,
   type FigureInput,
   hasCurveBeyond,
+  OUTDATED_OPACITY,
   PLOT_CONFIG,
   readLightChartTheme,
   type ReferenceLine,
@@ -257,10 +258,13 @@ export const SaveImageButton = ({
   plotRef,
   name,
   sample = null,
+  disabled = false,
 }: {
   plotRef: RefObject<HTMLDivElement | null>;
   name: string;
   sample?: string | null | undefined;
+  /** While the chart does not yet show the current values. */
+  disabled?: boolean;
 }) => {
   const [failed, setFailed] = useState(false);
 
@@ -273,6 +277,7 @@ export const SaveImageButton = ({
             size="icon-sm"
             className="flex-none text-muted-foreground"
             aria-label={plainSubscripts(CHART_STRINGS.chart.saveImage(name))}
+            disabled={disabled}
             onClick={() => {
               setFailed(false);
               saveImage(plotRef.current, name, sample).then(
@@ -320,6 +325,8 @@ export interface TransportChartProps {
   yAxisTitle: string;
   yLimit?: YLimit | null | undefined;
   yAxisLog?: boolean | undefined;
+  /** The curves are of earlier values: they and their legend show pale. */
+  outdated?: boolean | undefined;
   description: string;
   failedText: string;
   beyondFitRange?: { label: string; description: string } | undefined;
@@ -348,11 +355,13 @@ const ChartEmptyState = ({ title, text }: EmptyState) => (
 
 const Legend = ({
   curves,
+  outdated,
   references,
   measurementsLabel,
   interpolatedLabel,
 }: {
   curves: readonly ChartCurve[];
+  outdated: boolean;
   references: readonly ReferenceLine[];
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
@@ -387,7 +396,11 @@ const Legend = ({
         </li>
       )}
       {curves.map((curve, index) => (
-        <li key={curve.id} className="inline-flex items-center gap-1.5">
+        <li
+          key={curve.id}
+          className="inline-flex items-center gap-1.5"
+          style={outdated ? { opacity: OUTDATED_OPACITY } : undefined}
+        >
           <span
             aria-hidden="true"
             className="inline-block h-0 w-4 border-t-2"
@@ -474,6 +487,7 @@ const useFigureInput = ({
   yAxisLog,
   outsideRangeLabel,
   yLimit,
+  outdated,
 }: FigureProps): FigureProps =>
   useMemo(
     () => ({
@@ -490,6 +504,7 @@ const useFigureInput = ({
       yAxisLog,
       outsideRangeLabel,
       yLimit,
+      outdated,
     }),
     [
       xAxisLog,
@@ -505,6 +520,7 @@ const useFigureInput = ({
       yAxisLog,
       outsideRangeLabel,
       yLimit,
+      outdated,
     ],
   );
 
@@ -715,6 +731,7 @@ const ChartFigure = (
     <figure className="m-0 flex flex-col gap-2">
       <Legend
         curves={curves}
+        outdated={props.outdated === true}
         references={legendReferences(referenceLines)}
         measurementsLabel={measurements?.label ?? null}
         interpolatedLabel={interpolated?.label ?? null}
@@ -732,6 +749,7 @@ const ChartFigure = (
         yAxisTitle={props.yAxisTitle}
         yLimit={props.yLimit}
         yAxisLog={props.yAxisLog}
+        outdated={props.outdated}
         description={chartDescription(props, fitRange)}
         failedText={props.failedText}
         outsideRangeLabel={props.beyondFitRange?.label}

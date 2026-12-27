@@ -6,6 +6,7 @@ import {
   chartFileName,
   fitToWidth,
   plotlyPlainText,
+  SaveImageButton,
   TransportChart,
   type TransportChartProps,
 } from "./transport-chart";
@@ -88,6 +89,32 @@ test("the same props draw nothing again", async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   expect(react).toHaveBeenCalledTimes(1);
+});
+
+test("curves of earlier values and their legend show pale, and the measurements do not", async () => {
+  render(<TransportChart {...PROPS} outdated />);
+  await waitFor(() => {
+    expect(react).toHaveBeenCalledTimes(1);
+  });
+  const traces = react.mock.calls[0]?.at(1) as unknown as {
+    name: string;
+    opacity?: number;
+  }[];
+  expect(traces.find(({ name }) => name === "Model")?.opacity).toBe(0.3);
+  expect(traces.find(({ name }) => name === "Data")?.opacity).toBeUndefined();
+  expect(screen.getByText("Model").closest("li")?.style.opacity).toBe("0.3");
+  expect(screen.getByText("Data").closest("li")?.style.opacity).toBe("");
+});
+
+test("a chart that does not show the current values cannot be saved", () => {
+  const plotRef = { current: null };
+  const { rerender } = render(
+    <SaveImageButton plotRef={plotRef} name="S" disabled />,
+  );
+  const button = screen.getByRole("button") as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  rerender(<SaveImageButton plotRef={plotRef} name="S" />);
+  expect(button.disabled).toBe(false);
 });
 
 test("there is no toggle of measurements, and a failed load says so", async () => {

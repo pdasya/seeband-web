@@ -240,7 +240,13 @@ export const displayToCore = (
 
 export const tidy = (value: number): number => Number(value.toPrecision(12));
 
-/** Energies to their 0.01 eV step, as finer digits cannot be set; the session keeps every digit. */
+const ENERGY_DECIMALS = 3;
+const SMALLEST_SHOWN_ENERGY = 10 ** -ENERGY_DECIMALS;
+
+/**
+ * Energies to 1 meV, finer than their step, as a narrow gap's S can change sign within 0.01 eV. One
+ * below 1 meV keeps two digits, so that it does not pass for zero. The session keeps every digit.
+ */
 export const shownValue = (
   parameter: Schema<"ParameterResponse">,
   value: number,
@@ -248,21 +254,16 @@ export const shownValue = (
   if (parameter.display_factor === 1) {
     return shortened(value);
   }
-  const decimals = Math.max(
-    0,
-    -Math.floor(Math.log10(parameter.display_range.step)),
-  );
 
   // Adding 0 turns -0 into 0, so that no "-0" shows.
-  return Number(value.toFixed(decimals)) + 0;
+  return (
+    Number(
+      Math.abs(value) < SMALLEST_SHOWN_ENERGY
+        ? value.toPrecision(2)
+        : value.toFixed(ENERGY_DECIMALS),
+    ) + 0
+  );
 };
-
-/** Such as 0,12 for a fitted 1234.567 K, so that leaving a field as it is changes nothing. */
-export const isShownValue = (
-  parameter: Schema<"ParameterResponse">,
-  displayed: number,
-  typed: number,
-): boolean => typed === displayed || typed === shownValue(parameter, displayed);
 
 /** The session keeps every digit. */
 export const shortened = (value: number): number =>

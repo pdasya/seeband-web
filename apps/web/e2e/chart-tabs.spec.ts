@@ -706,13 +706,14 @@ test("a slider does not redraw a chart whose values have not changed", async ({
   for (let move = 0; move < 5; move += 1) {
     await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
   }
+  // Once, to show its curves pale while the answer is late, and not for each move.
+  await expect.poll(() => redraws(page)).toBe(1);
   await page.waitForTimeout(300);
-
-  expect(await redraws(page)).toBe(0);
+  expect(await redraws(page)).toBe(1);
 
   // The same plot is still there, as an answer does redraw it.
   gate.release();
-  await expect.poll(() => redraws(page)).toBeGreaterThan(0);
+  await expect.poll(() => redraws(page)).toBeGreaterThan(1);
 });
 
 test("on μ, an answer about S does not redraw the chart", async ({ page }) => {

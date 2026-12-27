@@ -14,7 +14,7 @@ AMPLITUDE_BOUNDS: dict[str, Bounds] = {"A": Bounds(0.1, 1e7), "F": Bounds(3e-4, 
 # whole mass-ratio range 0.01–100 (TDD §11, #247); 0 removes a band, outside the model. Log space.
 # TPB's ionized bᵢ use 0.1–10 instead.
 IONIZED_WEIGHT_BOUNDS = Bounds(1e-4, 1e4)
-# A step of 0.01 eV, to which values show: the desktop's 1 K, about 0.086 meV, is too fine to read.
+# A step of 0.01 eV: the desktop's 1 K, about 0.086 meV, is too fine to read.
 ENERGY_DISPLAY_STEP_EV = 0.01
 
 

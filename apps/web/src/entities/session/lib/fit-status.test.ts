@@ -50,6 +50,12 @@ describe("fitBadge", () => {
       fitBadge({ ...fit, lastStart: "refined 0.150 eV x 0.25" }, true),
     ).toEqual({ status: "running", detail: "refining" });
     expect(
+      fitBadge({ ...fit, lastStart: "refining 1 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "refining" });
+    expect(
+      fitBadge({ ...fit, lastStart: "range 3 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "range check 3" });
+    expect(
       fitBadge(
         { ...fit, lastStart: "far band 2 2.000 eV x 1, band 3 -2.000 eV x 1" },
         true,

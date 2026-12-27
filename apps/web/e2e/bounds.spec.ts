@@ -54,7 +54,7 @@ const RESULT = {
   known_issues: [],
 };
 
-/** DPB S + ρ with its data, with Eg starting at 1000 K, shown as 0,09 eV. */
+/** DPB S + ρ with its data, with Eg starting at 1000 K, shown as 0,086 eV. */
 const open = async (page: Page) => {
   await fakeFit(page);
   await serveModels(page);
@@ -156,8 +156,8 @@ test("the button is beside the title, and the bounds open in a dialog", async ({
     editor(page).getByRole("heading", { name: "Bounds of the fit" }),
   ).toBeVisible();
   // ±12000 K (D33), in eV.
-  await expect(lower(page, "Eg")).toHaveValue("-1,03");
-  await expect(upper(page, "Eg")).toHaveValue("1,03");
+  await expect(lower(page, "Eg")).toHaveValue("-1,034");
+  await expect(upper(page, "Eg")).toHaveValue("1,034");
   await expect(lower(page, "m₂/m₁")).toHaveValue("-3");
   await expect(lower(page, "B")).toHaveValue("0,1");
   await expect(lower(page, "F")).toHaveCount(0);
@@ -185,9 +185,9 @@ test("Escape closes the dialog, and drops what was being typed", async ({
   await expect(page.getByRole("button", { name: "Edit bounds" })).toBeFocused();
   await page.waitForTimeout(300);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 1,034");
   await openEditor(page);
-  await expect(lower(page, "Eg")).toHaveValue("-1,03");
+  await expect(lower(page, "Eg")).toHaveValue("-1,034");
 });
 
 /** The description's bounds of DPB S + ρ with acoustic phonons, which a fit sends unless changed. */
@@ -290,7 +290,7 @@ test("Done keeps the dialog open on bounds that make no range, and says why", as
   await lower(page, "Eg").focus();
   await done(page);
   await expect(editor(page)).toHaveCount(0);
-  await expect(row(page, "Eg")).toContainText("-1,03 … 0,2");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 0,2");
 });
 
 test("a click beside the dialog does not close it, and Escape or the corner do", async ({
@@ -305,11 +305,11 @@ test("a click beside the dialog does not close it, and Escape or the corner do",
 
   await page.getByRole("button", { name: "Close" }).click();
   await expect(editor(page)).toHaveCount(0);
-  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 1,034");
 
   await openEditor(page);
   await expect(page.getByText(/^The lower bound must/)).toHaveCount(0);
-  await expect(upper(page, "Eg")).toHaveValue("1,03");
+  await expect(upper(page, "Eg")).toHaveValue("1,034");
   await done(page);
   await expect(editor(page)).toHaveCount(0);
 });
@@ -370,19 +370,19 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
   page,
 }) => {
   await open(page);
-  await setStoredBounds(page, { lower: 1000.0004, upper: 2000 });
+  await setStoredBounds(page, { lower: 1005.0004, upper: 2000 });
   await openEditor(page);
-  // 0,0861733 eV, rounded up as it shows.
-  await expect(lower(page, "Eg")).toHaveValue("0,09");
+  // 0,0866042 eV, rounded up as it shows.
+  await expect(lower(page, "Eg")).toHaveValue("0,087");
 
   // Below what the field shows, but above the exact value it stands for.
-  await upper(page, "Eg").fill("0,087");
+  await upper(page, "Eg").fill("0,0868");
   await upper(page, "Eg").blur();
   await expect(page.getByText(/^The lower bound must/)).toHaveCount(0);
   await done(page);
 
   // E_g starts at 1000, just below the exact bound, so a fit is held back by it. Both ends of
-  // this range show as 0,09 eV, so the value inside it is set directly.
+  // this range show as 0,087 eV, so the value inside it is set directly.
   await page.evaluate(async () => {
     const path = "/src/entities/session/model/store.ts";
     const { useSessionStore } = (await import(/* @vite-ignore */ path)) as {
@@ -397,12 +397,12 @@ test("an end left as it is keeps its exact value, and the check uses that", asyn
         };
       };
     };
-    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1005, []);
+    useSessionStore.getState().setParameter("dpb_s_rho", "band_gap", 1006, []);
   });
   await clickRun(page);
   expect((await fitBodies(page))[0]?.bounds).toEqual({
     ...DEFAULTS,
-    band_gap: { lower: 1000.0004, upper: 1009.59307657 },
+    band_gap: { lower: 1005.0004, upper: 1007.27217295 },
   });
 });
 
@@ -522,7 +522,7 @@ test("a start outside its bounds stops Run, and says which, and values do not mo
 
   await setBounds(page, "Eg", "0,13", "0,17");
 
-  await expect(value(page, "Eg")).toHaveValue("0,09");
+  await expect(value(page, "Eg")).toHaveValue("0,086");
   await expect(run(page)).toBeDisabled();
   await expect(
     page.getByText("A fit cannot start outside its bounds: Eg."),
@@ -589,12 +589,12 @@ test("Default bounds ends a change and what was being typed, and keeps the value
   await defaults(page).click();
 
   await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
-  await expect(lower(page, "Eg")).toHaveValue("-1,03");
+  await expect(lower(page, "Eg")).toHaveValue("-1,034");
   await expect(lower(page, "m₂/m₁")).toHaveValue("-3");
   await expect(page.getByText(/^The lower bound must/)).toHaveCount(0);
   await expect(defaults(page)).toHaveCount(0);
   await done(page);
-  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 1,034");
   await expect(value(page, "Eg")).toHaveValue("0,1");
 
   await clickRun(page);
@@ -605,7 +605,7 @@ test("typing the default bounds back sends the defaults", async ({ page }) => {
   await open(page);
   await setBounds(page, "Eg", "0,04", "0,13");
   // The default bounds, ±12000 K, as they show.
-  await setBounds(page, "Eg", "-1,03", "1,03");
+  await setBounds(page, "Eg", "-1,034", "1,034");
 
   await openEditor(page);
   await expect(defaults(page)).toHaveCount(0);
@@ -620,14 +620,14 @@ test("Reset restores the default bounds with the values", async ({ page }) => {
 
   await page.getByRole("button", { name: "Reset" }).click();
 
-  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 1,034");
   // The slider spans the default bounds again, 12000 K.
   await expect(slider(page, "Eg")).toHaveAttribute(
     "aria-valuemax",
     "1.0340799914574215",
   );
   await openEditor(page);
-  await expect(lower(page, "Eg")).toHaveValue("-1,03");
+  await expect(lower(page, "Eg")).toHaveValue("-1,034");
   await done(page);
   await clickRun(page);
   expect((await fitBodies(page))[0]?.bounds).toEqual(DEFAULTS);
@@ -730,7 +730,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
   await expect(run(page)).toBeEnabled();
   await openEditor(page);
   await defaults(page).click();
-  await expect(upper(page, "Eg")).toHaveValue("1,03");
+  await expect(upper(page, "Eg")).toHaveValue("1,034");
   await done(page);
   await expect(value(page, "Eg")).toHaveValue("3");
 });

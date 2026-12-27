@@ -46,9 +46,9 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   await open(page);
 
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
-  // Energies show in eV: 1000 K and -100 K, to 0,01 eV.
-  await expect(field(page, "Eg")).toHaveValue("0,09");
-  await expect(field(page, "EF")).toHaveValue("-0,01");
+  // Energies show in eV: 1000 K and -100 K, to 0,001 eV.
+  await expect(field(page, "Eg")).toHaveValue("0,086");
+  await expect(field(page, "EF")).toHaveValue("-0,009");
   await expect(field(page, "A")).toHaveValue("40000");
   await expect(field(page, "B")).toHaveValue("1");
   // The legacy E_F fit bounds, ±0.3 eV (±3481.35 K), which the slider follows.
@@ -161,10 +161,10 @@ test("a typed value counts on leaving the field, and moves the slider", async ({
     band_gap: 1431.9975362,
   });
   await moveAway(page);
-  await expect(field(page, "Eg")).toHaveValue("0,12");
+  await expect(field(page, "Eg")).toHaveValue("0,123");
 });
 
-// Beyond ±1,03 eV, the fit bounds of ±12000 K as they show.
+// Beyond ±1,034 eV, the fit bounds of ±12000 K as they show.
 for (const typed of ["1,04", "-1,04", "", "abc", "1,2,3"]) {
   test(`"${typed}" is refused, says why, and keeps the last value`, async ({
     page,
@@ -178,7 +178,7 @@ for (const typed of ["1,04", "-1,04", "", "abc", "1,2,3"]) {
 
     await expect(field(page, "Eg")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toContainText(
-      "Eg: enter a number from -1,03 to 1,03",
+      "Eg: enter a number from -1,034 to 1,034",
     );
     expect(await stored(page, "dpb_s_rho")).toEqual({
       band_gap: 580.225906078,
@@ -200,7 +200,7 @@ test("moving the slider replaces a refused number", async ({ page }) => {
 
   await expect(page.getByRole("alert")).toHaveCount(0);
   // One step of 0,01 eV from 1000 K.
-  await expect(field(page, "Eg")).toHaveValue("0,1");
+  await expect(field(page, "Eg")).toHaveValue("0,096");
 });
 
 test("numbers show a decimal comma, and take a comma or a point", async ({
@@ -210,7 +210,7 @@ test("numbers show a decimal comma, and take a comma or a point", async ({
 
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
   // Eg's slider ends at its fit bound of 12000 K.
-  await expect(page.getByText("1,03", { exact: true })).toBeVisible();
+  await expect(page.getByText("1,034", { exact: true })).toBeVisible();
 
   await field(page, "Eg").fill("0,12");
   await field(page, "Eg").blur();
@@ -365,7 +365,7 @@ test("a refused number does not follow to another fit mode", async ({
 
   await choose(page, "S");
 
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -416,10 +416,6 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
   await field(page, "Eg").focus();
   await field(page, "Eg").press("Enter");
   await field(page, "Eg").blur();
-  // Typing the number that is shown, written differently, is no change either.
-  // 1000 K shows as 0,09 eV.
-  await field(page, "Eg").fill("0,090");
-  await field(page, "Eg").blur();
 
   expect(await fitStatus()).not.toBe("idle");
   expect(await stored(page, "dpb_s_rho")).toEqual({
@@ -428,6 +424,13 @@ test("leaving a field unchanged keeps a result and the exact value", async ({
 
   await slider(page, "Eg").press("ArrowRight");
   await expect.poll(fitStatus).toBe("idle");
+
+  // A number typed counts, also the one that is shown: 1000 K shows as 0,086 eV.
+  await field(page, "Eg").fill("0,086");
+  await field(page, "Eg").blur();
+
+  expect(await fitStatus()).toBe("idle");
+  await expect(slider(page, "Eg")).toHaveAttribute("aria-valuenow", "0.086");
 });
 
 test.describe("on a touch screen", () => {

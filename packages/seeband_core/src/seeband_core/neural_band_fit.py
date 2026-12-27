@@ -326,6 +326,7 @@ class _Search:
         self.run = run
         self.request = run.request
         self.box: dict[str, Bounds] = {}
+        self.checks = 0
         if not run.held_offset:
             self.box["band_offset_k"] = _box(
                 run.request, "band_offset_k", _points(run.configuration)[0]
@@ -483,6 +484,9 @@ class _Search:
                 shown = step > 0 or abs(chosen.parameters[name] - edge) <= tolerance
                 return NestedOpenReason("range_to_search_edge", parameter=name) if shown else None
             start[name] = value
+            self.checks += 1
+            # The values stay the chosen ones: a profile's own are not candidates for the result.
+            self.run.report(chosen, grid_score(chosen), f"range {self.checks}")
             result = self.fit_free(start, other)
             if result is None:
                 return NestedOpenReason("profile_fit_failed", parameter=name)
@@ -669,9 +673,13 @@ def fit_neural(
     net, refused = net_proposals(request, run.level)
     points = [p for p in (search.point(c) for c in search.candidates(net)) if p is not None]
     picked = _distinct_best(points)
-    refined = [r for r in (search.refine(p) for p in picked) if r is not None]
-    for r in refined:
-        run.report(r, grid_score(r), "refined")
+    refined = []
+    for number, point in enumerate(picked, 1):
+        run.report(point, grid_score(point), f"refining {number}")
+        result = search.refine(point)
+        if result is not None:
+            run.report(result, grid_score(result), "refined")
+            refined.append(result)
     pool = picked + refined
     best = min(pool, key=grid_score) if pool else None
     best_score = grid_score(best) if best is not None else math.inf

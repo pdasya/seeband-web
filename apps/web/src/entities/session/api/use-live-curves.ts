@@ -42,6 +42,10 @@ export interface LiveCalc<Result = Schema<"CalcResponse">> {
   result: Result | null;
   busy: boolean;
   stale?: boolean;
+  /** The result, if any, is not for the current values: their answer is due, or failed. */
+  behind?: boolean;
+  /** Behind, and not following: no answer for a while, or a failed one. */
+  outdated?: boolean;
   error: ApiError | null;
   /** On `performance.now()`'s clock; null for an answer to values already left. */
   changedAtMs?: number | null;
@@ -195,12 +199,36 @@ const useLongPending = (pending: boolean): boolean => {
   return longPending;
 };
 
+/** No answer of any kind for a while. A drag's curves follow it, so they are not late. */
+const useLate = (pending: boolean, answers: unknown): boolean => {
+  const [lateSince, setLateSince] = useState<{ answers: unknown } | null>(null);
+
+  if (!pending && lateSince !== null) {
+    setLateSince(null);
+  }
+  useEffect(() => {
+    if (!pending) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setLateSince({ answers });
+    }, BUSY_AFTER_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [pending, answers]);
+
+  return pending && lateSince !== null && lateSince.answers === answers;
+};
+
 const liveCalc = <Result>(
   answers: Answers<Result>,
   scope: string | null,
-  busy: boolean,
+  { pending, busy, late }: { pending: boolean; busy: boolean; late: boolean },
 ): LiveCalc<Result> => {
   const current = answers.resultScope === scope;
+  const failed = answers.errorScope === scope;
 
   return {
     result: current ? answers.result : null,
@@ -209,8 +237,10 @@ const liveCalc = <Result>(
       current &&
       answers.result !== null &&
       // As for busy: a fast request would otherwise flash the notes on every edit.
-      (busy || answers.errorScope === scope),
-    error: answers.errorScope === scope ? answers.error : null,
+      (busy || failed),
+    behind: pending || failed,
+    outdated: late || failed,
+    error: failed ? answers.error : null,
     changedAtMs: current ? answers.changedAtMs : null,
   };
 };
@@ -227,9 +257,13 @@ const useCurve = <Result>(
   // While interpolated values are on their way, the request has no measurements, so it differs too.
   const pending = body !== null && answers.settled !== body;
   const busy = useLongPending(pending) && pending;
+  const late = useLate(pending, answers);
 
   // The same object while nothing changes, so that what draws it can skip a render.
-  return useMemo(() => liveCalc(answers, scope, busy), [answers, scope, busy]);
+  return useMemo(
+    () => liveCalc(answers, scope, { pending, busy, late }),
+    [answers, scope, pending, busy, late],
+  );
 };
 
 const useLatest = <Result>(

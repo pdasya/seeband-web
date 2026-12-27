@@ -68,6 +68,21 @@ def test_the_net_places_band_2_of_a_known_answer():
     assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=0.02)
 
 
+def test_each_refinement_and_range_check_is_an_update_of_its_own():
+    updates = []
+    result = registry.get("dpb").fit(_request(), updates.append)
+    names = [u.start.split()[0] for u in updates]
+    refining = [i for i, name in enumerate(names) if name == "refining"]
+    assert len(refining) >= result.diagnostics.engine.nested.refined >= 1
+    # Each says when it starts, not all together at the end.
+    assert all(names[i + 1] in ("refined", "refining", "range") for i in refining[:-1])
+    ranges = [u for u in updates if u.start.startswith("range ")]
+    assert ranges and names[-len(ranges) :] == ["range"] * len(ranges)
+    # The values shown stay the chosen ones while its range is checked.
+    offsets = {u.parameters["band_offset_k"] for u in ranges}
+    assert offsets == {result.parameters["band_offset_k"]}
+
+
 def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
     monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
     result = registry.get("dpb").fit(_request())
@@ -133,7 +148,11 @@ def _fake(offset_ev: float, ratio: float, chi2: float):
 
 def _bowl_search(valleys):
     """A search whose profile fits follow χ² = min over `valleys` of a bowl around each."""
+    from types import SimpleNamespace
+
     search = object.__new__(neural._Search)
+    search.checks = 0
+    search.run = SimpleNamespace(report=lambda *_: None)
     search.box = {
         "band_offset_k": Bounds(0.0, 1.0 * K_PER_EV),
         "mass_ratio": Bounds(0.01, 100.0),
