@@ -39,6 +39,7 @@ from seeband_core.identifiability import assess, scaled_rise
 from seeband_core.model_interface import (
     QUANTITY_UNITS,
     Bounds,
+    CurveChi2,
     EngineReport,
     FitAlgorithm,
     FitAlternative,
@@ -473,6 +474,7 @@ class EngineFit:
             span,
             incomplete,
             profiles,
+            self._curve_chi2(final, weight, outcome.dof),
         )
         issues = self.issues(values) + quality_issues(
             self.data,
@@ -821,6 +823,20 @@ class EngineFit:
             adequacy[q] = QuantityAdequacy(chi2_by_quantity[q], counted, runs, expected, z)
         return chi2_by_quantity, adequacy, interpolated, ordered
 
+    def _curve_chi2(
+        self,
+        final: Mapping[Quantity, np.ndarray],
+        weight: Mapping[Quantity, float],
+        dof: int,
+    ) -> CurveChi2:
+        by_quantity: dict[Quantity, float] = {}
+        for q, d in final.items():
+            y = self.data[q][1]
+            sigma = self.errors.sigma(q, y + d, y)
+            by_quantity[q] = float(np.sum((d / sigma * weight.get(q, 1.0)) ** 2))
+        chi2 = sum(by_quantity.values())
+        return CurveChi2(chi2, chi2 / dof if dof > 0 else None, by_quantity)
+
     def _engine_report(
         self,
         best: Solution,
@@ -832,6 +848,7 @@ class EngineFit:
         span: dict[str, tuple[float, float]],
         incomplete: bool,
         profiles: dict[str, ProfileRange],
+        curve_chi2: CurveChi2,
     ) -> EngineReport:
         dof = outcome.dof
         return EngineReport(
@@ -865,6 +882,7 @@ class EngineFit:
             multistart_incomplete=incomplete,
             refinements_outside_domain=outcome.starts.refinements_outside_domain,
             profiles=profiles,
+            curve_chi2=curve_chi2,
         )
 
     @staticmethod

@@ -688,6 +688,21 @@ class QuantityAdequacy:
 
 
 @dataclass(frozen=True)
+class CurveChi2:
+    """χ² of the returned curves with a relative σ taken from these same curves.
+
+    The engine's own `chi2` keeps the σ of the curves its last refinement started from: that is
+    the sum the fit minimised, and what its solutions, windows and warnings are judged by. This
+    one says how the curves shown compare with their errors and decides nothing. The two are equal
+    for absolute errors. `chi2` is the sum of `by_quantity`; points weigh as in the engine.
+    """
+
+    chi2: float
+    reduced_chi2: float | None
+    by_quantity: Mapping[Quantity, float]
+
+
+@dataclass(frozen=True)
 class FitAlternative:
     """Another distinct minimum, within the stated Δχ² of the best, in core units."""
 
@@ -736,7 +751,8 @@ class EngineReport:
     takes σ² = (ε·ŷ)² + a² with `error_floors` a in SI units and ŷ the best solution's curve
     (`sigma_from` "model"); the errors are treated as independent on every point, not as a
     systematic error between laboratories. `chi2`, `dof` and
-    `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model.
+    `reduced_chi2` (χ²/dof, None without degrees of freedom) are under that error model, with ŷ
+    from before the last refinement; `curve_chi2` is the same with ŷ from the returned curves.
     `relabelled` says the best solution was mapped to the model's canonical labelling.
     `alternatives` lists other minima within `delta_chi2` of the best, and `varies_between_minima`
     the free parameters that differ between the best and an alternative by more than twice their
@@ -792,6 +808,7 @@ class EngineReport:
     seebeck_step: "EngineReport | None" = None
     conditional_on: tuple[str, ...] = ()
     nested: "NestedGrid | None" = None
+    curve_chi2: CurveChi2 | None = None
 
 
 @dataclass(frozen=True)

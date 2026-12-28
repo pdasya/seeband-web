@@ -454,3 +454,22 @@ def test_a_held_start_inside_wider_bounds_does_not_fail_the_s_step():
     assert result.status != "failed", result.message
     assert result.parameters["A"] == pytest.approx(3e9, rel=1e-3)
     assert result.parameters["fermi_energy"] == pytest.approx(1500.0, rel=1e-3)
+
+
+def test_the_curve_chi2_is_that_of_the_returned_curves_with_errors_of_the_same_curves(case):
+    name, _, _, _, flatter = case
+    model, mode, scattering, *_, structure = CASES[name]
+    engine = flatter.diagnostics.engine
+    curves = _data(model, mode, flatter.parameters, scattering, structure)
+    data = _flatter(_data(model, mode, CASES[name][3], scattering, structure))
+    expected = {}
+    for q, curve in curves.items():
+        sigma = np.hypot(engine.errors[q] * curve.values, engine.error_floors[q])
+        expected[q] = float(np.sum(((curve.values - data[q].values) / sigma) ** 2))
+    found = engine.curve_chi2
+    assert found.by_quantity == pytest.approx(expected, rel=1e-8, abs=1e-10)
+    assert found.chi2 == pytest.approx(sum(expected.values()), rel=1e-8, abs=1e-10)
+    assert found.reduced_chi2 == pytest.approx(found.chi2 / engine.dof, rel=1e-12)
+    # The χ² the fit minimised, which its choices read, stays what it was.
+    objectives = flatter.diagnostics.objectives
+    assert objectives["joint"] == engine.chi2 != found.chi2

@@ -497,7 +497,12 @@ misalignment voltage; for ρ, and at least for the others, it is
 $0.01\,\varepsilon_q\max_k|y_{qk}|$. It keeps S or $R_H$ near a sign change
 from weighing like an exact point. The search weighs by the measured values,
 and the best result is then reweighted once by its own curves and refined
-again, since weights from the data would favour low measured values. A request may set its own
+again, since weights from the data would favour low measured values. This
+$\chi^2$, with the errors of the curves before that last refinement, is the sum
+the fit minimises, and the choice of solution, the windows and the cautions
+read it. The results page shows the $\chi^2$ of the final curves with errors
+from these same curves, which decides nothing. A curve far above the data
+also has wide errors, so neither sum compares two different curves fairly. A request may set its own
 $\varepsilon_q$, or absolute errors in SI units for every quantity instead; the
 fit records the error model it used. $\chi^2/\text{dof}$ near 1 then means
 that the residuals are as large as the stated errors, and the fit reports it

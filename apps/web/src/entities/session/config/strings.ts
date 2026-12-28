@@ -1053,6 +1053,8 @@ export const SESSION_STRINGS = {
       } as Record<string, string>,
       leftOut: (quantities: string) =>
         `${quantities} measured as 0 at every point, not counted.`,
+      chi2BeforeLast:
+        "From an older version: the errors are those before the last refinement.",
       noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
       chi2Below:
         "Well below 1: the residuals are smaller than the stated errors, which are typical spreads, not this sample's noise.",
@@ -1085,7 +1087,6 @@ export const SESSION_STRINGS = {
       parameter: "Parameter",
       best: "Best",
       solution: (n: number) => `Solution ${String(n)}`,
-      chi2Of: (chi2: string) => `χ² ${chi2}`,
       deltaChi2Of: (delta: string) => `Δχ² ${delta}`,
       statuses: {
         refined: "refined",
