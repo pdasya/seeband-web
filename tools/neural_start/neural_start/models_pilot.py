@@ -12,7 +12,9 @@ import hashlib
 import json
 import subprocess
 import time
+from dataclasses import asdict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -20,6 +22,9 @@ from neural_start import generator_version
 from neural_start.composition_checks import check_site_model
 from neural_start.features import Examples, held_out
 from neural_start.generate import generate, load
+
+if TYPE_CHECKING:
+    from neural_start.train import TrainConfig
 
 TRAIN_SEED, TEST_SEED = 1, 2
 VAL_FRACTION, VAL_BLOCK = 0.05, 200_000
@@ -76,6 +81,14 @@ def _examples(data: dict, build, cache: Path) -> Examples:
     return ex
 
 
+def _same_training(net_dir: Path, config: TrainConfig) -> None:
+    """A finished net is reused only for the training this run asks for."""
+    wanted = json.loads(json.dumps(asdict(config)))
+    found = json.loads((net_dir / "train.json").read_text())["config"]
+    if found != wanted:
+        raise SystemExit(f"{net_dir} holds a net trained with {found}; this run asks for {wanted}")
+
+
 def _status_counts(data: dict) -> dict[str, int]:
     from neural_start.generate import STATUS
 
@@ -99,23 +112,25 @@ def run_model(
         raise SystemExit(f"{model}: the generator differs from the site's fit model; no data made")
     tr_data = _dataset(folder / "data_train", model, train_count, TRAIN_SEED, processes)
     te_data = _dataset(folder / "data_test", model, test_count, TEST_SEED, processes)
-    tr = _examples(tr_data, build, folder / "examples_train.npz")
-    te = _examples(te_data, build, folder / "examples_test.npz")
+    tr = _examples(tr_data, build, folder / f"examples_train_{train_count}.npz")
+    te = _examples(te_data, build, folder / f"examples_test_{test_count}.npz")
     _say(f"{model}: {len(tr.structure)} training windows, {len(te.structure)} test windows")
     held = held_out(tr.structure, VAL_FRACTION, TRAIN_SEED)
     train_index = np.flatnonzero(~held)
     val_index = np.flatnonzero(held & (tr.structure < VAL_BLOCK))
-    net_dir = folder / "nets" / f"flow_{train_count // 1000}k"
-    if not (net_dir / "net.pt").exists():
-        config = TrainConfig(
-            variant="flow",
-            budget_min=budget_min,
-            max_epochs=500,
-            patience=8,
-            conditions=len(conditions),
-            targets=len(targets),
-            generator_version=generator_version(model),
-        )
+    net_dir = folder / "nets" / f"flow_{train_count}"
+    config = TrainConfig(
+        variant="flow",
+        budget_min=budget_min,
+        max_epochs=500,
+        patience=8,
+        conditions=len(conditions),
+        targets=len(targets),
+        generator_version=generator_version(model),
+    )
+    if (net_dir / "net.pt").exists():
+        _same_training(net_dir, config)
+    else:
         _say(f"{model}: training flow for at most {budget_min:g} min")
         train(tr, train_index, val_index, config, net_dir)
     net, mean, std, _ = load_net(net_dir)

@@ -37,7 +37,7 @@ Every vector is scored under the α it was fitted with.
 
 KPB and TPB (`composition_gen.py`, `kpb.py`, `tpb.py`; `python -m neural_start models`) have their
 own version, `COMPOSITION_VERSION`. Each version's data, examples and nets live in
-`OUT/<model>/<version>/`, so a new version starts from new data. `composition_checks.py` compares the
+`OUT/<model>/<version>/`, so a new version starts from new data. A finished net is reused only for the same size and training settings; other settings stop the run. `composition_checks.py` compares the
 curves with the site's fit model before any data are made; `boltzmann.py` is the independent
 calculation the tests use. A window that loses its resistivity is dropped, which thins out lightly
 doped structures in the modes with resistivity.
