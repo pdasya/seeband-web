@@ -260,7 +260,7 @@ const LoadedCard = ({
         aria-live="polite"
         className={cn(
           "m-0 mt-auto font-mono text-[11px] break-words",
-          unusual ? "text-orange-800" : "text-muted-foreground",
+          unusual ? "text-warning-badge-foreground" : "text-muted-foreground",
         )}
       >
         <Subscripted text={check?.line ?? ""} />

@@ -5,7 +5,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-from seeband_core.model_descriptions import load_desktop_descriptions
+from seeband_core.model_catalog import registry
+from seeband_core.model_descriptions import explicit_dpb_description, load_desktop_descriptions
 from seeband_core.model_interface import (
     ALL_CURVE_KINDS,
     BandDiagramRequest,
@@ -229,7 +230,7 @@ def test_descriptions_serialise_to_json() -> None:
 K_FULL = ("K", "fitted", -3000, 3000)
 EXPECTED_PARAMETERS: dict[str, list[tuple[Any, ...]]] = {
     "spb_s": [
-        ("band_mass", "m_e", "fixed", -300, 300, 1, 101, 0.01, 0.01, 0.01, None, False),
+        ("band_mass", "m_e", "fixed", -300, 300, 1, 100, 0.01, 0.01, 0.01, None, False),
         ("fermi_energy", *K_FULL, 1, 100, 1, 1, 1, (-3000, 3000), True),
     ],
     "spb_s_rho": [
@@ -282,6 +283,25 @@ def fit_mode_named(fit_mode_id: str) -> FitMode:
 
 def parameter_named(fit_mode_id: str, name: str) -> ParameterSpec:
     return next(spec for spec in fit_mode_named(fit_mode_id).parameters if spec.name == name)
+
+
+def test_band_1_starts_at_one_electron_mass_in_every_model_and_mode() -> None:
+    masses = {"band_mass", "m1", "b1.mass_me"}
+    descriptions = [
+        *(registry.get(item.id).describe() for item in registry.descriptions()),
+        explicit_dpb_description(chemical_potential=True),
+    ]
+    found = {
+        (description.id, mode.id): abs(value)
+        for description in descriptions
+        for mode in description.fit_modes
+        for name, value in default_start(mode).items()
+        if name in masses
+    }
+    assert {model for model, _ in found} == {"spb", "dpb", "tpb", "skb", "kpb"}
+    # Legacy DPB has no m₁ without R_H, but explicit DPB has it in every mode.
+    assert len(found) == 15
+    assert set(found.values()) == {1.0}
 
 
 def test_descriptions_hold_exactly_the_expected_models_and_modes() -> None:
@@ -419,7 +439,8 @@ def test_whole_scales_multiply() -> None:
 
 
 def test_default_starts_match_the_recorded_desktop_calls() -> None:
-    assert default_start_value(parameter_named("spb_s", "band_mass")) == 1.01
+    # The desktop's 1.01 is replaced by 1 (D37).
+    assert default_start_value(parameter_named("spb_s", "band_mass")) == 1.0
     assert default_start(fit_mode_named("dpb_s")) == {
         "m_eff": 1.01,
         "band_gap": 1000,

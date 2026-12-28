@@ -51,4 +51,4 @@ def fast_scaled_fermi_integrals(order: float, reduced_mu: np.ndarray) -> np.ndar
     result, inside = tabulated_integrals(flat, _table(order), _LOW, _HIGH, _DEGREE)
     if not inside.all():
         result[~inside] = scaled_fermi_integrals(order, flat[~inside])
-    return result.reshape(eta.shape)
+    return np.asarray(result.reshape(eta.shape))

@@ -135,7 +135,7 @@ export const SignNotice = ({
     <p
       className={cn(
         "m-0",
-        flipped ? "text-muted-foreground" : "text-orange-800",
+        flipped ? "text-muted-foreground" : "text-warning-badge-foreground",
       )}
     >
       <Subscripted

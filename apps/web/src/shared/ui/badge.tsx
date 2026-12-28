@@ -17,7 +17,7 @@ const badgeVariants = cva(
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        neutral: "border-border bg-muted text-muted-foreground",
+        neutral: "border-border bg-muted text-neutral-badge-foreground",
         info: "border-info-border bg-info-background text-info-foreground",
         success:
           "border-success-border bg-success-background text-success-foreground",

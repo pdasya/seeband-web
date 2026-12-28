@@ -59,7 +59,7 @@ describe("demoEntries", () => {
 });
 
 describe("explicit synthetic demo initialization", () => {
-  test("opens a session filled by μ at 300 K with the synthetic reference filling and mass", async () => {
+  test("opens a session filled by μ at 300 K with the synthetic reference filling, and m₁ at its default", async () => {
     const { applyDemo } = await import("./use-demo-data");
     const { apiClient } = await import("@shared/api");
     const { useSessionStore } = await import("@entities/session");
@@ -110,6 +110,7 @@ describe("explicit synthetic demo initialization", () => {
           legacySource: "Archived fit",
           bandOffsetSlopeEvPerK: 2e-4,
         },
+        parameters: { [DEMO.fit_mode]: { m1: 5 } },
       });
       await applyDemo(DEMO, models);
       const state = useSessionStore.getState();
@@ -129,10 +130,7 @@ describe("explicit synthetic demo initialization", () => {
       expect(state.selection.carrierType).toBeUndefined();
       expect(state.selection.legacySource).toBeUndefined();
       expect(state.selection.bandOffsetSlopeEvPerK).toBeUndefined();
-      expect(state.parameters[DEMO.fit_mode]).toEqual({
-        m1: 1.4,
-        mu_300_k: -61,
-      });
+      expect(state.parameters[DEMO.fit_mode]).toEqual({ mu_300_k: -61 });
       expect(state.guessedParameters).toEqual({});
       expect(state.data.seebeck?.source.kind).toBe("demo");
       useSessionStore.setState(original, true);
@@ -172,6 +170,51 @@ describe("explicit synthetic demo initialization", () => {
     } finally {
       registry.mockRestore();
       convert.mockRestore();
+      useSessionStore.setState(original, true);
+    }
+  });
+});
+
+describe("clearDemo", () => {
+  test.each([
+    ["resets every mode's values, bounds and holds", false],
+    ["keeps them beside a file of the user's", true],
+  ])("%s", async (_, withFile) => {
+    const { clearDemo } = await import("./use-demo-data");
+    const { useSessionStore } = await import("@entities/session");
+    const original = useSessionStore.getState();
+    const [seebeck, ...others] = demoEntries(DEMO);
+
+    if (seebeck === undefined) {
+      throw new Error("The demo holds S");
+    }
+    const parameters = { dpb_s: { m1: 1.4 }, dpb_s_rho_rh: { m1: 1.404 } };
+    const held = { dpb_s_rho_rh: ["m1"] };
+    const customBounds = { dpb_s_rho: { A: { lower: 1, upper: 2 } } };
+    try {
+      useSessionStore.setState({
+        data: Object.fromEntries([
+          withFile
+            ? [
+                "seebeck",
+                { ...seebeck[1], source: { kind: "file", name: "mine.txt" } },
+              ]
+            : seebeck,
+          ...others,
+        ]),
+        parameters,
+        held,
+        customBounds,
+      });
+
+      clearDemo();
+
+      const state = useSessionStore.getState();
+      expect(Object.keys(state.data)).toEqual(withFile ? ["seebeck"] : []);
+      expect(state.parameters).toEqual(withFile ? parameters : {});
+      expect(state.held).toEqual(withFile ? held : {});
+      expect(state.customBounds).toEqual(withFile ? customBounds : {});
+    } finally {
       useSessionStore.setState(original, true);
     }
   });

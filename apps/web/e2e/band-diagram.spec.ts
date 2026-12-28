@@ -104,7 +104,7 @@ test("the last chart shows it from the start, with no data, in one request", asy
 test("the chart shows no Eg of its own; the field has it", async ({ page }) => {
   await open(page);
   await expect(diagram(page).getByText(/^Eg = /)).toHaveCount(0);
-  await expect(field(page, "Eg")).toHaveValue("0,09");
+  await expect(field(page, "Eg")).toHaveValue("0,086");
 });
 
 test("it draws each band and EF over a k axis with no values, without fit range shading", async ({

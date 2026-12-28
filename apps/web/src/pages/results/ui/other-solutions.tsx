@@ -7,6 +7,7 @@ import {
   searchFacts,
   SESSION_STRINGS,
   solutionTable,
+  uncertainties,
 } from "@entities/session";
 import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
@@ -30,15 +31,27 @@ const Summary = ({ children }: { children: string }) => (
   </div>
 );
 
-/** Why no other solution is shown: none found, or the grid of bands kept none. */
+/**
+ * Why no other solution is shown: none found, or the grid of bands kept none. Null where a net's
+ * search has no range in the table to point to, as only the result is inside the χ² window.
+ */
 const noneText = (
   report: NonNullable<ReturnType<typeof engineReport>>,
   deltaChi2: string,
-): string => {
+  ranges: ReadonlyMap<string, unknown>,
+): string | null => {
   const { nested } = report;
 
   if (nested === null || nested === undefined) {
     return text.none(deltaChi2, report.starts_refined);
+  }
+
+  if (
+    nested.search === "net" &&
+    nested.band_2_kept &&
+    !Object.keys(nested.searched).some((name) => ranges.has(name))
+  ) {
+    return null;
   }
 
   return (nested.bands ?? 2) === 3
@@ -47,7 +60,7 @@ const noneText = (
         nested.bands_kept ?? [],
         nested.settled !== false,
       )
-    : text.noneGrid(
+    : (nested.search === "net" ? text.noneNet : text.noneGrid)(
         nested.band_2_kept,
         searchedBand(nested),
         offsetSymbol(nested),
@@ -115,16 +128,20 @@ export const OtherSolutions = ({
   // Scaled by χ²/dof when the residuals exceed the stated errors, so it is rarely a round number.
   const deltaChi2 = formatNumber(Number(report.delta_chi2.toPrecision(3)));
   const others = table.columns.length - 1;
+  const none = noneText(
+    report,
+    deltaChi2,
+    uncertainties(fit, mode, scattering),
+  );
 
   return (
     <Panel title={text.title} subtitle={text.subtitle(deltaChi2)}>
       {report.multistart_incomplete === true && (
         <Summary>{text.incomplete}</Summary>
       )}
-      {others === 0 ? (
-        <p className="m-0 mt-3 text-[13px]">{noneText(report, deltaChi2)}</p>
-      ) : (
-        <Others table={table} others={others} />
+      {others > 0 && <Others table={table} others={others} />}
+      {others === 0 && none !== null && (
+        <p className="m-0 mt-3 text-[13px]">{none}</p>
       )}
       <SearchFacts facts={searchFacts(report, symbol, interpolated)} />
     </Panel>

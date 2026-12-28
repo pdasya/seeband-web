@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import contract from "@seeband/api-client/openapi.json";
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { useSessionStore } from "@entities/session";
@@ -153,4 +159,20 @@ test("a fitted parameter's control spans the user's own bounds", () => {
   fireEvent.change(field, { target: { value: "10" } });
   fireEvent.blur(field);
   expect(useSessionStore.getState().parameters.dpb_s_rho?.B).toBe(1);
+});
+
+test("a field only left keeps every digit, and a number typed as it shows counts as typed", () => {
+  const field = bPanel({});
+  const stored = () => useSessionStore.getState().parameters.dpb_s_rho?.B;
+  act(() => {
+    useSessionStore.setState({ parameters: { dpb_s_rho: { B: 2.7761234 } } });
+  });
+  expect(field.value).toBe("2,77612");
+  fireEvent.focus(field);
+  fireEvent.blur(field);
+  expect(stored()).toBe(2.7761234);
+  fireEvent.change(field, { target: { value: "2,7761" } });
+  fireEvent.change(field, { target: { value: "2,77612" } });
+  fireEvent.blur(field);
+  expect(stored()).toBe(2.77612);
 });

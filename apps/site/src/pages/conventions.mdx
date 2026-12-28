@@ -1244,6 +1244,12 @@ from the first of its temperature ranges that the data cover. SPB starting
 values come from the chosen mechanism. An estimate is a starting value only, not
 evidence that a model fits the sample.
 
+In explicit DPB with S and ρ, another neural net proposes where band 2 lies from the
+measured curves, and each proposal starts the same two-step fit. The net only chooses
+the starts: the fit, its χ² and whether band 2 is kept are the model's own. No other
+search runs behind it, so a second layout that fits as well is seen only if a proposal
+lands near it; Δ and m₂/m₁ are then not determined.
+
 ## Input data
 
 Data come as separate files per quantity or as one table whose columns are

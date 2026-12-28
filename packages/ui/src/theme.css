@@ -25,6 +25,7 @@
   --color-warning-background: var(--warning-background);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-badge-foreground: var(--warning-badge-foreground);
+  --color-neutral-badge-foreground: var(--neutral-badge-foreground);
   --color-success-border: var(--success-border);
   --color-success-background: var(--success-background);
   --color-success-foreground: var(--success-foreground);

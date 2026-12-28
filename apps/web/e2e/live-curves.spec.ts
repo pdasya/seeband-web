@@ -909,11 +909,14 @@ test("current partial curves replace an earlier snapshot and keep isolated point
     .first();
   await expect(trace.locator("path.point")).toHaveCount(3);
   await expect(trace.locator("path.point").first()).toBeVisible();
+  // The box of the shape alone: Firefox counts the stroke in the bounding rect of a 0-size marker.
   expect(
     await trace
       .locator("path.point")
       .evaluateAll((points) =>
-        points.map((point) => point.getBoundingClientRect().width > 0),
+        points.map(
+          (point) => (point as SVGGraphicsElement).getBBox().width > 0,
+        ),
       ),
   ).toEqual([true, false, false]);
   // Each separate segment has at most one line command; no line crosses a null.

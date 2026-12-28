@@ -2,6 +2,111 @@
 
 ## Unreleased
 
+- Core and web: the neural net's explicit DPB fit with a valence and a conduction band searches
+  gaps from 0 instead of 0.03 eV, so a narrow gap no longer ends on 0.03 eV. On 150 synthetic
+  curves with a gap of 0 to 0.1 eV, from the site's own equations with acoustic phonons, the gap
+  came within 5 meV of the true one in 87 instead of 46; a fitted gap under 0.03 eV stays "not
+  determined". The 22 published fits of the benchmark with such bands keep their score; one,
+  ZrNiSn, moves from 0.13 to 0.17 eV, not determined either way, with ρ fitted worse. Where a gap
+  ends at 0, the fit log says that less was not tried; a band overlap is searched only within
+  bounds that end below 0.03 eV. TPB, Kane + parabolic and the grid search keep their range.
+
+- Web: energies show to 0.001 eV, and below that to two digits, as the sign of S of a narrow gap
+  can turn within 0.01 eV. A number typed counts as typed, also where it is the one the field
+  shows; a field only left still changes nothing.
+- Web: when the curves have waited 0.6 s for the answer to the current values, or it failed, they
+  and their legend show pale, and the new ones then come at once instead of gliding. A chart is
+  saved, as a picture or as data, only once it shows the current values.
+- Core and web: the neural net's DPB fit says when it starts to refine each of its best layouts
+  and at each step of the range check, instead of nothing until the end. No fitted number changes.
+
+- Web: Other solutions no longer points to the range of Δ and m₂/m₁ where the neural net's search
+  has none to show.
+
+- Core and web: where an explicit DPB fit does not determine Δ or m₂/m₁, the fit log and the note
+  on Results say why, in place of one text for every cause: band 2 is not needed, the range was
+  not checked, it stays open to the edge of the search or as far as it was checked, a fit on the
+  way failed, or another layout has a lower or an equal χ². The core gives the reason as
+  `diagnostics.engine.nested.open_reason`; no value, status or range changes. A tie of the carrier
+  types now has its own text in the fit log too.
+
+- Core: the neural net's start for explicit DPB stays inside the bounds of μ(300 K); before, with
+  narrow bounds, it could leave them, and Run fit refused to start. m₁ from R_H is now read at the
+  values proposed, held ones included, and with the start's own G, C and D. Where Δ or m₂/m₁ is
+  held or on a bound, the net's n − p in that layout is tried beside its level. A scale A or F on
+  its bound no longer passes it by a rounding step, and for every model with several bands an
+  E_F(0) placed for the carrier type stays inside its bounds. The starts change where a value is
+  held or a bound is active, and for disorder and mixed scattering with R_H. The nested DPB fit
+  gets the same proposals without the refilled ones; the 60 published fits of the benchmark, where
+  nothing is held, keep their results.
+
+- Core and web: on loading data, explicit DPB fills its parameters from the
+  neural net instead of a quick fit on five points. Of the net's samples, the
+  one with the lowest χ² on S (and R_H) is taken, with ρ setting only the scale
+  A (F for dislocations) in closed form; held values stay, and the answer is
+  never worse on the points in the fit range than the start it was given. The
+  button beside Fit reads "Neural net" for DPB and adds no badge. The other
+  models keep the carrier type from S and the quick fit. The start endpoint's
+  `source` gains `net`.
+- Core and web: the mass of band 1 is 1 mₑ in size at the start in every model and fit mode.
+  The demo no longer fills in the 1.4 mₑ its data were made with, so m₁ comes
+  from its R_H as for a file, and SPB S and the single Kane band's S start at 1
+  instead of the desktop's 1.01 (D37), which changes no curve. Clear demo data
+  now also returns the parameters to their defaults, unless a file is loaded.
+- Core 0.5.0 and web: the nested explicit DPB fit (S + ρ and S + ρ + R_H) places band 2
+  from the layouts a neural net proposes from the curves, not from a grid of
+  offsets and mass ratios. Each layout still starts the same two-step fit, and
+  band 2 is kept by the same χ² test of S (+ R_H). Δ and m₂/m₁ are now called
+  estimated when their χ² profiles close inside the search range and no other
+  fit the search made is as good outside the range they bracket. The ± column
+  shows that range as the χ² window, and where Δ and m₂/m₁ are not determined,
+  the span of the fitted layouts as good as the result, open at both ends. On 480 synthetic windows from the net's own training
+  generator it finds the best known minimum in 99.6 % against 89.8 % for the
+  grid. On the 60 published DPB fits of the benchmark it is on a par with the
+  grid (physics score 79.8 against 79.5, 4 hard failures against 4, no false
+  confidence). It takes a median 23.5 s against 20.1 s, and
+  there is no other search behind it. Results of these fits change. The fit log
+  and the summary name the neural net. See
+  `packages/seeband_core/docs/start-net.md`.
+
+- Web and site: a dark theme. It follows the system's setting until the user
+  chooses System, Light or Dark from the header's theme button, beside Feedback;
+  the choice is kept in the browser and shared by the site and the app. The
+  palette is checked against WCAG AA, axe finds no contrast fault in dark on the
+  fit, results and site pages it was run on, and a page never shows the other
+  theme first. Saved chart pictures, the report and
+  printing stay light.
+
+- Web: a slider's thumb is a 24 px target around the same 16 px dot, and a
+  neutral badge's text is darker (7.0:1 instead of 4.4:1), as WCAG 2.2 AA asks;
+  axe finds no other fault on the fit and results screens.
+
+- Core: with grain boundaries, G and E_b count among the parameters that the ρ
+  points of an SPB or DPB fit must outnumber, so a fit through as many points
+  as parameters no longer calls them assessed.
+- Core: a Kane band's density and transport moments (KPB, SKB) run as
+  compiled loops with the numpy code's operations, its pairwise sums included,
+  and numpy's own `tanh`; every number stays the same to the last bit, as the
+  45-fit fingerprint shows, on macOS and on Linux arm64. A KPB fit takes about
+  20 % less time and an SKB fit about a third less.
+- API: the image holds the core's compiled loops, built for any CPU of its
+  architecture, so the API no longer compiles them when it starts: the core
+  imports in about 0.35 s instead of 3.1 s. The numbers are the same.
+
+- Core: the Newton loop of the charge balance, μ(T) for explicit DPB and three
+  bands without Kane bands or an intrinsic balance, runs as a compiled loop. An
+  explicit DPB fit takes about 35 % less time and a three-band fit about 20 %;
+  the API takes about 1.8 s longer to start. **Numbers change for three bands.**
+  On Linux arm64 (production), explicit DPB and every other model give the same
+  bits as before, as the 45-fit fingerprint shows; three-band roots μ(T) differ
+  in their last bits (at most 2.9e-14 relative), because numpy adds three terms
+  in another order. Three-band fits that stall or end undetermined are this
+  sensitive to rounding: 8 of the 9 three-band fingerprint fits change, about as
+  much as they already differ between Linux arm64, Linux x86-64 and macOS (for
+  example 03_AWI32_SI seebeck: converged, χ² 157066, now not determined, χ²
+  207672). The owner accepted the shift. The compiled loops now give inf or NaN
+  for a division by zero, as numpy does, instead of raising.
+
 - Core: the array Fermi integrals and their tables run as compiled loops
   (Numba 0.68.1), with the same floating-point operations as before, so every
   number stays the same to the last bit, as the 45-fit fingerprint shows. Fits

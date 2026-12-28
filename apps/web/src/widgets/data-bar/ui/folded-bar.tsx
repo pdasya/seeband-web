@@ -30,7 +30,9 @@ const LoadedMark = ({ anyLoaded }: { anyLoaded: boolean }) => (
   <span
     className={cn(
       "flex size-8 flex-none items-center justify-center rounded-md",
-      anyLoaded ? "bg-green-50 text-green-700" : "bg-muted",
+      anyLoaded
+        ? "bg-success-background text-green-700 dark:text-green-300"
+        : "bg-muted",
     )}
   >
     {anyLoaded ? (
@@ -69,7 +71,7 @@ const chipClass = (points: number | undefined, doubt: boolean) =>
     ? "text-muted-foreground"
     : doubt
       ? "border-warning-border bg-warning-background text-warning-badge-foreground"
-      : "border-green-200 bg-green-50 text-green-800";
+      : "border-success-border bg-success-background text-success-foreground";
 
 const chipText = ({
   points,

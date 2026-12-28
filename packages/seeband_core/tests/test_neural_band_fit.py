@@ -1,0 +1,545 @@
+"""Explicit DPB nested fit with band 2 placed from the neural net's proposals."""
+
+import dataclasses
+
+import numpy as np
+import pytest
+import seeband_core.neural_band_fit as neural
+from seeband_core.fit_quality import CURVE_NAMES
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import (
+    Bounds,
+    CurveRequest,
+    ExplicitBands,
+    FitRequest,
+    Measurement,
+)
+from seeband_core.nested_grid import K_PER_EV
+
+T = np.linspace(300.0, 700.0, 9)
+VB_CB = ExplicitBands("vb_cb")
+# p-type, the conduction band 0.2 eV above the valence band edge: the electrons start to count at
+# the top of the window.
+TRUTH = {
+    "mass_ratio": 2.0,
+    "band_offset_k": 0.2 * K_PER_EV,
+    "fermi_energy": -300.0,
+    "A": 3e4,
+    "B": 1.0,
+    "m1": 1.0,
+    "F": 1000.0,
+    "G": 1.0,
+}
+BOUNDS = {
+    "mass_ratio": Bounds(0.01, 100.0),
+    "band_offset_k": Bounds(-34813.0, 34813.0),
+    "fermi_energy": Bounds(-34813.0, 34813.0),
+    "A": Bounds(0.1, 1e7),
+    "B": Bounds(0.1, 10.0),
+}
+
+
+def _request(scattering: str = "acPh", truth: dict[str, float] = TRUTH, **changes) -> FitRequest:
+    mode = "dpb_s_rho_rh"
+    calc = CurveRequest(
+        mode, truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    request = FitRequest(
+        mode,
+        data,
+        TRUTH | {"band_offset_k": 1000.0, "fermi_energy": -100.0},
+        dict(BOUNDS),
+        scattering,
+        explicit_bands=VB_CB,
+        algorithm="fit-engine-v1",
+        held=frozenset({"m1", "mass_ratio"}),
+        band_parameters_from="nested",
+    )
+    return dataclasses.replace(request, **changes)
+
+
+def test_the_net_places_band_2_of_a_known_answer():
+    result = registry.get("dpb").fit(_request())
+    search = result.diagnostics.engine.nested
+    assert search.search == "net" and search.band_2_kept and search.points > 1
+    assert result.diagnostics.termination.startswith("neural net: ")
+    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=0.02)
+
+
+def test_each_refinement_and_range_check_is_an_update_of_its_own():
+    updates = []
+    result = registry.get("dpb").fit(_request(), updates.append)
+    names = [u.start.split()[0] for u in updates]
+    refining = [i for i, name in enumerate(names) if name == "refining"]
+    assert len(refining) >= result.diagnostics.engine.nested.refined >= 1
+    # Each says when it starts, not all together at the end.
+    assert all(names[i + 1] in ("refined", "refining", "range") for i in refining[:-1])
+    ranges = [u for u in updates if u.start.startswith("range ")]
+    assert ranges and names[-len(ranges) :] == ["range"] * len(ranges)
+    # The values shown stay the chosen ones while its range is checked.
+    offsets = {u.parameters["band_offset_k"] for u in ranges}
+    assert offsets == {result.parameters["band_offset_k"]}
+
+
+def test_a_gap_below_the_first_node_of_the_grid_is_found():
+    # Such as Bi–Sb: 0.012 eV, under the grid's smallest gap of 0.03 eV.
+    truth = TRUTH | {"band_offset_k": 0.012 * K_PER_EV, "fermi_energy": -50.0}
+    result = registry.get("dpb").fit(_request(truth=truth))
+    low, high = result.diagnostics.engine.nested.searched["band_offset_k"]
+    assert low == 0.0 and high == pytest.approx(1.3 * K_PER_EV)
+    assert result.parameters["band_offset_k"] == pytest.approx(0.012 * K_PER_EV, rel=0.02)
+
+
+def test_a_gap_that_ends_on_the_edge_at_0_is_not_determined():
+    # Bands that overlap by 0.02 eV lie outside the search.
+    truth = TRUTH | {"band_offset_k": -0.02 * K_PER_EV, "fermi_energy": -50.0}
+    result = registry.get("dpb").fit(_request(truth=truth))
+    assert result.parameters["band_offset_k"] == pytest.approx(0.0, abs=1e-3)
+    assert result.status == "not_determined"
+
+
+@pytest.mark.parametrize(
+    ("typed_ev", "searched_ev"),
+    [
+        (None, (0.0, 1.3)),
+        ((-0.1, 0.5), (0.0, 0.5)),
+        ((0.01, 0.5), (0.01, 0.5)),
+        ((-0.1, 0.02), (-0.1, 0.02)),
+        ((-0.1, 0.0), (-0.1, 0.0)),
+    ],
+)
+def test_a_gap_is_searched_from_0_and_overlap_only_within_the_users_bounds(typed_ev, searched_ev):
+    request = _request()
+    if typed_ev is not None:
+        low, high = (x * K_PER_EV for x in typed_ev)
+        request = _request(bounds=dict(request.bounds) | {"band_offset_k": Bounds(low, high)})
+    box = neural._offset_box(request, "vb_cb")
+    assert (box.lower, box.upper) == pytest.approx([x * K_PER_EV for x in searched_ev])
+
+
+def test_the_offset_of_like_bands_keeps_the_range_of_the_grid():
+    for alike in ("vb_vb", "cb_cb"):
+        nodes = neural._points(alike)[0]
+        box = neural._offset_box(_request(), alike)
+        assert (box.lower, box.upper) == (min(nodes), max(nodes))
+
+
+def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
+    result = registry.get("dpb").fit(_request())
+    assert result.message.startswith(neural.NO_NET + " (a reason)")
+    assert result.diagnostics.engine.nested.points == 1
+
+
+def test_proposals_keep_the_held_and_bounded_values():
+    request = _request(bounds=dict(BOUNDS) | {"B": Bounds(0.5, 2.0)})
+    proposals, refused = neural.net_proposals(request, "fermi_energy")
+    assert refused is None and proposals
+    for p in proposals:
+        assert p["m1"] == TRUTH["m1"]
+        assert 0.5 <= p["B"] <= 2.0
+        assert BOUNDS["fermi_energy"].lower <= p["fermi_energy"] <= BOUNDS["fermi_energy"].upper
+
+
+def test_proposals_for_the_chemical_potential_give_it_at_300_k():
+    bands = ExplicitBands("vb_cb", uses_chemical_potential=True)
+    proposals, _ = neural.net_proposals(_request(explicit_bands=bands), "mu_300_k")
+    assert proposals and all("mu_300_k" in p and "fermi_energy" not in p for p in proposals)
+
+
+def test_grain_boundaries_are_read_under_the_base_law():
+    proposals, refused = neural.net_proposals(_request("acPhGB"), "fermi_energy")
+    assert refused is None and proposals
+
+
+def test_a_resistivity_that_is_not_positive_gives_no_proposals_and_says_why():
+    request = _request()
+    rho = request.measurements["resistivity"]
+    values = np.array(rho.values, dtype=float)
+    values[0] = -values[0]
+    measurements = dict(request.measurements) | {"resistivity": Measurement(T, values)}
+    proposals, refused = neural.net_proposals(
+        dataclasses.replace(request, measurements=measurements), "fermi_energy"
+    )
+    assert proposals == [] and refused == "The neural net needs positive resistivity"
+
+
+def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outside_them():
+    from types import SimpleNamespace
+
+    far = registry.get("dpb").fit(_request(band_parameters_from="seebeck"))
+    far = dataclasses.replace(far, parameters=far.parameters | {"band_offset_k": 2.0 * K_PER_EV})
+    request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
+    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: None)
+    result, _, forced = neural._far_in_bounds(search, far, 10.0, None, 5.0)
+    assert not forced
+    assert result.status == "failed" and result.message == neural.NOT_INSIDE
+    assert result.parameters["band_offset_k"] == 0.5 * K_PER_EV
+
+
+def _fake(offset_ev: float, ratio: float, chi2: float):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        status="converged",
+        parameters={"band_offset_k": offset_ev * K_PER_EV, "mass_ratio": ratio},
+        diagnostics=SimpleNamespace(objectives={"seebeck": chi2}),
+    )
+
+
+def _bowl_search(valleys):
+    """A search whose profile fits follow χ² = min over `valleys` of a bowl around each."""
+    from types import SimpleNamespace
+
+    search = object.__new__(neural._Search)
+    search.checks = 0
+    search.run = SimpleNamespace(report=lambda *_: None)
+    search.box = {
+        "band_offset_k": Bounds(0.0, 1.0 * K_PER_EV),
+        "mass_ratio": Bounds(0.01, 100.0),
+    }
+
+    def chi2(offset_ev, ratio):
+        return min(
+            q + 4000 * (offset_ev - o) ** 2 + 40 * np.log(ratio / r) ** 2 for o, r, q in valleys
+        )
+
+    def fit_free(start, boxes):
+        o, r = start["band_offset_k"] / K_PER_EV, start["mass_ratio"]
+        # The free parameter goes to the bottom of the nearest valley, as a local fit would.
+        free = next(iter(boxes))
+        o0, r0, _ = min(valleys, key=lambda v: abs(v[0] - o) + abs(np.log(v[1] / r)))
+        if free == "band_offset_k":
+            o = o0
+        else:
+            r = r0
+        return _fake(o, r, chi2(o, r))
+
+    search.fit_free = fit_free
+    return search
+
+
+def test_a_layout_as_good_in_another_valley_leaves_the_bands_not_determined():
+    valleys = [(0.37, 0.5, 54.4), (0.6, 5.0, 57.1)]
+    chosen = _fake(0.37, 0.5, 54.4)
+    other = _fake(0.6, 5.0, 57.1)
+    determined, (ranges, _), _ = _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
+    assert determined and ranges["band_offset_k"][0] < chosen.parameters["band_offset_k"]
+    determined, (ranges, opened), reason = _bowl_search(valleys).bracketed(
+        chosen, 54.4, 30, [chosen, other]
+    )
+    # The span of the fits as good as the choice, open at both ends.
+    low, high = ranges["mass_ratio"]
+    assert not determined and low <= 0.5 and high == 5.0
+    assert reason.reason == "equal_fit_elsewhere"
+    assert reason.layout == other.parameters
+    assert opened["mass_ratio"] == (True, True)
+
+
+def test_a_profile_fit_lower_than_the_choice_leaves_the_bands_not_determined():
+    lower = [(0.37, 0.5, 54.4), (0.43, 0.5, 40.0)]
+    determined, _, reason = _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])
+    assert not determined
+    assert reason.reason == "lower_fit_found"
+    assert reason.layout["band_offset_k"] == pytest.approx(0.43 * K_PER_EV)
+
+
+def _open_reason(search, offset_ev=0.5):
+    determined, _, reason = search.bracketed(_fake(offset_ev, 0.5, 54.4), 54.4, 30, [])
+    assert not determined
+    return reason
+
+
+def test_a_profile_that_finds_no_end_says_why():
+    # One step (0.03 eV) towards the edge at 0 stays in the window, the next would pass it.
+    near_edge = _bowl_search([(0.04, 0.5, 54.4)])
+    reason = _open_reason(near_edge, 0.04)
+    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
+
+    # A choice on the edge is as good there; one less than a step off it shows nothing between.
+    reason = _open_reason(_bowl_search([(0.0, 0.5, 54.4)]), 0.0)
+    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
+    assert _open_reason(_bowl_search([(0.02, 0.5, 54.4)]), 0.02) is None
+
+    flat = _bowl_search([(0.5, 0.5, 54.4)])
+    flat.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 54.4)
+    reason = _open_reason(flat)
+    assert (reason.reason, reason.parameter) == ("range_past_steps", "band_offset_k")
+    assert reason.checked == pytest.approx((0.26 * K_PER_EV, 0.5 * K_PER_EV))
+
+    failing = _bowl_search([(0.5, 0.5, 54.4)])
+    failing.fit_free = lambda start, boxes: None
+    reason = _open_reason(failing)
+    assert (reason.reason, reason.parameter) == ("profile_fit_failed", "band_offset_k")
+
+
+def test_a_lower_fit_is_the_reason_even_where_a_profile_found_no_end():
+    search = _bowl_search([(0.5, 0.5, 54.4)])
+    search.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 40.0)
+    assert _open_reason(search).reason == "lower_fit_found"
+
+
+@pytest.mark.parametrize(
+    "mode, held, statuses, open_reason",
+    [
+        ("dpb_s_rho_rh", frozenset({"m1"}), "estimated", None),
+        # S and ρ alone: a profile stays in the χ² window to the edge of the search.
+        ("dpb_s_rho", frozenset(), "not_determined", "range_to_search_edge"),
+    ],
+)
+def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
+    # Pinned results of this path, regenerated with the net or the search: the net's draws are
+    # seeded and the fit has no wall-clock limits, so the result depends on the code alone.
+    request = _request(fit_mode=mode, held=held, wall_clock_limits=False)
+    if mode == "dpb_s_rho":
+        data = {q: m for q, m in request.measurements.items() if q != "hall"}
+        request = dataclasses.replace(request, measurements=data)
+    result = registry.get("dpb").fit(request)
+    for name in ("band_offset_k", "mass_ratio", "fermi_energy", "A", "B"):
+        assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-6), name
+    assert result.parameter_status["band_offset_k"] == statuses
+    assert result.parameter_status["mass_ratio"] == statuses
+    reason = result.diagnostics.engine.nested.open_reason
+    assert (reason and reason.reason) == open_reason
+    assert result.diagnostics.engine.nested.points == 33
+
+
+@pytest.mark.parametrize(
+    "truth, held, bounds, open_reason",
+    [
+        ({"band_offset_k": 1.5}, {"m1"}, None, "band_2_not_needed"),
+        # Bounds keep band 2 in the curves, so Δ and m2/m1 do shape them.
+        ({"band_offset_k": 1.5}, {"m1"}, (0.03, 0.1), None),
+        # Δ held: the far fit is band 2 at that Δ with m2/m1 = 1, here the true answer.
+        ({"mass_ratio": 1.0}, {"m1", "band_offset_k"}, None, None),
+    ],
+)
+def test_band_2_is_called_not_needed_only_where_one_band_is_the_answer(
+    truth, held, bounds, open_reason, monkeypatch
+):
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], None))
+    p = TRUTH | {k: v * (K_PER_EV if k == "band_offset_k" else 1.0) for k, v in truth.items()}
+    calc = CurveRequest(
+        "dpb_s_rho_rh", p, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=VB_CB
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    limits = dict(BOUNDS)
+    if bounds is not None:
+        limits["band_offset_k"] = Bounds(*(b * K_PER_EV for b in bounds))
+    start = p | {"band_offset_k": p["band_offset_k"] if bounds is None else 0.06 * K_PER_EV}
+    result = registry.get("dpb").fit(
+        _request(measurements=data, start=start, held=frozenset(held), bounds=limits)
+    )
+    nested = result.diagnostics.engine.nested
+    assert result.status == "not_determined" and not nested.band_2_kept
+    assert (nested.open_reason and nested.open_reason.reason) == open_reason
+
+
+def test_no_fitted_layout_does_not_show_that_band_2_is_not_needed(monkeypatch):
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], None))
+    monkeypatch.setattr(neural._Search, "point", lambda self, cand: None)
+    nested = registry.get("dpb").fit(_request()).diagnostics.engine.nested
+    assert not nested.band_2_kept and nested.open_reason is None
+
+
+def test_bounds_that_force_band_2_in_say_so(monkeypatch):
+    far = _fake(2.0, 1.0, 100.0)
+    best = _fake(0.4, 1.0, 130.0)
+    request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
+    from types import SimpleNamespace
+
+    moved = _fake(0.5, 1.0, 200.0)
+    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: moved)
+    result, _, forced = neural._far_in_bounds(search, far, 100.0, best, 10.0)
+    assert result is best and forced
+
+
+def test_the_start_on_load_comes_from_the_net_with_rho_setting_only_the_scale(monkeypatch):
+    from seeband_core import smart_start as start_module
+
+    def no_prefit(*_args, **_kwargs):
+        raise AssertionError("explicit DPB has no pre-fit")
+
+    monkeypatch.setattr(start_module, "prefit", no_prefit)
+    request = _request()
+    found = start_module.smart_start("dpb", request)
+    assert found.source == "net"
+    assert found.values["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=0.05)
+    assert found.values["A"] == pytest.approx(TRUTH["A"], rel=0.05)
+    assert found.values["mass_ratio"] == request.start["mass_ratio"]
+    assert found.values["m1"] == request.start["m1"]
+    assert found.chi2 is not None and found.chi2_given is not None
+    assert found.chi2 < found.chi2_given
+
+
+def test_without_net_samples_the_start_on_load_keeps_the_placed_values(monkeypatch):
+    from seeband_core import neural_band_fit
+    from seeband_core import smart_start as start_module
+
+    monkeypatch.setattr(neural_band_fit, "net_proposals", lambda *_, **__: ([], "no net"))
+    found = start_module.smart_start("dpb", _request())
+    assert found.source in {"given", "carrier_type"}
+
+
+MU_VB_CB = ExplicitBands("vb_cb", uses_chemical_potential=True)
+
+
+def _mu_request(mu_ev: float = -0.02, **changes) -> FitRequest:
+    base = _request(explicit_bands=MU_VB_CB, held=frozenset())
+    start = {k: v for k, v in base.start.items() if k != "fermi_energy"}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    return dataclasses.replace(
+        base,
+        start=start | {"mu_300_k": mu_ev * K_PER_EV},
+        bounds=bounds
+        | {"m1": Bounds(0.01, 100.0), "mu_300_k": Bounds(-3 * K_PER_EV, 3 * K_PER_EV)},
+        **changes,
+    )
+
+
+@pytest.mark.parametrize("level", ["mu_300_k", "fermi_energy"])
+@pytest.mark.parametrize("window_ev", [(-3.0, -0.15), (0.05, 3.0), (-0.021, -0.019)])
+def test_no_start_from_the_net_leaves_the_bounds_of_the_level(level, window_ev):
+    from seeband_core.smart_start import chi2_in_range, smart_start
+
+    limits = Bounds(window_ev[0] * K_PER_EV, window_ev[1] * K_PER_EV)
+    request = _mu_request() if level == "mu_300_k" else _request(held=frozenset())
+    inside = min(max(request.start[level], limits.lower), limits.upper)
+    request = dataclasses.replace(
+        request,
+        start=request.start | {level: inside},
+        bounds=dict(request.bounds) | {level: limits},
+    )
+    proposals, _ = neural.net_proposals(request, level)
+    assert proposals and all(limits.lower <= p[level] <= limits.upper for p in proposals)
+    found = smart_start("dpb", request)
+    for name, b in request.bounds.items():
+        assert b.lower <= found.values[name] <= b.upper, name
+    assert found.chi2 == chi2_in_range("dpb", request, found.values)
+
+
+HELD = {
+    "band_offset_k": 0.31 * K_PER_EV,
+    "mass_ratio": 3.3,
+    "mu_300_k": 0.01 * K_PER_EV,
+    "B": 2.5,
+    "m1": 1.7,
+}
+
+
+@pytest.mark.parametrize(
+    "name, scattering",
+    # Disorder scattering alone has no B.
+    [(n, s) for n in HELD for s in ("acPh", "dis", "acPhDis") if (n, s) != ("B", "dis")],
+)
+def test_the_mass_from_r_h_is_read_with_the_values_proposed(name, scattering, monkeypatch):
+    base = _mu_request(scattering=scattering)
+    weights = {"C": 1.5, "D": 0.7, "G": 1.3}
+    request = dataclasses.replace(
+        base,
+        start=base.start | weights | {name: HELD[name]},
+        bounds={k: v for k, v in base.bounds.items() if k != name},
+        held=frozenset({name}),
+    )
+    read = []
+    scale_from = neural._scale_from
+
+    def spy(request, values, *args):
+        read.append(dict(values))
+        return scale_from(request, values, *args)
+
+    monkeypatch.setattr(neural, "_scale_from", spy)
+    proposals, _ = neural.net_proposals(request, "mu_300_k")
+    assert proposals and all(p[name] == HELD[name] for p in proposals)
+    if name == "m1":
+        assert not read
+        return
+    shown = [{k: v for k, v in p.items() if k != "m1"} for p in proposals]
+    for values in read:
+        assert {k: values[k] for k in weights} == weights
+        assert {k: v for k, v in values.items() if k in shown[0]} in shown
+
+
+def test_the_compensated_branch_stays_compensated_in_a_held_layout():
+    from seeband_core.explicit_transport import density_at_potential
+
+    held = {"band_offset_k": 0.31 * K_PER_EV, "mass_ratio": 3.3}
+    base = _mu_request()
+    request = dataclasses.replace(base, start=base.start | held, held=frozenset(held))
+    theta = {"offset_ev": 0.1, "log_mass_ratio": -0.5, "filling": 0.4, "log_shape": 0.0}
+    p = neural._proposal(request, "mu_300_k", theta, zero_density=True, zero_gap=False)
+    assert p is not None and p["band_offset_k"] == held["band_offset_k"]
+    density = density_at_potential(
+        "vb_cb", p, p["mu_300_k"], 300.0, 1.0, 1.0, resolve_compensation=True
+    )
+    assert density == 0.0
+
+
+@pytest.mark.parametrize("scattering, scale, bound", [("acPh", "A", 9030.0), ("dis", "F", 0.0301)])
+def test_a_scale_on_its_bound_is_not_a_rounding_step_outside_it(scattering, scale, bound):
+    from seeband_core.smart_start import _structure_chi2
+
+    for limits in (Bounds(bound * 1e-6, bound), Bounds(bound, bound * 1e6)):
+        # ρ asks for a scale far past the bound on either side.
+        factor = 1e8 if limits.upper == bound else 1e-8
+        request = _mu_request(scattering=scattering)
+        rho = request.measurements["resistivity"]
+        data = dict(request.measurements) | {
+            "resistivity": Measurement(T, np.asarray(rho.values) / factor)
+        }
+        request = dataclasses.replace(
+            request, measurements=data, bounds=dict(request.bounds) | {scale: limits}
+        )
+        scored = _structure_chi2("dpb", request, dict(request.start), scale)
+        assert scored is not None and limits.lower <= scored[1][scale] <= limits.upper
+        assert scored[1][scale] == pytest.approx(bound, rel=1e-12)
+
+
+def test_an_n_type_start_keeps_its_electrons_under_a_held_higher_gap():
+    from seeband_core.explicit_transport import density_at_potential
+
+    held = {"band_offset_k": 0.3 * K_PER_EV, "mass_ratio": 1.0}
+    base = _mu_request()
+    request = dataclasses.replace(base, start=base.start | held, held=frozenset(held))
+    theta = {"offset_ev": 0.1, "log_mass_ratio": 0.0, "filling": 0.4, "log_shape": 0.0}
+
+    def density(refilled):
+        p = neural._proposal(request, "mu_300_k", theta, False, False, refilled)
+        assert p is not None and p["band_offset_k"] == held["band_offset_k"]
+        return density_at_potential("vb_cb", p, p["mu_300_k"], 300.0, 1.0, 1.0)
+
+    own = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 0.1 * K_PER_EV}
+    net = neural._filling_density("vb_cb", own, own["band_offset_k"], 0.4, 1.0, 1.0)
+    assert net > 0 > density(False)
+    # `_mu_request` frees m1 for R_H, so the density scales with m1^1.5: compare at m1 held.
+    request = dataclasses.replace(request, held=request.held | {"m1"})
+    assert density(True) == pytest.approx(net, rel=1e-9)
+
+
+def test_layouts_the_request_leaves_alone_are_not_proposed_twice():
+    request = _mu_request()
+    once, _ = neural.net_proposals(request, "mu_300_k")
+    assert neural.net_proposals(request, "mu_300_k", refill=True)[0] == once
+
+
+def test_a_fixed_density_start_still_takes_its_mass_from_r_h():
+    from seeband_core.smart_start import net_start
+
+    # One band dominates, so that R_H at a fixed n − p says almost nothing about m1 itself.
+    bands = ExplicitBands("vb_cb", -3e25)
+    truth = {k: v for k, v in TRUTH.items() if k != "fermi_energy"}
+    truth |= {"m1": 6.0, "band_offset_k": 0.4 * K_PER_EV}
+    calc = CurveRequest(
+        "dpb_s_rho_rh", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity", "hall")}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    request = _request(
+        explicit_bands=bands, measurements=data, held=frozenset(), start=truth | {"m1": 1.0}
+    )
+    request = dataclasses.replace(request, bounds=bounds | {"m1": Bounds(0.01, 100.0)})
+    assert net_start("dpb", request, request.start)["m1"] == pytest.approx(6.0, rel=0.1)

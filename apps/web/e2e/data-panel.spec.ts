@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import { ABORTED, nextControlKey } from "./support/browsers";
 import { serveModels } from "./support/models";
 import { expect, test } from "./support/test";
 
@@ -525,13 +526,15 @@ test("a read can be cancelled, which stops its request and leaves the slot empty
   await page.route("**/api/parse", (route) => {
     answer = () => route.fulfill({ json: parsed() });
   });
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/api/parse"),
+  );
 
   await choose(page, "slow.txt");
   await expect.poll(() => answer !== undefined).toBe(true);
   await page.getByRole("button", { name: "Cancel reading S" }).click();
 
-  expect((await failed).failure()?.errorText).toContain("ABORTED");
+  expect((await failed).failure()?.errorText).toMatch(ABORTED);
   await expect(slots(page).getByText("slow.txt")).toHaveCount(0);
   await expect(page.locator('input[type="file"]')).toHaveCount(3);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -586,11 +589,14 @@ test("data stay when moving to another screen and back", async ({ page }) => {
   await expect(slots(page).getByText("kept.txt")).toBeVisible();
 });
 
-test("a slot shows focus when reached with the keyboard", async ({ page }) => {
+test("a slot shows focus when reached with the keyboard", async ({
+  page,
+  browserName,
+}) => {
   // The header's controls come first, Hide last of them, then the panel of the source chosen.
   await page.getByRole("button", { name: "Hide" }).focus();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControlKey(browserName));
+  await page.keyboard.press(nextControlKey(browserName));
 
   await expect(seebeckInput(page)).toBeFocused();
   // The frame of the slot, which also holds the ρ slot's switch.

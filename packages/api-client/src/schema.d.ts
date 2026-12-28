@@ -562,7 +562,7 @@ export interface components {
          *         {
          *           "kind": "measured",
          *           "result": {
-         *             "core_version": "0.4.2",
+         *             "core_version": "0.5.0",
          *             "curves": {
          *               "resistivity_ohm_m": [
          *                 0.000036627,
@@ -776,7 +776,7 @@ export interface components {
          *     temperatures inside their own range, and null outside it. They use no model, so they go with
          *     the data the request sent, interpolated or not.
          * @example {
-         *       "core_version": "0.4.2",
+         *       "core_version": "0.5.0",
          *       "curves": {
          *         "resistivity_ohm_m": [
          *           0.000036627,
@@ -827,7 +827,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.4.2
+             * @default 0.5.0
              */
             core_version?: string;
             /** Curves */
@@ -1199,7 +1199,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.4.2
+             * @default 0.5.0
              */
             core_version?: string;
             /** Curves */
@@ -1493,15 +1493,17 @@ export interface components {
          *     band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
          *     E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
          *     impurities keep the start's weights, and held weights keep their value. Band masses that only
-         *     set n come from R_H. `nested` (experimental, explicit DPB S + ρ or S + ρ + R_H on the engine)
-         *     fits band 1 alone with band 2 far away, then runs the two-step fit at each point of a grid of
-         *     band 2 offsets and mass ratios, and keeps the point with the lowest χ² of S and R_H, or the
-         *     one-band fit when band 2 does not pay for itself; TPB S + ρ (+ R_H) does the same for bands 2
-         *     and 3, one band at a time, and KPB S + ρ (+ R_H) for the band that is not the anchor (the band
-         *     of the majority type), with E_K as requested (`nested_three_band_fit`). It streams one event per
-         *     grid point, with no stage. With E_F held it searches no grid, as the grid would move E_F: it
-         *     fits and streams as `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or,
-         *     with no band parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
+         *     set n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1
+         *     alone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural
+         *     start net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one
+         *     with the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its
+         *     `diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band
+         *     offsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the
+         *     band that is not the anchor (the band of the majority type), with E_K as requested
+         *     (`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With
+         *     E_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,
+         *     and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left
+         *     to fit, `joint`. `joint`, the default, fits every quantity at once,
          *     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms
          *     take none of these but `measured_points`.
          * @example {
@@ -1840,7 +1842,7 @@ export interface components {
          *     `accepted` holds the bounds and valley multiplicities the request accepted.
          * @example {
          *       "at_bounds": [],
-         *       "core_version": "0.4.2",
+         *       "core_version": "0.5.0",
          *       "held": [],
          *       "known_issues": [],
          *       "parameter_errors": {},
@@ -1866,7 +1868,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.4.2
+             * @default 0.5.0
              */
             core_version?: string;
             /**
@@ -2092,7 +2094,7 @@ export interface components {
         /**
          * HealthResponse
          * @example {
-         *       "core_version": "0.4.2",
+         *       "core_version": "0.5.0",
          *       "status": "ok",
          *       "version": "1.0.0"
          *     }
@@ -2113,7 +2115,7 @@ export interface components {
             /**
              * Core Version
              * @description Core software version for provenance, not certification.
-             * @default 0.4.2
+             * @default 0.5.0
              */
             core_version?: string;
         };
@@ -2399,6 +2401,51 @@ export interface components {
              * @default true
              */
             settled?: boolean;
+            /**
+             * Search
+             * @default grid
+             * @enum {string}
+             */
+            search?: "grid" | "net";
+            /**
+             * Proposals
+             * @default 0
+             */
+            proposals?: number;
+            open_reason?: components["schemas"]["NestedOpenReason"] | null;
+        };
+        /**
+         * NestedOpenReason
+         * @description Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.
+         *
+         *     `band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.
+         *     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
+         *     profile was run. The next three stop at the first profile that gives no end of the range, that
+         *     of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
+         *     edge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it
+         *     for every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`
+         *     had a fit without a result.
+         *     `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
+         *     inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
+         *     offset (K) and mass ratio.
+         */
+        NestedOpenReason: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "band_2_not_needed" | "range_not_checked" | "range_to_search_edge" | "range_past_steps" | "profile_fit_failed" | "lower_fit_found" | "equal_fit_elsewhere";
+            /** Parameter */
+            parameter?: string | null;
+            /** Checked */
+            checked?: [
+                number,
+                number
+            ] | null;
+            /** Layout */
+            layout?: {
+                [key: string]: number;
+            };
         };
         /**
          * NetRange
@@ -2874,7 +2921,9 @@ export interface components {
          * @description Start values in core units, by the parameter names of the fit mode, every parameter of the
          *     start included. `source` says which candidate has the lowest χ² on the points in the fit range,
          *     with the engine's default errors: `given` the start sent, `carrier_type` that start with its
-         *     bands set for the carrier type, `prefit` a short fit on a few points of each quantity.
+         *     bands set for the carrier type, `net` the neural net's best layout (explicit DPB: lowest χ² on
+         *     S and R_H, ρ setting only the scale A or F), `prefit` a short fit on a few points of each
+         *     quantity (the other models).
          *     `carrier_type` is the one used, None where neither S nor the request gives one, and
          *     `carrier_type_from_s` says whether S gave it. `chi2` and `chi2_given` are the χ² of the answer
          *     and of the start sent, None where it has no curve. `hall_sign_conflict` says that R_H (of the
@@ -2904,7 +2953,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "prefit" | "carrier_type" | "given";
+            source: "net" | "prefit" | "carrier_type" | "given";
             /** Carrier Type */
             carrier_type: ("p" | "n") | null;
             /** Carrier Type From S */
@@ -3090,7 +3139,7 @@ export interface operations {
                 headers: {
                     /** @example no-cache */
                     "Cache-Control"?: string;
-                    /** @example "a0d7fde0a113d198422aa614513c3b08" */
+                    /** @example "c825ec7186b2f924d904377ebb8d6fc5" */
                     ETag?: string;
                     [name: string]: unknown;
                 };

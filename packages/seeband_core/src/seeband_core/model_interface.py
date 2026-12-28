@@ -795,6 +795,36 @@ class EngineReport:
 
 
 @dataclass(frozen=True)
+class NestedOpenReason:
+    """Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.
+
+    `band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.
+    `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
+    profile was run. The next three stop at the first profile that gives no end of the range, that
+    of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
+    edge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it
+    for every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`
+    had a fit without a result.
+    `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
+    inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
+    offset (K) and mass ratio.
+    """
+
+    reason: Literal[
+        "band_2_not_needed",
+        "range_not_checked",
+        "range_to_search_edge",
+        "range_past_steps",
+        "profile_fit_failed",
+        "lower_fit_found",
+        "equal_fit_elsewhere",
+    ]
+    parameter: str | None = None
+    checked: tuple[float, float] | None = None
+    layout: Mapping[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class NestedGrid:
     """How a nested explicit DPB fit (`band_parameters_from` "nested") chose band 2.
 
@@ -829,6 +859,16 @@ class NestedGrid:
     # False when TPB's two searched bands moved each other between grid searches, so their places
     # are not settled and reported not determined.
     settled: bool = True
+    # "net": explicit DPB placed band 2 from the neural net's proposals instead of a grid
+    # (`neural_band_fit`). `points` then counts the layouts fitted (the start and `proposals` of
+    # the net), and `window` is the χ² profiles' range where Δ and m2/m1 are determined, else the
+    # span of the fits inside the χ² window, open on both ends.
+    search: Literal["grid", "net"] = "grid"
+    proposals: int = 0
+    # Set by the "net" search only, where Δ or m2/m1 was free and is not determined. None there
+    # too where no reason above holds: bounds force band 2 in, Δ is held and m2/m1 = 1 fits as
+    # well, no layout could be fitted, or the choice lies off an edge by less than a profile step.
+    open_reason: NestedOpenReason | None = None
 
 
 @dataclass(frozen=True)

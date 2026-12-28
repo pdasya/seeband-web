@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { plainSubscripts, Subscripted } from "../../lib/subscripts";
+import { useDarkTheme } from "../../lib/theme";
 import { measureSince } from "../../lib/timing";
 import { Alert, AlertDescription } from "../alert";
 import { Button } from "../button";
@@ -20,11 +21,14 @@ import {
   type ChartCurve,
   type ChartFitRange,
   type ChartMeasurements,
+  type ChartTheme,
   chartThemeOf,
   curveColor,
   type FigureInput,
   hasCurveBeyond,
+  OUTDATED_OPACITY,
   PLOT_CONFIG,
+  readLightChartTheme,
   type ReferenceLine,
   type YLimit,
 } from "./figure";
@@ -103,7 +107,12 @@ const SAMPLE_HEIGHT_PX = 22;
 // Room left at the right edge, as a browser's text can differ a little from the measured width.
 const SAMPLE_SLACK_PX = 16;
 
-type DrawnChart = HTMLDivElement & { data?: Data[]; layout?: Partial<Layout> };
+type DrawnChart = HTMLDivElement & {
+  data?: Data[];
+  layout?: Partial<Layout>;
+  /** What was drawn, so that a saved picture can be drawn again in the light theme. */
+  figureInput?: FigureInput;
+};
 
 const sampleAnnotations = (
   sampleText: string | null,
@@ -131,6 +140,29 @@ const sampleAnnotations = (
           },
         },
       ];
+
+/**
+ * What is on screen, drawn again in the light theme: the axes keep the ranges the user zoomed to,
+ * which Plotly keeps in the drawn layout only.
+ */
+const lightFigure = (
+  input: FigureInput,
+  theme: ChartTheme,
+  shown: Partial<Layout>,
+): { data: Data[]; layout: Partial<Layout> } => {
+  const { data, layout } = buildFigure(input, theme);
+  const view = (axis: "xaxis" | "yaxis") => ({
+    ...layout[axis],
+    ...(shown[axis]?.range === undefined
+      ? {}
+      : { range: shown[axis].range, autorange: shown[axis].autorange }),
+  });
+
+  return {
+    data,
+    layout: { ...layout, xaxis: view("xaxis"), yaxis: view("yaxis") },
+  };
+};
 
 const imageTraces = (data: Data[]): Data[] =>
   data.map((trace) => ({
@@ -184,8 +216,12 @@ const saveImage = async (
   const width = drawn.clientWidth;
   const sampleHeight = sample === null ? 0 : SAMPLE_HEIGHT_PX;
   const height = drawn.clientHeight + LEGEND_HEIGHT_PX + sampleHeight;
-  const theme = chartThemeOf(drawn);
+  const theme = readLightChartTheme(drawn);
   const family = theme.fontFamily || "sans-serif";
+  const figure =
+    drawn.figureInput === undefined
+      ? { data: drawn.data, layout: drawn.layout }
+      : lightFigure(drawn.figureInput, theme, drawn.layout);
 
   // The web font must be in before text is measured with it.
   if (sample !== null) {
@@ -201,9 +237,9 @@ const saveImage = async (
         );
   const url = await plotly.toImage(
     {
-      data: imageTraces(drawn.data),
+      data: imageTraces(figure.data),
       layout: imageLayout(
-        drawn.layout,
+        figure.layout,
         { width, height, sampleHeight },
         sampleAnnotations(sampleText, family, theme.titleText),
       ),
@@ -222,10 +258,13 @@ export const SaveImageButton = ({
   plotRef,
   name,
   sample = null,
+  disabled = false,
 }: {
   plotRef: RefObject<HTMLDivElement | null>;
   name: string;
   sample?: string | null | undefined;
+  /** While the chart does not yet show the current values. */
+  disabled?: boolean;
 }) => {
   const [failed, setFailed] = useState(false);
 
@@ -238,6 +277,7 @@ export const SaveImageButton = ({
             size="icon-sm"
             className="flex-none text-muted-foreground"
             aria-label={plainSubscripts(CHART_STRINGS.chart.saveImage(name))}
+            disabled={disabled}
             onClick={() => {
               setFailed(false);
               saveImage(plotRef.current, name, sample).then(
@@ -285,6 +325,8 @@ export interface TransportChartProps {
   yAxisTitle: string;
   yLimit?: YLimit | null | undefined;
   yAxisLog?: boolean | undefined;
+  /** The curves are of earlier values: they and their legend show pale. */
+  outdated?: boolean | undefined;
   description: string;
   failedText: string;
   beyondFitRange?: { label: string; description: string } | undefined;
@@ -313,11 +355,13 @@ const ChartEmptyState = ({ title, text }: EmptyState) => (
 
 const Legend = ({
   curves,
+  outdated,
   references,
   measurementsLabel,
   interpolatedLabel,
 }: {
   curves: readonly ChartCurve[];
+  outdated: boolean;
   references: readonly ReferenceLine[];
   measurementsLabel: string | null;
   interpolatedLabel: string | null;
@@ -352,7 +396,11 @@ const Legend = ({
         </li>
       )}
       {curves.map((curve, index) => (
-        <li key={curve.id} className="inline-flex items-center gap-1.5">
+        <li
+          key={curve.id}
+          className="inline-flex items-center gap-1.5"
+          style={outdated ? { opacity: OUTDATED_OPACITY } : undefined}
+        >
           <span
             aria-hidden="true"
             className="inline-block h-0 w-4 border-t-2"
@@ -439,6 +487,7 @@ const useFigureInput = ({
   yAxisLog,
   outsideRangeLabel,
   yLimit,
+  outdated,
 }: FigureProps): FigureProps =>
   useMemo(
     () => ({
@@ -455,6 +504,7 @@ const useFigureInput = ({
       yAxisLog,
       outsideRangeLabel,
       yLimit,
+      outdated,
     }),
     [
       xAxisLog,
@@ -470,6 +520,7 @@ const useFigureInput = ({
       yAxisLog,
       outsideRangeLabel,
       yLimit,
+      outdated,
     ],
   );
 
@@ -514,6 +565,9 @@ const drawFigure = ({
     plotly
       .react(element, data, layout, PLOT_CONFIG)
       .then(() => {
+        // With the drawing it matches, as a save reads both.
+        (element as DrawnChart).figureInput = input;
+
         if (timing !== undefined) {
           measurePaint(timing, startedAtMs, change);
         }
@@ -543,6 +597,8 @@ const useDrawing = ({
   setFailed: (failed: boolean) => void;
 }) => {
   const [frameDraw] = useState(createFrameDraw);
+  // The colours are read when drawing, so a change of theme draws again.
+  const dark = useDarkTheme();
 
   useEffect(() => {
     const element = container.current;
@@ -550,7 +606,7 @@ const useDrawing = ({
     if (plotly === null || element === null) {
       return;
     }
-    frameDraw.request(() => {
+    const draw = () => {
       drawFigure({
         element,
         plotly,
@@ -559,7 +615,19 @@ const useDrawing = ({
         change: { changedAt, painted },
         setFailed,
       });
-    });
+    };
+    frameDraw.request(draw);
+    // Printing turns the page light (`followTheme`, set up first, so it runs first); a frame would
+    // come after the page is printed, so the chart is drawn again at once.
+    const drawForPrint = () => {
+      frameDraw.cancel();
+      draw();
+    };
+    window.addEventListener("beforeprint", drawForPrint);
+
+    return () => {
+      window.removeEventListener("beforeprint", drawForPrint);
+    };
     // The refs and the state setter never change, so they draw nothing again.
   }, [
     frameDraw,
@@ -570,6 +638,7 @@ const useDrawing = ({
     changedAt,
     painted,
     setFailed,
+    dark,
   ]);
 
   useEffect(() => {
@@ -662,6 +731,7 @@ const ChartFigure = (
     <figure className="m-0 flex flex-col gap-2">
       <Legend
         curves={curves}
+        outdated={props.outdated === true}
         references={legendReferences(referenceLines)}
         measurementsLabel={measurements?.label ?? null}
         interpolatedLabel={interpolated?.label ?? null}
@@ -679,6 +749,7 @@ const ChartFigure = (
         yAxisTitle={props.yAxisTitle}
         yLimit={props.yLimit}
         yAxisLog={props.yAxisLog}
+        outdated={props.outdated}
         description={chartDescription(props, fitRange)}
         failedText={props.failedText}
         outsideRangeLabel={props.beyondFitRange?.label}

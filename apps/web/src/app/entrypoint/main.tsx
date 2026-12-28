@@ -1,3 +1,4 @@
+import { followTheme } from "@seeband/ui/theme";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -17,6 +18,9 @@ import "../styles/index.css";
 
 // First, so that a feedback report can hold the earliest calls and errors.
 feedbackRecorder.install(window);
+// `/theme-boot.js` has set the theme before the first paint where it is served; this keeps it in
+// step with the system, other tabs and printing.
+followTheme(window);
 
 const root = document.getElementById("root");
 

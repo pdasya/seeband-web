@@ -135,7 +135,8 @@ const ChartPanelView = ({ index, live }: ChartPanelProps) => {
     sweepTab,
   });
   const { fitRange, beyond } = useFitRange(selection);
-  const { failures, busy, changedAtMs } = panelStatus({
+  const fitting = useSessionStore((state) => state.fit.status === "running");
+  const { failures, busy, behind, outdated, changedAtMs } = panelStatus({
     tab,
     mode,
     data,
@@ -143,6 +144,7 @@ const ChartPanelView = ({ index, live }: ChartPanelProps) => {
     live,
     derived,
     sweepTab,
+    fitting,
   });
 
   return (
@@ -159,13 +161,16 @@ const ChartPanelView = ({ index, live }: ChartPanelProps) => {
         sweepTab={sweepTab}
         busy={busy}
         sweepTemperatureK={sweepTemperatureK}
-        saveImage={view.empty === null ? { plotRef, sample } : null}
+        saveImage={
+          view.empty === null ? { plotRef, sample, disabled: behind } : null
+        }
       />
       <Failures failures={failures} />
       <TransportChart
         plotRef={plotRef}
         empty={view.empty}
         curves={view.curves}
+        outdated={outdated}
         measurements={view.measurements}
         interpolated={view.interpolated}
         referenceLines={view.referenceLines}

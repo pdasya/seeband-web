@@ -131,6 +131,17 @@ def test_fermi_energy_above_the_vbs_moves_inside_the_highest() -> None:
     assert placed_start(request, "p")["fermi_energy"] == pytest.approx(1000.0 - PLACEMENT_K)
 
 
+def test_a_placed_fermi_energy_stays_inside_its_bounds() -> None:
+    request = FitRequest(
+        "dpb_s",
+        {},
+        {"mass_ratio": 1.0, "band_offset_k": 1000.0, "fermi_energy": -100.0, "m1": 1.0},
+        bounds={"fermi_energy": Bounds(-200.0, 1050.0)},
+        explicit_bands=ExplicitBands("vb_cb"),
+    )
+    assert placed_start(request, "n")["fermi_energy"] == 1050.0
+
+
 @pytest.mark.parametrize("offset", [-2000.0, -300.0])
 def test_overlapping_bands_place_fermi_energy_on_the_side_of_the_carrier_type(
     offset: float,

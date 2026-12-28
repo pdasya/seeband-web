@@ -1,10 +1,13 @@
 ---
 // The header for Astro. `site-header.tsx` draws the same markup, and a test compares them.
 import {
+  CHECK_PATH,
   hasLanguageChoice,
   HOME_HREF,
   linkClass,
   LOGO_PATHS,
+  THEME_ICON_PATHS,
+  themeTriggerLabel,
   type HeaderModel,
 } from "./model";
 
@@ -18,6 +21,7 @@ const {
   navigationLabel,
   links,
   languages,
+  themes,
 } = Astro.props;
 const choice = hasLanguageChoice(languages) ? languages : null;
 ---
@@ -59,8 +63,80 @@ const choice = hasLanguageChoice(languages) ? languages : null;
       }
     </nav>
     {
-      Astro.slots.has("actions") && (
+      (themes !== undefined || Astro.slots.has("actions")) && (
         <div class="sb-header__actions">
+          {themes !== undefined && (
+            <div
+              class="sb-header__theme-switch"
+              data-theme-current={themes.current ?? "system"}
+            >
+              <button
+                type="button"
+                aria-label={themeTriggerLabel(themes)}
+                aria-expanded="false"
+                class="sb-header__theme-trigger"
+              >
+                {themes.options.map((option) => (
+                  <svg
+                    data-icon={option.code}
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    {THEME_ICON_PATHS[option.code].map((path) => <path d={path} />)}
+                  </svg>
+                ))}
+              </button>
+              <div class="sb-header__theme-menu">
+                <div role="group" aria-label={themes.label} class="sb-header__themes">
+                  {themes.options.map((option) => (
+                    <button
+                      type="button"
+                      aria-pressed={option.code === themes.current ? "true" : "false"}
+                      data-theme-choice={option.code}
+                      class="sb-header__theme"
+                    >
+                      <svg
+                        data-icon={option.code}
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        {THEME_ICON_PATHS[option.code].map((path) => <path d={path} />)}
+                      </svg>
+                      <span>{option.name}</span>
+                      <svg
+                        class="sb-header__theme-check"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d={CHECK_PATH} />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
           <slot name="actions" />
         </div>
       )
@@ -93,11 +169,52 @@ const choice = hasLanguageChoice(languages) ? languages : null;
   // A page with no language choice has no such buttons, so this does nothing there.
   // A static page cannot read the cookie, so S1 must also go to the page in that language.
   import { languageCookie } from "./language";
+  import { bindThemeMenu } from "./theme-menu";
+  import {
+    followTheme,
+    readThemeChoice,
+    setThemeChoice,
+    subscribeThemeChoice,
+    THEME_CHOICES,
+    type ThemeChoice,
+  } from "../theme/theme";
 
   for (const button of document.querySelectorAll<HTMLElement>("[data-language]")) {
     button.addEventListener("click", () => {
       document.cookie = languageCookie(button.dataset.language ?? "");
       location.reload();
+    });
+  }
+
+  // A page with no theme choice still follows the stored theme and the system's.
+  followTheme(window);
+  const themeButtons = document.querySelectorAll<HTMLElement>("[data-theme-choice]");
+  const markTheme = () => {
+    const current = readThemeChoice(window);
+    for (const shown of document.querySelectorAll<HTMLElement>("[data-theme-current]")) {
+      shown.dataset.themeCurrent = current;
+      const trigger = shown.querySelector(".sb-header__theme-trigger");
+      const group = shown.querySelector("[role=group]")?.getAttribute("aria-label");
+      const name = shown.querySelector(`[data-theme-choice="${current}"]`)?.textContent?.trim();
+      if (trigger !== null && group && name) {
+        trigger.setAttribute("aria-label", `${group}: ${name}`);
+      }
+    }
+    for (const button of themeButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.themeChoice === current));
+    }
+  };
+  markTheme();
+  subscribeThemeChoice(window, markTheme);
+  for (const menu of document.querySelectorAll<HTMLElement>(".sb-header__theme-switch")) {
+    bindThemeMenu(menu);
+  }
+  for (const button of themeButtons) {
+    button.addEventListener("click", () => {
+      const choice = THEME_CHOICES.find((code) => code === button.dataset.themeChoice);
+      if (choice !== undefined) {
+        setThemeChoice(window, choice satisfies ThemeChoice);
+      }
     });
   }
 </script>

@@ -1,4 +1,4 @@
-"""`band_parameters_from` `nested`: explicit DPB with band 2 set on a grid (experimental)."""
+"""`band_parameters_from` `nested`: explicit DPB with band 2 placed from the neural net."""
 
 import json
 from collections.abc import Iterator
@@ -18,7 +18,7 @@ REQUEST = {
     "min_temperature_k": 300.0,
     "max_temperature_k": 700.0,
 }
-# Band 2 0.2 eV above band 1, a value of the grid.
+# Band 2 0.2 eV above band 1.
 TRUE = {"mass_ratio": 2.0, "band_offset_k": 2320.9, "fermi_energy": -300.0, "A": 3e4, "B": 1.0}
 CALC_ONLY = {"F": 1000.0, "G": 1.0, "m1": 1.0, "C": 1.0, "D": 1.0}
 BOUNDS = {
@@ -51,13 +51,12 @@ def _body(client: TestClient) -> dict:
         "algorithm": "fit-engine-v1",
         "start": TRUE | {"band_offset_k": 1000.0, "fermi_energy": -100.0} | CALC_ONLY,
         "bounds": BOUNDS,
-        # The ratio held keeps the grid to one row of offsets.
         "held": ["mass_ratio"],
         "band_parameters_from": "nested",
     }
 
 
-def test_a_nested_fit_streams_one_event_per_grid_point(client: TestClient) -> None:
+def test_a_nested_fit_streams_one_event_per_band_2_layout(client: TestClient) -> None:
     response = client.post("/api/fit", json=_body(client))
     assert response.status_code == 200, response.text
     events = [
@@ -65,12 +64,13 @@ def test_a_nested_fit_streams_one_event_per_grid_point(client: TestClient) -> No
     ]
     iterations = [e for e in events if e["type"] == "iteration"]
     assert len(iterations) >= 2
-    # The far fit, then the grid points numbered from 1, then any refined minima.
+    # The far fit, then the net's layouts numbered from 1, then any refined minima.
     assert all(e.get("stage") is None for e in iterations)
     assert iterations[0]["start"].startswith("far ")
-    assert any(e["start"].startswith("grid 1 ") for e in iterations)
+    assert any(e["start"].startswith("candidate 1 ") for e in iterations)
     result = events[-1]["result"]
-    assert "nested grid" in result["diagnostics"]["termination"]
+    assert result["diagnostics"]["termination"].startswith("neural net: ")
+    assert result["diagnostics"]["engine"]["nested"]["search"] == "net"
     assert result["parameters"]["band_offset_k"] == pytest.approx(TRUE["band_offset_k"], rel=1e-3)
 
 

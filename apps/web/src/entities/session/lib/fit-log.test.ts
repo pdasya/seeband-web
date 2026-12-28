@@ -326,6 +326,42 @@ test("a nested DPB fit logs the far band, the grid, the refined minima and the c
   );
 });
 
+test("a nested DPB fit from the neural net names the net, not a grid", () => {
+  const result = done({
+    algorithm: "fit-engine-v1",
+    iterations: null,
+    diagnostics: {
+      engine: {
+        ...ENGINE,
+        errors: { seebeck: 0.05, resistivity: 0.05 },
+        nested: {
+          points: 33,
+          refined: 2,
+          band_2_kept: true,
+          chi2_far: 120,
+          chi2_chosen: 30,
+          chi2_threshold: 12,
+          searched: {},
+          window: {},
+          window_open: {},
+          elapsed_s: 20,
+          search: "net",
+          proposals: 32,
+        },
+      },
+    } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
+  });
+  const log = fitLog({
+    mode: modeOf("dpb_s_rho"),
+    scattering: "acPh",
+    fit: result,
+    startNet: null,
+  });
+  expect(log[2]?.title).toBe("Neural net: 32 band 2 layouts");
+  expect(log[2]?.text).toContain("Layouts proposed from the data");
+  expect(log[3]?.text).toContain("free near each");
+});
+
 test("a nested KPB fit names band 1 when band 1 was the band searched", () => {
   const result = done({
     algorithm: "fit-engine-v1",

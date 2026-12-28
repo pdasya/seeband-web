@@ -20,6 +20,8 @@ interface Request {
   error: LiveCalc["error"];
   result: unknown;
   busy: boolean;
+  behind?: boolean;
+  outdated?: boolean;
   changedAtMs?: number | null;
 }
 
@@ -77,6 +79,10 @@ const drawnChangedAtMs = (requests: readonly Request[]): number | null => {
 export interface PanelStatus {
   failures: string[];
   busy: boolean;
+  /** A curve is not, or not yet, that of the current values, so it is not saved as theirs. */
+  behind: boolean;
+  /** A curve drawn is of earlier values and does not follow them, so it shows pale. */
+  outdated: boolean;
   changedAtMs: number | null;
 }
 
@@ -89,6 +95,7 @@ export const panelStatus = ({
   live,
   derived,
   sweepTab,
+  fitting,
 }: {
   tab: ChartTab;
   mode: Mode;
@@ -97,6 +104,7 @@ export const panelStatus = ({
   live: LiveCurves;
   derived: LiveCalc;
   sweepTab: boolean;
+  fitting: boolean;
 }): PanelStatus => {
   const { measured } = live;
   const usesMeasured =
@@ -108,6 +116,13 @@ export const panelStatus = ({
   return {
     failures: failuresOf(requests),
     busy: (usesMeasured && measured.busy) || onTab.busy,
+    behind: fitting || requests.some(({ behind }) => behind === true),
+    // A fit's curves follow its iterations, and pale between two would blink; a failed one does
+    // not follow them.
+    outdated: requests.some(
+      ({ outdated, error }) =>
+        outdated === true && (!fitting || error !== null),
+    ),
     changedAtMs: drawnChangedAtMs(requests),
   };
 };

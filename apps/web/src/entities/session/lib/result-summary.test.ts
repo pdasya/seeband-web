@@ -84,17 +84,22 @@ describe("fitIterations", () => {
   });
 });
 
+const LIMIT_20 = { ...modeOf("dpb_s_rho"), max_iterations: 20 };
+
 describe("fitEndNote", () => {
   test("says nothing of a fit that converged, or has not ended", () => {
-    expect(fitEndNote(done({}), 20)).toBeNull();
-    expect(fitEndNote({ status: "idle" }, 20)).toBeNull();
+    expect(fitEndNote(done({}), LIMIT_20)).toBeNull();
+    expect(fitEndNote({ status: "idle" }, LIMIT_20)).toBeNull();
     expect(
-      fitEndNote({ status: "running", iteration: 1, lastParameters: null }, 20),
+      fitEndNote(
+        { status: "running", iteration: 1, lastParameters: null },
+        LIMIT_20,
+      ),
     ).toBeNull();
   });
 
   test("names the limit, if it is known", () => {
-    expect(fitEndNote(done({ status: "iteration_limit" }), 20)).toContain(
+    expect(fitEndNote(done({ status: "iteration_limit" }), LIMIT_20)).toContain(
       "limit of 20 iterations",
     );
     expect(fitEndNote(done({ status: "iteration_limit" }), null)).toContain(
@@ -106,22 +111,22 @@ describe("fitEndNote", () => {
     expect(
       fitEndNote(
         { status: "stopped", iteration: null, lastParameters: null },
-        20,
+        LIMIT_20,
       ),
     ).toContain("the values it started from");
     expect(
       fitEndNote(
         { status: "stopped", iteration: 1, lastParameters: { A: 1 } },
-        20,
+        LIMIT_20,
       ),
     ).toContain("its last values");
     expect(
       fitEndNote(
         { status: "stopped", iteration: 3, lastParameters: { A: 1 }, kept: 1 },
-        20,
+        LIMIT_20,
       ),
     ).toContain("the lowest χ² so far in the stage it was in");
-    expect(fitEndNote(done({ status: "stopped" }), 20)).toContain(
+    expect(fitEndNote(done({ status: "stopped" }), LIMIT_20)).toContain(
       "its last values",
     );
   });
@@ -129,14 +134,14 @@ describe("fitEndNote", () => {
   test("a failure of either kind is no fitted result", () => {
     const text =
       "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.";
-    expect(fitEndNote(done({ status: "failed" }), 20)).toBe(text);
+    expect(fitEndNote(done({ status: "failed" }), LIMIT_20)).toBe(text);
     expect(
       fitEndNote(
         {
           status: "failed",
           failure: { code: "x", message: "x", details: [] },
         },
-        20,
+        LIMIT_20,
       ),
     ).toBe(text);
   });
@@ -155,8 +160,8 @@ describe("parameterRows", () => {
     expect(names).not.toContain("A");
     expect(rows.find(({ name }) => name === "band_gap")).toMatchObject({
       symbol: "E_g",
-      value: "0,05 eV",
-      bounds: "-1,03 … 1,03",
+      value: "0,048 eV",
+      bounds: "-1,034 … 1,034",
       atBound: false,
     });
   });
@@ -168,7 +173,7 @@ describe("parameterRows", () => {
       saved: { fermi_energy: 1000 },
       fit: { status: "idle" },
     }).find(({ name }) => name === "fermi_energy");
-    expect(row).toMatchObject({ value: "0,09 eV", bounds: "-0,26 … 0,26" });
+    expect(row).toMatchObject({ value: "0,086 eV", bounds: "-0,259 … 0,259" });
   });
 
   test("shows bounds of the user's in place of the description's", () => {
@@ -180,7 +185,7 @@ describe("parameterRows", () => {
       custom: { band_gap: { lower: 500, upper: 1500 } },
     });
     expect(rows.find(({ name }) => name === "band_gap")?.bounds).toBe(
-      "0,04 … 0,13",
+      "0,043 … 0,129",
     );
     expect(rows.find(({ name }) => name === "fermi_energy")?.bounds).toBe(
       "-0,3 … 0,3",
@@ -550,8 +555,8 @@ describe("resultRows", () => {
     const gap = (from: typeof rows) =>
       from.find(({ name }) => name === "band_gap")?.bounds;
     expect(gap(rows)).not.toBe(gap(before));
-    // 500 and 1500 K in eV, to two digits.
-    expect(gap(rows)).toMatch(/^0,04 … 0,13$/);
+    // 500 and 1500 K in eV, to 1 meV.
+    expect(gap(rows)).toMatch(/^0,043 … 0,129$/);
   });
 
   test("a parameter held at its value says so, with no bounds", () => {
@@ -702,7 +707,7 @@ test("virgin Fermi result rows show the default start without rewriting custom b
     },
   });
   expect(rows.find(({ name }) => name === "fermi_energy")).toMatchObject({
-    value: "-0,01 eV",
-    bounds: "-0,04 … 0,17",
+    value: "-0,009 eV",
+    bounds: "-0,043 … 0,172",
   });
 });

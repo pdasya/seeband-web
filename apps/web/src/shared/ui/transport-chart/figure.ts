@@ -56,6 +56,8 @@ export interface FigureInput {
   xAxisLog?: boolean | undefined;
   outsideRangeLabel?: string | undefined;
   yLimit?: YLimit | null | undefined;
+  /** The curves are of earlier values, so they show pale until those of the current ones come. */
+  outdated?: boolean | undefined;
 }
 
 export interface YLimit {
@@ -84,12 +86,13 @@ const DEFAULT_MAX_K = 800;
 const MAX_TICKED_K = 1200;
 export const CHART_HEIGHT_PX = 340;
 
-export const readChartTheme = (root: Element): ChartTheme => {
+const readChartTheme = (root: Element): ChartTheme => {
   const styles = getComputedStyle(root);
   const token = (name: string) => styles.getPropertyValue(name).trim();
 
   return {
-    background: token("--background"),
+    // A chart sits on a card, which in the dark theme is a step above the page.
+    background: token("--card"),
     grid: token("--color-zinc-200"),
     axis: token("--color-zinc-400"),
     tickText: token("--color-zinc-500"),
@@ -107,21 +110,40 @@ export const readChartTheme = (root: Element): ChartTheme => {
   };
 };
 
-const themes = new WeakMap<Element, { rootClass: string; theme: ChartTheme }>();
+/**
+ * The light theme's colours whatever the page shows, for a picture that leaves the page: a saved
+ * chart or a report goes on paper or into a paper. The class comes off and back within this call,
+ * so no frame is drawn without it.
+ */
+export const readLightChartTheme = (root: Element): ChartTheme => {
+  const page = root.ownerDocument.documentElement;
+
+  if (!page.classList.contains("dark")) {
+    return readChartTheme(root);
+  }
+  page.classList.remove("dark");
+  try {
+    return readChartTheme(root);
+  } finally {
+    page.classList.add("dark");
+  }
+};
+
+const themes = new WeakMap<Element, { dark: boolean; theme: ChartTheme }>();
 
 /**
  * Read once per chart, as reading computed styles on every drawing forces a style pass. The tokens
- * change only with the root element's class, as with `.dark`.
+ * change only with the root element's `.dark`.
  */
 export const chartThemeOf = (root: Element): ChartTheme => {
-  const rootClass = root.ownerDocument.documentElement.className;
+  const dark = root.ownerDocument.documentElement.classList.contains("dark");
   const known = themes.get(root);
 
-  if (known?.rootClass === rootClass) {
+  if (known?.dark === dark) {
     return known.theme;
   }
   const theme = readChartTheme(root);
-  themes.set(root, { rootClass, theme });
+  themes.set(root, { dark, theme });
 
   return theme;
 };
@@ -311,6 +333,7 @@ const outsideRangeShapes = (
 // The model beyond the fit range: drawn, but plainly not what was fitted.
 const OUTSIDE_LINE_WIDTH = 1.5;
 const OUTSIDE_LINE_OPACITY = 0.4;
+export const OUTDATED_OPACITY = 0.3;
 
 /** A line cannot show a finite point with no finite neighbour, so that one gets a marker. */
 const loneMarkerSizes = (values: readonly (number | null)[]): number[] => {
@@ -440,13 +463,14 @@ const curveTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
   input.curves.flatMap((curve, index) => {
     const color = theme.curves[curveColor(curve, index)];
     const parts = splitAtFitRange(curve, input.fitRange);
+    const shown = input.outdated === true ? OUTDATED_OPACITY : 1;
 
     if (parts === null) {
       return [
         curveTrace(curve, color, {
           values: curve.values,
           width: 2,
-          opacity: 1,
+          opacity: shown,
         }),
       ];
     }
@@ -455,11 +479,15 @@ const curveTraces = (input: FigureInput, theme: ChartTheme): Data[] =>
       curveTrace(curve, color, {
         values: parts.outside,
         width: OUTSIDE_LINE_WIDTH,
-        opacity: OUTSIDE_LINE_OPACITY,
+        opacity: OUTSIDE_LINE_OPACITY * shown,
         joins: parts.insideRange,
         suffix: input.outsideRangeLabel,
       }),
-      curveTrace(curve, color, { values: parts.inside, width: 2, opacity: 1 }),
+      curveTrace(curve, color, {
+        values: parts.inside,
+        width: 2,
+        opacity: shown,
+      }),
     ];
   });
 

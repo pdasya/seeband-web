@@ -18,6 +18,7 @@
 
 from collections.abc import Collection, Mapping
 
+from seeband_core.grain_boundary import GB_BARRIER, GB_RATIO
 from seeband_core.known_issues import fermi_energy_in_gap
 from seeband_core.model_interface import (
     FitMode,
@@ -119,7 +120,10 @@ def _without_spare_points(
         return found
     active = {spec.name for spec in law_specs}
     for stage in fit_mode.stages:
-        free = [name for name in stage.parameters if name in active and name not in held]
+        # The stages are the staged algorithm's, which has no grain boundaries; they act on ρ.
+        boundary = (GB_RATIO, GB_BARRIER) if stage.quantity == "resistivity" else ()
+        names = (*stage.parameters, *boundary)
+        free = [name for name in names if name in active and name not in held]
         if free and points.get(stage.quantity, 0) <= len(free):
             found.update(free)
     return found

@@ -13,6 +13,7 @@ import { SESSION_STRINGS } from "../config/strings";
 import type { FitState } from "../model/store";
 import { engineReport } from "./engine-summary";
 import { boundLimitedText } from "./fit-status";
+import { notDeterminedNote } from "./open-reason";
 
 const { results: text } = SESSION_STRINGS;
 const { data: dataText } = SHARED_STRINGS;
@@ -68,13 +69,6 @@ const unsettledStep = (
     };
   }
 
-  if (status === "not_determined") {
-    return {
-      title: SHARED_STRINGS.status.notDetermined,
-      text: SESSION_STRINGS.fit.endNotes.notDetermined,
-    };
-  }
-
   if (status === "budget_reached") {
     return {
       title: SHARED_STRINGS.status.budgetReached,
@@ -96,6 +90,13 @@ const endOf = (
 
   if (fit.status === "stopped" || status === "stopped") {
     return stoppedStep(iterations);
+  }
+
+  if (fit.status === "done" && status === "not_determined") {
+    return {
+      title: SHARED_STRINGS.status.notDetermined,
+      text: notDeterminedNote(fit.result, mode),
+    };
   }
 
   return status === "converged"
@@ -140,6 +141,32 @@ const nestedChosenText = (grid: NestedGrid): string => {
     : log.nestedNotNeeded(searchedBand(grid));
 };
 
+const searchStep = (grid: NestedGrid, three: boolean): LogStep => {
+  if (three) {
+    return { title: log.nestedGrids(grid.points), text: log.nestedGridsText };
+  }
+
+  return grid.search === "net"
+    ? {
+        title: log.nestedNet(grid.proposals ?? 0, searchedBand(grid)),
+        text: log.nestedNetText(offsetSymbol(grid), grid.proposals ?? 0),
+      }
+    : {
+        title: log.nestedGrid(grid.points, searchedBand(grid)),
+        text: log.nestedGridText(offsetSymbol(grid)),
+      };
+};
+
+const refinedText = (grid: NestedGrid, three: boolean): string => {
+  if (three) {
+    return log.nestedRefinedBoth;
+  }
+
+  return grid.search === "net"
+    ? log.nestedRefinedNetText(offsetSymbol(grid))
+    : log.nestedRefinedText(offsetSymbol(grid));
+};
+
 const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
   const chosenBy = ["seebeck", "hall"]
     .filter((quantity) => quantity in engine.errors)
@@ -156,19 +183,12 @@ const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
         : log.nestedFar(searchedBand(grid)),
       text: log.nestedFarText,
     },
-    three
-      ? { title: log.nestedGrids(grid.points), text: log.nestedGridsText }
-      : {
-          title: log.nestedGrid(grid.points, searchedBand(grid)),
-          text: log.nestedGridText(offsetSymbol(grid)),
-        },
+    searchStep(grid, three),
     ...(grid.refined > 0
       ? [
           {
             title: log.nestedRefined(grid.refined),
-            text: three
-              ? log.nestedRefinedBoth
-              : log.nestedRefinedText(offsetSymbol(grid)),
+            text: refinedText(grid, three),
           },
         ]
       : []),

@@ -1,4 +1,4 @@
-import { buildFigure, type FigureInput, readChartTheme } from "./figure";
+import { buildFigure, type FigureInput, readLightChartTheme } from "./figure";
 import { loadPlotly } from "./load-plotly";
 
 /** Half an A4 text width in CSS pixels, so two per row keep text near screen size; drawn at 2×. */
@@ -31,7 +31,7 @@ export const chartImage = async (input: FigureInput): Promise<string> => {
   const plotly = await loadPlotly();
   const { data, layout } = buildFigure(
     input,
-    readChartTheme(document.documentElement),
+    readLightChartTheme(document.documentElement),
   );
 
   return withinTime(

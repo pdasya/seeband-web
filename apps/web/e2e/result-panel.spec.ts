@@ -131,8 +131,8 @@ test("the metrics, and the table with values and bounds, as the design has them"
   await expect(iterations(page)).toContainText("—");
   await expect(iterations(page)).toContainText("limit 1000");
 
-  await expect(row(page, "Eg")).toContainText("0,09 eV");
-  await expect(row(page, "Eg")).toContainText("-1,03 … 1,03");
+  await expect(row(page, "Eg")).toContainText("0,086 eV");
+  await expect(row(page, "Eg")).toContainText("-1,034 … 1,034");
   await expect(row(page, "m₂/m₁")).toContainText("1,01");
   await expect(row(page, "m₂/m₁")).toContainText("-3 … 3");
   // Only what this scattering uses.
@@ -179,11 +179,11 @@ test("the table and counter follow a fit", async ({ page }) => {
     parameters: { band_gap: 850.123456 },
   });
   await expect(iterations(page)).toContainText("3");
-  await expect(row(page, "Eg")).toContainText("0,07 eV");
+  await expect(row(page, "Eg")).toContainText("0,073 eV");
 
   await send(page, { type: "done", result: RESULT });
   await expect(iterations(page)).toContainText("5");
-  await expect(row(page, "Eg")).toContainText("0,08 eV");
+  await expect(row(page, "Eg")).toContainText("0,078 eV");
   await expect(row(page, "m₂/m₁")).toContainText("0,5");
   await expect(page.getByText(/not a converged result/)).toHaveCount(0);
 });
@@ -315,7 +315,7 @@ test("a fit that fails after iterations does not call its values start values", 
     iteration: 2,
     parameters: { band_gap: 850 },
   });
-  await expect(row(page, "Eg")).toContainText("0,07 eV");
+  await expect(row(page, "Eg")).toContainText("0,073 eV");
 
   await send(page, {
     type: "error",
@@ -323,7 +323,7 @@ test("a fit that fails after iterations does not call its values start values", 
   });
 
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(row(page, "Eg")).toContainText("0,07 eV");
+  await expect(row(page, "Eg")).toContainText("0,073 eV");
   await expect(
     page.getByText(/they are its start values or those of its last iteration/),
   ).toBeVisible();

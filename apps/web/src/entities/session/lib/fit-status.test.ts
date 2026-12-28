@@ -44,8 +44,17 @@ describe("fitBadge", () => {
       detail: "grid 12",
     });
     expect(
+      fitBadge({ ...fit, lastStart: "candidate 7 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "layout 7" });
+    expect(
       fitBadge({ ...fit, lastStart: "refined 0.150 eV x 0.25" }, true),
     ).toEqual({ status: "running", detail: "refining" });
+    expect(
+      fitBadge({ ...fit, lastStart: "refining 1 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "refining" });
+    expect(
+      fitBadge({ ...fit, lastStart: "range 3 0.150 eV x 0.25" }, true),
+    ).toEqual({ status: "running", detail: "range check 3" });
     expect(
       fitBadge(
         { ...fit, lastStart: "far band 2 2.000 eV x 1, band 3 -2.000 eV x 1" },
@@ -139,6 +148,17 @@ describe("fitFailureText", () => {
     expect(fitFailureText(done({ status: "failed", message }))).toContain(
       explanation,
     );
+  });
+
+  test("explains a failure after the neural net's note", () => {
+    const inside =
+      "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put on its bound, not fitted there";
+    const noted = `The neural net gave no usable start (no reason). ${inside}`;
+    for (const message of [inside, noted]) {
+      expect(fitFailureText(done({ status: "failed", message }))).toContain(
+        "could not be fitted inside its bounds",
+      );
+    }
   });
 
   test("is in our words, with a text for an unknown code", () => {

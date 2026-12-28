@@ -1,10 +1,12 @@
 import { linkClass } from "@seeband/ui/header-model";
 import { SiteHeader } from "@seeband/ui/site-header";
+import { setThemeChoice, THEME_CHOICES } from "@seeband/ui/theme";
 import { NavLink, useLocation } from "react-router";
 
 import { useSessionStore } from "@entities/session";
 import { appState, FeedbackPanel } from "@features/send-feedback";
 import { SHARED_STRINGS } from "@shared/config";
+import { useThemeChoice } from "@shared/lib/theme";
 
 import { APP_SHELL_STRINGS } from "../config/strings";
 
@@ -12,8 +14,9 @@ import { APP_SHELL_STRINGS } from "../config/strings";
 const SITE_LINKS = new Set(["overview", "conventions", "guide"]);
 
 export const AppHeader = () => {
-  const { navigation } = APP_SHELL_STRINGS;
+  const { navigation, theme } = APP_SHELL_STRINGS;
   const page = useLocation().pathname;
+  const themeChoice = useThemeChoice();
 
   return (
     <SiteHeader
@@ -21,6 +24,14 @@ export const AppHeader = () => {
       homeLabel={APP_SHELL_STRINGS.appHomeLabel}
       stage={APP_SHELL_STRINGS.appStage}
       navigationLabel={navigation.label}
+      themes={{
+        label: theme.label,
+        options: THEME_CHOICES.map((code) => ({ code, name: theme[code] })),
+        current: themeChoice,
+      }}
+      onThemeChange={(choice) => {
+        setThemeChoice(window, choice);
+      }}
       actions={
         <FeedbackPanel
           page={page}

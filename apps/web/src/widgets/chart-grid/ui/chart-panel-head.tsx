@@ -108,6 +108,7 @@ export const ChartPanelHead = ({
   saveImage: {
     plotRef: RefObject<HTMLDivElement | null>;
     sample: string | null;
+    disabled: boolean;
   } | null;
 }) => (
   <div
@@ -132,6 +133,7 @@ export const ChartPanelHead = ({
           plotRef={saveImage.plotRef}
           name={text.tabs[tab]}
           sample={saveImage.sample}
+          disabled={saveImage.disabled}
         />
       )}
     </div>

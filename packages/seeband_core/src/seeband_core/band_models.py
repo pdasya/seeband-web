@@ -922,9 +922,9 @@ class DpbModel(_BandModel):
         from seeband_core.verified_fit import fit_verified
 
         if request.band_parameters_from == "nested":
-            from seeband_core.nested_band_fit import fit_nested
+            from seeband_core.neural_band_fit import fit_neural
 
-            return fit_nested(
+            return fit_neural(
                 request,
                 fit_mode.id,
                 self.fit_one_type,

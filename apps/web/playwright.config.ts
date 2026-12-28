@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4190;
+// Not a port browsers refuse (the Fetch standard's bad ports, 4190 among them): Firefox and WebKit
+// open none of them.
+const PORT = 4280;
 
 export default defineConfig({
   testDir: "e2e",

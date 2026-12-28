@@ -145,6 +145,7 @@
           "calc_scale": 0.01,
           "fit_start_source": ["seeband.py:4862"],
           "calc_source": ["seeband.py:3499"],
+          "web_default": { "value": 100, "reason": "D37" },
           "default_fit_bounds": null
         },
         {
@@ -1787,7 +1788,7 @@
       "id": "D11",
       "title": "Defaults and steps differ between windows of the same model",
       "desktop": "SPB mass and E_F start at 1.01 and 100 in S, -1.00 and -100 in S + rho, 1.00 and 100 in S + rho + R_H. The G step is 1 in S + rho and 100 in S + rho + R_H, and the F step is 100 and 1000.",
-      "web": "Exact port keeps the defaults. Agree whether to unify them when building the form in FS5.",
+      "web": "Exact port keeps the defaults, except the SPB S mass, now 1 (D37). Agree whether to unify them when building the form in FS5.",
       "resolved_by": "#45 (FS5)",
       "source": [
         "seeband.py:619",
@@ -2015,6 +2016,14 @@
       "web": "In explicit DPB, TPB and Kane + parabolic, E_F and the band offsets are bounded to ±3 eV (about ±34813 K), for the slider, the bounds dialog and a fit alike. This narrows D34's E_F of -38000 to 38000 K and the offsets' -35000 to 35000 K: with band 2 above 2.74 eV, E_F reaches less than 0.26 eV into it, so an n-type sample with a gap near 2.9 eV, such as In2O3 or rutile TiO2, ends at the bound, which Result marks. Single-band and legacy DPB bounds stay. Bounds stay editable. A physicist has not confirmed this range.",
       "resolved_by": "Project owner's decision (2026-12-12)",
       "source": ["seeband.py:5006", "seeband.py:5007", "seeband.py:5048"]
+    },
+    {
+      "id": "D37",
+      "title": "The SPB mass starts at 1 mₑ in S",
+      "desktop": "The mass slider of the SPB S window starts at 101, so 1.01 mₑ, while every other window starts at 1 mₑ in size.",
+      "web": "The mass starts at 1 mₑ in SPB S and in the single Kane band's S, as m₁ does in every other mode and model. S does not depend on its size, so no curve or fit of S changes; S + rho still starts at -1 mₑ. The desktop's value stays in this table.",
+      "resolved_by": "Project owner's decision (2026-12-26)",
+      "source": ["seeband.py:616"]
     }
   ]
 }

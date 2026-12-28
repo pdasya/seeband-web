@@ -209,6 +209,7 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
     # The web bounds replace the desktop's where the table records a deviation, such as D1.
     bounds = entry.get("web_fit_bounds") or entry.get("default_fit_bounds")
     fit_scale = entry.get("web_fit_scale", entry["fit_scale"])
+    default = entry.get("web_default", {"value": slider["default"]})["value"]
     # SPB A and F take a researcher's bounds as the other amplitudes do.
     editable = entry.get("editable", False) or entry["name"] in ("C", "A", "F")
     return with_exploration(
@@ -222,7 +223,7 @@ def _parameter(entry: dict[str, Any], mode_id: str = "") -> ParameterSpec:
             scattering=_with_grain_boundary_laws(
                 tuple(entry["scattering"]) + (("ionized",) if "acPh" in entry["scattering"] else ())
             ),
-            value_range=ValueRange(slider["min"], slider["max"], slider["step"], slider["default"]),
+            value_range=ValueRange(slider["min"], slider["max"], slider["step"], default),
             # C is the actual dimensionless ratio, including SPB where the desktop
             # display divided the core value by 100. Stored core values stay unchanged.
             display_scale=fit_scale if entry["name"] == "C" else entry["display_scale"],

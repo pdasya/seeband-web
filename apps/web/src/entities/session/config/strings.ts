@@ -280,6 +280,13 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Band ${String(band)} chosen on a grid of ${String(points)} offsets and mass ratios by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
+      bandsFromNet: (
+        proposals: number,
+        kept: boolean,
+        symbols: string,
+        band: number,
+      ) =>
+        `${proposals === 0 ? `Band ${String(band)} started from the start values only, as the neural net gave no layouts` : `Band ${String(band)} placed from the start values and ${String(proposals)} ${proposals === 1 ? "layout" : "layouts"} proposed by a neural net`}, chosen by the χ² of ${symbols}; ${kept ? "kept" : "not needed"}`,
       bandsFromGrids: ({
         points,
         searched,
@@ -411,6 +418,9 @@ export const SESSION_STRINGS = {
     result: "Result",
     panelTitle: "Fit",
     guess: "Initial guess",
+    guessNeural: "Neural net",
+    guessNeuralHint:
+      "Start values from the neural net: band 2 placed from the shape of S (and R_H), ρ setting only its scale. Held values stay.",
     guessHint:
       "Estimate start values from the data in the fit range: carrier type from the sign of S, then a quick fit on a few points. Held values stay.",
     guessUnsupported: {
@@ -454,8 +464,9 @@ export const SESSION_STRINGS = {
     queued: "waiting in the queue",
     atIteration: (iteration: number) => `iteration ${String(iteration)}`,
     gridPoint: (point: string) => `grid ${point}`,
-    netCandidate: (point: string) => `net start ${point}`,
+    netPoint: (point: string) => `layout ${point}`,
     gridRefining: "refining",
+    netRange: (step: string) => `range check ${step}`,
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {
@@ -491,6 +502,8 @@ export const SESSION_STRINGS = {
     },
     resultFailed: "The fit could not finish. Change the values, and try again.",
     resultFailures: {
+      "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put on its bound, not fitted there":
+        "Band 2 could not be fitted inside its bounds. The values are the one-band fit with band 2 on its bound.",
       "The start values do not fit the bounds.":
         "The start values do not fit the bounds.",
       "The model gave values that are not finite during the fit.":
@@ -600,8 +613,6 @@ export const SESSION_STRINGS = {
         "The model misses the temperature trend of ρ: χ² per point is above 2 and the misfit keeps one sign over long runs.",
       "known_issue.misses_trend_hall":
         "The model misses the temperature trend of R_H: χ² per point is above 2 and the misfit keeps one sign over long runs.",
-      "known_issue.hall_sign_missed":
-        "The fitted R_H has the other sign than the data at most points. Bands of both types can give S and R_H opposite signs, but a file with |R_H| or another sign convention gives this too: check the sign of R_H.",
       "known_issue.data_suggest_bipolar":
         "|R_H| falls more than twofold, |S| turns over, or S or R_H changes sign. One band at fixed doping cannot do this: carriers may be added across the gap or from dopants, which this model leaves out.",
       "known_issue.three_band_near_coincident_edges":
@@ -626,6 +637,25 @@ export const SESSION_STRINGS = {
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
         "The data do not determine every fitted parameter: they fit about as well along some direction near these values, or at another minimum, so they are not a unique result.",
+      openReasons: {
+        notNeeded: (symbols: readonly string[]) =>
+          `Band 2 is not needed, so ${symbols.join(" and ")} ${symbols.length === 1 ? "has" : "have"} no meaning here.`,
+        notChecked: (symbols: readonly string[]) =>
+          `${symbols.join(" and ")}: range not checked. The best fit is one of the starting layouts; refining did not improve it.`,
+        toSearchEdge: (symbol: string, searched: string) =>
+          `${symbol}: range open. χ² stays as good up to the edge of the search (${searched}).`,
+        gapAtZero: (symbol: string) =>
+          `${symbol} at 300 K is 0, the edge of the search: ${symbol} < 0 was not tried.`,
+        pastSteps: (symbol: string, checked: string) =>
+          `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
+        profileFailed: (symbol: string) =>
+          `${symbol}: range not found, as a fit on the way failed.`,
+        value: (symbol: string, value: string) => `${symbol} ${value}`,
+        lowerFit: (layout: string) =>
+          `A layout with a lower χ² was found while checking the range (${layout}).`,
+        equalFit: (layout: string) =>
+          `Another layout fits as well (${layout}).`,
+      },
       typesTie:
         "n-type and p-type fit about equally well; the values shown are one of the two solutions.",
       budgetReached:
@@ -811,7 +841,7 @@ export const SESSION_STRINGS = {
       fromNet: (minK: string, maxK: string) =>
         `the neural net's guess from its net for ${minK}-${maxK} K where it gave a value, else the fit screen`,
       fromNumerical:
-        "the start estimated from the data (carrier type from S, a quick fit on a few points) where it gave a value, else the fit screen",
+        "the start estimated from the data (explicit DPB: the neural net's best layout, or the carrier type from S; other models: the carrier type from S and a quick fit on a few points) where it gave a value, else the fit screen",
       fromScreen: "the values on the fit screen",
       start: (source: string, values: string) =>
         `Start values, from ${source}: ${values}`,
@@ -969,7 +999,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best; a χ² window, the same for the fitted band layouts.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1038,6 +1068,13 @@ export const SESSION_STRINGS = {
         highOpen: boolean,
       ) =>
         `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (grid window)`,
+      netRange: (
+        low: string,
+        high: string,
+        lowOpen: boolean,
+        highOpen: boolean,
+      ) =>
+        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (χ² window)`,
       plusMinus: (error: string) => `± ${error}`,
       atMost: (value: string) => `≤ ${value}`,
       atLeast: (value: string) => `≥ ${value}`,
@@ -1086,11 +1123,24 @@ export const SESSION_STRINGS = {
         band: number,
       ) =>
         `Grid of ${String(points)} band ${String(band)} layouts, ${String(refined)} best refined, ${elapsed} s`,
+      searchNet: (
+        proposals: number,
+        refined: number,
+        elapsed: string,
+        band: number,
+      ) =>
+        proposals === 0
+          ? `Neural net gave no band ${String(band)} layouts; start values fitted, ${elapsed} s`
+          : `Neural net: ${String(proposals)} band ${String(band)} ${proposals === 1 ? "layout" : "layouts"}, ${String(refined)} best refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
         `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
       noneGrid: (kept: boolean, band: number, offset: string) =>
         kept
           ? `Other band ${String(band)} layouts with a χ² as good are the ± range of ${offset} and m₂/m₁.`
+          : `Band ${String(band)} is not needed, so no layout of it is reported.`,
+      noneNet: (kept: boolean, band: number, offset: string) =>
+        kept
+          ? `Fitted band ${String(band)} layouts with a χ² as good lie in the range shown for ${offset} and m₂/m₁.`
           : `Band ${String(band)} is not needed, so no layout of it is reported.`,
       noneGrids: (
         searched: readonly [number, number],
@@ -1151,6 +1201,14 @@ export const SESSION_STRINGS = {
         `Grid of ${String(points)} band ${String(band)} layouts`,
       nestedGridText: (offset: string) =>
         `${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
+      nestedNet: (proposals: number, band: number) =>
+        proposals === 0
+          ? `Neural net: no band ${String(band)} layouts`
+          : `Neural net: ${String(proposals)} band ${String(band)} ${proposals === 1 ? "layout" : "layouts"}`,
+      nestedNetText: (offset: string, proposals: number) =>
+        `${proposals === 0 ? "Only the start values tried" : "Layouts proposed from the data, and the start values"}; ${offset} and m₂/m₁ held at each, the rest fitted from S, then from all data`,
+      nestedRefinedNetText: (offset: string) =>
+        `${offset} and m₂/m₁ free near each, moved on while the minimum lies on an edge of its box`,
       nestedRefined: (count: number) =>
         `${String(count)} best ${count === 1 ? "minimum" : "minima"} refined`,
       nestedRefinedText: (offset: string) =>

@@ -1,13 +1,20 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type SessionState, useSessionStore } from "@entities/session";
+import {
+  type LiveCalc,
+  type LiveCurves,
+  type SessionState,
+  useSessionStore,
+} from "@entities/session";
+import type { Schema } from "@shared/api";
 
 import { FIT_TAIL_MS, SETTLE_MS } from "../api/glide";
 import {
   MAX_GLIDE_POINTS,
   useChartMotion,
   useFitMotion,
+  useGlidingCurves,
   useGlidingValues,
 } from "./use-glide";
 
@@ -81,6 +88,91 @@ describe("useGlidingValues", () => {
       });
     }
     expect(result.current.a).toBeGreaterThan(20);
+  });
+});
+
+describe("useGlidingCurves", () => {
+  const FIT = useSessionStore.getState().fit;
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    useSessionStore.setState({ fit: FIT });
+  });
+
+  const calc = (value: number, state: Partial<LiveCalc> = {}): LiveCalc => ({
+    result: {
+      temperature_k: [100],
+      curves: { s: [value] },
+    } as unknown as Schema<"CalcResponse">,
+    busy: false,
+    error: null,
+    ...state,
+  });
+  const EMPTY: LiveCalc = { result: null, busy: false, error: null };
+  const withDerived = (measured: LiveCalc) =>
+    ({
+      measured,
+      derived: new Proxy({}, { get: () => EMPTY }),
+    }) as unknown as LiveCurves;
+  const glide = (first: LiveCalc) => {
+    const { result, rerender } = renderHook(
+      ({ curves }) => useGlidingCurves(curves, true).measured,
+      { initialProps: { curves: withDerived(first) } },
+    );
+
+    return {
+      value: () => result.current.result?.curves.s?.[0],
+      behind: () => result.current.behind === true,
+      show: (next: LiveCalc) => {
+        rerender({ curves: withDerived(next) });
+      },
+    };
+  };
+
+  it("is behind until the glide ends on the answer", () => {
+    const chart = glide(calc(1));
+    chart.show(calc(100));
+    expect(chart.value()).toBe(1);
+    expect(chart.behind()).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS + 100);
+    });
+    expect(chart.value()).toBe(100);
+    expect(chart.behind()).toBe(false);
+  });
+
+  it("puts a curve that was outdated in place at once", () => {
+    const old = calc(1);
+    const chart = glide(old);
+    chart.show({ ...old, outdated: true });
+    chart.show(calc(100));
+    expect(chart.value()).toBe(100);
+    expect(chart.behind()).toBe(false);
+    // The next answer glides again.
+    chart.show(calc(50));
+    expect(chart.value()).toBe(100);
+  });
+
+  it("glides through a fit's iterations, however late", () => {
+    useSessionStore.setState({
+      fit: {
+        status: "running",
+        iteration: 1,
+        lastStart: null,
+        lastParameters: null,
+      } as unknown as SessionState["fit"],
+    });
+    const old = calc(1);
+    const chart = glide(old);
+    chart.show({ ...old, outdated: true });
+    chart.show(calc(100));
+    expect(chart.value()).toBe(1);
   });
 });
 

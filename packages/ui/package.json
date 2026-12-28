@@ -11,7 +11,8 @@
     "./site-header": "./src/header/site-header.tsx",
     "./site-header.astro": "./src/header/site-header.astro",
     "./language": "./src/header/language.ts",
-    "./header-model": "./src/header/model.ts"
+    "./header-model": "./src/header/model.ts",
+    "./theme": "./src/theme/theme.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
