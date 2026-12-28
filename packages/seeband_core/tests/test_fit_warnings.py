@@ -339,3 +339,17 @@ def test_a_two_step_fit_judges_no_trend_after_an_s_step_cut_short(
     issues = _two_step_result(request, s_step, other, ["fermi_energy"]).known_issues
     assert (fw.misses_trend_id("seebeck") in issues) is kept
     assert fw.few_points_id("hall") in issues
+
+
+@pytest.mark.parametrize(
+    ("fitted", "missed"),
+    [
+        ([-1.0, -2.0, -3.0, 1.0], True),
+        ([-1.0, -2.0, 3.0, 1.0], False),
+        ([1.0, 2.0, 3.0, 4.0], False),
+    ],
+)
+def test_the_hall_sign_is_missed_at_more_than_half_the_points(
+    fitted: list[float], missed: bool
+) -> None:
+    assert fw.hall_sign_missed(np.array([1.0, 2.0, 3.0, 4.0]), np.array(fitted)) is missed

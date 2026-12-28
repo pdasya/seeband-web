@@ -324,8 +324,18 @@ class EngineFit:
         del values
         return ()
 
+    def _fitted_hall(self, values: Mapping[str, float]) -> np.ndarray | None:
+        if not self.mixed_types or "hall" not in self.data:
+            return None
+        try:
+            return np.asarray(self.predict(values)["hall"], dtype=float)
+        except OutsideDomain:
+            return None
+
     # One band, with no carriers of another band or type (`fit_warnings.DATA_SUGGEST_BIPOLAR`).
     single_band: bool = False
+    # Bands of both types (`fit_warnings.HALL_SIGN_MISSED`).
+    mixed_types: bool = False
 
     # Whether a result reports the χ² profiles of its band offsets (`profiled`); a caller that
     # refits the same problem again, such as a two-step fit's rounds, can leave them to the last.
@@ -484,6 +494,7 @@ class EngineFit:
             interpolated,
             self.single_band,
             at_minimum=status in ("converged", "not_determined"),
+            fitted_hall=self._fitted_hall(values),
         )
         return FitResult(
             parameters=values,

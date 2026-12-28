@@ -15,6 +15,9 @@ A fit converges when its search stops, which says nothing about whether the data
   fall of S past 771 K on 930 K data (Pb0.98Na0.02Te). Two bands of one type are left out:
   carriers moving between them can halve R_H, and band-dependent crossovers can turn S over.
   Dopants that ionize with temperature also add carriers, so the text names both causes.
+- `hall_sign_missed`: bands of both types, and the fitted R_H has the other sign than the measured
+  R_H at more than half its points. Such bands can give S and R_H opposite signs, but so does a
+  file that holds |R_H| or another sign convention; bands of one type are checked on data load.
 
 None is a known error of a formula, so none has a fix.
 """
@@ -43,6 +46,7 @@ SCATTER_FLOOR = 0.005
 SIGN_RUN = 3
 SIGN_ERRORS = 2.0
 DATA_SUGGEST_BIPOLAR = "data_suggest_bipolar"
+HALL_SIGN_MISSED = "hall_sign_missed"
 # The issue that introduced these checks: they describe the data and the result, so nothing fixes
 # them.
 CHECKS_ISSUE = "#380"
@@ -62,10 +66,13 @@ def misses_trend_id(quantity: Quantity) -> str:
 
 
 def declared(
-    mode_ids: tuple[str, ...], quantities: tuple[Quantity, ...], single_band: bool
+    mode_ids: tuple[str, ...],
+    quantities: tuple[Quantity, ...],
+    single_band: bool,
+    mixed_types: bool = False,
 ) -> tuple[KnownIssue, ...]:
     """The cautions a fit in `mode_ids` can carry, for each of its `quantities`; the bipolar one
-    only in a single-band model."""
+    only in a single-band model, the R_H sign one only where bands can be of both types."""
     issues = []
     for q in quantities:
         issues.append(
@@ -109,7 +116,30 @@ def declared(
                 "R_H changes sign: carriers may be added with temperature.",
             )
         )
+    if mixed_types and "hall" in quantities:
+        issues.append(
+            KnownIssue(
+                id=HALL_SIGN_MISSED,
+                severity="caution",
+                fixed_by=CHECKS_ISSUE,
+                fit_modes=mode_ids,
+                curve_kinds=("measured",),
+                columns=(_COLUMNS["hall"],),
+                affects_fit=True,
+                condition="fit_result",
+                explanation="Bands of both types, and the fitted R_H has the other sign than the "
+                "measured R_H at most points: the file may hold |R_H| or another sign convention.",
+            )
+        )
     return tuple(issues)
+
+
+def hall_sign_missed(measured: np.ndarray, fitted: np.ndarray) -> bool:
+    """Whether the fitted R_H has the other sign than the measured R_H at more than half the points
+    where both have a sign (`HALL_SIGN_MISSED`)."""
+    m, f = np.sign(np.asarray(measured, dtype=float)), np.sign(np.asarray(fitted, dtype=float))
+    signed = (m != 0) & (f != 0)
+    return bool(np.count_nonzero(signed & (m != f)) * 2 > np.count_nonzero(signed))
 
 
 def _trend(residuals: np.ndarray, runs_z: float | None, chi2: float, counted: int) -> bool:
@@ -205,8 +235,10 @@ def quality_issues(
     interpolated: Mapping[Quantity, bool],
     single_band: bool,
     at_minimum: bool,
+    fitted_hall: np.ndarray | None = None,
 ) -> tuple[str, ...]:
-    """The cautions that apply to a result: per quantity, then the bipolar one.
+    """The cautions that apply to a result: per quantity, the bipolar one, then the R_H sign one
+    where `fitted_hall` (R_H of a fit with bands of both types, at the measured points) is given.
 
     The trend is not judged on interpolated points, whose residual signs are not independent, nor
     unless `at_minimum`."""
@@ -222,6 +254,9 @@ def quality_issues(
             issues.append(misses_trend_id(q))
     if single_band and carriers_added(data, data_sigma):
         issues.append(DATA_SUGGEST_BIPOLAR)
+    hall = data.get("hall")
+    if fitted_hall is not None and hall is not None and hall_sign_missed(hall[1], fitted_hall):
+        issues.append(HALL_SIGN_MISSED)
     return tuple(issues)
 
 
@@ -229,6 +264,7 @@ __all__ = [
     "CHECKS_ISSUE",
     "DATA_SUGGEST_BIPOLAR",
     "FEW_POINTS",
+    "HALL_SIGN_MISSED",
     "HALL_FALL",
     "SCATTER_FLOOR",
     "SCATTER_POINTS",
@@ -244,6 +280,7 @@ __all__ = [
     "point_scatter",
     "declared",
     "few_points_id",
+    "hall_sign_missed",
     "misses_trend_id",
     "quality_issues",
 ]

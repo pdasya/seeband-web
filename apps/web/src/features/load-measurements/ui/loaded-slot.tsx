@@ -268,7 +268,7 @@ const LoadedCard = ({
       {(data.signFlipped === true || signConflict !== null) && (
         <SignNotice
           flipped={data.signFlipped === true}
-          hallPositiveOnN={signConflict === "hall_positive_on_n"}
+          conflict={signConflict}
           onFlip={onFlip}
         />
       )}
