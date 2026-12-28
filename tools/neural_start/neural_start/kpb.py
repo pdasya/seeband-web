@@ -110,6 +110,8 @@ def draw_structure(rng: np.random.Generator) -> KpbStructure:
     gap = _log_uniform(rng, *KANE_GAP_EV)
     scattering = str(rng.choice(SCATTERING, p=np.array(SCATTERING_WEIGHTS)))
     mode = str(rng.choice(MODES, p=np.array(MODE_WEIGHTS)))
+    if mode == "kpb_s":
+        scattering = scattering.removesuffix("GB")
     amplitude, weight, gb_ratio, gb_barrier = 1.0, 1.0, 0.0, 0.0
     if mode != "kpb_s":
         bounds = mode_bounds(mode, scattering)

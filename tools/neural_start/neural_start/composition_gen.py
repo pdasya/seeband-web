@@ -211,9 +211,12 @@ def labels(s: Drawn) -> dict[str, float]:
 
 
 def _call(s: Drawn, quantity: str, t: np.ndarray) -> np.ndarray:
-    mode = "s" if quantity == "seebeck" else s.core_mode
+    """Every quantity in the structure's own mode, as the site's fit computes it: where ρ is fitted,
+    S also depends on the weights, crossovers and grain boundaries."""
     with np.errstate(all="ignore"):
-        curves = composition_curves(s.composition(), t, s.scattering, mode, s.amplitude)
+        curves = composition_curves(
+            s.composition(), t, s.scattering, s.core_mode, s.amplitude, structural_s_only=False
+        )
     return np.asarray(curves[_CURVE[quantity]], dtype=float)
 
 

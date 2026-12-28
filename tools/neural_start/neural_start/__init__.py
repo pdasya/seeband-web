@@ -5,3 +5,9 @@ DPB, and never changes it. The plan is `neural-start-plan-v3.md` (v3.1) in the p
 """
 
 GENERATOR_VERSION = "0.2.0"
+# KPB and TPB (`composition_gen`). 0.3.0: S in the structure's own mode.
+COMPOSITION_VERSION = "0.3.0"
+
+
+def generator_version(model: str) -> str:
+    return GENERATOR_VERSION if model == "dpb" else COMPOSITION_VERSION

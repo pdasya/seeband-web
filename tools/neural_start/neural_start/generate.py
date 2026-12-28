@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from neural_start import GENERATOR_VERSION
+from neural_start import generator_version
 from neural_start.labels import compute_labels
 from neural_start.priors import (
     CONFIGURATIONS,
@@ -281,7 +281,7 @@ def generate(
     if progress:
         print()
     index = {
-        "generator_version": GENERATOR_VERSION,
+        "generator_version": generator_version(model),
         "commit": _git_commit(),
         "seed": seed,
         "count": count,
@@ -329,7 +329,7 @@ def _previous(
         old.get("slope", False),
         old.get("model", "dpb"),
     )
-    wanted = (seed, GENERATOR_VERSION, slope, model)
+    wanted = (seed, generator_version(model), slope, model)
     if found != wanted or old["count"] > count:
         raise SystemExit(
             f"{out_dir} holds {old['count']} structures of (seed, generator, slope, model) "

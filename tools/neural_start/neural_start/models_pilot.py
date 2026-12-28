@@ -16,8 +16,10 @@ from pathlib import Path
 
 import numpy as np
 
+from neural_start import generator_version
+from neural_start.composition_checks import check_site_model
 from neural_start.features import Examples, held_out
-from neural_start.generate import GENERATOR_VERSION, generate, load
+from neural_start.generate import generate, load
 
 TRAIN_SEED, TEST_SEED = 1, 2
 VAL_FRACTION, VAL_BLOCK = 0.05, 200_000
@@ -55,7 +57,7 @@ def _dataset(path: Path, model: str, count: int, seed: int, processes: int) -> d
         generate(path, count, seed, processes, model=model)
     index = json.loads(index_path.read_text())
     found = (index["count"], index["seed"], index["generator_version"], index.get("model"))
-    if found != (count, seed, GENERATOR_VERSION, model):
+    if found != (count, seed, generator_version(model), model):
         raise SystemExit(f"{path} holds {found}; this run asks for {(count, seed, model)}")
     _say(
         f"{model}: {count} structures (seed {seed}) in {index['seconds'] / 60:.0f} min "
@@ -89,6 +91,10 @@ def run_model(
     folder = out / model
     folder.mkdir(parents=True, exist_ok=True)
     build, conditions, targets = _features(model)
+    check = check_site_model(model)
+    _say(f"{model}: curves against the site's fit model: {check.summary}")
+    if not check.passed:
+        raise SystemExit(f"{model}: the generator differs from the site's fit model; no data made")
     tr_data = _dataset(folder / "data_train", model, train_count, TRAIN_SEED, processes)
     te_data = _dataset(folder / "data_test", model, test_count, TEST_SEED, processes)
     tr = _examples(tr_data, build, folder / "examples_train.npz")
@@ -153,7 +159,7 @@ def run_model(
                 "model": model,
                 "test_seed": TEST_SEED,
                 "test_count": test_count,
-                "generator_version": GENERATOR_VERSION,
+                "generator_version": generator_version(model),
                 "noise_seed": NOISE_SEED,
                 "code_commit": _commit(),
             },
