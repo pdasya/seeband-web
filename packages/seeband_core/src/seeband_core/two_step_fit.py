@@ -579,9 +579,13 @@ def _two_step_result(
                     )
                 )
             )
+            curve = engine.curve_chi2
             engine = replace(
                 engine,
                 dof=max(dof, 0),
+                curve_chi2=None
+                if curve is None
+                else replace(curve, reduced_chi2=curve.chi2 / dof if dof > 0 else None),
                 reduced_chi2=(
                     engine.chi2 / dof if engine.reduced_chi2 is not None and dof > 0 else None
                 ),

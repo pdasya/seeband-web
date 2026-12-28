@@ -457,3 +457,71 @@ def test_at_most_three_distinct_band_solutions_are_tried():
     )
     # The best, the one-band solution and the first other one; the near twin is the same solution.
     assert seconds == [-800.0, 18000.0, 9000.0]
+
+
+def _curve_chi2(result, data, weight: float = 1.0) -> dict[str, float]:
+    engine = result.diagnostics.engine
+    curves = (
+        registry.get("dpb")
+        .calculate(
+            CurveRequest(
+                "dpb_s_rho_rh",
+                dict(result.parameters),
+                float(T[0]),
+                float(T[-1]),
+                len(T),
+                "acPh",
+                explicit_bands=VB_CB,
+            )
+        )
+        .curves
+    )
+    found = {}
+    for q, measured in data.items():
+        curve = np.asarray(curves[CURVE_NAMES[q]])
+        error = engine.errors[q]
+        sigma = (
+            error
+            if engine.error_model == "absolute"
+            else np.hypot(error * curve, engine.error_floors[q])
+        )
+        found[q] = float(np.sum(((curve - measured.values) / sigma) ** 2)) * weight
+    return found
+
+
+@pytest.mark.parametrize("how", ["joint", "seebeck"])
+def test_the_curve_chi2_of_dpb_takes_its_errors_from_the_returned_curves(how):
+    result = registry.get("dpb").fit(_request("dpb_s_rho_rh", band_parameters_from=how))
+    engine = result.diagnostics.engine
+    expected = _curve_chi2(result, _data("dpb_s_rho_rh"))
+    assert engine.curve_chi2.by_quantity == pytest.approx(expected, rel=1e-8, abs=1e-10)
+    assert engine.curve_chi2.chi2 == pytest.approx(sum(expected.values()), rel=1e-8)
+    assert engine.curve_chi2.reduced_chi2 == pytest.approx(
+        engine.curve_chi2.chi2 / engine.dof, rel=1e-12
+    )
+
+
+def test_the_curve_chi2_counts_interpolated_points_as_the_measured_ones():
+    counted = {"seebeck": 3, "resistivity": 3, "hall": 3}
+    result = registry.get("dpb").fit(_request("dpb_s_rho_rh", measured_points=counted))
+    expected = _curve_chi2(result, _data("dpb_s_rho_rh"), weight=3 / len(T))
+    found = result.diagnostics.engine.curve_chi2.by_quantity
+    assert found == pytest.approx(expected, rel=1e-8, abs=1e-10)
+
+
+def test_absolute_errors_do_not_follow_the_curves_so_both_chi2_are_equal():
+    scales = {"seebeck": 5e-6, "resistivity": 1e-6, "hall": 1e-9}
+    result = registry.get("dpb").fit(_request("dpb_s_rho_rh", error_scales=scales))
+    engine = result.diagnostics.engine
+    assert engine.curve_chi2.chi2 == pytest.approx(engine.chi2, rel=1e-8)
+    assert engine.curve_chi2.by_quantity == pytest.approx(
+        _curve_chi2(result, _data("dpb_s_rho_rh")), rel=1e-8, abs=1e-10
+    )
+
+
+def test_no_degrees_of_freedom_leaves_the_curve_chi2_without_a_reduced_one():
+    # 5 points counted, less A, B and the three band parameters.
+    result = registry.get("dpb").fit(_request(measured_points={"seebeck": 3, "resistivity": 2}))
+    engine = result.diagnostics.engine
+    assert engine.dof == 0
+    assert engine.curve_chi2.reduced_chi2 is None and engine.curve_chi2.chi2 > 0
