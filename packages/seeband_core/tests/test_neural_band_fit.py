@@ -543,3 +543,17 @@ def test_a_fixed_density_start_still_takes_its_mass_from_r_h():
     )
     request = dataclasses.replace(request, bounds=bounds | {"m1": Bounds(0.01, 100.0)})
     assert net_start("dpb", request, request.start)["m1"] == pytest.approx(6.0, rel=0.1)
+
+
+def test_the_curve_chi2_of_a_nested_fit_is_that_of_its_returned_curves():
+    # A flatter ρ than the bands of S give, so that the fit misses it.
+    data = dict(_request().measurements)
+    data["resistivity"] = Measurement(T, data["resistivity"].values * (1.1 + 0.4 * T[0] / T))
+    result = registry.get("dpb").fit(_request(measurements=data))
+    engine = result.diagnostics.engine
+    curves = _request(truth=dict(result.parameters)).measurements
+    for q, measured in data.items():
+        sigma = np.hypot(engine.errors[q] * curves[q].values, engine.error_floors[q])
+        expected = float(np.sum(((curves[q].values - measured.values) / sigma) ** 2))
+        assert engine.curve_chi2.by_quantity[q] == pytest.approx(expected, rel=1e-8, abs=1e-10)
+    assert engine.curve_chi2.chi2 > 1.0

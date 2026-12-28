@@ -115,7 +115,7 @@ export const reducedChi2 = (
   };
 };
 
-/** That of the curves shown; a session from before the fit gave it has only the one minimised. */
+/** χ² of the curves shown; sessions saved before `curve_chi2` have only the one minimised. */
 const engineChi2 = (engine: EngineReport): ReturnType<typeof reducedChi2> => {
   if (engine.curve_chi2) {
     return reducedChi2({ ...engine.curve_chi2, dof: engine.dof });

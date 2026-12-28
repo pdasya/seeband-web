@@ -479,7 +479,7 @@ export const SESSION_STRINGS = {
           "the quick pass, on a few points of each curve, a two-band run of a three-band fit, or the S step of a two-step fit",
         all: "on all points",
         final: "on all points, errors from the best curves",
-        result: "the result",
+        result: "the result, with the χ² it minimised",
       },
       drop: (value: string) => `χ² lowered by ${value}`,
       atIteration: (iteration: number) => `Iteration ${String(iteration)}`,
@@ -497,7 +497,7 @@ export const SESSION_STRINGS = {
         all: "all points from here",
         final: "errors from the best curves from here",
         start: "another start",
-        result: "the result",
+        result: "the result, with the χ² it minimised",
       },
     },
     resultFailed: "The fit could not finish. Change the values, and try again.",
@@ -608,11 +608,11 @@ export const SESSION_STRINGS = {
       "known_issue.few_points_hall":
         "R_H has only one or two points. The fit can match them exactly, so they do not test the model and its uncertainties rest on them.",
       "known_issue.misses_trend_seebeck":
-        "The model misses the temperature trend of S: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+        "The model misses the temperature trend of S: the misfit is well above the errors and keeps one sign over long runs.",
       "known_issue.misses_trend_resistivity":
-        "The model misses the temperature trend of ρ: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+        "The model misses the temperature trend of ρ: the misfit is well above the errors and keeps one sign over long runs.",
       "known_issue.misses_trend_hall":
-        "The model misses the temperature trend of R_H: χ² per point is above 2 and the misfit keeps one sign over long runs.",
+        "The model misses the temperature trend of R_H: the misfit is well above the errors and keeps one sign over long runs.",
       "known_issue.data_suggest_bipolar":
         "|R_H| falls more than twofold, |S| turns over, or S or R_H changes sign. One band at fixed doping cannot do this: carriers may be added across the gap or from dopants, which this model leaves out.",
       "known_issue.three_band_near_coincident_edges":
@@ -1054,7 +1054,7 @@ export const SESSION_STRINGS = {
       leftOut: (quantities: string) =>
         `${quantities} measured as 0 at every point, not counted.`,
       chi2BeforeLast:
-        "From an older version: the errors are those before the last refinement.",
+        "From an older version: the errors are of the curves before the last refinement.",
       noDof: (chi2: string) => `χ² ${chi2}, with no degrees of freedom left.`,
       chi2Below:
         "Well below 1: the residuals are smaller than the stated errors, which are typical spreads, not this sample's noise.",

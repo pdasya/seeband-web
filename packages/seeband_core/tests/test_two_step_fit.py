@@ -517,3 +517,11 @@ def test_absolute_errors_do_not_follow_the_curves_so_both_chi2_are_equal():
     assert engine.curve_chi2.by_quantity == pytest.approx(
         _curve_chi2(result, _data("dpb_s_rho_rh")), rel=1e-8, abs=1e-10
     )
+
+
+def test_no_degrees_of_freedom_leaves_the_curve_chi2_without_a_reduced_one():
+    # 5 points counted, less A, B and the three band parameters.
+    result = registry.get("dpb").fit(_request(measured_points={"seebeck": 3, "resistivity": 2}))
+    engine = result.diagnostics.engine
+    assert engine.dof == 0
+    assert engine.curve_chi2.reduced_chi2 is None and engine.curve_chi2.chi2 > 0
