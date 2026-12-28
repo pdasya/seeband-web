@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Site: Conventions states the limits of several estimates more exactly: from which A the band
+  picture is in doubt, the gap from the largest S, S of compensated and overlapping bands, and
+  grain boundaries (what E_b and G mean in a degenerate sample, and the jump of S near n = p).
+  The formula of κ_bip now cites Wang et al. 2015 and Thesberg et al. 2017 instead of Price 1956,
+  which does not contain it. No calculated number changes.
+
 - Core and web: the results show χ² and χ²/dof of the final curves, with errors from these same
   curves. Until now the errors were those from before the last refinement, so χ² was off by over
   10 % in 11 of 22 published DPB fits, mostly too large and through ρ. No fitted value, status or

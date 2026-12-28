@@ -148,7 +148,7 @@ def test_the_bipolar_curves_are_the_spread_of_band_seebeck(scattering):
     """#312: κ_bip = (ΣwᵢSᵢ² − S²)σT, from the public by-band curves; L_bip is not reported.
 
     `seebeck_by_band` gives wᵢSᵢ and `electrical_conductivity_by_band` σᵢ, so ΣwᵢSᵢ² =
-    Σ(wᵢSᵢ)²/wᵢ. For two bands this is Price's w₁w₂(S₁ − S₂)².
+    Σ(wᵢSᵢ)²/wᵢ. For two bands this is w₁w₂(S₁ − S₂)².
     """
     weighted = np.array(list(curves("tpb_s_rho", "seebeck_by_band", scattering).curves.values()))
     sigma = np.array(

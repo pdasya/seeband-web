@@ -80,7 +80,7 @@ LORENZ_BAND_CURVES = (
     "lorenz_number_band_1_w_ohm_per_k2",
     "lorenz_number_band_2_w_ohm_per_k2",
 )
-# L_bip = Σwᵢ(Sᵢ − S)², for two bands w₁w₂(S₁ − S₂)² (Price 1956), which the bipolar heat
+# L_bip = Σwᵢ(Sᵢ − S)², for two bands w₁w₂(S₁ − S₂)² (Wang 2015, srep10136), which the bipolar heat
 # current carries. L leaves it out.
 LORENZ_BIPOLAR_CURVE = "lorenz_number_bipolar_w_ohm_per_k2"
 # The limits of one band's L: (π²/3)(k/e)² when degenerate, (λ + 2)(k/e)² when nondegenerate.
