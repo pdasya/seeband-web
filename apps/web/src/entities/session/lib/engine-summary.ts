@@ -82,7 +82,7 @@ const errorsText = (report: StatedErrorChi2): string => {
  * minimum.
  */
 export const reducedChi2 = (
-  report: EngineReport | StatedErrorChi2,
+  report: Pick<EngineReport, "chi2" | "dof" | "reduced_chi2"> | StatedErrorChi2,
   stated = false,
 ): {
   value: string;
@@ -112,6 +112,22 @@ export const reducedChi2 = (
     detail: stated
       ? text.chi2VerifiedDetail(chi2, report.dof, errors, reading)
       : text.chi2Detail(chi2, report.dof, reading),
+  };
+};
+
+/** χ² of the curves shown; sessions saved before `curve_chi2` have only the one minimised. */
+const engineChi2 = (engine: EngineReport): ReturnType<typeof reducedChi2> => {
+  if (engine.curve_chi2) {
+    return reducedChi2({ ...engine.curve_chi2, dof: engine.dof });
+  }
+  const { value, detail } = reducedChi2(engine);
+
+  return {
+    value,
+    detail:
+      engine.error_model === "relative"
+        ? `${detail} ${text.chi2BeforeLast}`
+        : detail,
   };
 };
 
@@ -378,7 +394,8 @@ export const solutionTable = (
   const columns: SolutionColumn[] = [
     {
       label: text.best,
-      chi2: text.chi2Of(shown(report.chi2)),
+      // Only differences here: they are of the χ² the fit minimised, not of the one shown above.
+      chi2: text.deltaChi2Of(shown(0)),
       status: bestStatus(fit.result.status),
       start: startText(report.best_start, report.starts_requested),
     },
@@ -464,7 +481,11 @@ export const searchFacts = (
         .map(([q, a]) =>
           interpolated
             ? text.noRuns(symbol(q))
-            : text.chi2Points(symbol(q), shown(a.chi2), a.points),
+            : text.chi2Points(
+                symbol(q),
+                shown(report.curve_chi2?.by_quantity[q] ?? a.chi2),
+                a.points,
+              ),
         )
         .join(" · "),
     },
@@ -495,7 +516,7 @@ export const fitChi2 = (
   const engine = engineReport(fit);
 
   if (engine !== null) {
-    return reducedChi2(engine);
+    return engineChi2(engine);
   }
   const stated = statedErrorChi2(fit);
 

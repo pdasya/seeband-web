@@ -519,7 +519,12 @@ misalignment voltage; for ρ, and at least for the others, it is
 $0.01\,\varepsilon_q\max_k|y_{qk}|$. It keeps S or $R_H$ near a sign change
 from weighing like an exact point. The search weighs by the measured values,
 and the best result is then reweighted once by its own curves and refined
-again, since weights from the data would favour low measured values. A request may set its own
+again, since weights from the data would favour low measured values. This
+$\chi^2$, with the errors of the best curves before that last refinement, is the
+sum the fit minimises. Its solutions, windows, standard errors and cautions are
+judged by it. The results page shows the $\chi^2$ of the final curves with errors
+from these same curves, which decides nothing. A curve far above the data
+also has wide errors, so neither sum compares two different curves fairly. A request may set its own
 $\varepsilon_q$, or absolute errors in SI units for every quantity instead; the
 fit records the error model it used. $\chi^2/\text{dof}$ near 1 then means
 that the residuals are as large as the stated errors, and the fit reports it
@@ -532,8 +537,7 @@ so an engine fit adds cautions that read the result against the data
 `few_points_<q>`: a quantity with one or two measured points, which the fit can
 match exactly, so they test nothing and the uncertainty of what they set rests
 on them. `misses_trend_<q>`, on a converged or not-determined result only: χ²
-per point above 2 (where the $\chi^2/\text{dof}$ reading turns to "above the
-stated errors") together with residuals that keep one sign, a runs score at or
+per point above 2, of the $\chi^2$ the fit minimised, together with residuals that keep one sign, a runs score at or
 below −2 or one sign on all of at least 6 points ($2^{1-n}$ = 3 %);
 interpolated points are not judged. `data_suggest_bipolar`, in SPB and SKB only:
 $|R_H|$ falls more than twofold between the lowest and the highest temperature
@@ -620,7 +624,8 @@ keeps each band's conductivity prefactor. Every solution is therefore put in
 one order before solutions are compared, with the band nearest the gap first
 within a class (the highest valence edge, the lowest conduction edge), and only
 where the curves agree to $10^{-9}$. Other minima within
-$\Delta\chi^2=4\max(1,\chi^2/\text{dof})$ are reported as alternatives.
+$\Delta\chi^2=4\max(1,\chi^2/\text{dof})$, of the $\chi^2$ the fit minimised,
+are reported as alternatives.
 
 $m_1$ is fitted only with Hall data, and $b_2$, $b_3$ and $r_i$ only with
 resistivity. Their default bounds, $b_i$ from 0.1 to 10 (in its logarithm)

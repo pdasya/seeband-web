@@ -205,6 +205,11 @@ const ENGINE = {
   chi2: 12.64,
   dof: 45,
   reduced_chi2: 0.281,
+  curve_chi2: {
+    chi2: 21.6,
+    reduced_chi2: 0.48,
+    by_quantity: { seebeck: 8.4, resistivity: 13.2 },
+  },
   adequacy: {
     seebeck: {
       chi2: 7.1,
@@ -297,8 +302,11 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   await finishWith(page, ENGINE_RESULT);
   await toResults(page);
 
-  await expect(kpi(page, "χ²/dof")).toContainText("0,28");
-  await expect(kpi(page, "χ²/dof")).toContainText("45 degrees of freedom");
+  await expect(kpi(page, "χ²/dof")).toContainText("0,48");
+  await expect(kpi(page, "χ²/dof")).toContainText(
+    "χ² 21,6 on 45 degrees of freedom",
+  );
+  await expect(page.getByText("S 8,4/25 · ρ 13,2/25")).toBeVisible();
   await expect(row(page, "Eg")).toContainText("± 0,001077 eV");
   await expect(row(page, "m₂/m₁")).toContainText("0,5 to 0,9");
   await expect(row(page, "m₂/m₁")).toContainText("differs between solutions");
@@ -309,6 +317,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
   });
   await expect(solutions.getByRole("columnheader")).toHaveCount(4);
   await expect(solutions).toContainText("not refined · start 3 of 8");
+  await expect(solutions).toContainText("Δχ² 0");
   await expect(solutions.locator("tr[data-varies]")).toHaveCount(2);
   await expect(
     page.getByText("2 other solutions are within Δχ² of the best.", {

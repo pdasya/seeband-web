@@ -8,6 +8,13 @@
   The formula of κ_bip now cites Wang et al. 2015 and Thesberg et al. 2017 instead of Price 1956,
   which does not contain it. No calculated number changes.
 
+- Core and web: the results show χ² and χ²/dof of the final curves, with errors from these same
+  curves. Until now the errors were those from before the last refinement, so χ² was off by over
+  10 % in 11 of 22 published DPB fits, mostly too large and through ρ. No fitted value, status or
+  choice changes: those still read the χ² the fit minimised, which the iteration log shows. Other
+  solutions list only their Δχ² of that χ². The API gives the new sums as
+  `diagnostics.engine.curve_chi2`; a session saved before says that its χ² is the older one.
+
 - Core and web: the neural net's explicit DPB fit with a valence and a conduction band searches
   gaps from 0 instead of 0.03 eV, so a narrow gap no longer ends on 0.03 eV. On 150 synthetic
   curves with a gap of 0 to 0.1 eV, from the site's own equations with acoustic phonons, the gap

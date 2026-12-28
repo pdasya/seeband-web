@@ -519,7 +519,8 @@ points out of the box and past which χ² would fall by at least 1 (#325). Two
 bands of one type and different valley counts are an exact twin, listed among
 the alternatives as `exact_twin`. `accepted` records `error_model`, `errors`, `budget_s`, `starts` and
 `seed`; `diagnostics.engine` holds χ², dof, χ²/dof, each quantity's χ² and
-residual sign runs, the start counts, whether the result was relabelled, and
+residual sign runs, all of the χ² the fit minimised, `curve_chi2` with the
+errors of the returned curves instead, which the results page shows, the start counts, whether the result was relabelled, and
 alternative minima within the stated Δχ²; `diagnostics.objectives` gives the
 joint χ² and each quantity's own sum; `parameter_errors` holds local standard
 errors of a converged fit. Other algorithms refuse these fields

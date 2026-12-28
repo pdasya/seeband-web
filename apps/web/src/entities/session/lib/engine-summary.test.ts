@@ -237,6 +237,7 @@ describe("solutionTable", () => {
       "refined",
       "exact_twin",
     ]);
+    expect(table?.columns[0]?.chi2).toBe("Δχ² 0");
     expect(table?.columns[1]?.chi2).toBe("Δχ² +0,0658");
     expect(table?.columns[1]?.start).toBe("from your start");
     // A twin is the best relabelled, so it names the best, not a start.
@@ -284,6 +285,24 @@ describe("solutionTable", () => {
 });
 
 describe("searchFacts", () => {
+  test("gives χ² per quantity of the final curves, where the fit has it", () => {
+    const facts = searchFacts(
+      {
+        ...ENGINE,
+        curve_chi2: {
+          chi2: 660,
+          reduced_chi2: 10,
+          by_quantity: { seebeck: 100, resistivity: 500, hall: 60 },
+        },
+      },
+      (q) => q,
+    );
+
+    expect(facts[2]?.value).toBe(
+      "seebeck 100/25 · resistivity 500/25 · hall 60/25",
+    );
+  });
+
   test("says how the search went, the error model, χ²/n and runs, untested runs included", () => {
     const facts = searchFacts(ENGINE, (q) => q);
     expect(facts[0]?.value).toBe(
@@ -407,8 +426,39 @@ describe("statedErrorChi2", () => {
 });
 
 describe("fitChi2", () => {
+  test("an engine fit shows the χ² of its final curves, an older session the one it kept", () => {
+    const tile = (engine: EngineReport) =>
+      fitChi2(
+        {
+          status: "done",
+          result: {
+            ...RESULT,
+            diagnostics: { ...RESULT.diagnostics, engine },
+          },
+        } as never,
+        false,
+      );
+    const now = tile({
+      ...ENGINE,
+      curve_chi2: {
+        chi2: 660,
+        reduced_chi2: 10,
+        by_quantity: { seebeck: 100, resistivity: 500, hall: 60 },
+      },
+    });
+
+    expect(now?.value).toBe("10");
+    expect(now?.detail).toContain("χ² 660 on 66 degrees of freedom");
+    expect(now?.detail).not.toContain("older version");
+    expect(tile(ENGINE)?.value).toBe("0,19");
+    expect(tile(ENGINE)?.detail).toContain("older version");
+    expect(tile({ ...ENGINE, error_model: "absolute" })?.detail).not.toContain(
+      "older version",
+    );
+  });
+
   test("an engine fit shows its χ²/dof, but not on interpolated data", () => {
-    expect(fitChi2(done, false)).toEqual(reducedChi2(ENGINE));
+    expect(fitChi2(done, false)?.value).toBe(reducedChi2(ENGINE).value);
     expect(fitChi2(done, true)).toBeNull();
   });
 
