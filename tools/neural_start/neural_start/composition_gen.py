@@ -155,7 +155,9 @@ def fermi_energy_for(s: Drawn) -> float:
     """E_F(0) in K that holds the drawn excess at T = 0, by bisection on the monotone excess.
 
     Mixed bands with D = 0 and a gap take the middle of the gap (any E_F inside gives the same
-    state); with overlapping edges D = 0 is the one E_F where both fillings agree.
+    state); with overlapping edges D = 0 is the one E_F where both fillings agree. There the upper
+    end of the last bracket is taken: at the lower one the rounded excess is negative, which would
+    make holes the majority carriers.
     """
     edges = np.asarray(s.offsets_k, dtype=float)
     signs = np.array([SIGN[t] for t in s.types])
@@ -180,7 +182,7 @@ def fermi_energy_for(s: Drawn) -> float:
             lo = mid
         else:
             hi = mid
-    return 0.5 * (lo + hi)
+    return hi if s.density == 0.0 else 0.5 * (lo + hi)
 
 
 def labels(s: Drawn) -> dict[str, float]:
@@ -267,7 +269,8 @@ def gb_parameters(rng: np.random.Generator, bounds: dict) -> tuple[float, float]
 
 def _boundary_side(s: Drawn) -> str:
     """'' unless n = p exactly and rounding of E_F puts the grain boundary on the other carrier type
-    than the core's convention (band 1's): such a structure's curves depend on the rounding."""
+    than the core's convention (band 1's): such a structure's curves depend on the rounding. Rare,
+    as `fermi_energy_for` returns an E_F whose rounded excess is 0 nearly always."""
     if s.density != 0 or not grain_boundary.has_grain_boundary(s.scattering):
         return ""
     excess = zero_temperature_excess(s.composition())

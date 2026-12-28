@@ -35,6 +35,13 @@ else unknown). In the fit stand the net and truth arms hold the window's α and 
 the app arm fits as the site does (α = 0, E_F(0)); `*_unknown` nets get no α and fit with α = 0.
 Every vector is scored under the α it was fitted with.
 
+KPB and TPB (`composition_gen.py`, `kpb.py`, `tpb.py`; `python -m neural_start models`) have their
+own version, `COMPOSITION_VERSION`. Each version's data, examples and nets live in
+`OUT/<model>/<version>/`, so a new version starts from new data. `composition_checks.py` compares the
+curves with the site's fit model before any data are made; `boltzmann.py` is the independent
+calculation the tests use. A window that loses its resistivity is dropped, which thins out lightly
+doped structures in the modes with resistivity.
+
 Run from the repository root:
 
 ```

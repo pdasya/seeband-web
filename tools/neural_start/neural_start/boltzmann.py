@@ -2,8 +2,10 @@
 
 Moments of e²v²τ over each band, with 1/τ from golden-rule prefactors: acoustic phonons ∝ m^1.5·kT·
 √E/b, alloy ∝ m^1.5·√E/b, unscreened ionized impurities ∝ m^-1/2·E^-3/2·M²/b, a Kane band by
-Ravich's acoustic rate with equal deformation potentials. Written for the physics check of
-28.12.2026; SI units, energies of edges and barriers in K.
+Ravich's acoustic rate with equal deformation potentials. SI units, energies of edges and barriers
+in K. The grain-boundary term (majority carriers, bulk energy shape), the meaning of b and of the
+crossovers and the scale of A follow the core's definitions: this checks how they are computed, not
+whether they hold in a material.
 """
 
 from __future__ import annotations

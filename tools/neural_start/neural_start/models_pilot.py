@@ -58,7 +58,8 @@ def _dataset(path: Path, model: str, count: int, seed: int, processes: int) -> d
     index = json.loads(index_path.read_text())
     found = (index["count"], index["seed"], index["generator_version"], index.get("model"))
     if found != (count, seed, generator_version(model), model):
-        raise SystemExit(f"{path} holds {found}; this run asks for {(count, seed, model)}")
+        wanted = (count, seed, generator_version(model), model)
+        raise SystemExit(f"{path} holds {found}; this run asks for {wanted}")
     _say(
         f"{model}: {count} structures (seed {seed}) in {index['seconds'] / 60:.0f} min "
         f"on {index['processes']} processes"
@@ -88,7 +89,8 @@ def run_model(
     from neural_start.evaluate import NOISE_SEED, metrics, noisy_points, predict
     from neural_start.train import TrainConfig, load_net, train
 
-    folder = out / model
+    # Data, examples and nets of another generator version are never picked up.
+    folder = out / model / generator_version(model)
     folder.mkdir(parents=True, exist_ok=True)
     build, conditions, targets = _features(model)
     check = check_site_model(model)
@@ -112,6 +114,7 @@ def run_model(
             patience=8,
             conditions=len(conditions),
             targets=len(targets),
+            generator_version=generator_version(model),
         )
         _say(f"{model}: training flow for at most {budget_min:g} min")
         train(tr, train_index, val_index, config, net_dir)

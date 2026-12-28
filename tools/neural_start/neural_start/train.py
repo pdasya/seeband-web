@@ -34,6 +34,8 @@ class TrainConfig:
     conditions: int = 0
     # Target columns of a model other than DPB (0: DPB's `TARGETS`).
     targets: int = 0
+    # Version of the generator behind the training set ("": not recorded).
+    generator_version: str = ""
 
 
 def device() -> torch.device:

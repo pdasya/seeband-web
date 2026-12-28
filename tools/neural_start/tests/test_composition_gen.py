@@ -4,12 +4,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from neural_start import composition_gen, kpb, kpb_features, tpb, tpb_features
+from neural_start import composition_checks, composition_gen, kpb, kpb_features, tpb, tpb_features
 from neural_start.boltzmann import Transport
 from neural_start.composition_checks import cells, check_site_model
 from neural_start.composition_gen import ConfigurationError, fermi_energy_for, simulate_window
 from neural_start.features import GLOBAL_NAMES
-from neural_start.generate import generate, load, structure_rng
+from neural_start.generate import STATUS, generate, load, structure_rng
 from neural_start.simulate import MIN_POINTS, OK
 from seeband_core.band_composition import composition_curves
 
@@ -26,7 +26,7 @@ def test_curves_are_the_sites_for_every_law_and_mode(model: str) -> None:
 def test_the_site_check_catches_seebeck_in_the_s_only_mode(
     model: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The error of generator 0.2.0: S without boundaries, weights and crossovers."""
+    """S computed without boundaries, weights and crossovers."""
 
     def old(s, quantity, t):
         mode = "s" if quantity == "seebeck" else s.core_mode
@@ -107,16 +107,48 @@ def test_ionized_weights_are_drawn_inside_the_bounds() -> None:
 
 
 @pytest.mark.parametrize("model", MODULES)
-def test_exact_compensation_puts_the_boundary_on_band_1_or_is_left_out(model: str) -> None:
-    kept = left_out = 0
+def test_exact_compensation_keeps_both_types_of_band_1(model: str) -> None:
+    """At n = p the boundary belongs to band 1's carriers, whichever type they are."""
+    kept = {"cb": 0, "vb": 0}
     for i in range(1500):
         s = MODULES[model].draw_structure(structure_rng(31, i))
         if s.density != 0 or not s.scattering.endswith("GB"):
             continue
         s.fermi_energy_k = fermi_energy_for(s)
-        excess = composition_gen.zero_temperature_excess(s.composition())
-        opposite = excess * composition_gen.SIGN[s.types[0]] < 0
-        assert bool(composition_gen._boundary_side(s)) == opposite
-        left_out += opposite
-        kept += not opposite
-    assert kept and left_out
+        assert composition_gen._boundary_side(s) == "", i
+        kept[s.types[0]] += 1
+    assert min(kept.values()) > 0
+
+
+def test_a_boundary_on_the_side_of_rounding_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    index = next(
+        i
+        for i in range(1500)
+        if (s := kpb.draw_structure(structure_rng(31, i))).density == 0
+        and s.scattering.endswith("GB")
+        and s.types[0] == "cb"
+    )
+    assert STATUS[int(_status(index))] != "outside_bounds"
+    fermi_energy = fermi_energy_for(kpb.draw_structure(structure_rng(31, index)))
+    monkeypatch.setattr(composition_gen, "zero_temperature_excess", lambda _: -1.0)
+    monkeypatch.setattr(composition_gen, "fermi_energy_for", lambda _: fermi_energy)
+    assert STATUS[int(_status(index))] == "outside_bounds"
+
+
+def _status(index: int) -> float:
+    return kpb.generate_one(31, index).structure["status"]
+
+
+@pytest.mark.parametrize("model", MODULES)
+def test_the_site_check_needs_every_quantity_of_a_mode(
+    model: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def seebeck_only(s, t):
+        return {q: r for q, r in simulate_window(s, t).items() if q == "seebeck"}
+
+    monkeypatch.setattr(composition_checks, "simulate_window", seebeck_only)
+    result = check_site_model(model, per_cell=1)
+    assert not result.passed
+    assert set(result.details["missing"]) == {
+        f"{law} {mode}" for law, mode in cells(model) if mode != f"{model}_s"
+    }

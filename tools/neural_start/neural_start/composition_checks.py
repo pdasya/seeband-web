@@ -76,9 +76,10 @@ def _tolerance(quantity: str, site: np.ndarray) -> np.ndarray:
 
 def check_site_model(model: str, per_cell: int = PER_CELL) -> CheckResult:
     """S, ρ and R_H of at least `per_cell` structures of every law and mode, on their own windows.
-    A law and mode without enough structures fails too."""
+    A law and mode without enough structures, or without one of its quantities, fails too."""
     module = MODELS[model][0]
     compared = dict.fromkeys(sorted(cells(model)), 0)
+    quantities: dict[tuple[str, str], set[str]] = {cell: set() for cell in compared}
     worst: dict[str, float] = {}
     failures: list[str] = []
     for i in range(MAX_DRAWS):
@@ -107,6 +108,7 @@ def check_site_model(model: str, per_cell: int = PER_CELL) -> CheckResult:
             except OutsideDomain:
                 failures.append(f"structure {i}, {' '.join(cell)}: the site has no curves here")
                 continue
+            quantities[cell] |= grid.keys()
             for q in grid:
                 value, reference = results[q].value[usable[q]], np.asarray(site[q])
                 ratio = float(np.max(np.abs(value - reference) / _tolerance(q, reference)))
@@ -115,7 +117,11 @@ def check_site_model(model: str, per_cell: int = PER_CELL) -> CheckResult:
                 if not ratio <= 1.0:
                     failures.append(f"structure {i}, {key}: {ratio:.1e} tolerances")
         compared[cell] += int(seen)
-    missing = [" ".join(c) for c, n in compared.items() if n < per_cell]
+    missing = [
+        " ".join(cell)
+        for cell, n in compared.items()
+        if n < per_cell or quantities[cell] != set(module.QUANTITIES[cell[1]])
+    ]
     top = max(worst.values(), default=math.nan)
     return CheckResult(
         f"site_model_{model}",

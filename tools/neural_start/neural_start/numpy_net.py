@@ -47,6 +47,7 @@ def export(net_dir: Path, out: Path, model: str = "dpb") -> None:
     arrays["target_mean"] = np.asarray(saved["mean"], dtype=np.float64)
     arrays["target_std"] = np.asarray(saved["std"], dtype=np.float64)
     arrays |= {f"layout.{k}": np.asarray(v) for k, v in layout(model).items()}
+    arrays["layout.generator_version"] = np.asarray(saved["config"].get("generator_version", ""))
     np.savez_compressed(out, **arrays)
 
 

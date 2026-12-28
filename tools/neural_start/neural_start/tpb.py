@@ -94,7 +94,8 @@ def _ionized_band(
     rng: np.random.Generator, ratio: float, spread: float, bounds: Bounds
 ) -> tuple[float, float]:
     """Mass ratio M and weight b = M²·e^spread (equal impurities in isotropic valleys), both drawn
-    again until b is inside the site's bounds: clipping b left 84 % of these structures on one."""
+    again until b is inside the site's bounds: clipping b would pile it up on them and break b ∝ M².
+    With b in 0.1–10 the mass ratios of these structures stay near 0.2–5."""
     for _ in range(IONIZED_TRIES):
         weight = ratio**2 * float(np.exp(spread))
         if bounds.lower <= weight <= bounds.upper:
