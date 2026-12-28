@@ -12,8 +12,9 @@ import math
 from collections.abc import Callable
 
 import numpy as np
-from neural_start.composition_gen import SIGN, Drawn
 from scipy.optimize import brentq
+
+from neural_start.composition_gen import SIGN, Drawn
 
 KB, E, HBAR, ME = 1.380649e-23, 1.602176634e-19, 6.62607015e-34 / (2 * math.pi), 9.1093837139e-31
 K_PER_EV = E / KB

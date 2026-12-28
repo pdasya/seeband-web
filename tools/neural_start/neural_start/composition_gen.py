@@ -27,6 +27,7 @@ from seeband_core.verified_fit import NonFiniteModelError
 
 from neural_start.priors import FILL_CLASSES, GAP_CLASSES, K_PER_EV, Window, _log_uniform
 from neural_start.simulate import (
+    MIN_POINTS,
     NO_CARRIERS,
     OK,
     OVERFLOW,
@@ -264,6 +265,27 @@ def gb_parameters(rng: np.random.Generator, bounds: dict) -> tuple[float, float]
     return ratio, barrier
 
 
+def _boundary_side(s: Drawn) -> str:
+    """'' unless n = p exactly and rounding of E_F puts the grain boundary on the other carrier type
+    than the core's convention (band 1's): such a structure's curves depend on the rounding."""
+    if s.density != 0 or not grain_boundary.has_grain_boundary(s.scattering):
+        return ""
+    excess = zero_temperature_excess(s.composition())
+    if (
+        grain_boundary.majority_sign(np.array([SIGN[t] for t in s.types]), excess)
+        == SIGN[s.types[0]]
+    ):
+        return ""
+    return "the majority carriers of an exactly compensated structure follow rounding"
+
+
+def channels_usable(results: dict[str, QuantityResult]) -> bool:
+    """A window fitted with ρ keeps at least MIN_POINTS usable ρ points. Without them the site would
+    fit S alone, whose weights are 1 and which reads no R_H, unlike this structure."""
+    rho = results.get("resistivity")
+    return rho is None or rho.usable >= MIN_POINTS
+
+
 def record(
     index: int,
     s: Drawn,
@@ -289,7 +311,7 @@ def record(
     try:
         s.fermi_energy_k = fermi_energy_for(s)
         row["fermi_energy_k"] = s.fermi_energy_k
-        why = check_bounds(s)
+        why = check_bounds(s) or _boundary_side(s)
         if why:
             row["status"] = STATUS.index("outside_bounds")
             out.error = why
@@ -305,7 +327,7 @@ def record(
         try:
             for number, window in enumerate(s.windows):
                 results = simulate_window(s, window.temperatures)
-                usable = window_is_usable(results, window.hall_sparse)
+                usable = window_is_usable(results, window.hall_sparse) and channels_usable(results)
                 n = 0
                 for q, r in results.items():
                     code = QUANTITY_NAMES.index(q)

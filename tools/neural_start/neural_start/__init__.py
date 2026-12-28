@@ -5,8 +5,10 @@ DPB, and never changes it. The plan is `neural-start-plan-v3.md` (v3.1) in the p
 """
 
 GENERATOR_VERSION = "0.2.0"
-# KPB and TPB (`composition_gen`). 0.3.0: S in the structure's own mode.
-COMPOSITION_VERSION = "0.3.0"
+# KPB and TPB (`composition_gen`). 0.3.0: S in the structure's own mode. 0.4.0:
+# no window that lost its ρ, ionized weights inside the bounds without clipping, no exactly
+# compensated structure whose grain boundary sits on the side rounding chose.
+COMPOSITION_VERSION = "0.4.0"
 
 
 def generator_version(model: str) -> str:

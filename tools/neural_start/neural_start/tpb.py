@@ -21,6 +21,7 @@ from neural_start.composition_gen import (
     FILL_NAMES,
     OFFSET_CLASSES,
     SIGN,
+    ConfigurationError,
     Drawn,
     draw_density,
     draw_offset,
@@ -37,6 +38,8 @@ SCATTERING = ("acPh", "dis", "acPhDis", "ionized", "acPhGB", "disGB", "acPhDisGB
 SCATTERING_WEIGHTS = (0.30, 0.10, 0.15, 0.20, 0.10, 0.05, 0.10)
 MODES = ("tpb_s", "tpb_s_rho", "tpb_s_rho_rh")
 MODE_WEIGHTS = (0.15, 0.45, 0.40)
+IONIZED_LOG_SPREAD = 0.5
+IONIZED_TRIES = 1000
 QUANTITIES = {
     "tpb_s": ("seebeck",),
     "tpb_s_rho": ("seebeck", "resistivity"),
@@ -87,12 +90,27 @@ def _mass_ratio(rng: np.random.Generator) -> float:
     return _log_uniform(rng, 0.05, 20.0) if rng.random() < 0.95 else _log_uniform(rng, 0.01, 100.0)
 
 
+def _ionized_band(
+    rng: np.random.Generator, ratio: float, spread: float, bounds: Bounds
+) -> tuple[float, float]:
+    """Mass ratio M and weight b = M²·e^spread (equal impurities in isotropic valleys), both drawn
+    again until b is inside the site's bounds: clipping b left 84 % of these structures on one."""
+    for _ in range(IONIZED_TRIES):
+        weight = ratio**2 * float(np.exp(spread))
+        if bounds.lower <= weight <= bounds.upper:
+            return ratio, weight
+        ratio, spread = _mass_ratio(rng), float(rng.normal(0.0, IONIZED_LOG_SPREAD))
+    raise ConfigurationError(f"no weight inside its bounds in {IONIZED_TRIES} draws")
+
+
 def draw_structure(rng: np.random.Generator) -> TpbStructure:
     configuration = str(rng.choice(CONFIGURATIONS, p=np.array(CONFIGURATION_WEIGHTS)))
     types = TYPE_SETS[CONFIGURATIONS.index(configuration)]
     valleys = tuple(int(rng.choice(VALLEYS)) for _ in range(3))
     m1 = _log_uniform(rng, 0.05, 10.0) if rng.random() < 0.95 else _log_uniform(rng, 0.01, 100.0)
-    ratios = (1.0, _mass_ratio(rng), _mass_ratio(rng))
+    ratios = [1.0, _mass_ratio(rng), _mass_ratio(rng)]
+    # Its own stream: a redraw leaves every other draw of the structure as it was.
+    redraws = rng.spawn(1)[0]
     drawn = [draw_offset(rng, types[0], types[k]) for k in (1, 2)]
     density, fill_class = draw_density(rng, types, m1)
     scattering = str(rng.choice(SCATTERING, p=np.array(SCATTERING_WEIGHTS)))
@@ -112,9 +130,8 @@ def draw_structure(rng: np.random.Generator) -> TpbStructure:
         for k in (1, 2):
             b = bounds[f"b{k + 1}.weight"]
             if scattering == "ionized":
-                # b = M² for equal impurities in isotropic valleys, with spread, inside the bounds.
-                wanted = ratios[k] ** 2 * float(np.exp(rng.normal(0.0, 0.5)))
-                weights[k] = float(np.clip(wanted, b.lower, b.upper))
+                spread = float(rng.normal(0.0, IONIZED_LOG_SPREAD))
+                ratios[k], weights[k] = _ionized_band(redraws, ratios[k], spread, b)
             else:
                 weights[k] = _log_uniform(rng, max(0.1, b.lower), min(10.0, b.upper))
         if "Dis" in scattering:
