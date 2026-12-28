@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Site: Conventions states the limits of several estimates more exactly: from which A the band
+  picture is in doubt, the gap from the largest S, S of compensated and overlapping bands, and
+  grain boundaries (what E_b and G mean in a degenerate sample, and the jump of S near n = p).
+  The formula of κ_bip now cites Wang et al. 2015 and Thesberg et al. 2017 instead of Price 1956,
+  which does not contain it. No calculated number changes.
+
 - Core and web: the neural net's explicit DPB fit with a valence and a conduction band searches
   gaps from 0 instead of 0.03 eV, so a narrow gap no longer ends on 0.03 eV. On 150 synthetic
   curves with a gap of 0 to 0.1 eV, from the site's own equations with acoustic phonons, the gap

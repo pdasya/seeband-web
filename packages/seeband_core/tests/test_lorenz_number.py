@@ -316,8 +316,8 @@ def test_the_limit_curves_are_one_band_s_degenerate_and_nondegenerate_l(
 
 
 @pytest.mark.parametrize(("scattering", "lam"), [("acPh", 0.0), ("dis", 0.0), ("ionized", 2.0)])
-def test_nondegenerate_bipolar_part_is_price_s(scattering, lam):
-    """Price (1956): with both bands nondegenerate, S₁ − S₂ = (k/e)(2λ + 4 + Δ/(k_B T)).
+def test_nondegenerate_bipolar_part_matches_its_limit(scattering, lam):
+    """With both bands nondegenerate, S₁ − S₂ = (k/e)(2λ + 4 + Δ/(k_B T)).
 
     So the bipolar part is w₁w₂(k/e)²(2λ + 4 + Δ/(k_B T))², whatever μ is. A gap of 25 k_B T
     with E_F at midgap keeps both η near −12, where Fermi–Dirac corrections are below 1e-5.
@@ -370,7 +370,7 @@ def test_sommerfeld_kappa_is_l0_sigma_t_beside_the_model_kappa(model_id, scatter
 
 @pytest.mark.parametrize("scattering", ["acPh", "dis", "acPhDis", "ionized"])
 def test_calculate_reports_kappa_bip_and_keeps_l_bip_inside(scattering):
-    """#312: `calculate` returns κ_bip = L_bip σT with κ_e (Price 1956), and not L_bip."""
+    """#312: `calculate` returns κ_bip = L_bip σT with κ_e, and not L_bip."""
     model = registry.get("dpb")
     fit_mode = model.describe().fit_mode("dpb_s_rho")
     parameters = default_start(fit_mode) | {"C": 0.1, "D": 5.0}
