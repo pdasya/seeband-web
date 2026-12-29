@@ -17,6 +17,7 @@ from itertools import permutations
 import numpy as np
 
 from seeband_core import (
+    band_filling,
     diagram_window,
     fit_warnings,
     grain_boundary,
@@ -27,11 +28,11 @@ from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
     BandComposition,
     ParabolicBand,
-    distant_bands,
     fermi_energy_in_gap,
     near_coincident_edges,
     subset_edge,
 )
+from seeband_core.band_filling import FERMI_ENERGY_IN_GAP
 from seeband_core.composition_model import CompositionEngineFit, CompositionModel
 from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_result import EngineFit
@@ -69,7 +70,7 @@ SCATTERING = ("acPh", "dis", "acPhDis", "ionized", *grain_boundary.GB_SCATTERING
 _MODE_KEYS = {"tpb_s": "s", "tpb_s_rho": "s_rho", "tpb_s_rho_rh": "s_rho_hall"}
 # A relabelled solution must give the same curves to this relative tolerance.
 _TWIN_RTOL = 1e-9
-_ENERGIES = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+_ENERGIES = ("fermi_energy", "mu_300_k", "b2.edge_offset_k", "b3.edge_offset_k")
 _AMPLITUDE = {
     "acPh": "A",
     "acPhDis": "A",
@@ -82,7 +83,6 @@ _AMPLITUDE = {
 
 
 NEAR_COINCIDENT_EDGES = "three_band_near_coincident_edges"
-FERMI_ENERGY_IN_GAP = "three_band_fermi_energy_in_gap"
 _ALL_KINDS: tuple[CurveKind, ...] = (
     "measured",
     "seebeck",
@@ -366,12 +366,14 @@ def composition_from(
                 value(prefix + "crossover_ratio", 0.0),
             )
         )
+    fermi_energy_k, mu_300_k = band_filling.composition_filling(parameters)
     return BandComposition(
         tuple(bands),
-        value("fermi_energy"),
+        fermi_energy_k,
         value("b1.mass_me"),
         value(grain_boundary.GB_RATIO, 0.0),
         value(grain_boundary.GB_BARRIER, 0.0),
+        mu_300_k,
     )
 
 
@@ -425,8 +427,8 @@ class ThreeBandModel(CompositionModel):
         fit_mode = self._description.fit_mode(request.fit_mode)
         composition = composition_from(request.band_structure, request.parameters)
         edges, signs, masses = composition.edges_k, composition.signs, composition.masses_me
-        ef = composition.fermi_energy_k
-        levels = [*map(float, edges), float(ef)]
+        level = composition.level_k
+        levels = [*map(float, edges), level]
         extent = diagram_window.wavevector_extent_per_m(levels, masses) / 1e10
         k = extent * np.linspace(-1.0, 1.0, 101)
         with np.errstate(over="ignore", invalid="ignore"):
@@ -437,7 +439,8 @@ class ThreeBandModel(CompositionModel):
             }
         if not np.isfinite(k).all() or any(not np.isfinite(v).all() for v in curves.values()):
             raise ValueError("Band diagram geometry is outside the finite numerical range")
-        curves["fermi_energy_k"] = np.full_like(k, ef)
+        name = "fermi_energy_k" if composition.mu_300_k is None else "mu_300_k"
+        curves[name] = np.full_like(k, level)
         return BandDiagramResult(
             k * 10.0,
             curves,
@@ -537,7 +540,7 @@ class _EngineFit(CompositionEngineFit):
         first = order[0]
         new_amplitude = prefactor[first]
         mapped = dict(values)
-        mapped["fermi_energy"] = float(values["fermi_energy"]) - edges[first]
+        mapped[self.level] = float(values[self.level]) - edges[first]
         mapped["b1.mass_me"] = new_masses[0]
         if amplitude_name in values:
             mapped[amplitude_name] = new_amplitude
@@ -572,12 +575,7 @@ class _EngineFit(CompositionEngineFit):
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         composition = composition_from(self.structure, values)
-        far = distant_bands(
-            composition.signs,
-            composition.edges_k,
-            composition.fermi_energy_k,
-            self.energy_floor,
-        )
+        far = self.distant(composition)
         # A band's edge is its offset: moving it by sign·Δ empties that band further.
         return {
             name: float(values[name]) + float(sign) * DISTANT_BAND_PUSH * self.energy_floor
@@ -588,22 +586,17 @@ class _EngineFit(CompositionEngineFit):
     def distant_shifts(
         self, values: Mapping[str, float]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
-        # Band 1's edge is the zero of E_F and both offsets. If the curves do not see it moved
+        # Band 1's edge is the zero of the level and both offsets. If the curves do not see it moved
         # further out, every parameter measured from it is not determined, including m₁, the ratios,
         # weights and amplitude, which the data fix only as products with band 1's.
-        energies = ("fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k")
+        energies = (self.level, "b2.edge_offset_k", "b3.edge_offset_k")
         if not all(name in self.free for name in energies):
             return []
         composition = composition_from(self.structure, values)
-        far = distant_bands(
-            composition.signs,
-            composition.edges_k,
-            composition.fermi_energy_k,
-            self.energy_floor,
-        )
+        far = self.distant(composition)
         if not far[0]:
             return []
-        # Lowering s₁·E_F empties band 1: E_F and both offsets move by −s₁·Δ.
+        # Lowering s₁ times the level empties band 1: it and both offsets move by −s₁·Δ.
         shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
         relative = (
             "b1.mass_me",
@@ -623,7 +616,7 @@ class _EngineFit(CompositionEngineFit):
         # onto their empty side and held; each subset's best solution starts the fit in its basin.
         # Bands 2 and 3 alone have no subset: band 1 is the energy zero.
         assert self.structure is not None
-        fermi = float(self.start["fermi_energy"])
+        level = float(self.start[self.level])
         far: dict[int, float] = {}
         for j in (2, 3):
             offset = f"b{j}.edge_offset_k"
@@ -631,7 +624,7 @@ class _EngineFit(CompositionEngineFit):
                 continue
             sign = 1.0 if self.structure.types[j - 1] == "cb" else -1.0
             limits = self.bounds[offset]
-            edge = subset_edge(fermi, sign, limits.lower, limits.upper, self.energy_floor)
+            edge = subset_edge(level, sign, limits.lower, limits.upper, self.energy_floor)
             if edge is not None:
                 far[j] = edge
         found: list[EngineFit] = []

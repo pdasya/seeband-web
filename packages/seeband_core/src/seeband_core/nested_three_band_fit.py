@@ -14,7 +14,7 @@ The searched offsets and ratios are reported free. The far places are only the s
 kept is moved inside the user's bounds for the answer (`_NestedRun.place_inside`). When the anchor
 is not band 1, a user-held offset or ratio ties the two other bands together, which this search does
 not do; that request is fitted in two steps from S (`band_parameters_from` "seebeck"), as is one
-with E_F(0) held (`fit_off_grid`).
+with E_F(0) or μ(300 K) held (`fit_off_grid`).
 """
 
 import dataclasses
@@ -26,9 +26,27 @@ from collections.abc import Collection, Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
+from seeband_core.band_filling import FERMI_ENERGY, POTENTIAL, uses_potential
+from seeband_core.both_carrier_types import (
+    NESTED_LIMIT_S,
+    OutOfTimeError,
+    chi2_of_all_data,
+    clearly_better,
+    not_compared,
+)
 from seeband_core.carrier_type import carrier_type_from_seebeck
+from seeband_core.composition_carrier_types import (
+    better_of_types,
+    bounds_of_type,
+    carrier_type,
+    has_type,
+    improved,
+    with_grid_of,
+    without_cut,
+)
 from seeband_core.model_interface import (
     Bounds,
+    CarrierType,
     FitRequest,
     FitResult,
     IterationCallback,
@@ -39,6 +57,7 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.nested_grid import (
+    EXPLORE_WIDTHS,
     FAR_EV,
     FAR_LEVEL_EV,
     K_PER_EV,
@@ -110,6 +129,8 @@ class _Frame:
     types: tuple[str, ...]
     anchor: int
     n_type: bool
+    # The parameter that sets the filling: E_F(0) or μ at 300 K.
+    level: str = FERMI_ENERGY
 
     @property
     def bands(self) -> int:
@@ -155,10 +176,10 @@ class _Frame:
         bands = [b for b in (self.anchor, *kept) if self.types[b] == kind]
         return min(bands, key=lambda b: side * layout[b][0], default=self.anchor)
 
-    def to_parameters(self, layout: Layout, fermi_k: float) -> dict[str, float]:
-        """E_F, offsets and mass ratios of a layout with E_F from the anchor, K."""
+    def to_parameters(self, layout: Layout, level_k: float) -> dict[str, float]:
+        """The level, offsets and mass ratios of a layout with the level from the anchor, K."""
         e1, m1 = layout[0]
-        values = {"fermi_energy": fermi_k - e1}
+        values = {self.level: level_k - e1}
         for j in range(1, self.bands):
             values[_offset(j)] = layout[j][0] - e1
             values[_ratio(j)] = layout[j][1] / m1
@@ -170,7 +191,7 @@ class _Frame:
         ratios = [1.0, *(float(values[_ratio(j)]) for j in others)]
         a = self.anchor
         layout = {j: (edges[j] - edges[a], ratios[j] / ratios[a]) for j in range(self.bands)}
-        return layout, float(values["fermi_energy"]) - edges[a]
+        return layout, float(values[self.level]) - edges[a]
 
     def anchor_mass(self, values: Mapping[str, float]) -> float:
         """The anchor's single-valley mass, mₑ."""
@@ -227,13 +248,65 @@ def fit_nested_bands(
     n_type = _majority_n_type(request)
     types = tuple(structure.types)
     anchor = _anchor(request, types, n_type)
-    frame = _Frame(types, anchor, n_type)
+    frame = _Frame(types, anchor, n_type, _level(request))
     structural = {n for j in range(1, n_bands) for n in _band_names(j)}
     held_structural = structural & set(request.held)
     if anchor != 0 and held_structural:
         return fit_off_grid(request, HELD_FROM_BAND_1, two_step, on_iteration)
-    nested = _NestedRun(request, two_step, on_iteration, frame, structural)
+    free = _NestedRun(request, two_step, on_iteration, frame, structural)
+    result = _nested_fit(free)
+    other = free.other_type(result)
+    if other is None:
+        return result
+    own: CarrierType = "p" if other == "n" else "n"
+    fits = {own: result}
+    short = free.short_fit(result, other)
+    if not free.may_fit(result, other, short):
+        _add_fit(request, fits, short, own, other)
+        if fits[own] is not result:
+            free.report_result(fits[own])
+        return fits[own]
+    # The two types lead the steps to different layouts, so they are all taken again. A fit in E_F
+    # rarely crosses between the types: over the whole gap it gives n = p.
+    kept = _NestedRun(request, two_step, on_iteration, frame, structural, keep_type=other)
+    kept.iteration, kept.began = free.iteration, free.began
+    second: FitResult | None
+    try:
+        second = _nested_fit(kept)
+    except OutOfTimeError:
+        second = None
+    for fit in (second, short):
+        _add_fit(request, fits, fit, own, other)
+    chosen = fits[own]
+    if other in fits:
+        chosen = better_of_types(request, fits, "n" if free.n_type else "p")
+    if second is None:
+        basis = "only a single fit of it" if other in fits else "no fit of it"
+        chosen = not_compared(chosen, other, basis=f"{basis} was compared")
+    elif other not in fits:
+        chosen = not_compared(chosen, other, "had no result", "the two types are not compared")
+    kept.report_result(chosen)
+    return chosen
 
+
+def _add_fit(
+    request: FitRequest,
+    fits: dict[CarrierType, FitResult],
+    fit: FitResult | None,
+    own: CarrierType,
+    other: CarrierType,
+) -> None:
+    """Take `fit`, made for the `other` type, into `fits` under the type it ended on: a search may
+    leave its type as n = p moves with the bands, and still find a better fit of the own one."""
+    if fit is None or fit.status == "failed":
+        return
+    fit = without_cut(request, fit)
+    kind = other if has_type(request, fit.parameters, other) else own
+    fits[kind] = improved(request, fits[kind], fit) if kind in fits else fit
+
+
+def _nested_fit(nested: "_NestedRun") -> FitResult:
+    frame = nested.frame
     # 1. Both other bands far away: the one-band model inside TPB.
     far_fit = nested.far_fit()
     far_score = grid_score(far_fit)
@@ -245,6 +318,10 @@ def fit_nested_bands(
     # 5. Statuses: each kept band's window on its grid; a band not kept is not known.
     window = nested.window_statuses(first, placed)
     return nested.result(placed, window, far_score)
+
+
+def _level(request: FitRequest) -> str:
+    return POTENTIAL if uses_potential(request.start) else FERMI_ENERGY
 
 
 def _majority_n_type(request: FitRequest) -> bool:
@@ -267,12 +344,15 @@ def _anchor(request: FitRequest, types: tuple[str, ...], n_type: bool) -> int:
     of_kind = [j for j in range(len(types)) if types[j] == kind]
     anchor = 0
     if of_kind and 0 not in of_kind:
-        layout0, _ = _Frame(types, 0, n_type).from_parameters(request.start)
+        layout0, _ = _Frame(types, 0, n_type, _level(request)).from_parameters(request.start)
         side = 1.0 if n_type else -1.0
         anchor = min(of_kind, key=lambda j: (side * layout0[j][0], j))
     return anchor
 
 
+SINGLE_FIT = "A single fit found the bands, not the search, so their places are not determined"
+# How often a fit held to one carrier type follows n = p of the bands it moved.
+CUT_REPEATS = 3
 Range = tuple[float, float]
 Box = tuple[Range, Range]
 EVERYWHERE: Range = (-math.inf, math.inf)
@@ -342,11 +422,13 @@ class _NestedRun:
         on_iteration: IterationCallback | None,
         frame: _Frame,
         structural: set[str],
+        keep_type: CarrierType | None = None,
     ) -> None:
         structure = request.band_structure
         assert structure is not None
         self.request, self.two_step, self.on_iteration = request, two_step, on_iteration
         self.frame, self.anchor, self.n_type = frame, frame.anchor, frame.n_type
+        self.level = frame.level
         self.n_bands = len(structure.types)
         self.shapes = tuple(structure.shapes) or ("parabolic",) * self.n_bands
         self.structural = structural
@@ -358,6 +440,10 @@ class _NestedRun:
         self.point_budget = min(request.budget_s or POINT_BUDGET_S, POINT_BUDGET_S)
         self.began = time.perf_counter()
         self.iteration = 0
+        # The carrier type that the grid points in μ(300 K) are held to, and the lowest χ² that a
+        # fit which counted reached with each.
+        self.keep_type = keep_type
+        self.best_of_type: dict[CarrierType, float] = {"n": math.inf, "p": math.inf}
         self.counts = {"points": 0, "refined": 0}
 
     def user_range(self, name: str) -> Range:
@@ -403,17 +489,145 @@ class _NestedRun:
         return True
 
     def level_bounds(self, layout: Layout, far: set[int]) -> dict[str, Bounds]:
-        """E_F's bounds: the user's, widened where E_F is measured from band 1's far placeholder."""
-        user = self.request.bounds.get("fermi_energy")
+        """The level's bounds: the user's, widened where band 1, its zero, is a far placeholder."""
+        user = self.request.bounds.get(self.level)
         if user is None:
             return {}
         if self.anchor == 0 or 0 not in far:
-            return {"fermi_energy": user}
+            return {self.level: user}
         edge = self.frame.majority_edge(layout) - layout[0][0]
         reach = FAR_LEVEL_EV * K_PER_EV
-        return {
-            "fermi_energy": Bounds(min(user.lower, edge - reach), max(user.upper, edge + reach))
-        }
+        return {self.level: Bounds(min(user.lower, edge - reach), max(user.upper, edge + reach))}
+
+    def point_level(
+        self, layout: Layout, far: set[int], values: Mapping[str, float]
+    ) -> dict[str, Bounds]:
+        """`level_bounds`, cut to `keep_type` for the bands of `values`."""
+        bounds = self.level_bounds(layout, far)
+        if self.keep_type is None or not bounds:
+            return bounds
+        user = bounds[self.level]
+        return {self.level: bounds_of_type(self.request, user, values, self.keep_type)}
+
+    def note_type(self, result: FitResult) -> None:
+        """Remember how well a fit in μ(300 K) does with the carrier type it has."""
+        score = grid_score(result)
+        if self.level == POTENTIAL and math.isfinite(score):
+            kind = carrier_type(self.request, result.parameters)
+            self.best_of_type[kind] = min(self.best_of_type[kind], score)
+
+    def other_type(self, result: FitResult) -> CarrierType | None:
+        """The carrier type `result` does not have, where the structure has a band of it."""
+        structure = self.request.band_structure
+        if self.level != POTENTIAL or result.status == "failed" or structure is None:
+            return None
+        other: CarrierType = "p" if carrier_type(self.request, result.parameters) == "n" else "n"
+        return other if ("cb" if other == "n" else "vb") in structure.types else None
+
+    def may_fit(self, result: FitResult, other: CarrierType, short: FitResult | None) -> bool:
+        """Whether the `other` type may fit as well as `result`: S shows it, a fit with it came
+        within the χ² window of `result`, or the `short` fit came near, or left the type but found
+        `result` to be far from the best. Also with no time left, so that the result says so."""
+        dof = self.structure_dof()
+        best = grid_score(result)
+        if (other == "n") == self.n_type or self.best_of_type[other] <= score_window(best, dof):
+            return True
+        if self.out_of_time():
+            return True
+        # A search that followed S may never have looked at the other type.
+        if short is None or short.status == "failed":
+            return False
+        if not has_type(self.request, short.parameters, other):
+            return clearly_better(self.request, result, short, 2 * self.n_bands) is short
+        of_s = grid_score(short)
+        if of_s > score_window(best, dof, EXPLORE_WIDTHS):
+            return False
+        if best > score_window(of_s, dof):
+            return True
+        # S leaves both open, so the χ² of all data decides.
+        engine = None if short.diagnostics is None else short.diagnostics.engine
+        of_all = score_window(
+            chi2_of_all_data(result), 1 if engine is None else max(engine.dof, 1), EXPLORE_WIDTHS
+        )
+        return chi2_of_all_data(short) <= of_all
+
+    def out_of_time(self) -> bool:
+        """Whether a second search would pass the server's time limit, which loses the first."""
+        elapsed = time.perf_counter() - self.began
+        return self.request.wall_clock_limits and elapsed > NESTED_LIMIT_S
+
+    def structure_dof(self) -> int:
+        return max(self.n_points - 2 * self.n_bands, 1)
+
+    def short_fit(self, result: FitResult, carrier: CarrierType) -> FitResult | None:
+        """One fit of `carrier` type from `result`, with the places of the bands that `result`
+        kept free in the user's bounds; one the data do not need stays far away. None if no place
+        is free, no band in sight is of that type, no time is left or no fit is possible."""
+        engine = None if result.diagnostics is None else result.diagnostics.engine
+        if engine is None or engine.nested is None or self.out_of_time():
+            return None
+        kept = {number - 1 for number in engine.nested.bands_kept}
+        types_in_sight = {self.frame.types[band] for band in (self.anchor, *kept)}
+        names = {name for band in kept for name in _anchor_names(self.frame, band)}
+        moved = {name for name in names - set(self.request.held) if name in self.request.bounds}
+        if (
+            not moved
+            or self.level not in self.request.bounds
+            or ("cb" if carrier == "n" else "vb") not in types_in_sight
+        ):
+            return None
+        box = {name: self.request.bounds[name] for name in (*moved, self.level)}
+        held = (self.structural - moved) | set(result.held)
+        try:
+            fit = self.run_of_type(result.parameters, held, REFINE_STARTS, box, carrier)
+        except ValueError:
+            return None
+        # What only this fit kept fixed is not known, nor whether the bands fit elsewhere as well.
+        statuses: dict[str, ParameterStatus] = dict(fit.parameter_status)
+        unknown = moved | {n for n in held if statuses.get(n) == "held"}
+        _not_known(statuses, self.request.held, unknown)
+        found = dataclasses.replace(
+            fit,
+            status="not_determined" if fit.status == "converged" else fit.status,
+            message=f"{fit.message}. {SINGLE_FIT}" if fit.message else SINGLE_FIT,
+            parameter_status=statuses,
+            held=result.held,
+        )
+        return with_grid_of(found, result)
+
+    def run_of_type(
+        self,
+        values: Mapping[str, float],
+        held: set[str],
+        starts: int,
+        box: Mapping[str, Bounds],
+        carrier: CarrierType,
+    ) -> FitResult:
+        """`run` with μ(300 K) held to `carrier`. The level of n = p moves with the bands, so a fit
+        that ends beyond it, or at the cut of other bands, is repeated from there."""
+        for _ in range(CUT_REPEATS):
+            cut = bounds_of_type(self.request, box[self.level], values, carrier)
+            result = self.run(values, held, starts, {**box, self.level: cut})
+            moved = bounds_of_type(self.request, box[self.level], result.parameters, carrier)
+            stopped = self.level in result.at_bounds
+            if moved == cut or has_type(self.request, result.parameters, carrier) and not stopped:
+                break
+            values = result.parameters
+        return result
+
+    def report_result(self, result: FitResult) -> None:
+        """The last update: the result, as the search before it may have ended on another fit."""
+        if self.on_iteration is not None and result.status != "failed":
+            engine = None if result.diagnostics is None else result.diagnostics.engine
+            self.on_iteration(
+                IterationUpdate(
+                    self.iteration,
+                    dict(result.parameters),
+                    None if engine is None else engine.chi2,
+                    "result",
+                    time.perf_counter() - self.began,
+                )
+            )
 
     def clip(self, name: str, value: float, bounds: Mapping[str, Bounds] | None = None) -> float:
         b = (self.request.bounds if bounds is None else bounds).get(name)
@@ -471,11 +685,11 @@ class _NestedRun:
     def values_at(
         self, base: Mapping[str, float], layout: Layout, depth: float, m_anchor: float
     ) -> dict[str, float]:
-        """Start values: the base fit's, with this layout, E_F at the base's depth into the
+        """Start values: the base fit's, with this layout, the level at the base's depth into the
         majority edge and (when m₁ is fitted) the anchor's mass kept."""
         values = dict(self.request.start) | dict(base)
-        fermi = self.frame.majority_edge(layout) + depth
-        values |= self.within_rounding(self.frame.to_parameters(layout, fermi))
+        level_k = self.frame.majority_edge(layout) + depth
+        values |= self.within_rounding(self.frame.to_parameters(layout, level_k))
         if not self.held_m1:
             values["b1.mass_me"] = self.clip("b1.mass_me", m_anchor * layout[0][1])
         else:
@@ -511,6 +725,8 @@ class _NestedRun:
 
     def report(self, result: FitResult, score: float, label: str) -> None:
         self.iteration += 1
+        if self.keep_type is not None and self.out_of_time():
+            raise OutOfTimeError
         if self.on_iteration is None:
             return
         layout, _ = self.frame.from_parameters(result.parameters)
@@ -533,14 +749,14 @@ class _NestedRun:
         """Step 1: both other bands far away, the one-band model inside TPB."""
         request, frame = self.request, self.frame
         layout_far = self.far_layout()
-        step_e = abs(float(request.start.get("fermi_energy", 100.0))) or 100.0
+        step_e = abs(float(request.start.get(self.level, 100.0))) or 100.0
         far_values = dict(request.start) | frame.to_parameters(
             layout_far, frame.majority_edge(layout_far) + (step_e if self.n_type else -step_e)
         )
         # The far bands' places are held by the search, not clipped to the user's bounds: a band
         # pulled into reach by narrow bounds would make the one-band baseline a two-band fit.
         level = self.level_bounds(layout_far, set(frame.others))
-        far_values["fermi_energy"] = self.clip("fermi_energy", far_values["fermi_energy"], level)
+        far_values[self.level] = self.clip(self.level, far_values[self.level], level)
         far_hold = set(self.structural)
         for j in frame.others:
             far_hold |= self.far_held(j)
@@ -552,9 +768,9 @@ class _NestedRun:
         (a placed band) free between its grid neighbours too."""
         frame = self.frame
         far = far - {band}
-        fixed, base_fermi = frame.from_parameters(base.parameters)
+        fixed, base_level_k = frame.from_parameters(base.parameters)
         edges, ratios = self.grids(band, fixed, far | {band})
-        depth = base_fermi - frame.majority_edge(fixed)
+        depth = base_level_k - frame.majority_edge(fixed)
         m_anchor = frame.anchor_mass(base.parameters)
         extra = set(self.structural)
         for j in far:
@@ -570,9 +786,9 @@ class _NestedRun:
             if not self.within_bounds(layout, far):
                 infeasible.add((i, k))
                 return math.inf
-            level = self.level_bounds(layout, far)
-            values["fermi_energy"] = self.clip("fermi_energy", values["fermi_energy"], level)
             try:
+                level = self.point_level(layout, far, values)
+                values[self.level] = self.clip(self.level, values[self.level], level)
                 result = self.run(values, extra, POINT_STARTS, level)
             except ValueError:  # a start the model refuses
                 return math.inf
@@ -581,6 +797,7 @@ class _NestedRun:
                 self.counts["points"] += 1
                 self.report(result, score, f"grid {self.counts['points']}")
                 rows.append((edges[i], ratios[k], score, result))
+                self.note_type(result)
             return score
 
         by_point = adaptive_grid(len(edges), len(ratios), evaluate, dof)
@@ -633,9 +850,15 @@ class _NestedRun:
         held = (set(extra) - set(bounds)) | (self.structural - set(bounds))
         level = self.level_bounds(layout, far)
         try:
-            refined = self.run(dict(point.parameters), held, REFINE_STARTS, bounds | level)
+            if self.keep_type is None or not level:
+                refined = self.run(point.parameters, held, REFINE_STARTS, bounds | level)
+            else:
+                refined = self.run_of_type(
+                    point.parameters, held, REFINE_STARTS, bounds | level, self.keep_type
+                )
         except ValueError:
             return None
+        self.note_type(refined)
         found, _ = frame.from_parameters(refined.parameters)
         if not _inside_boxes(found, boxes):
             return None
@@ -750,22 +973,22 @@ class _NestedRun:
         self, parameters: Mapping[str, float], unneeded: Collection[int]
     ) -> dict[str, float]:
         """`parameters` with the unneeded bands as near their far places as the user's bounds let
-        them; band 1's place also keeps E_F and m₁, which are measured from it, in theirs."""
+        them; band 1's place also keeps the level and m₁, which are measured from it, in theirs."""
         frame, far = self.frame, set(unneeded)
-        layout, fermi = frame.from_parameters(parameters)
+        layout, level_k = frame.from_parameters(parameters)
         values = dict(parameters)
         if self.anchor != 0 and 0 in far:
             edges, ratios = self.limits(0, layout, far)
-            low, high = self.user_range("fermi_energy")
+            low, high = self.user_range(self.level)
             room = min(LEVEL_ROOM_EV * K_PER_EV, (high - low) / 2)
-            level = (fermi - high + room, fermi - low - room)
+            level = (level_k - high + room, level_k - low - room)
             mass = frame.anchor_mass(parameters)
             if not self.held_m1:
                 low, high = self.user_range("b1.mass_me")
                 both = _overlap(ratios, (low / mass, high / mass))
                 ratios = both if both[0] <= both[1] else ratios
             edge, ratio = layout[0]
-            # Where the bounds of the bands leave E_F no room, the place nearest to it.
+            # Where the bounds of the bands leave the level no room, the place nearest to it.
             edge = _into(_into(edge, level), edges)
             allowed = _overlap(edges, level)
             for other in far - {0}:
@@ -776,8 +999,8 @@ class _NestedRun:
         for band in far - {0}:
             edges, ratios = self.limits(band, layout, set())
             layout[band] = (_into(layout[band][0], edges), _into(layout[band][1], ratios))
-        placed = self.within_rounding(frame.to_parameters(layout, fermi))
-        placed["fermi_energy"] = _into(placed["fermi_energy"], self.user_range("fermi_energy"))
+        placed = self.within_rounding(frame.to_parameters(layout, level_k))
+        placed[self.level] = _into(placed[self.level], self.user_range(self.level))
         # A place that did not move keeps its exact value.
         for name, value in placed.items():
             if abs(value - values[name]) > 1e-9 * max(abs(value), 1.0) or name in self.structural:
@@ -806,7 +1029,7 @@ class _NestedRun:
     def in_sight(self, parameters: Mapping[str, float], bands: Collection[int]) -> bool:
         """Whether one of these bands, of the majority type, shares the majority's carriers."""
         frame = self.frame
-        layout, fermi = frame.from_parameters(parameters)
+        layout, level_k = frame.from_parameters(parameters)
         assert self.request.band_structure is not None
         valleys = self.request.band_structure.valleys
         kind = "cb" if self.n_type else "vb"
@@ -816,7 +1039,7 @@ class _NestedRun:
             key=lambda b: side * layout[b][0],
             default=self.anchor,
         )
-        level = max(side * fermi, side * layout[majority][0])
+        level = max(side * level_k, side * layout[majority][0])
         return any(
             frame.types[b] == kind
             and carries_with_majority(
@@ -930,16 +1153,16 @@ class _NestedRun:
             for name in names:
                 if name in reported:
                     statuses[name] = "estimated" if bracketed else "not_determined"
-        # With another anchor, TPB and KPB measure E_F, every offset and ratio, m₁ and the
+        # With another anchor, TPB and KPB measure the level, every offset and ratio, m₁ and the
         # amplitude from band 1: without band 1 kept and placed (bracketed), they rest on its
         # placeholder.
         if anchor != 0 and 0 not in bracketed_bands:
-            _not_known(statuses, request.held, reported | {"fermi_energy", "b1.mass_me", "A", "F"})
+            _not_known(statuses, request.held, reported | {self.level, "b1.mass_me", "A", "F"})
             if shapes[0] == "kane":
                 _not_known(statuses, request.held, {KANE_GAP})
-        # So does E_F where the majority edge is another band's whose place is not determined.
+        # So does the level where the majority edge is another band's whose place is not determined.
         if frame.majority_band(chosen_layout, placed.kept) in unbracketed:
-            _not_known(statuses, request.held, {"fermi_energy", "b1.mass_me", "A", "F"})
+            _not_known(statuses, request.held, {self.level, "b1.mass_me", "A", "F"})
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
@@ -977,13 +1200,13 @@ class _NestedRun:
         window = score_window(placed.chosen_score, max(self.n_points - 2 - 2 * found.placed, 1))
         near = [r for r in found.rows if r[2] <= window]
         # A window next to a skipped grid point (outside the bounds) is open there: the grid
-        # cannot say the χ² rises beyond it. Neither can a point where E_F stopped on its bound:
-        # its χ² rises because E_F could not follow the band.
+        # cannot say the χ² rises beyond it. Neither can a point where the level stopped on its
+        # bound: its χ² rises because it could not follow the band.
         index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
         blocking = found.infeasible | {
             (found.edges.index(r[0]), found.ratios.index(r[1]))
             for r in found.rows
-            if r[2] > window and "fermi_energy" in r[3].at_bounds
+            if r[2] > window and self.level in r[3].at_bounds
         }
         skipped = [
             (i, k, di, dk)

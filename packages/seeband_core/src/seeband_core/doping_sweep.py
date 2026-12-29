@@ -125,7 +125,9 @@ def _at(request: CurveRequest, temperature_k: float, value: float, density: bool
         assert request.explicit_bands is not None
         bands = request.explicit_bands.with_density(value)
         return dataclasses.replace(single, explicit_bands=bands)
-    changed = dataclasses.replace(single, parameters={**request.parameters, "fermi_energy": value})
+    # The sweep sets E_F in place of a μ at 300 K.
+    parameters = {k: v for k, v in request.parameters.items() if k != band_filling.POTENTIAL}
+    changed = dataclasses.replace(single, parameters={**parameters, "fermi_energy": value})
     explicit = request.explicit_bands
     if explicit is not None and explicit.carrier_type is not None:
         # The carrier type only checks that E_F gives an excess of its sign; the sweep crosses to
@@ -165,8 +167,6 @@ def doping_sweep(
     branch.
     """
     function = calc if calc is not None else model.calculate
-    # The sweep sets E_F, so one band filled by μ at 300 K takes its own E_F first.
-    request = band_filling.request_with_fermi_energy(model.describe().id, request)
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands

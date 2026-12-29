@@ -168,11 +168,9 @@ def transport_coefficients(
 
 
 def band_composition_of(model_id: str, request: CurveRequest) -> "BandComposition":
-    if model_id == "tpb":
-        from seeband_core.three_band_model import composition_from
-    else:
-        from seeband_core.kane_parabolic_model import composition_from
-    return composition_from(request.band_structure, request.parameters)
+    from seeband_core.model_catalog import composition_of
+
+    return composition_of(model_id, request.band_structure, request.parameters)
 
 
 def _curves(calc: CurveFunction, request: CurveRequest, kind: CurveKind) -> CurveResult:

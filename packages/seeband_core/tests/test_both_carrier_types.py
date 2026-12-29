@@ -303,7 +303,7 @@ def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
     monkeypatch: pytest.MonkeyPatch,
     limit: float,
 ) -> None:
-    monkeypatch.setattr(both_carrier_types, "_NESTED_LIMIT_S", limit)
+    monkeypatch.setattr(both_carrier_types, "NESTED_LIMIT_S", limit)
     asked: list[FitRequest] = []
 
     def fit(request: FitRequest, callback: IterationCallback | None = None) -> FitResult:

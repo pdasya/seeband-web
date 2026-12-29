@@ -325,7 +325,7 @@ def test_tpb_recovers_bands_that_scatter_alike():
             band_parameters_from="seebeck",
         )
     )
-    for n in band_parameters(mode):
+    for n in [n for n in band_parameters(mode) if n in start]:
         assert result.parameters[n] == pytest.approx(alike[n], rel=1e-5, abs=0.05), n
 
 
@@ -378,7 +378,7 @@ def test_a_held_crossover_sets_the_others_in_the_s_step():
     )
     s_mode = registry.get(model).describe().fit_mode("tpb_s")
     declared = {spec.name for spec in s_mode.parameters}
-    band = band_parameters(mode)
+    band = [n for n in band_parameters(mode) if n in bounds]
     same = {f"b{i}.crossover_ratio": 4.0 for i in (1, 2, 3)} | {"b2.weight": 1.0, "b3.weight": 1.0}
     alone = registry.get(model).fit(
         FitRequest(

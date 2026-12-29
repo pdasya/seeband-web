@@ -15,12 +15,13 @@ from typing import Any, Literal
 
 import numpy as np
 
+from seeband_core.band_composition import net_excess
 from seeband_core.band_models import DpbModel
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.engine_search import error_model
 from seeband_core.explicit_transport import density_at_potential
 from seeband_core.grain_boundary import base_scattering
-from seeband_core.model_catalog import registry
+from seeband_core.model_catalog import composition_of, registry
 from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
     Bounds,
@@ -168,7 +169,7 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
     if "band_mass" in start:
         return _one_band_placed(start, request.held, sign, request.bounds.get("mu_300_k"))
     bands = _band_signs_and_edges(request, start)
-    # E_F(0), or explicit DPB's μ at 300 K, which starts on the same side of the same edges.
+    # E_F(0), or μ at 300 K, which starts on the same side of the same edges.
     level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"
     if bands is None or level not in start or level in request.held:
         return start
@@ -193,6 +194,22 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
     return start
 
 
+def _excess_at_potential(request: FitRequest, start: Mapping[str, float]) -> float:
+    """The net electron density that μ(300 K) gives the bands of `start`."""
+    explicit = request.explicit_bands
+    if explicit is not None:
+        return density_at_potential(
+            explicit.band_configuration,
+            start,
+            start["mu_300_k"],
+            REFERENCE_TEMPERATURE_K,
+            request.band_1_degeneracy,
+            request.band_2_degeneracy,
+            resolve_compensation=True,
+        )
+    return net_excess(composition_of(request.fit_mode, request.band_structure, start))
+
+
 def _checked_level(
     request: FitRequest, start: dict[str, float], level: str, sign: float, given: float
 ) -> float:
@@ -205,17 +222,8 @@ def _checked_level(
         mu = min(max(mu, limits.lower), limits.upper)
     if level != "mu_300_k":
         return mu
-    assert request.explicit_bands is not None
     try:
-        excess = density_at_potential(
-            request.explicit_bands.band_configuration,
-            start,
-            mu,
-            REFERENCE_TEMPERATURE_K,
-            request.band_1_degeneracy,
-            request.band_2_degeneracy,
-            resolve_compensation=True,
-        )
+        excess = _excess_at_potential(request, start | {level: mu})
     except (ArithmeticError, ValueError):
         return given
     return mu if sign * excess > 0 else given

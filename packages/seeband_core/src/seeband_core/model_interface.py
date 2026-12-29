@@ -923,7 +923,9 @@ class FitResult:
     result's bands: neither fitted nor held. Keep n − p with the result: at exact compensation it is
     0, and a rounded μ stands for a small doping that can turn the sign of S at low temperature. In
     `mu_300_k` without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is set for
-    explicit DPB.
+    explicit DPB. `derived_mu_0_k` is μ at T → 0 in K from band 1's edge, the Fermi energy of the
+    fitted bands and their n − p; the middle of the gap where n = p. `bounded_fit` sets it for a fit
+    whose input was not E_F, except with a slope of the band offset.
     """
 
     parameters: Mapping[str, float]
@@ -940,6 +942,7 @@ class FitResult:
     net_electron_density_per_m3: float | None = None
     band_offset_slope: BandOffsetSlope | None = None
     derived_mu_300_k: float | None = None
+    derived_mu_0_k: float | None = None
 
 
 @dataclass(frozen=True)

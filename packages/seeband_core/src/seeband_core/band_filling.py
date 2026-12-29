@@ -1,7 +1,10 @@
-"""One band filled by μ at 300 K instead of E_F at T = 0: `mu_300_k` in place of `fermi_energy`.
+"""Bands filled by μ at 300 K instead of E_F at T = 0: `mu_300_k` in place of `fermi_energy`.
 
-A request of SPB or SKB names one of the two. Both are energies in K from the band edge on the
-electron axis, so carriers enter a valence band as μ falls. The model holds the carrier density
+A request of SPB, SKB, KPB or TPB names one of the two. KPB and TPB solve their own charge balance
+from either (`band_composition`); the formulas here are those of one band.
+
+Both are energies in K from the band edge (of band 1) on the electron axis, so carriers enter a
+valence band as μ falls. The model holds the carrier density
 constant, and the band mass cancels from that condition, so with η = s·μ/(300 K), s the sign of the
 mass and ε = 300 K/E_K (0 for a parabolic band)
 
@@ -34,7 +37,11 @@ from seeband_core.model_scales import BOLTZMANN_EV_PER_K, core_range
 
 FERMI_ENERGY = "fermi_energy"
 POTENTIAL = "mu_300_k"
+# The caution of KPB and TPB that every E_F in a gap gives the same curves; μ(300 K) has none.
+FERMI_ENERGY_IN_GAP = "three_band_fermi_energy_in_gap"
 ONE_BAND_MODELS = frozenset({"spb", "skb"})
+# Explicit DPB names its filling in `ExplicitBands` instead.
+FILLED_BY_NAME = ONE_BAND_MODELS | {"kpb", "tpb"}
 # The default range of μ(300 K), ±2 eV from the edge: a numerical search range, editable.
 POTENTIAL_LIMIT_K = 2 / BOLTZMANN_EV_PER_K
 
@@ -121,16 +128,30 @@ def request_with_fermi_energy(model_id: str, request: CurveRequest) -> CurveRequ
     return replace(request, parameters=parameters)
 
 
+def composition_filling(parameters: Mapping[str, float]) -> tuple[float | None, float | None]:
+    """The 0 K Fermi energy and μ at 300 K that `parameters` give a composition, one of them
+    None."""
+    if uses_potential(parameters):
+        return None, float(parameters[POTENTIAL])
+    if FERMI_ENERGY not in parameters:
+        raise ValueError(f"Missing parameter {FERMI_ENERGY}")
+    return float(parameters[FERMI_ENERGY]), None
+
+
 def _potential_spec(spec: ParameterSpec, mode: FitMode) -> ParameterSpec:
     defaults = {p.name: core_range(p).default for p in mode.parameters}
-    default = potential_at_fermi_energy(
-        defaults[FERMI_ENERGY], defaults["band_mass"], defaults.get("kane_gap_ev")
-    )
+    default = defaults[FERMI_ENERGY]
+    one_band = "band_mass" in defaults
+    if one_band:
+        default = potential_at_fermi_energy(
+            default, defaults["band_mass"], defaults.get("kane_gap_ev")
+        )
     return with_exploration(
         replace(
             spec,
             name=POTENTIAL,
-            meaning="Chemical potential at 300 K relative to the band edge",
+            meaning="Chemical potential at 300 K relative to "
+            + ("the band edge" if one_band else "band 1's edge"),
             value_range=replace(
                 spec.value_range,
                 minimum=-POTENTIAL_LIMIT_K,
@@ -156,32 +177,36 @@ def _potential_mode(mode: FitMode) -> FitMode:
             for stage in mode.stages
         ),
         known_issues=tuple(
-            issue for issue in mode.known_issues if issue.condition != "fermi_energy_outside_band"
+            issue
+            for issue in mode.known_issues
+            if issue.condition != "fermi_energy_outside_band" and issue.id != FERMI_ENERGY_IN_GAP
         ),
     )
 
 
 @cache
 def potential_description(description: ModelDescription) -> ModelDescription:
-    """The one-band model `description` with μ at 300 K as its filling. Its default is that of
-    the same band, to 1 K."""
+    """The model `description` with μ at 300 K as its filling. Its default is that of the same
+    band, to 1 K, or with more bands, whose types it does not know, the number E_F has."""
     return replace(description, fit_modes=tuple(_potential_mode(m) for m in description.fit_modes))
 
 
 def filling_description(
     description: ModelDescription, parameters: Mapping[str, float]
 ) -> ModelDescription:
-    """The description whose filling is the one `parameters` name; that of a model with more bands
-    as it is."""
-    if description.id in ONE_BAND_MODELS and uses_potential(parameters):
+    """The description whose filling is the one `parameters` name; that of DPB as it is."""
+    if description.id in FILLED_BY_NAME and uses_potential(parameters):
         return potential_description(description)
     return description
 
 
 __all__ = [
+    "FERMI_ENERGY_IN_GAP",
+    "FERMI_ENERGY",
     "ONE_BAND_MODELS",
     "POTENTIAL",
     "POTENTIAL_LIMIT_K",
+    "composition_filling",
     "fermi_energy_at_potential",
     "filling_description",
     "potential_at_fermi_energy",

@@ -1,11 +1,12 @@
-"""One to three explicit parabolic bands, or one Kane band among them, from a 0 K Fermi energy.
+"""One to three explicit parabolic bands, or one Kane band among them, at a fixed n − p.
 
 Core units: energies E/k_B in K, masses in m_e, SI elsewhere.
 
 - Band 1 is the reference: edge 0 K, mass ratio M₁ = 1, weight b₁ = 1. Band i has a type (VB or
   CB), a signed edge offset Eᵢ − E₁, a positive single-valley mass mᵢ = m₁Mᵢ and a positive integer
   valley count Nᵢ excluding spin. sᵢ = +1 for CB and −1 for VB; qᵢ = −sᵢe.
-- E_F, relative to edge 1, fixes the zero-temperature excess D = n − p. One chemical potential μ(T)
+- One level, relative to edge 1, fixes the excess D = n − p: E_F through the states filled at
+  T = 0, or μ at 300 K through the populations it gives there. One chemical potential μ(T)
   solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
 - σᵢ = a(T)·(Nᵢ/N₁)(bᵢ/Mᵢ)·F_λ(ηᵢ), with a(T) = A (acPh), F·T (dis) or A(T/300 K)³ (ionized).
   The weight (Nᵢ/N₁)bᵢ/Mᵢ is an empirical relative channel factor, not a measured conductivity
@@ -31,11 +32,12 @@ independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_ban
 import contextlib
 import contextvars
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
-from math import exp, gamma, isfinite, lgamma, log, pi
+from dataclasses import dataclass, replace
+from math import exp, gamma, isfinite, lgamma, log, pi, sqrt
 from typing import Literal
 
 import numpy as np
+from scipy.optimize import brentq
 from scipy.special import logsumexp
 
 from seeband_core import fermi_integrals, fermi_tables, kane_band
@@ -45,6 +47,7 @@ from seeband_core.charge_kernels import newton_balance
 from seeband_core.fermi_integrals import scaled_fermi_integrals
 from seeband_core.fermi_tables import fast_scaled_fermi_integrals
 from seeband_core.lane_roots import brentq_lanes
+from seeband_core.model_interface import REFERENCE_TEMPERATURE_K
 from seeband_core.transport import SCATTERING_LAWS, band_transport, fast_band_transport
 
 BandType = Literal["vb", "cb"]
@@ -115,12 +118,15 @@ def _check_band(band: ParabolicBand) -> None:
 @dataclass(frozen=True)
 class BandComposition:
     bands: tuple[ParabolicBand, ...]
-    fermi_energy_k: float
+    # The 0 K Fermi energy; None where `mu_300_k` sets the filling.
+    fermi_energy_k: float | None
     reference_mass_me: float
     # Grain boundaries (acPhGB, acPhDisGB): G = μ₀/μ_GB of band 1 at 300 K, and E_b in K. They set
     # only the transport sums, as the crossovers do, so μ(T) does not depend on them.
     gb_ratio: float = 0.0
     gb_barrier_k: float = 0.0
+    # μ at 300 K, in place of the Fermi energy.
+    mu_300_k: float | None = None
 
     def __post_init__(self) -> None:
         bands = self.bands
@@ -140,11 +146,24 @@ class BandComposition:
         first = bands[0]
         if first.edge_offset_k != 0 or first.mass_ratio != 1 or first.relative_weight != 1:
             raise ValueError("Band 1 is the reference: offset 0 K, mass ratio 1 and weight 1")
-        if not isfinite(self.fermi_energy_k):
-            raise ValueError("The Fermi energy must be finite")
+        if (self.fermi_energy_k is None) == (self.mu_300_k is None):
+            raise ValueError("Give either the Fermi energy or the chemical potential at 300 K")
+        if not isfinite(self.level_k):
+            raise ValueError(
+                "The Fermi energy must be finite"
+                if self.mu_300_k is None
+                else "The chemical potential at 300 K must be finite"
+            )
         if not (isfinite(self.reference_mass_me) and self.reference_mass_me > 0):
             raise ValueError("The reference mass must be finite and positive")
         gb.check_parameters(self.gb_ratio, self.gb_barrier_k)
+
+    @property
+    def level_k(self) -> float:
+        """The level that sets the filling: the 0 K Fermi energy or μ at 300 K."""
+        level = self.fermi_energy_k if self.mu_300_k is None else self.mu_300_k
+        assert level is not None
+        return level
 
     @property
     def signs(self) -> np.ndarray:
@@ -183,7 +202,7 @@ class ChemicalPotentials:
 
 
 def potential_key(composition: BandComposition) -> tuple[object, ...]:
-    """What μ(T) depends on: each band's type, valleys, edge and mass, E_F and m₁.
+    """What μ(T) depends on: each band's type, valleys, edge and mass, the filling and m₁.
 
     The relative weights and crossovers set only the transport sums, so compositions with the same
     key have the same `chemical_potentials` to the bit, at the same temperatures.
@@ -194,6 +213,7 @@ def potential_key(composition: BandComposition) -> tuple[object, ...]:
             for b in composition.bands
         ),
         composition.fermi_energy_k,
+        composition.mu_300_k,
         composition.reference_mass_me,
     )
 
@@ -222,9 +242,16 @@ def _log_prefactors(composition: BandComposition) -> np.ndarray:
 
 def zero_temperature_excess(composition: BandComposition) -> float:
     """The signed excess D = n − p in m⁻³ of the filled states at E_F and T = 0."""
+    if composition.fermi_energy_k is None:
+        raise ValueError("The composition has no Fermi energy")
+    return _filled_excess(composition, composition.fermi_energy_k)
+
+
+def _filled_excess(composition: BandComposition, level_k: float) -> float:
+    """n − p in m⁻³ of the states filled up to `level_k` at T = 0."""
     signs, edges = composition.signs, composition.edges_k
     log_prefactors = _log_prefactors(composition)
-    filling = np.maximum(signs * (composition.fermi_energy_k - edges), 0.0)
+    filling = np.maximum(signs * (level_k - edges), 0.0)
     gaps = composition.kane_gaps_k
     # A Kane band holds (2/3)G·[E(1 + E/E_K)]^{3/2} below E, a parabolic one (2/3)G·E^{3/2}.
     kane_filling = filling * (
@@ -234,14 +261,114 @@ def zero_temperature_excess(composition: BandComposition) -> float:
     result = float(np.dot(signs, populations))
     if not isfinite(result):
         raise ValueError("Zero-temperature density overflow")
+    return _resolved_excess(composition, result, populations, log_prefactors)
+
+
+def _resolved_excess(
+    composition: BandComposition, excess: float, populations: np.ndarray, logs: np.ndarray
+) -> float:
+    """`excess`, or 0 where it is only the rounding of its `populations`, taken from `logs`."""
+    signs = composition.signs
     electrons, holes = populations[signs > 0].sum(), populations[signs < 0].sum()
     if composition.mixed and electrons > 0 and holes > 0:
-        # At exact compensation the logarithmic DOS prefactors have already rounded before the
-        # subtraction. Treat only a difference at their arithmetic resolution as zero.
-        precision = np.spacing(max(1.0, float(np.abs(log_prefactors).max())))
-        if abs(result) <= 4 * precision * populations.max():
+        # At exact compensation the logarithms have already rounded before the subtraction. Treat
+        # only a difference at their arithmetic resolution as zero.
+        precision = np.spacing(max(1.0, float(np.abs(logs).max())))
+        if abs(excess) <= 4 * precision * populations.max():
             return 0.0
-    return result
+    return excess
+
+
+def net_excess(composition: BandComposition) -> float:
+    """The signed excess D = n − p in m⁻³ that the filling gives, the same at every temperature."""
+    if composition.mu_300_k is None:
+        return zero_temperature_excess(composition)
+    solver = ChargeBalance(
+        composition,
+        np.array([REFERENCE_TEMPERATURE_K]),
+        _log_prefactors(composition),
+        0.0,
+        -np.inf,
+        False,
+        composition.mu_300_k,
+    )
+    offsets = composition.mu_300_k - composition.edges_k
+    logs = solver.log_populations(offsets[None, :], np.array([0]))[0]
+    with np.errstate(over="ignore"):
+        populations = np.exp(logs)
+    result = float(np.dot(composition.signs, populations))
+    if not isfinite(result):
+        raise ValueError("Density overflow at 300 K")
+    return _resolved_excess(composition, result, populations, logs)
+
+
+def compensated_potential(composition: BandComposition) -> float:
+    """The μ at 300 K, in K from edge 1, that gives bands of both types n = p."""
+    if not composition.mixed:
+        raise ValueError("Bands of one type are never compensated")
+
+    def charge(level_k: float) -> float:
+        excess = net_excess(replace(composition, fermi_energy_k=None, mu_300_k=level_k))
+        # Populations span many decades; the small power keeps their difference well scaled.
+        return float(np.sign(excess) * abs(excess) ** 0.1)
+
+    # Beyond every edge one type outnumbers the other, but for a much heavier band of it.
+    low, high = float(composition.edges_k.min()), float(composition.edges_k.max())
+    width = REFERENCE_TEMPERATURE_K
+    for _ in range(128):
+        if charge(low - width) <= 0 <= charge(high + width):
+            break
+        width *= 2
+    else:
+        raise mm.ChemicalPotentialError(REFERENCE_TEMPERATURE_K, "compensation bracket failed")
+    return float(brentq(charge, low - width, high + width, xtol=1e-6, rtol=1e-12))
+
+
+def _filling_of_one_band(composition: BandComposition, band: int, density: float) -> float:
+    """How far, in K, the states of one band are filled at T = 0 by `density` in m⁻³ alone."""
+    log_full = float(_log_prefactors(composition)[band]) + log(2 / 3)
+    reduced = exp((log(density) - log_full) * 2 / 3)
+    gap = float(composition.kane_gaps_k[band])
+    # E(1 + E/E_K) = reduced; a parabolic band is E = reduced.
+    return 2 * reduced / (1 + sqrt(1 + 4 * reduced / gap)) if gap > 0 else reduced
+
+
+def zero_kelvin_potential(composition: BandComposition) -> float:
+    """μ at T → 0, in K from edge 1, of the composition's n − p: its 0 K Fermi energy. Where a
+    whole gap gives n = p, its middle, which μ tends to."""
+    signs, edges = composition.signs, composition.edges_k
+    excess = net_excess(composition)
+    if excess == 0 and composition.mixed:
+        top, bottom = float(edges[signs < 0].max()), float(edges[signs > 0].min())
+        if bottom >= top:
+            return (top + bottom) / 2
+    elif excess == 0 or not (signs * excess > 0).any():
+        raise ValueError("These bands hold no such carriers at 0 K")
+    if excess != 0:
+        # The band of this carrier type nearest the gap fills first, and often alone; its level is
+        # then exact, however few the carriers.
+        side = 1.0 if excess > 0 else -1.0
+        own = np.flatnonzero(signs == side)
+        first = int(own[np.argmin(side * edges[own])])
+        level = float(edges[first]) + side * _filling_of_one_band(composition, first, abs(excess))
+        others = np.arange(len(edges)) != first
+        if (signs[others] * (level - edges[others]) <= 0).all():
+            return level
+
+    def balance(level_k: float) -> float:
+        # The 2/3 power makes it nearly linear in the level.
+        difference = _filled_excess(composition, level_k) - excess
+        return float(np.sign(difference) * abs(difference) ** (2 / 3))
+
+    width = 1.0
+    low, high = float(edges.min()), float(edges.max())
+    for _ in range(128):
+        if balance(low - width) <= 0 <= balance(high + width):
+            break
+        width *= 2
+    else:
+        raise mm.ChemicalPotentialError(0.0, "zero-temperature composition bracket failed")
+    return float(brentq(balance, low - width, high + width, xtol=1e-11, rtol=1e-15, maxiter=1000))
 
 
 def chemical_potentials(
@@ -251,7 +378,7 @@ def chemical_potentials(
     fast: bool = False,
     guess_k: np.ndarray | None = None,
 ) -> ChemicalPotentials:
-    """Solve the charge balance at each temperature for the excess fixed by E_F.
+    """Solve the charge balance at each temperature for the excess fixed by the filling.
 
     The balance is strictly increasing in μ, so a finite root is unique. A single-polarity
     composition with no filled states has none; that is a model-domain error, not a numerical one.
@@ -262,7 +389,7 @@ def chemical_potentials(
             None, "temperatures must be finite positive one-dimensional"
         )
     signs, edges = composition.signs, composition.edges_k
-    excess = zero_temperature_excess(composition)
+    excess = net_excess(composition)
     if not composition.mixed and signs[0] * excess <= 0:
         raise mm.NoFiniteChemicalPotentialError(
             0.0,
@@ -277,7 +404,7 @@ def chemical_potentials(
         # on the exact midpoint and their S and R_H cancel exactly.
         center = float((edges[signs < 0].max() + edges[signs > 0].min()) / 2)
     else:
-        center = composition.fermi_energy_k
+        center = composition.level_k
     solver = ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
     if fast:
         solved = solver.solve_newton(guess_k)
@@ -329,7 +456,8 @@ def _exact_potential_key(composition: BandComposition, t: np.ndarray) -> tuple[o
     )
     return (
         bands,
-        _exact(composition.fermi_energy_k),
+        composition.mu_300_k is None,
+        _exact(composition.level_k),
         _exact(composition.reference_mass_me),
         t.shape,
         t.tobytes(),
@@ -857,7 +985,7 @@ def _channel_log_weights(
     if gb.has_grain_boundary(scattering) and not only_s:
         # Grain boundaries add a band-wise Matthiessen term to the crossovers (`grain_boundary`).
         # S-only leaves them out, as it leaves out the crossovers' effect on ρ.
-        majority = gb.majority_sign(signs, zero_temperature_excess(composition))
+        majority = gb.majority_sign(signs, net_excess(composition))
         scales = gb.band_scales(weights, ratios, signs, majority)
         log_weights = log_weights + gb.log_factors(
             t,
@@ -1061,8 +1189,10 @@ def fermi_energy_in_gap(composition: BandComposition) -> bool:
     """Whether a mixed composition's E_F fills no band at T = 0, edges included.
 
     Every such E_F gives the same zero excess, so μ(T) and every curve are the same throughout the
-    gap: transport cannot tell these Fermi energies apart.
+    gap: transport cannot tell these Fermi energies apart. μ at 300 K has no such range.
     """
+    if composition.fermi_energy_k is None:
+        return False
     filling = composition.signs * (composition.fermi_energy_k - composition.edges_k)
     return bool(composition.mixed and np.all(filling <= 0.0))
 
@@ -1079,51 +1209,54 @@ SUBSET_REACH = 30.0
 
 
 def subset_edge(
-    fermi_energy_k: float, sign: float, lower_k: float, upper_k: float, temperature_k: float
+    level_k: float, sign: float, lower_k: float, upper_k: float, temperature_k: float
 ) -> float | None:
     """Where a subset fit puts a band's edge to take the band out: `SUBSET_REACH`·T on its empty
-    side of the 0 K Fermi energy (above it for a CB, sign +1, below it for a VB, sign −1), within
-    the edge's bounds. None if the bounds keep it within `DISTANT_BAND_REACH`·T, where the band
-    could still show."""
-    far = min(max(fermi_energy_k + sign * SUBSET_REACH * temperature_k, lower_k), upper_k)
-    if sign * (far - fermi_energy_k) < DISTANT_BAND_REACH * temperature_k:
+    side of the level that sets the filling (above it for a CB, sign +1, below it for a VB, sign
+    −1), within the edge's bounds. None if the bounds keep it within `DISTANT_BAND_REACH`·T, where
+    the band could still show."""
+    far = min(max(level_k + sign * SUBSET_REACH * temperature_k, lower_k), upper_k)
+    if sign * (far - level_k) < DISTANT_BAND_REACH * temperature_k:
         return None
     return far
 
 
 def lone_band_starts(
     signs: tuple[float, float],
-    fermi_energy_k: float,
+    level_k: float,
     edge_offset_k: float,
-    fermi_bounds_k: tuple[float, float] | None,
+    level_bounds_k: tuple[float, float] | None,
     offset_bounds_k: tuple[float, float],
     temperature_k: float,
+    level_is_potential: bool = False,
 ) -> dict[int, tuple[float, float]]:
-    """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
-    alone, by band number; a band is missing where the bounds cannot take the other band
+    """The level and band 2's edge offset that start a subset fit of each band of two alone, by
+    band number; a band is missing where the bounds cannot take the other band
     `DISTANT_BAND_REACH`·T out of reach. The band kept takes the larger filling of the two, so that
-    a start whose carriers sit in the other band does not become an intrinsic one with E_F in the
-    gap."""
+    a start whose carriers sit in the other band does not become an intrinsic one with the level in
+    the gap. With `level_is_potential` the level is μ at 300 K, not the 0 K Fermi energy, and gives
+    a band carriers from either side of its edge."""
     s1, s2 = signs
-    filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
+    filling = max(s1 * level_k, s2 * (level_k - edge_offset_k))
     found: dict[int, tuple[float, float]] = {}
 
     def clamp(value: float, bounds: tuple[float, float]) -> float:
         return min(max(value, bounds[0]), bounds[1])
 
-    fermi = fermi_energy_k
-    if fermi_bounds_k is not None and filling > 0:
-        fermi = clamp(s1 * filling, fermi_bounds_k)
-    edge = subset_edge(fermi, s2, *offset_bounds_k, temperature_k)
+    level = level_k
+    if level_bounds_k is not None and (level_is_potential or filling > 0):
+        level = clamp(s1 * filling, level_bounds_k)
+    edge = subset_edge(level, s2, *offset_bounds_k, temperature_k)
     # A band 1 kept with no carriers at 0 K and E_F held could never fill: no subset then. Where
-    # E_F (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
-    if edge is not None and (fermi_bounds_k is not None or s1 * fermi > 0):
-        found[1] = (fermi, edge)
-    if fermi_bounds_k is not None:
-        fermi = clamp(-s1 * SUBSET_REACH * temperature_k, fermi_bounds_k)
-        if -s1 * fermi >= DISTANT_BAND_REACH * temperature_k:
-            kept = fermi - s2 * filling if filling > 0 else edge_offset_k + fermi - fermi_energy_k
-            found[2] = (fermi, clamp(kept, offset_bounds_k))
+    # the level (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
+    if edge is not None and (level_is_potential or level_bounds_k is not None or s1 * level > 0):
+        found[1] = (level, edge)
+    if level_bounds_k is not None:
+        level = clamp(-s1 * SUBSET_REACH * temperature_k, level_bounds_k)
+        if -s1 * level >= DISTANT_BAND_REACH * temperature_k:
+            filled = level_is_potential or filling > 0
+            kept = level - s2 * filling if filled else edge_offset_k + level - level_k
+            found[2] = (level, clamp(kept, offset_bounds_k))
     return found
 
 

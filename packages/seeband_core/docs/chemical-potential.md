@@ -75,6 +75,44 @@ the band across the gap, which the model leaves out, then holds more carriers. `
 The models describe E_F as their parameter; `band_filling.potential_description` gives the same
 modes with μ(300 K).
 
+## Two or three bands filled by μ at 300 K
+
+TPB and Kane + parabolic take the same two fillings, both from the edge of band 1
+(`band_composition.py`). μ(300 K) gives the conserved excess as the sum of the bands' carriers at
+300 K, D = Σ sᵢ nᵢ(μ − Eᵢ, 300 K), with each band's carrier density at that temperature, and μ(T) then
+solves the same balance. The curves are those of the E_F with the same D. Every E_F in an empty gap
+means D = 0, so it does not show where μ lies there; each μ(300 K) has its own D.
+
+D of light doping beside a small gap is the small difference of two larger carrier counts, so a
+rounded μ(300 K) stands for a slightly different doping, and below about 100 K the sign of S can
+then change. E_F keeps the digits of that doping.
+
+Near n = p, bands of both types with a few electrons or a few holes can fit S almost equally well,
+and S need not have the sign of the majority carriers: lighter minority carriers can outweigh them,
+more so with a small gap and no low-temperature data. A fit in E_F rarely crosses between the types,
+as the whole gap gives n = p. The nested search in μ(300 K) can (`composition_carrier_types.py`).
+Where its result has the type that S does not show, or a fit with the other type came within the χ²
+window, the search runs again with μ at each grid point held to the other type. A short fit of the
+other type from the result can also call for it. That fit moves only the bands the search kept, and
+is left out if neither these nor the band they are placed from is of the other type. It counts if its χ² of S comes within three window
+widths and, where S does not favour it, that of all data too, or if it crosses n = p but shows the
+result to be far from the best. Each fit counts for the type it ends on, and one clearly better than
+another of its type, by the same two χ², replaces it. Places that only the short fit found are "not
+determined".
+
+The two types are compared as in explicit DPB: by χ² of S (and R_H), then, within the window, by χ²
+of all data. If that ties too, every parameter that differs is "not determined", the other solution
+is kept as an alternative and the message says so. The second search takes about as long as the
+first. Past 120 s in all it is dropped, and the message says that, as it does if no fit of the other
+type was found.
+
+## μ at 0 K as a result
+
+A fit whose input is not E_F reports `derived_mu_0_k` (`zero_kelvin_level.py`): the level that gives
+its D at T → 0, which is the E_F of the same bands. Where D = 0 and a whole gap separates the bands
+it is the middle of the gap, the limit of μ(T). A fit with a held slope of the band offset has none:
+its bands at 0 K are not known.
+
 ## Numerical checks
 
 The solver uses Brent's method on the signed normalized balance,

@@ -12,13 +12,15 @@ from math import isfinite
 
 import numpy as np
 
-from seeband_core import derived_curves, grain_boundary
+from seeband_core import band_filling, derived_curves, grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
+    DISTANT_BAND_REACH,
     BandComposition,
     ChemicalPotentials,
     chemical_potentials,
     composition_curves,
+    distant_bands,
     fermi_energy_in_gap,
     potential_key,
     reuse_composition_potentials,
@@ -141,6 +143,8 @@ class CompositionEngineFit(EngineFit):
         super().__init__(request, fit_mode, scattering, start, free, bounds, data)
         self.scattering: str = scattering
         self.structure = request.band_structure
+        # The parameter that sets the filling, measured from band 1's edge.
+        self.level = "mu_300_k" if band_filling.uses_potential(start) else "fermi_energy"
         self.grid = np.unique(np.concatenate([t for t, _ in data.values()]))
         self.index = {q: np.searchsorted(self.grid, t) for q, (t, _) in data.items()}
         # Recent μ(T) solves by `potential_key` and grid: a finite-difference step in a weight, a
@@ -201,6 +205,20 @@ class CompositionEngineFit(EngineFit):
                 raise OutsideDomain
             out[q] = prediction
         return out
+
+    def distant(self, composition: BandComposition) -> np.ndarray:
+        """Which bands lie past `DISTANT_BAND_REACH`·T on their empty side: of E_F at the highest
+        temperature, or of μ(T) at every temperature where μ(300 K) sets the filling. A band whose
+        distance cannot be calculated is not called far."""
+        signs = composition.signs
+        if composition.mu_300_k is None:
+            return distant_bands(signs, composition.edges_k, composition.level_k, self.energy_floor)
+        try:
+            offsets = chemical_potentials(composition, self.grid, fast=True).offsets_k
+        except (mm.ChemicalPotentialError, ValueError):
+            return np.zeros(len(signs), dtype=bool)
+        far = signs * offsets < -DISTANT_BAND_REACH * self.grid[:, None]
+        return np.asarray(far.all(axis=0))
 
     def fermi_energy_in_gap(self, values: Mapping[str, float]) -> bool:
         return fermi_energy_in_gap(self.composition(values))
@@ -286,8 +304,12 @@ class CompositionModel:
     def check_algorithm(self, request: FitRequest) -> None:
         """Refuses an algorithm the model cannot fit with; any is passed on by default."""
 
-    def _mode(self, mode_id: str, scattering: str | None) -> tuple[FitMode, str]:
-        fit_mode = self._description.fit_mode(mode_id)
+    def _mode(
+        self, mode_id: str, scattering: str | None, parameters: Mapping[str, float]
+    ) -> tuple[FitMode, str]:
+        """The mode with the filling `parameters` name, and its scattering."""
+        description = band_filling.filling_description(self._description, parameters)
+        fit_mode = description.fit_mode(mode_id)
         if scattering is None:
             scattering = fit_mode.default_scattering
         if scattering not in fit_mode.scattering:
@@ -303,7 +325,7 @@ class CompositionModel:
     def _calculate(self, request: CurveRequest) -> CurveResult:
         if request.kind in DERIVED_KINDS:
             return derived_curves.calculate(self, request)
-        fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+        fit_mode, scattering = self._mode(request.fit_mode, request.scattering, request.parameters)
         if request.kind not in fit_mode.curve_kinds:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve {request.kind}")
         grain_boundary.require(request.parameters, scattering)
@@ -332,7 +354,7 @@ class CompositionModel:
         band_structure: BandStructure | None,
         quantities: tuple[Quantity, ...],
     ) -> dict[Quantity, np.ndarray]:
-        fit_mode, scattering = self._mode(fit_mode_id, scattering)
+        fit_mode, scattering = self._mode(fit_mode_id, scattering, parameters)
         unknown = [q for q in quantities if q not in fit_mode.quantities]
         if unknown:
             raise ValueError(f"Fit mode {fit_mode.id} has no curve for {unknown}")
@@ -351,12 +373,12 @@ class CompositionModel:
 
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         if request.band_parameters_from == "nested":
-            fit_mode, _ = self._mode(request.fit_mode, request.scattering)
+            fit_mode, _ = self._mode(request.fit_mode, request.scattering, request.start)
             return self.fit_nested(request, fit_mode.id, on_iteration)
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 
-            fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+            fit_mode, scattering = self._mode(request.fit_mode, request.scattering, request.start)
             if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
                 raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
             joint = dataclasses.replace(request, band_parameters_from="joint")
@@ -381,7 +403,7 @@ class CompositionModel:
         step: StepOptions = WHOLE_FIT,
     ) -> FitResult:
         self.check_algorithm(request)
-        fit_mode, scattering = self._mode(request.fit_mode, request.scattering)
+        fit_mode, scattering = self._mode(request.fit_mode, request.scattering, request.start)
         active = {spec.name: spec for spec in fit_mode.parameters_for(scattering)}
         start = dict(request.start)
         free = _free_names(request, fit_mode, active, start)
