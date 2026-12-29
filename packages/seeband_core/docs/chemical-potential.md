@@ -79,7 +79,7 @@ modes with μ(300 K).
 
 TPB and Kane + parabolic take the same two fillings, both from the edge of band 1
 (`band_composition.py`). μ(300 K) gives the conserved excess as the sum of the bands' carriers at
-300 K, D = Σ sᵢ nᵢ(μ − Eᵢ, 300 K), n₂ and p₁ above with their thermal populations, and μ(T) then
+300 K, D = Σ sᵢ nᵢ(μ − Eᵢ, 300 K), with each band's carrier density at that temperature, and μ(T) then
 solves the same balance. The curves are those of the E_F with the same D. Every E_F in an empty gap
 means D = 0, so it does not show where μ lies there; each μ(300 K) has its own D.
 
@@ -90,10 +90,13 @@ then change. E_F keeps the digits of that doping.
 Near n = p, bands of both types with a few electrons or a few holes can fit S almost equally well,
 and S need not have the sign of the majority carriers: lighter minority carriers can outweigh them,
 more so with a small gap and no low-temperature data. A fit in E_F rarely crosses between the types,
-as the whole gap gives n = p. The nested search in μ(300 K) can. Where it meets the type that S does
-not show, it is run again with μ held at each grid point to the type S shows, and the lower χ² of S
-(and R_H), with the usual cost of a band, decides. Where both types fit within the χ² window, μ is
-"not determined" and the message says so. This second search takes about as long as the first.
+as the whole gap gives n = p. The nested search in μ(300 K) can (`composition_carrier_types.py`).
+Where its result has the type that S does not show, or a fit with the other type came within the χ²
+window, the search runs again with μ at each grid point held to the other type. The two results are
+compared as those of explicit DPB: by χ² of S (and R_H), then, within the window, by χ² of all data.
+If that ties too, every parameter that differs is "not determined", the other solution is kept as an
+alternative and the message says so. The second search takes about as long as the first; past 120 s
+in all it is dropped, and the message says that too.
 
 ## μ at 0 K as a result
 

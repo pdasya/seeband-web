@@ -34,11 +34,11 @@ from seeband_core.nested_grid import grid_score, points_of
 _FIRST_SHARE = 2 / 3
 # A nested fit limits each grid point, not the whole. Past this time in all, in s, the second one
 # is dropped, as the server ends a fit at 180 s and would lose both.
-_NESTED_LIMIT_S = 120.0
+NESTED_LIMIT_S = 120.0
 _FINISHED: tuple[FitStatus, ...] = ("converged", "not_determined")
 
 
-class _OutOfTimeError(Exception):
+class OutOfTimeError(Exception):
     """The second nested fit has used up the time for both."""
 
 
@@ -92,32 +92,39 @@ def _better(
         explicit_bands=replace(request.explicit_bands, carrier_type=other),
         budget_s=request.budget_s if nested else max(budget - feed.elapsed(), 0.05 * budget),
     )
-    limit = _NESTED_LIMIT_S if nested and request.wall_clock_limits else None
+    limit = NESTED_LIMIT_S if nested and request.wall_clock_limits else None
     if limit is not None and feed.elapsed() > limit:
-        return _not_compared(first, other)
+        return not_compared(first, other)
     try:
         second = fit(asked, feed.step(limit))
-    except _OutOfTimeError:
-        return _not_compared(first, other)
+    except OutOfTimeError:
+        return not_compared(first, other)
     except NoFiniteChemicalPotentialError:
         # Bounds that leave the other type out are no fault of the request.
         return _noted(first, f"carrier type {other} is outside the bounds")
-    return _chosen(request, first, second, other)
+    return better_type(request, first, second, other)
 
 
-def _chosen(
-    request: FitRequest, first: FitResult, second: FitResult, other: CarrierType
+def better_type(
+    request: FitRequest,
+    first: FitResult,
+    second: FitResult,
+    other: CarrierType,
+    band_parameters: int = 4,
 ) -> FitResult:
+    """`first`, of the type S names, or `second`, of the `other` one: the better by χ², and a tie
+    not determined. `band_parameters` are those a nested fit finds from S (+ R_H): for one band
+    beside the first its offset and mass ratio, with m₁ and the filling."""
     if second.status == "failed":
-        return _not_compared(first, other, "had no result")
+        return not_compared(first, other, "had no result")
     if first.status == "failed":
         return _noted(second, f"carrier type {other}: the fit for the one S names had no result")
-    for score, dof in _scores(request, first, second):
+    for score, dof in _scores(request, first, second, band_parameters):
         window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(score) / max(dof, 1))
         if abs(score[0] - score[1]) > window:
             chosen = first if score[0] < score[1] else second
             if chosen is first and second.status not in _FINISHED:
-                return _not_compared(first, other)
+                return not_compared(first, other)
             kept = "worse" if chosen is first else "better, against the sign of S"
             return _noted(chosen, f"carrier type {other} fitted too: {kept}")
     if _type_of(first) == _type_of(second):
@@ -129,7 +136,7 @@ def _chosen(
 
 
 def _scores(
-    request: FitRequest, first: FitResult, second: FitResult
+    request: FitRequest, first: FitResult, second: FitResult, band_parameters: int
 ) -> list[tuple[tuple[float, float], int]]:
     """The χ² of both fits, with its degrees of freedom, in the order they decide."""
     engines = [r.diagnostics.engine if r.diagnostics else None for r in (first, second)]
@@ -137,8 +144,8 @@ def _scores(
     of_all_data = ((_chi2(first), _chi2(second)), dof)
     if any(e is None or e.band_parameters_from == "joint" for e in engines):
         return [of_all_data]
-    # As the nested fit counts them: the offset, the mass ratio, m₁ and the filling.
-    band_dof = points_of(request, ("seebeck", "hall")) - 4
+    # As the nested fit counts them.
+    band_dof = points_of(request, ("seebeck", "hall")) - band_parameters
     return [((grid_score(first), grid_score(second)), band_dof), of_all_data]
 
 
@@ -152,10 +159,13 @@ def _type_of(result: FitResult) -> CarrierType | None:
     return None if not density else ("n" if density > 0 else "p")
 
 
-def _not_compared(
-    first: FitResult, other: CarrierType, reason: str = "did not finish"
+def not_compared(
+    first: FitResult,
+    other: CarrierType,
+    reason: str = "did not finish",
+    basis: str = "the type rests on the sign of S",
 ) -> FitResult:
-    note = f"The fit for carrier type {other} {reason}, so the type rests on the sign of S"
+    note = f"The fit for carrier type {other} {reason}, so {basis}"
     return _noted(
         replace(first, message=f"{first.message}. {note}" if first.message else note),
         f"the fit for carrier type {other} {reason}",
@@ -250,7 +260,7 @@ class _Feed:
             # decide whether the types are compared.
             searching = not (update.start or "").startswith(_PROGRESS_ONLY)
             if limit_s is not None and searching and self.elapsed() > limit_s:
-                raise _OutOfTimeError
+                raise OutOfTimeError
             if callback is None or update.stage == "result":
                 return
             self.iteration = offset + update.iteration

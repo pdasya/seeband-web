@@ -1,11 +1,14 @@
 """μ at T → 0 of a fit whose input was μ at 300 K: its Fermi energy, a result and never an input."""
 
 import dataclasses
+import logging
 
 from seeband_core import band_filling, explicit_transport
 from seeband_core.band_composition import zero_kelvin_potential
 from seeband_core.composition_model import CompositionModel
 from seeband_core.model_interface import FitRequest, FitResult, Model
+
+logger = logging.getLogger(__name__)
 
 
 def _explicit_level(request: FitRequest, result: FitResult) -> float | None:
@@ -39,7 +42,8 @@ def with_zero_kelvin_level(model: Model, request: FitRequest, result: FitResult)
         return result
     try:
         level = _level(model, request, result)
-    except (ArithmeticError, ValueError):
+    except (ArithmeticError, ValueError) as error:
+        logger.warning("No level at 0 K for a %s fit: %s", request.fit_mode, type(error).__name__)
         # A by-product must not cost the fit.
         level = None
     return result if level is None else dataclasses.replace(result, derived_mu_0_k=level)

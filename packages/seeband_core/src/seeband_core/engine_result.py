@@ -2,9 +2,9 @@
 
 A converged fit reports `not_determined` for a parameter that is rank-deficient, has a relative
 error above 100 %, differs at another minimum, is a free E_F on an exact in-gap plateau, or is a
-free band offset past 15 k_B·T_max on the empty side of E_F whose band, moved 100 k_B·T_max further
-out, raises χ² by less than max(1, χ²/ν). Errors are at least the stated ones, scaled up by χ²/n
-of each quantity.
+free band offset past 15 k_B·T_max on the empty side of E_F, or of μ(T), whose band, moved
+100 k_B·T_max further out, raises χ² by less than max(1, χ²/ν). Errors are at least the stated ones,
+scaled up by χ²/n of each quantity.
 """
 
 import time
@@ -294,9 +294,9 @@ class EngineFit:
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         """The free band offsets whose band lies past `DISTANT_BAND_REACH`·T_max on its empty side
-        of the 0 K Fermi energy (`band_composition.distant_bands`), each with the offset that moves
-        that band `DISTANT_BAND_PUSH`·T_max further out. The fit then checks that the curves do not
-        see the move."""
+        of the filling level, E_F or μ(T) (`band_composition.distant_bands`), each with the offset
+        that moves that band `DISTANT_BAND_PUSH`·T_max further out. The fit then checks that the
+        curves do not see the move."""
         del values
         return {}
 

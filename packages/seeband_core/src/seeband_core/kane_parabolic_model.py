@@ -535,7 +535,7 @@ class _EngineFit(CompositionEngineFit):
             None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
             (limits.lower, limits.upper),
             self.energy_floor,
-            thermal=self.level == "mu_300_k",
+            level_is_potential=self.level == "mu_300_k",
         )
         holds = {
             1: {offset, "b2.mass_ratio", "b2.weight", *(() if kane_first else (GAP,))},

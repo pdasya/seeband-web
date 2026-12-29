@@ -309,6 +309,7 @@ def compensated_potential(composition: BandComposition) -> float:
 
     def charge(level_k: float) -> float:
         excess = net_excess(replace(composition, fermi_energy_k=None, mu_300_k=level_k))
+        # Populations span many decades; the small power keeps their difference well scaled.
         return float(np.sign(excess) * abs(excess) ** 0.1)
 
     # Beyond every edge one type outnumbers the other, but for a much heavier band of it.
@@ -1208,54 +1209,54 @@ SUBSET_REACH = 30.0
 
 
 def subset_edge(
-    fermi_energy_k: float, sign: float, lower_k: float, upper_k: float, temperature_k: float
+    level_k: float, sign: float, lower_k: float, upper_k: float, temperature_k: float
 ) -> float | None:
     """Where a subset fit puts a band's edge to take the band out: `SUBSET_REACH`·T on its empty
-    side of the 0 K Fermi energy (above it for a CB, sign +1, below it for a VB, sign −1), within
-    the edge's bounds. None if the bounds keep it within `DISTANT_BAND_REACH`·T, where the band
-    could still show."""
-    far = min(max(fermi_energy_k + sign * SUBSET_REACH * temperature_k, lower_k), upper_k)
-    if sign * (far - fermi_energy_k) < DISTANT_BAND_REACH * temperature_k:
+    side of the level that sets the filling (above it for a CB, sign +1, below it for a VB, sign
+    −1), within the edge's bounds. None if the bounds keep it within `DISTANT_BAND_REACH`·T, where
+    the band could still show."""
+    far = min(max(level_k + sign * SUBSET_REACH * temperature_k, lower_k), upper_k)
+    if sign * (far - level_k) < DISTANT_BAND_REACH * temperature_k:
         return None
     return far
 
 
 def lone_band_starts(
     signs: tuple[float, float],
-    fermi_energy_k: float,
+    level_k: float,
     edge_offset_k: float,
-    fermi_bounds_k: tuple[float, float] | None,
+    level_bounds_k: tuple[float, float] | None,
     offset_bounds_k: tuple[float, float],
     temperature_k: float,
-    thermal: bool = False,
+    level_is_potential: bool = False,
 ) -> dict[int, tuple[float, float]]:
-    """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
-    alone, by band number (`thermal`: μ at 300 K in its place, which gives a band carriers from
-    either side of its edge); a band is missing where the bounds cannot take the other band
+    """The level and band 2's edge offset that start a subset fit of each band of two alone, by
+    band number; a band is missing where the bounds cannot take the other band
     `DISTANT_BAND_REACH`·T out of reach. The band kept takes the larger filling of the two, so that
-    a start whose carriers sit in the other band does not become an intrinsic one with E_F in the
-    gap."""
+    a start whose carriers sit in the other band does not become an intrinsic one with the level in
+    the gap. With `level_is_potential` the level is μ at 300 K, not the 0 K Fermi energy, and gives
+    a band carriers from either side of its edge."""
     s1, s2 = signs
-    filling = max(s1 * fermi_energy_k, s2 * (fermi_energy_k - edge_offset_k))
+    filling = max(s1 * level_k, s2 * (level_k - edge_offset_k))
     found: dict[int, tuple[float, float]] = {}
 
     def clamp(value: float, bounds: tuple[float, float]) -> float:
         return min(max(value, bounds[0]), bounds[1])
 
-    fermi = fermi_energy_k
-    if fermi_bounds_k is not None and (thermal or filling > 0):
-        fermi = clamp(s1 * filling, fermi_bounds_k)
-    edge = subset_edge(fermi, s2, *offset_bounds_k, temperature_k)
+    level = level_k
+    if level_bounds_k is not None and (level_is_potential or filling > 0):
+        level = clamp(s1 * filling, level_bounds_k)
+    edge = subset_edge(level, s2, *offset_bounds_k, temperature_k)
     # A band 1 kept with no carriers at 0 K and E_F held could never fill: no subset then. Where
-    # E_F (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
-    if edge is not None and (thermal or fermi_bounds_k is not None or s1 * fermi > 0):
-        found[1] = (fermi, edge)
-    if fermi_bounds_k is not None:
-        fermi = clamp(-s1 * SUBSET_REACH * temperature_k, fermi_bounds_k)
-        if -s1 * fermi >= DISTANT_BAND_REACH * temperature_k:
-            filled = thermal or filling > 0
-            kept = fermi - s2 * filling if filled else edge_offset_k + fermi - fermi_energy_k
-            found[2] = (fermi, clamp(kept, offset_bounds_k))
+    # the level (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
+    if edge is not None and (level_is_potential or level_bounds_k is not None or s1 * level > 0):
+        found[1] = (level, edge)
+    if level_bounds_k is not None:
+        level = clamp(-s1 * SUBSET_REACH * temperature_k, level_bounds_k)
+        if -s1 * level >= DISTANT_BAND_REACH * temperature_k:
+            filled = level_is_potential or filling > 0
+            kept = level - s2 * filling if filled else edge_offset_k + level - level_k
+            found[2] = (level, clamp(kept, offset_bounds_k))
     return found
 
 
