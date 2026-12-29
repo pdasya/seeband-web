@@ -166,9 +166,7 @@ def doping_sweep(
     """
     function = calc if calc is not None else model.calculate
     # The sweep sets E_F, so one band filled by μ at 300 K takes its own E_F first.
-    request = dataclasses.replace(
-        request, parameters=band_filling.with_fermi_energy(model.describe().id, request.parameters)
-    )
+    request = band_filling.request_with_fermi_energy(model.describe().id, request)
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands

@@ -139,9 +139,7 @@ def _partial_curve(
     from seeband_core.band_models import DpbModel, SpbModel
 
     mode = _checked_mode(model, request)
-    request = replace(
-        request, parameters=band_filling.with_fermi_energy(model.describe().id, request.parameters)
-    )
+    request = band_filling.request_with_fermi_energy(model.describe().id, request)
     if request.kind in DERIVED_KINDS:
         # Built from the model's own curves, each recovered as far as it can be.
         found: list[CalculationIssue] = []

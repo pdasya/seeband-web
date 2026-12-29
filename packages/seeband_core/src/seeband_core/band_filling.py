@@ -25,6 +25,7 @@ from seeband_core.model_descriptions import with_exploration
 from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
     Bounds,
+    CurveRequest,
     FitMode,
     ModelDescription,
     ParameterSpec,
@@ -100,8 +101,9 @@ def with_fermi_energy(model_id: str, parameters: Mapping[str, float]) -> Mapping
     if model_id not in ONE_BAND_MODELS or not uses_potential(parameters):
         return parameters
     needed = ("band_mass", "kane_gap_ev") if model_id == "skb" else ("band_mass",)
-    if any(name not in parameters for name in needed):
-        raise ValueError("Missing parameters")
+    missing = [name for name in needed if name not in parameters]
+    if missing:
+        raise ValueError(f"Missing parameters: {missing}")
     values = {name: value for name, value in parameters.items() if name != POTENTIAL}
     values[FERMI_ENERGY] = fermi_energy_at_potential(
         float(parameters[POTENTIAL]),
@@ -109,6 +111,14 @@ def with_fermi_energy(model_id: str, parameters: Mapping[str, float]) -> Mapping
         float(parameters["kane_gap_ev"]) if model_id == "skb" else None,
     )
     return values
+
+
+def request_with_fermi_energy(model_id: str, request: CurveRequest) -> CurveRequest:
+    """`request` with the parameters of `with_fermi_energy`; itself where they do not change."""
+    parameters = with_fermi_energy(model_id, request.parameters)
+    if parameters is request.parameters:
+        return request
+    return replace(request, parameters=parameters)
 
 
 def _potential_spec(spec: ParameterSpec, mode: FitMode) -> ParameterSpec:
@@ -176,6 +186,7 @@ __all__ = [
     "filling_description",
     "potential_at_fermi_energy",
     "potential_description",
+    "request_with_fermi_energy",
     "uses_potential",
     "with_fermi_energy",
 ]

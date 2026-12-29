@@ -773,8 +773,7 @@ class SpbModel(_BandModel):
         super().__init__(load_desktop_descriptions()["spb"])
 
     def calculate(self, request: CurveRequest) -> CurveResult:
-        parameters = band_filling.with_fermi_energy("spb", request.parameters)
-        return super().calculate(dataclasses.replace(request, parameters=parameters))
+        return super().calculate(band_filling.request_with_fermi_energy("spb", request))
 
     def _diagram_bands(
         self, request: BandDiagramRequest, fit_mode: FitMode

@@ -157,6 +157,21 @@ def test_both_fillings_give_the_same_curves(model_id, sign, fermi_energy, window
 
 
 @pytest.mark.parametrize("model_id", ["spb", "skb"])
+def test_both_fillings_give_the_same_rmse(model_id):
+    model = registry.get(model_id)
+    by_fermi = _parameters(model_id, 300.0)
+    data = _measured(model_id, by_fermi)
+    request = CurveRequest(f"{model_id}_s_rho_rh", by_fermi, T[0], T[-1], T.size, "acPh")
+    expected, _ = partial_calculation.partial_rmse(model, request, data, T.size)
+    found, issues = partial_calculation.partial_rmse(
+        model, replace(request, parameters=_by_potential(by_fermi)), data, T.size
+    )
+    assert not issues
+    for quantity, rmse in expected.items():
+        assert found[quantity].value == pytest.approx(rmse.value, rel=1e-8)
+
+
+@pytest.mark.parametrize("model_id", ["spb", "skb"])
 @pytest.mark.parametrize("mu_ev", [-0.3, 0.0, 0.3])
 def test_the_potential_curve_passes_through_the_given_value(model_id, mu_ev):
     parameters = _parameters(model_id, 0.0) | {"mu_300_k": mu_ev * EV_IN_K}
@@ -178,7 +193,7 @@ def test_a_request_names_one_filling(model_id):
     data = _measured(model_id, _parameters(model_id, 300.0))
     with pytest.raises(ValueError, match="either"):
         model.fit(_request(model_id, both, data))
-    without_mass = {k: v for k, v in _by_potential(_parameters(model_id, 300.0)).items()}
+    without_mass = _by_potential(_parameters(model_id, 300.0))
     del without_mass["band_mass"]
     with pytest.raises(ValueError, match="Missing"):
         model.calculate(CurveRequest(f"{model_id}_s_rho", without_mass, 100, 700, 5, "acPh"))
