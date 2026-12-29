@@ -258,6 +258,7 @@ def test_three_bands_flag_only_their_free_distant_offsets():
         energy_floor=600.0,
         free=["b2.edge_offset_k", "fermi_energy"],
     )
+    fit.distant = lambda composition: _EngineFit.distant(fit, composition)
     # Band 2, a VB 20000 K below a filled VB 1, is distant and free; band 3 is distant but held.
     # Each moved 100 k_B·T_max further out on its empty side, for the χ² check.
     assert _EngineFit.distant_offsets(fit, values) == {"b2.edge_offset_k": -80000.0}
