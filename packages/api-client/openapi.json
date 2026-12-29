@@ -6145,8 +6145,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -6181,8 +6181,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -6830,8 +6830,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -6866,8 +6866,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -8186,8 +8186,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -8222,8 +8222,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -9540,8 +9540,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -9989,8 +9989,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,
@@ -10593,8 +10593,8 @@
                                   "display_unit": "dimensionless",
                                   "display_factor": 1.0,
                                   "fit_bounds": {
-                                    "lower": 0.01,
-                                    "upper": 100.0
+                                    "lower": 0.1,
+                                    "upper": 10.0
                                   },
                                   "bounds_editable": true,
                                   "exploration_by_branch": false,

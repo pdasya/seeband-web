@@ -153,6 +153,14 @@ def test_a_held_value_past_the_default_bounds_is_fitted_within_the_users():
     assert result.diagnostics.engine.nested.points > 1
 
 
+def test_a_zero_lower_bound_of_the_mass_ratio_still_fits():
+    request = _request(held=frozenset({"m1"}))
+    bounds = dict(request.bounds) | {"mass_ratio": Bounds(0.0, 10.0)}
+    result = registry.get("dpb").fit(dataclasses.replace(request, bounds=bounds))
+    assert result.parameters["mass_ratio"] == pytest.approx(TRUTH["mass_ratio"], rel=1e-3)
+    assert result.diagnostics.engine.nested.searched["mass_ratio"] == (0.0, 10.0)
+
+
 def test_proposals_keep_the_held_and_bounded_values():
     request = _request(bounds=dict(BOUNDS) | {"B": Bounds(0.5, 2.0)})
     proposals, refused = neural.net_proposals(request, "fermi_energy")

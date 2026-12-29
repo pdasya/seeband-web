@@ -3,14 +3,15 @@
 ## Unreleased
 
 - Core and web: explicit DPB (S + ρ, with or without R_H), TPB and Kane + parabolic fits search the
-  band offsets and mass ratios up to the bounds set in Parameters. Until now they cut them without saying so, to gaps of 0 (TPB
-  and Kane + parabolic 0.03) to 1.3 eV, 0.7 eV into the band and 0.2 eV the other way for bands of
-  one type, and mass ratios of 0.1 to 10. With the default bounds a fit can now end on overlapping
-  bands or on a mass ratio past 10, so narrow the bounds where the sample rules them out. TPB and Kane + parabolic
-  call a band's place "not determined" also when another, separate layout fits S as well, or when
-  only E_F on its bound limits the place. Results of SPB and SKB do not change. An explicit DPB fit no
-  longer drops, without saying so, a held offset or mass ratio past the default bounds that the
-  bounds you set allow.
+  band offsets and mass ratios up to the bounds set in Parameters. Until now they cut them without
+  saying so, to gaps of 0 (TPB and Kane + parabolic 0.03) to 1.3 eV, 0.7 eV into the band and 0.2 eV
+  the other way for bands of one type, and mass ratios of 0.1 to 10. The default bounds of mass
+  ratios are now 0.1 to 10 instead of 0.01 to 100, so a default fit searches the ratios it searched
+  before, and the bounds show it. With the default bounds a fit can now end on overlapping bands.
+  TPB and Kane + parabolic call a band's place "not determined" also when another, separate layout
+  fits S as well, or when only E_F on its bound limits the place. An explicit DPB fit no longer
+  drops, without saying so, a held offset or mass ratio past the default bounds that your bounds
+  allow. Results of SPB and SKB do not change.
 
 - Core and web: a fit's answer never leaves the bounds set in Parameters. TPB and Kane + parabolic
   returned a band that the data do not need 2 eV away, whatever its bounds; it now goes as far as

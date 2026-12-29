@@ -96,6 +96,8 @@ FILLINGS = ("fermi_energy", "mu_300_k")
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
 # Δ and m2/m1: their ranges and whether each end is open.
 Window = tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]]
+# The lowest m2/m1 to start from where its lower bound is 0.
+SPREAD_RATIO_FLOOR = 0.01
 NO_NET = (
     "The neural net gave no usable start: band 2 started from the current values, a few places"
     " spread over its bounds and the fit of one band only"
@@ -363,8 +365,9 @@ class _Search:
         return out + self._spread(out)
 
     def _spread(self, found: list[dict[str, float]]) -> list[dict[str, float]]:
-        """Layouts that leave no part of the search range farther from a start than a refinement
-        can move, along Δ and along m2/m1: the net's proposals can all lie at one end of it."""
+        """Layouts that fill the gaps between the starts along Δ and, separately, along m2/m1,
+        wider than a refinement can move: the net's proposals can all lie at one end of the
+        bounds. Only the best starts are refined, so this does not search every pair."""
         first, out = found[0], []
         moves = REFINE_MOVES + 1
         if (b := self.box.get("band_offset_k")) is not None:
@@ -373,7 +376,9 @@ class _Search:
                 out.append({"band_offset_k": offset, "mass_ratio": first["mass_ratio"]})
         if (b := self.box.get("mass_ratio")) is not None:
             logs = [math.log(c["mass_ratio"]) for c in found]
-            span = (math.log(b.lower), math.log(b.upper))
+            # A lower bound of 0 has no logarithm: the starts end at a floor, the fit does not.
+            low = b.lower if b.lower > 0 else min(SPREAD_RATIO_FLOOR, b.upper / LOCAL_FACTOR)
+            span = (math.log(low), math.log(b.upper))
             for log_ratio in _uncovered(logs, span, moves * math.log(LOCAL_FACTOR)):
                 ratio = min(max(math.exp(log_ratio), b.lower), b.upper)
                 out.append({"band_offset_k": first["band_offset_k"], "mass_ratio": ratio})

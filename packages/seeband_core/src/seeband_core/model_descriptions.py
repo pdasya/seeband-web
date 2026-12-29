@@ -321,7 +321,7 @@ def _explicit_parameter(p: ParameterSpec, fermi_energy: bool) -> ParameterSpec |
             meaning="Single-valley mass magnitude ratio m₂/|m₁|",
             value_range=ValueRange(1, 10000, 1, 100),
             # m₂ divides the band-2 weight, so the fit starts at the slider's minimum.
-            fit_bounds=Bounds(0.01, 100),
+            fit_bounds=Bounds(0.1, 10),
         )
     if p.name in ("A", "F"):
         # Explicit curves need a positive amplitude: zero conductivity has no finite

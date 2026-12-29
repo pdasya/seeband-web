@@ -183,7 +183,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
                 f"Single-valley mass ratio m{band}/m₁",
                 "dimensionless",
                 ValueRange(0.01, 100, 0.01, 1),
-                Bounds(0.01, 100),
+                Bounds(0.1, 10),
             )
         )
     for band in (2, 3):
