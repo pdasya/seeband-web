@@ -1,12 +1,12 @@
 """Nested TPB and KPB fits: one band first, then each other band on a grid, one at a time.
 
 A full TPB grid would be the square of DPB's, so this places one band at a time with the grids,
-rules and inner fit of `nested_band_fit`. The anchor is the band nearest the gap of the majority
-carrier type (band 1 stays the energy zero); the other bands start `FAR_EV` away on their empty
-side. Each band is added only if it lowers the χ² of S (and R_H) by the DPB threshold; a band not
-kept leaves its offset, ratio, weight and crossover, and the fit, `not_determined`: the data do not
-need it. A kept third band triggers one more search of the first, so that each window is that of
-the three-band layout.
+rules and inner fit of `nested_grid`, up to the user's bounds. The anchor is the band nearest the
+gap of the majority carrier type (band 1 stays the energy zero); the other bands start `FAR_EV` away
+on their empty side. Each band is added only if it lowers the χ² of S (and R_H) by the DPB
+threshold; a band not kept leaves its offset, ratio, weight and crossover, and the fit,
+`not_determined`: the data do not need it. A kept third band triggers one more search of the first,
+so that each window is that of the three-band layout.
 
 KPB places its one other band the same way. Its E_K is not on a grid: it is held by default, or
 fitted from S at each grid point when freed, and is not determined when the Kane band is not kept.
@@ -41,15 +41,15 @@ from seeband_core.model_interface import (
 from seeband_core.nested_grid import (
     FAR_EV,
     FAR_LEVEL_EV,
-    GAPS_EV,
     K_PER_EV,
     LEVEL_ROOM_EV,
     POINT_BUDGET_S,
     POINT_STARTS,
-    RATIOS,
     REFINE_MOVES,
     REFINE_STARTS,
-    SHIFTS_EV,
+    WIDE_GAPS_EV,
+    WIDE_RATIOS,
+    WIDE_SHIFTS_EV,
     BandFit,
     adaptive_grid,
     carries_with_majority,
@@ -121,10 +121,10 @@ class _Frame:
     def grid(self, band: int, layout: Layout, far: set[int]) -> list[float]:
         """The band's edges from the anchor on its grid, K. A band of the anchor's type is shifted
         from the anchor; a band of the other type lies a gap beyond the edge of the anchor's type
-        nearest the gap among the bands placed in `layout` (not `far`), so it never overlaps it."""
+        nearest the gap among the bands placed in `layout` (not `far`), or overlaps it."""
         if self.types[band] == self.types[self.anchor]:
             # Deeper into its own band is down for a VB, up for a CB.
-            return [self.side(band) * d * K_PER_EV for d in SHIFTS_EV]
+            return [self.side(band) * d * K_PER_EV for d in WIDE_SHIFTS_EV]
         kind = self.types[self.anchor]
         edges = [
             layout[j][0]
@@ -132,13 +132,7 @@ class _Frame:
             if j != band and j not in far and self.types[j] == kind
         ]
         reference = max(edges) if kind == "vb" else min(edges)
-        return [reference + self.side(band) * g * K_PER_EV for g in GAPS_EV]
-
-    def overlap(self, layout: Layout, far: set[int]) -> bool:
-        placed = [j for j in range(self.bands) if j not in far]
-        cb = [layout[j][0] for j in placed if self.types[j] == "cb"]
-        vb = [layout[j][0] for j in placed if self.types[j] == "vb"]
-        return bool(cb and vb and min(cb) < max(vb))
+        return [reference + self.side(band) * g * K_PER_EV for g in WIDE_GAPS_EV]
 
     def far(self, band: int) -> float:
         return self.side(band) * FAR_EV * K_PER_EV
@@ -150,6 +144,12 @@ class _Frame:
         if not edges:
             return 0.0
         return min(edges) if self.n_type else max(edges)
+
+    def majority_band(self, layout: Layout, kept: Collection[int]) -> int:
+        """The band of the majority type nearest the gap, among the anchor and the bands kept."""
+        kind, side = ("cb", 1.0) if self.n_type else ("vb", -1.0)
+        bands = [b for b in (self.anchor, *kept) if self.types[b] == kind]
+        return min(bands, key=lambda b: side * layout[b][0], default=self.anchor)
 
     def to_parameters(self, layout: Layout, fermi_k: float) -> dict[str, float]:
         """E_F, offsets and mass ratios of a layout with E_F from the anchor, K."""
@@ -286,8 +286,8 @@ def _into(value: float, limits: Range) -> float:
 
 
 def _cut(nodes: list[float], limits: Range) -> list[float]:
-    """The grid nodes within the limits, with each limit that cuts the grid, or that lies past it
-    while no node is left, as a node of its own. Never empty."""
+    """The grid nodes within the limits, and the limits themselves: the grid ends exactly on them.
+    Never empty."""
     lower, upper = limits
     if lower > upper:
         return nodes[:1]
@@ -295,12 +295,8 @@ def _cut(nodes: list[float], limits: Range) -> list[float]:
     ends = [
         end
         for end in (lower, upper)
-        if math.isfinite(end)
-        and (not kept or min(nodes) < end < max(nodes))
-        and all(abs(end - n) > 1e-6 * max(abs(n), 1e-3) for n in kept)
+        if math.isfinite(end) and all(abs(end - n) > 1e-6 * max(abs(n), 1e-3) for n in kept)
     ]
-    if not ends:
-        return kept
     return sorted({*kept, *ends}, reverse=nodes[0] > nodes[-1])
 
 
@@ -425,14 +421,16 @@ class _NestedRun:
 
     def grids(self, band: int, layout: Layout, far: set[int]) -> tuple[list[float], list[float]]:
         request = self.request
-        edges, ratios = self.frame.grid(band, layout, far), list(RATIOS)
+        edges, ratios = self.frame.grid(band, layout, far), list(WIDE_RATIOS)
         if self.anchor == 0:
             if _offset(band) in request.held:
                 edges = [float(request.start[_offset(band)])]
             if _ratio(band) in request.held:
                 ratios = [float(request.start[_ratio(band)])]
         edge_limits, ratio_limits = self.limits(band, layout, far)
-        return _cut(edges, edge_limits), _cut(ratios, ratio_limits)
+        low, high = ratio_limits
+        # A ratio of 0 is no band: without a positive limit the grid ends on its own last node.
+        return _cut(edges, edge_limits), _cut(ratios, (low if low > 0 else -math.inf, high))
 
     def far_layout(self) -> Layout:
         request = self.request
@@ -566,7 +564,7 @@ class _NestedRun:
         def evaluate(i: int, k: int) -> float:
             layout = dict(fixed) | {band: (edges[i], ratios[k])}
             values = self.values_at(base.parameters, layout, depth, m_anchor)
-            if frame.overlap(layout, far) or not self.within_bounds(layout, far):
+            if not self.within_bounds(layout, far):
                 infeasible.add((i, k))
                 return math.inf
             level = self.level_bounds(layout, far)
@@ -613,7 +611,7 @@ class _NestedRun:
     ) -> FitResult | None:
         """The two-step fit from a grid point with the boxed bands' offsets and ratios free within
         their grid neighbours (as a box in TPB's parameters). None if the refined layout leaves a
-        band's box (a relabelling of two like bands) or makes the bands overlap."""
+        band's box (a relabelling of two like bands)."""
         request, frame = self.request, self.frame
         layout, _ = frame.from_parameters(point.parameters)
         # The parameters that carry a boxed band's place: its own offset and ratio, or, for band 1
@@ -636,7 +634,7 @@ class _NestedRun:
         except ValueError:
             return None
         found, _ = frame.from_parameters(refined.parameters)
-        if frame.overlap(found, far) or not _inside_boxes(found, boxes):
+        if not _inside_boxes(found, boxes):
             return None
         return refined
 
@@ -810,14 +808,19 @@ class _NestedRun:
         valleys = self.request.band_structure.valleys
         kind = "cb" if self.n_type else "vb"
         side = 1.0 if self.n_type else -1.0
-        level = max(side * fermi, side * layout[self.anchor][0])
+        majority = min(
+            (b for b in range(self.n_bands) if frame.types[b] == kind and b not in bands),
+            key=lambda b: side * layout[b][0],
+            default=self.anchor,
+        )
+        level = max(side * fermi, side * layout[majority][0])
         return any(
             frame.types[b] == kind
             and carries_with_majority(
                 self.request,
                 side * layout[b][0] - level,
-                valleys[b] / valleys[self.anchor],
-                layout[b][1],
+                valleys[b] / valleys[majority],
+                layout[b][1] / layout[majority][1],
             )
             for b in bands
         )
@@ -931,6 +934,9 @@ class _NestedRun:
             _not_known(statuses, request.held, reported | {"fermi_energy", "b1.mass_me", "A", "F"})
             if shapes[0] == "kane":
                 _not_known(statuses, request.held, {KANE_GAP})
+        # So does E_F where the majority edge is another band's whose place is not determined.
+        if frame.majority_band(chosen_layout, placed.kept) in unbracketed:
+            _not_known(statuses, request.held, {"fermi_energy", "b1.mass_me", "A", "F"})
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
@@ -967,20 +973,28 @@ class _NestedRun:
         names = _anchor_names(self.frame, band)
         window = score_window(placed.chosen_score, max(self.n_points - 2 - 2 * found.placed, 1))
         near = [r for r in found.rows if r[2] <= window]
-        # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
-        # open there: the grid cannot say the χ² rises beyond it.
+        # A window next to a skipped grid point (outside the bounds) is open there: the grid
+        # cannot say the χ² rises beyond it. Neither can a point where E_F stopped on its bound:
+        # its χ² rises because E_F could not follow the band.
         index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
+        blocking = found.infeasible | {
+            (found.edges.index(r[0]), found.ratios.index(r[1]))
+            for r in found.rows
+            if r[2] > window and "fermi_energy" in r[3].at_bounds
+        }
         skipped = [
             (i, k, di, dk)
             for i, k in index
             for di in (-1, 0, 1)
             for dk in (-1, 0, 1)
-            if (i + di, k + dk) in found.infeasible
+            if (i + di, k + dk) in blocking
         ]
         blocked = bool(skipped)
         # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid
         # point in the window, yet the grid points around it still bracket it.
-        bracketed = placed.settled and not placed.forced and not blocked
+        # As good a layout in another valley leaves the place open, as in DPB.
+        cell = _cell(found, chosen_layout[band])
+        bracketed = placed.settled and not placed.forced and not blocked and _connected(index, cell)
         values = (
             [r[0] for r in near] + [chosen_layout[band][0]],
             [r[1] for r in near] + [chosen_layout[band][1]],
@@ -1235,6 +1249,31 @@ def _open_toward_skipped(
         low = beyond < here
         opened = (opened[0] or low, opened[1] or not low)
     return opened
+
+
+def _cell(found: "Search", place: tuple[float, float]) -> set[tuple[int, int]]:
+    """The grid points around a place: the corners of its cell."""
+
+    def around(grid: list[float], value: float) -> list[int]:
+        order = sorted(range(len(grid)), key=lambda i: grid[i])
+        below = [i for i in order if grid[i] <= value]
+        above = [i for i in order if grid[i] >= value]
+        return [*below[-1:], *above[:1]]
+
+    edge, ratio = place
+    return {(i, k) for i in around(found.edges, edge) for k in around(found.ratios, ratio)}
+
+
+def _connected(points: set[tuple[int, int]], cell: set[tuple[int, int]]) -> bool:
+    """Whether the grid points of a χ² window form one region with the cell of the choice."""
+    left, reached = set(points) - cell, set(cell)
+    while left:
+        near = {(i, k) for i, k in left if any(abs(i - a) <= 1 >= abs(k - b) for a, b in reached)}
+        if not near:
+            return False
+        reached = near
+        left -= near
+    return True
 
 
 def _box_corners(frame: _Frame, layout: Layout, boxes: Mapping[int, Box]) -> list[dict[str, float]]:

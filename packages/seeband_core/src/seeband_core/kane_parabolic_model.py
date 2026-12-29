@@ -167,7 +167,7 @@ def _parameters(mode_id: str) -> tuple[ParameterSpec, ...]:
             "Single-valley mass ratio m₂/m₁",
             "dimensionless",
             ValueRange(0.01, 100, 0.01, 1),
-            Bounds(0.01, 100),
+            Bounds(0.1, 10),
         ),
         # The constant relative weight B of band 2 (#284), as explicit DPB's: held in S-only.
         _spec(

@@ -7,8 +7,9 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 1. Band 2 far away (the one-band model inside DPB), as the nested fit does.
 2. Proposals: the request's own start and `SAMPLES` net samples, turned into band offset, mass
    ratio, filling and B; for VB + CB also from the other branch (no net carriers, or bands
-   touching) where the net is unsure of it. The search range of the grid, for VB + CB taken down to
-   a gap of 0, cut by the user's bounds, is a rule: a proposal outside it goes onto its edge.
+   touching) where the net is unsure of it. The search range is the user's bounds: a proposal
+   outside them goes onto the nearest one, and a few layouts are added where no proposal is within
+   reach of a refinement.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
 4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
@@ -21,14 +22,14 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 
 The net reads the structure under the base scattering law: it was trained without grain
 boundaries, which change S only through the bands' weights. The fit keeps the user's law. With no
-usable proposal from the net, only the request's start and the far fit remain, and the result says
-so.
+usable proposal from the net, only the request's start, the spread layouts and the far fit remain,
+and the result says so.
 """
 
 import dataclasses
 import math
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -63,13 +64,12 @@ from seeband_core.nested_band_fit import (
     _clipped,
     _majority,
     _NestedDpbRun,
-    _points,
+    held_inside,
 )
 from seeband_core.nested_grid import (
     K_PER_EV,
     LEVEL_ROOM_EV,
     POINT_STARTS,
-    RATIOS,
     REFINE_MOVES,
     REFINE_STARTS,
     BandFit,
@@ -96,9 +96,11 @@ FILLINGS = ("fermi_energy", "mu_300_k")
 STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1")
 # Δ and m2/m1: their ranges and whether each end is open.
 Window = tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]]
+# The lowest m2/m1 to start from where its lower bound is 0.
+SPREAD_RATIO_FLOOR = 0.01
 NO_NET = (
-    "The neural net gave no usable start: band 2 started from the current values and the fit of"
-    " one band only"
+    "The neural net gave no usable start: band 2 started from the current values, a few places"
+    " spread over its bounds and the fit of one band only"
 )
 FORCED_IN = (
     "Band 2 is not needed, but its bounds keep it close enough to change the curves: the values"
@@ -304,28 +306,6 @@ def net_proposals(
     return out, None
 
 
-def _box(request: FitRequest, name: str, nodes: Sequence[float]) -> Bounds:
-    """The grid's search range cut by the user's bounds, as an interval; the user's bounds alone
-    where they lie outside it."""
-    lower, upper = min(nodes), max(nodes)
-    limits = request.bounds.get(name)
-    if limits is None:
-        return Bounds(lower, upper)
-    lower, upper = max(lower, limits.lower), min(upper, limits.upper)
-    return Bounds(lower, upper) if lower < upper else Bounds(limits.lower, limits.upper)
-
-
-def _offset_box(request: FitRequest, configuration: str) -> Bounds:
-    """The search range of the offset at 300 K, K: the grid's, and for VB + CB a gap down to 0. The
-    grid's smallest gap, 0.03 eV, is its first node and no physical limit. Overlapping bands are
-    searched only within bounds of the user that end below that node."""
-    nodes = _points(configuration)[0]
-    limits = request.bounds.get("band_offset_k")
-    if configuration != "vb_cb" or (limits is not None and limits.upper <= min(nodes)):
-        return _box(request, "band_offset_k", nodes)
-    return _box(request, "band_offset_k", [0.0, *nodes])
-
-
 def _on_user_bound(request: FitRequest, name: str, value: float) -> bool:
     limits = request.bounds.get(name)
     if limits is None:
@@ -338,22 +318,21 @@ class _Search:
     def __init__(self, run: _NestedDpbRun) -> None:
         self.run = run
         self.request = run.request
-        self.box: dict[str, Bounds] = {}
+        self.box: dict[str, Bounds] = {
+            name: run.request.bounds[name]
+            for name in ("band_offset_k", "mass_ratio")
+            if name not in run.request.held
+        }
         self.checks = 0
-        if not run.held_offset:
-            self.box["band_offset_k"] = _offset_box(run.request, run.configuration)
-        if not run.held_ratio:
-            self.box["mass_ratio"] = _box(run.request, "mass_ratio", RATIOS)
 
     def fit_free(self, start: Mapping[str, float], boxes: Mapping[str, Bounds]) -> FitResult | None:
         request = self.request
         held = request.held | ({"band_offset_k", "mass_ratio"} - set(boxes))
-        bounds = {k: v for k, v in request.bounds.items() if k not in held} | dict(boxes)
         step = dataclasses.replace(
             request,
             start=dict(start),
             held=frozenset(held),
-            bounds=bounds,
+            bounds=held_inside(dict(request.bounds) | dict(boxes), held, start),
             band_parameters_from="seebeck",
             starts=REFINE_STARTS,
             budget_s=self.run.point_budget,
@@ -383,6 +362,26 @@ class _Search:
                 for o in out
             ):
                 out.append(c)
+        return out + self._spread(out)
+
+    def _spread(self, found: list[dict[str, float]]) -> list[dict[str, float]]:
+        """Layouts that fill the gaps between the starts along Δ and, separately, along m2/m1,
+        wider than a refinement can move: the net's proposals can all lie at one end of the
+        bounds. Only the best starts are refined, so this does not search every pair."""
+        first, out = found[0], []
+        moves = REFINE_MOVES + 1
+        if (b := self.box.get("band_offset_k")) is not None:
+            places = [c["band_offset_k"] for c in found]
+            for offset in _uncovered(places, (b.lower, b.upper), moves * LOCAL_EV * K_PER_EV):
+                out.append({"band_offset_k": offset, "mass_ratio": first["mass_ratio"]})
+        if (b := self.box.get("mass_ratio")) is not None:
+            logs = [math.log(c["mass_ratio"]) for c in found]
+            # A lower bound of 0 has no logarithm: the starts end at a floor, the fit does not.
+            low = b.lower if b.lower > 0 else min(SPREAD_RATIO_FLOOR, b.upper / LOCAL_FACTOR)
+            span = (math.log(low), math.log(b.upper))
+            for log_ratio in _uncovered(logs, span, moves * math.log(LOCAL_FACTOR)):
+                ratio = min(max(math.exp(log_ratio), b.lower), b.upper)
+                out.append({"band_offset_k": first["band_offset_k"], "mass_ratio": ratio})
         return out
 
     def _own_seed(self, cand: Mapping[str, float]) -> tuple[dict[str, float], float, float] | None:
@@ -543,6 +542,18 @@ class _Search:
         if not determined:
             return False, _span(pool, window, self.box), reason
         return True, (ranges, {name: (False, False) for name in ranges}), None
+
+
+def _uncovered(places: list[float], span: tuple[float, float], reach: float) -> list[float]:
+    """Places to add so that every point of `span` lies within `reach` of one."""
+    covered, upper = span
+    added = []
+    for place in (*sorted(places), math.inf):
+        while covered < min(place - reach, upper):
+            added.append(min(covered + reach, upper))
+            covered += 2 * reach
+        covered = max(covered, place + reach)
+    return added
 
 
 def _layout(result: FitResult) -> dict[str, float]:

@@ -214,3 +214,22 @@ def test_a_fit_ends_inside_the_users_bounds(truth, structure, bounds_ev):
     assert result.diagnostics.engine.nested.open_reason is None
     for name, (low, high) in result.diagnostics.engine.nested.searched.items():
         assert request.bounds[name].lower <= low <= high <= request.bounds[name].upper
+
+
+def test_a_place_that_only_the_bound_of_e_f_limits_is_not_determined():
+    # The Kane band 2 lies 0.9 eV above band 1, which no curve sees: only the distance of E_F from
+    # band 2 counts, and the grid's next node, 3 eV, is worse only as E_F stops at 1 eV.
+    structure = BandStructure(("vb", "vb"), (4, 4), ("parabolic", "kane"))
+    truth = TRUTH | {
+        "b2.edge_offset_k": 0.9 * K_PER_EV,
+        "fermi_energy": 0.7 * K_PER_EV,
+        "b2.mass_ratio": 1.0,
+        "kane_gap_ev": 0.1,
+    }
+    request = _request(truth, structure)
+    level = {"fermi_energy": Bounds(-K_PER_EV, K_PER_EV)}
+    result = MODEL.fit(dataclasses.replace(request, bounds=dict(request.bounds) | level))
+    assert result.status != "failed", result.message
+    # E_F, measured from band 1, is then no more determined than band 2's place.
+    for name in ("b2.edge_offset_k", "fermi_energy"):
+        assert result.parameter_status[name] == "not_determined", name

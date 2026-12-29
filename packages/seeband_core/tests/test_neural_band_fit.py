@@ -83,54 +83,82 @@ def test_each_refinement_and_range_check_is_an_update_of_its_own():
     assert offsets == {result.parameters["band_offset_k"]}
 
 
-def test_a_gap_below_the_first_node_of_the_grid_is_found():
-    # Such as Bi–Sb: 0.012 eV, under the grid's smallest gap of 0.03 eV.
-    truth = TRUTH | {"band_offset_k": 0.012 * K_PER_EV, "fermi_energy": -50.0}
+@pytest.mark.parametrize("gap_ev", [0.012, -0.02])
+def test_a_narrow_gap_and_an_overlap_are_found(gap_ev):
+    # Such as Bi–Sb: a gap of 0.012 eV, or bands that overlap by 0.02 eV.
+    truth = TRUTH | {"band_offset_k": gap_ev * K_PER_EV, "fermi_energy": -50.0}
     result = registry.get("dpb").fit(_request(truth=truth))
-    low, high = result.diagnostics.engine.nested.searched["band_offset_k"]
-    assert low == 0.0 and high == pytest.approx(1.3 * K_PER_EV)
-    assert result.parameters["band_offset_k"] == pytest.approx(0.012 * K_PER_EV, rel=0.02)
+    assert result.parameters["band_offset_k"] == pytest.approx(
+        gap_ev * K_PER_EV, abs=0.003 * K_PER_EV
+    )
 
 
-def test_a_gap_that_ends_on_the_edge_at_0_is_not_determined():
-    # Bands that overlap by 0.02 eV lie outside the search.
+def test_an_overlap_outside_the_bounds_ends_on_them_and_says_so():
     truth = TRUTH | {"band_offset_k": -0.02 * K_PER_EV, "fermi_energy": -50.0}
-    result = registry.get("dpb").fit(_request(truth=truth))
+    bounds = BOUNDS | {"band_offset_k": Bounds(0.0, 34813.0)}
+    result = registry.get("dpb").fit(_request(truth=truth, bounds=bounds))
     assert result.parameters["band_offset_k"] == pytest.approx(0.0, abs=1e-3)
+    assert "band_offset_k" in result.at_bounds
     assert result.status == "not_determined"
 
 
-@pytest.mark.parametrize(
-    ("typed_ev", "searched_ev"),
-    [
-        (None, (0.0, 1.3)),
-        ((-0.1, 0.5), (0.0, 0.5)),
-        ((0.01, 0.5), (0.01, 0.5)),
-        ((-0.1, 0.02), (-0.1, 0.02)),
-        ((-0.1, 0.0), (-0.1, 0.0)),
-    ],
-)
-def test_a_gap_is_searched_from_0_and_overlap_only_within_the_users_bounds(typed_ev, searched_ev):
-    request = _request()
-    if typed_ev is not None:
-        low, high = (x * K_PER_EV for x in typed_ev)
-        request = _request(bounds=dict(request.bounds) | {"band_offset_k": Bounds(low, high)})
-    box = neural._offset_box(request, "vb_cb")
-    assert (box.lower, box.upper) == pytest.approx([x * K_PER_EV for x in searched_ev])
+def test_a_mass_ratio_past_the_nets_range_is_found():
+    truth = TRUTH | {"mass_ratio": 30.0}
+    start = TRUTH | {"band_offset_k": 1000.0, "fermi_energy": -100.0}
+    result = registry.get("dpb").fit(_request(truth=truth, start=start, held=frozenset({"m1"})))
+    assert result.parameters["mass_ratio"] == pytest.approx(30.0, rel=0.05)
 
 
-def test_the_offset_of_like_bands_keeps_the_range_of_the_grid():
-    for alike in ("vb_vb", "cb_cb"):
-        nodes = neural._points(alike)[0]
-        box = neural._offset_box(_request(), alike)
-        assert (box.lower, box.upper) == (min(nodes), max(nodes))
+@pytest.mark.parametrize("bounds_ev", [(-3.0, 3.0), (-0.1, 0.5), (0.01, 0.02), (1.5, 2.5)])
+def test_the_search_range_is_the_users_bounds(bounds_ev):
+    offset = Bounds(*(x * K_PER_EV for x in bounds_ev))
+    ratio = Bounds(0.02, 50.0)
+    request = _request(
+        bounds=BOUNDS | {"band_offset_k": offset, "mass_ratio": ratio}, held=frozenset({"m1"})
+    )
+    run = neural._NestedDpbRun(request, VB_CB, lambda *_: None, None)
+    assert neural._Search(run).box == {"band_offset_k": offset, "mass_ratio": ratio}
+
+
+def test_starts_cover_the_search_range():
+    # Every proposal may lie at one end of the bounds; a refinement moves four steps of 0.1 eV.
+    assert neural._uncovered([1.5], (1.5, 2.5), 0.4) == pytest.approx([2.3])
+    assert neural._uncovered([0.0, 0.3], (-0.4, 0.7), 0.4) == []
+    span, places = (-3.0, 3.0), [0.1, 0.9]
+    everywhere = places + neural._uncovered(places, span, 0.4)
+    for x in np.linspace(*span, 601):
+        assert min(abs(x - place) for place in everywhere) <= 0.4 + 1e-9
+    assert all(span[0] <= place <= span[1] for place in everywhere)
 
 
 def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
     monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
     result = registry.get("dpb").fit(_request())
     assert result.message.startswith(neural.NO_NET + " (a reason)")
-    assert result.diagnostics.engine.nested.points == 1
+    # The current values and the layouts spread over the bounds of Δ, with m2/m1 held.
+    assert result.diagnostics.engine.nested.points == 9
+
+
+def test_a_held_value_past_the_default_bounds_is_fitted_within_the_users():
+    held = 150.0  # past the default upper bound of m2/m1
+    request = _request(truth=TRUTH | {"mass_ratio": held})
+    result = registry.get("dpb").fit(
+        dataclasses.replace(
+            request,
+            start=dict(request.start) | {"mass_ratio": held},
+            bounds=dict(request.bounds) | {"mass_ratio": Bounds(0.01, 1000.0)},
+        )
+    )
+    assert result.parameters["mass_ratio"] == held
+    assert result.diagnostics.engine.nested.points > 1
+
+
+def test_a_zero_lower_bound_of_the_mass_ratio_still_fits():
+    request = _request(held=frozenset({"m1"}))
+    bounds = dict(request.bounds) | {"mass_ratio": Bounds(0.0, 10.0)}
+    result = registry.get("dpb").fit(dataclasses.replace(request, bounds=bounds))
+    assert result.parameters["mass_ratio"] == pytest.approx(TRUTH["mass_ratio"], rel=1e-3)
+    assert result.diagnostics.engine.nested.searched["mass_ratio"] == (0.0, 10.0)
 
 
 def test_proposals_keep_the_held_and_bounded_values():
@@ -311,8 +339,8 @@ def test_a_lower_fit_is_the_reason_even_where_a_profile_found_no_end():
     "mode, held, statuses, open_reason",
     [
         ("dpb_s_rho_rh", frozenset({"m1"}), "estimated", None),
-        # S and ρ alone: a profile stays in the χ² window to the edge of the search.
-        ("dpb_s_rho", frozenset(), "not_determined", "range_to_search_edge"),
+        # S and ρ alone: a profile stays in the χ² window as far as it is followed.
+        ("dpb_s_rho", frozenset(), "not_determined", "range_past_steps"),
     ],
 )
 def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
@@ -329,7 +357,8 @@ def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
     assert result.parameter_status["mass_ratio"] == statuses
     reason = result.diagnostics.engine.nested.open_reason
     assert (reason and reason.reason) == open_reason
-    assert result.diagnostics.engine.nested.points == 33
+    # 33 from the start and the net, the rest spread over the bounds.
+    assert result.diagnostics.engine.nested.points == 42
 
 
 @pytest.mark.parametrize(

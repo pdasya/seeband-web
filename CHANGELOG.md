@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Core and web: explicit DPB (S + ρ, with or without R_H), TPB and Kane + parabolic fits search the
+  band offsets and mass ratios up to the bounds set in Parameters. Until now they cut them without
+  saying so, to gaps of 0 (TPB and Kane + parabolic 0.03) to 1.3 eV, 0.7 eV into the band and 0.2 eV
+  the other way for bands of one type, and mass ratios of 0.1 to 10. The default bounds of mass
+  ratios are now 0.1 to 10 instead of 0.01 to 100, so a default fit searches the ratios it searched
+  before, and the bounds show it. With the default bounds a fit can now end on overlapping bands.
+  TPB and Kane + parabolic call a band's place "not determined" also when another, separate layout
+  fits S as well, or when only E_F on its bound limits the place. An explicit DPB fit no longer
+  drops, without saying so, a held offset or mass ratio past the default bounds that your bounds
+  allow. Results of SPB and SKB do not change.
+
 - Core and web: a fit's answer never leaves the bounds set in Parameters. TPB and Kane + parabolic
   returned a band that the data do not need 2 eV away, whatever its bounds; it now goes as far as
   the bounds of its offset, its mass ratio and E_F allow, and where it still changes the curves
@@ -32,8 +43,7 @@
   came within 5 meV of the true one in 87 instead of 46; a fitted gap under 0.03 eV stays "not
   determined". The 22 published fits of the benchmark with such bands keep their score; one,
   ZrNiSn, moves from 0.13 to 0.17 eV, not determined either way, with ρ fitted worse. Where a gap
-  ends at 0, the fit log says that less was not tried; a band overlap is searched only within
-  bounds that end below 0.03 eV. TPB, Kane + parabolic and the grid search keep their range.
+  ends at 0, the fit log says that less was not tried.
 
 - Web: energies show to 0.001 eV, and below that to two digits, as the sign of S of a narrow gap
   can turn within 0.01 eV. A number typed counts as typed, also where it is the one the field
