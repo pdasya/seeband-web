@@ -12,9 +12,9 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
    reach of a refinement.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
-4. The best `REFINED` distinct proposals, and as many of the added layouts, refined with Δ and m2/m1
-   free in a box Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while
-   it sits on an inner side.
+4. The best `REFINED` distinct proposals, and as many of the added layouts that do not fit as the
+   far fit does, refined with Δ and m2/m1 free in a box Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the
+   search range and moved after the minimum while it sits on an inner side.
 5. Band 2 is kept only if it lowers the χ² of S (+ R_H) by more than 3 ln N · max(1, χ²/ν) below
    the far fit (the nested fit's rule). Where it is not, the far fit is the result, with band 2
    moved inside the user's bounds, and Δ and m2/m1 are not determined.
@@ -91,6 +91,8 @@ SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
 UNSURE_BRANCH = (0.2, 0.8)
 # A fit lower than the choice by more than this share is a lower minimum, not rounding.
 LOWER_TOLERANCE = 1e-6
+# A layout this close to the far fit's χ², as a share of it, has band 2 out of sight.
+SAME_AS_FAR = 0.01
 # Beyond e^700 a scale overflows a float; any bound on it is far inside.
 MAX_LOG_SCALE = 700.0
 FILLINGS = ("fermi_energy", "mu_300_k")
@@ -730,13 +732,16 @@ def fit_neural(
     search = _Search(run)
     net, refused = net_proposals(request, run.level)
     starts = search.candidates(net)
-    # Picked apart: a spread layout with band 2 out of sight fits as the far fit does, often better
-    # than any proposal before its refinement, and would leave none of the proposals refined.
-    groups = [
+    points, spread = (
         [p for p in map(search.point, group) if p is not None]
         for group in (starts, search.spread(starts))
-    ]
-    picked = [p for group in groups for p in _distinct_best(group)]
+    )
+    # Picked apart: a spread layout with band 2 out of sight fits as the far fit does, often better
+    # than any proposal before its refinement, and would leave none of the proposals refined. Its χ²
+    # is flat in Δ and m2/m1 there, so it is not refined itself.
+    near_far = SAME_AS_FAR * max(far_score, 1.0)
+    seen = [p for p in spread if abs(grid_score(p) - far_score) > near_far]
+    picked = _distinct_best(points) + _distinct_best(seen)
     refined = []
     for number, point in enumerate(picked, 1):
         run.report(point, grid_score(point), f"refining {number}")
@@ -744,7 +749,7 @@ def fit_neural(
         if result is not None:
             run.report(result, grid_score(result), "refined")
             refined.append(result)
-    pool = picked + refined
+    pool = points + spread + refined
     best = min(pool, key=grid_score) if pool else None
     best_score = grid_score(best) if best is not None else math.inf
     # BIC's 3 ln N on the χ² scale of the window, as in the nested fit.
