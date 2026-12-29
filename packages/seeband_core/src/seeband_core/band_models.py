@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from seeband_core import derived_curves, diagram_window, fit_module, grain_boundary
+from seeband_core import band_filling, derived_curves, diagram_window, fit_module, grain_boundary
 from seeband_core import math_module as _CORE_MATH
 from seeband_core.both_carrier_types import fit_both_types, sign_may_mislead
 from seeband_core.derived_curves import DERIVED_KINDS
@@ -228,7 +228,7 @@ def _with_parameter_status[**P](method: Callable[P, FitResult]) -> Callable[P, F
         assert isinstance(model, _BandModel) and isinstance(request, FitRequest)
         if result.parameter_status:
             return result
-        fit_mode = model._request_mode(request.fit_mode, request.explicit_bands)
+        fit_mode = model._request_mode(request.fit_mode, request.explicit_bands, request.start)
         diagnostics = result.diagnostics
         found = diagnostics.identifiability if diagnostics is not None else None
         undetermined = set(diagnostics.unidentified if diagnostics is not None else ())
@@ -434,17 +434,29 @@ class _BandModel:
     def describe(self) -> ModelDescription:
         return self._description
 
-    def _request_mode(self, mode_id: str, explicit: ExplicitBands | None) -> FitMode:
+    def _request_mode(
+        self,
+        mode_id: str,
+        explicit: ExplicitBands | None,
+        parameters: Mapping[str, float] | None = None,
+    ) -> FitMode:
         if explicit is not None:
             if self._description.id != "dpb":
                 raise ValueError("Explicit band types require DPB")
             return explicit_mode_description(explicit).fit_mode(mode_id)
-        return self._description.fit_mode(mode_id)
+        description = band_filling.filling_description(self._description, parameters or {})
+        return description.fit_mode(mode_id)
 
     def mode_and_scattering(
-        self, fit_mode_id: str, scattering: str | None, explicit: ExplicitBands | None = None
+        self,
+        fit_mode_id: str,
+        scattering: str | None,
+        explicit: ExplicitBands | None = None,
+        parameters: Mapping[str, float] | None = None,
     ) -> tuple[FitMode, str | None]:
-        fit_mode = self._request_mode(fit_mode_id, explicit)
+        """The mode with this scattering's parameters; `parameters` are those of the request, which
+        for SPB name the filling."""
+        fit_mode = self._request_mode(fit_mode_id, explicit, parameters)
         if scattering is None and fit_mode.scattering and not fit_mode.id.endswith("_s"):
             raise ValueError(f"Fit mode {fit_mode_id} needs a scattering type")
         active = fit_mode.parameters_for(scattering)
@@ -716,8 +728,11 @@ class _BandModel:
             )
         fit_mode = self.describe().fit_mode(request.fit_mode)
         bands = self._diagram_bands(request, fit_mode)
-        fermi_energy = _value(request.parameters, "fermi_energy")
-        levels = [*(energy for _, _, energy in bands), fermi_energy]
+        level = "fermi_energy"
+        if isinstance(self, SpbModel) and band_filling.uses_potential(request.parameters):
+            level = band_filling.POTENTIAL
+        energy_k = _value(request.parameters, level)
+        levels = [*(energy for _, _, energy in bands), energy_k]
         extent = diagram_window.wavevector_extent_per_m(levels, [m for _, m, _ in bands]) / 1e9
         wavevector_nm_inv: np.ndarray | None = None
         curves: dict[str, np.ndarray] = {}
@@ -728,7 +743,8 @@ class _BandModel:
                     -extent, extent, _DIAGRAM_POINTS, mass, energy
                 )
         assert wavevector_nm_inv is not None
-        curves["fermi_energy_k"] = np.full_like(wavevector_nm_inv, fermi_energy)
+        name = "fermi_energy_k" if level == "fermi_energy" else level
+        curves[name] = np.full_like(wavevector_nm_inv, energy_k)
         # Without Hall data no mode sets a mass's size, so band 1's is taken as mₑ. With them, the
         # curvature follows the current mass, which the data set only once a fit has run.
         reference_mass_assumed = "hall" not in fit_mode.quantities
@@ -755,6 +771,9 @@ class _BandModel:
 class SpbModel(_BandModel):
     def __init__(self) -> None:
         super().__init__(load_desktop_descriptions()["spb"])
+
+    def calculate(self, request: CurveRequest) -> CurveResult:
+        return super().calculate(band_filling.request_with_fermi_energy("spb", request))
 
     def _diagram_bands(
         self, request: BandDiagramRequest, fit_mode: FitMode
@@ -789,13 +808,15 @@ class SpbModel(_BandModel):
     @_reusing_chemical_potential
     def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
         fit_mode, scattering = self.mode_and_scattering(
-            request.fit_mode, request.scattering, request.explicit_bands
+            request.fit_mode, request.scattering, request.explicit_bands, request.start
         )
         self._check_fit(request, fit_mode)
         if request.band_parameters_from == "nested":
             from seeband_core.nested_band_fit import NESTED_REFUSAL
 
             raise ValueError(NESTED_REFUSAL)
+        if band_filling.uses_potential(request.start) and request.algorithm != "fit-engine-v1":
+            raise ValueError("The chemical potential at 300 K is fitted on fit-engine-v1 only")
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
             from seeband_core.spb_dpb_engine import fit_on_engine

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Core: SPB and SKB curves, fits, band diagrams, doping sweeps, start values and the SPB estimate
+  accept the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the
+  same band. The site and the API still use E_F, and no result there changes.
+
 - Core: an explicit DPB fit refines the neural net's best proposals again, whatever the starts it
   adds to fill the bounds of Parameters give. Those with band 2 far away could take all the places,
   and a better fit with two bands was then missed. A DPB fit with almost equal numbers of electrons

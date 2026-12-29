@@ -47,7 +47,7 @@ TWO_STEP_MODES = (
 # The band parameters S sets, by model (the prefix of the fit mode's id). Explicit DPB names its
 # parameters as `explicit_transport` does.
 _BAND_PARAMETERS = {
-    "spb": ("fermi_energy",),
+    "spb": ("fermi_energy", "mu_300_k"),
     "dpb": ("mass_ratio", "band_offset_k", "fermi_energy", "mu_300_k"),
     "tpb": (
         "fermi_energy",
@@ -56,7 +56,7 @@ _BAND_PARAMETERS = {
         "b2.mass_ratio",
         "b3.mass_ratio",
     ),
-    "skb": ("fermi_energy", "kane_gap_ev"),
+    "skb": ("fermi_energy", "mu_300_k", "kane_gap_ev"),
     "kpb": ("fermi_energy", "b2.edge_offset_k", "b2.mass_ratio", "kane_gap_ev"),
 }
 # The scattering of the S step, every band alike, for every law but ionized impurities. With one

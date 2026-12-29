@@ -53,6 +53,28 @@ has a root analytically; it fails as a numerical `ChemicalPotentialError`,
 not as a no-root domain. These domains follow from the implemented
 parabolic-band balance; they still await physicist confirmation (#106).
 
+## One band filled by μ at 300 K
+
+SPB and SKB take the filling as either E_F, `fermi_energy`, or μ at 300 K, `mu_300_k`, never both
+(`band_filling.py`). Both are energies in K from the band edge on the electron axis. μ(300 K) sets
+the conserved density, which is the balance above solved the other way round. With s the sign of
+the mass, η = sμ/(300 K) and ε = 300 K/E_K (0 for SPB), the mass cancels:
+
+```text
+s·E_F (1 + s·E_F/E_K) = 300 K · V(η, ε)^(2/3),   V = ∫₀^∞ (−∂f/∂x)[x(1 + εx)]^(3/2) dx
+```
+
+with V = (3/2) F_{1/2}(η) for SPB. The curves are those of that
+E_F, through the same solver. Every finite μ gives a positive density, so a fit searches μ on a
+linear scale on both sides of the edge, by default within ±2 eV, and needs no carrier branch for it;
+the mass keeps its sign. Bounds of one sign that span over a decade are searched on a log scale.
+
+Far outside the band the density is negligible (at sμ = −2 eV, E_F is about 1e-20 K), and S is only
+the formal value of a single band. For SKB it stops being physical once sμ is below about −E_K/2:
+the band across the gap, which the model leaves out, then holds more carriers. `verified-sequential-v2` does not fit μ(300 K).
+The models describe E_F as their parameter; `band_filling.potential_description` gives the same
+modes with μ(300 K).
+
 ## Numerical checks
 
 The solver uses Brent's method on the signed normalized balance,

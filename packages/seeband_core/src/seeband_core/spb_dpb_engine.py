@@ -14,7 +14,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from seeband_core import grain_boundary, two_step_fit
+from seeband_core import band_filling, grain_boundary, two_step_fit
 from seeband_core import math_module as mm
 from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
@@ -233,6 +233,7 @@ class _BandEngineFit(EngineFit):
         self.explicit: ExplicitBands | None = request.explicit_bands
         self.ratio = request.band_2_degeneracy / request.band_1_degeneracy
         self.single_band = not fit_mode.id.startswith("dpb")
+        self.model_id = "spb" if self.single_band else "dpb"
         # Alloy disorder, with or without grain boundaries: amplitude F and band-2 weight G.
         self._disorder = grain_boundary.base_scattering(scattering) == "dis"
         # Exact reuse of successful SPB and legacy μ(T) roots, keyed by every input, as in the
@@ -739,6 +740,7 @@ class _BandEngineFit(EngineFit):
     ) -> dict[Quantity, np.ndarray]:
         if self.explicit is not None:
             return self._predict_explicit(values, subset)
+        values = band_filling.with_fermi_energy(self.model_id, values)
         out: dict[Quantity, np.ndarray] = {}
         for q, (t, _) in self.data.items():
             temperatures = t if subset is None else t[subset[q]]
@@ -1093,7 +1095,7 @@ class _BandEngineFit(EngineFit):
         return active_issue_ids(
             self.mode,
             self.scattering,
-            self.to_external(values),
+            band_filling.with_fermi_energy(self.model_id, self.to_external(values)),
             self.ratio,
             extrapolated=self.request.extrapolated,
             explicit_bands=self.explicit,

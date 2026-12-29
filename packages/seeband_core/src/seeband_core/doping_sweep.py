@@ -21,7 +21,7 @@ from math import pi
 
 import numpy as np
 
-from seeband_core import constants
+from seeband_core import band_filling, constants
 from seeband_core.fermi_integrals import fermi_integral
 from seeband_core.model_interface import CurveRequest, CurveResult, Model
 
@@ -165,6 +165,8 @@ def doping_sweep(
     branch.
     """
     function = calc if calc is not None else model.calculate
+    # The sweep sets E_F, so one band filled by μ at 300 K takes its own E_F first.
+    request = band_filling.request_with_fermi_energy(model.describe().id, request)
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands

@@ -11,7 +11,7 @@ from typing import TypedDict
 
 import numpy as np
 
-from seeband_core import grain_boundary
+from seeband_core import band_filling, grain_boundary
 from seeband_core import math_module as mm
 from seeband_core.explicit_transport import explicit_curves
 from seeband_core.fit_quality import CURVE_NAMES
@@ -237,6 +237,7 @@ def evaluate(
         else load_desktop_descriptions()[model_id].fit_mode(fit_mode)
     )
     mode.parameters_for(scattering)
+    parameters = band_filling.with_fermi_energy(model_id, parameters)
     if not (0 < degen < np.inf and 0 < band_1_degeneracy < np.inf):
         raise ValueError("Band degeneracies must be positive")
     selected = mode.quantities if quantities is None else quantities

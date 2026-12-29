@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from seeband_core import derived_curves, grain_boundary, spb_dpb_evaluation
+from seeband_core import band_filling, derived_curves, grain_boundary, spb_dpb_evaluation
 from seeband_core.band_composition import reuse_composition_potentials
 from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.explicit_transport import reuse_explicit_potentials
@@ -139,6 +139,7 @@ def _partial_curve(
     from seeband_core.band_models import DpbModel, SpbModel
 
     mode = _checked_mode(model, request)
+    request = band_filling.request_with_fermi_energy(model.describe().id, request)
     if request.kind in DERIVED_KINDS:
         # Built from the model's own curves, each recovered as far as it can be.
         found: list[CalculationIssue] = []
@@ -177,7 +178,8 @@ def _checked_mode(model: Model, request: CurveRequest) -> FitMode:
 
         mode = explicit_mode_description(explicit).fit_mode(request.fit_mode)
     else:
-        mode = model.describe().fit_mode(request.fit_mode)
+        description = band_filling.filling_description(model.describe(), request.parameters)
+        mode = description.fit_mode(request.fit_mode)
     # Invalid controls, unavailable curves and missing parameters are never partial results.
     mode.parameters_for(request.scattering)
     if request.kind not in mode.curve_kinds:
