@@ -337,7 +337,7 @@ def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
     [
         ({"band_offset_k": 1.5}, {"m1"}, None, "band_2_not_needed"),
         # Bounds keep band 2 in the curves, so Δ and m2/m1 do shape them.
-        ({"band_offset_k": 1.5}, {"m1"}, (0.03, 0.1), None),
+        ({"band_offset_k": 1.5}, {"m1"}, (0.03, 0.1), "bounds_hold_band"),
         # Δ held: the far fit is band 2 at that Δ with m2/m1 = 1, here the true answer.
         ({"mass_ratio": 1.0}, {"m1", "band_offset_k"}, None, None),
     ],
@@ -377,8 +377,10 @@ def test_bounds_that_force_band_2_in_say_so(monkeypatch):
     request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
     from types import SimpleNamespace
 
+    far.parameters["fermi_energy"] = -300.0
     moved = _fake(0.5, 1.0, 200.0)
-    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: moved)
+    run = SimpleNamespace(level="fermi_energy", configuration="vb_cb", n_type=False)
+    search = SimpleNamespace(request=request, run=run, fit_free=lambda start, boxes: moved)
     result, _, forced = neural._far_in_bounds(search, far, 100.0, best, 10.0)
     assert result is best and forced
 
