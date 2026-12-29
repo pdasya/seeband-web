@@ -27,13 +27,19 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_filling import FERMI_ENERGY, POTENTIAL, uses_potential
-from seeband_core.both_carrier_types import NESTED_LIMIT_S, OutOfTimeError, not_compared
+from seeband_core.both_carrier_types import (
+    NESTED_LIMIT_S,
+    OutOfTimeError,
+    chi2_of_all_data,
+    not_compared,
+)
 from seeband_core.carrier_type import carrier_type_from_seebeck
 from seeband_core.composition_carrier_types import (
     better_of_types,
     bounds_of_type,
     carrier_type,
     has_type,
+    improved,
     without_cut,
 )
 from seeband_core.model_interface import (
@@ -250,25 +256,46 @@ def fit_nested_bands(
     other = free.other_type(result)
     if other is None:
         return result
+    own: CarrierType = "p" if other == "n" else "n"
+    fits = {own: result}
     short = free.short_fit(result, other)
     if not free.may_fit(result, other, short):
-        return result
+        _add_fit(request, fits, short, own, other)
+        if fits[own] is not result:
+            free.report_result(fits[own])
+        return fits[own]
     # The two types lead the steps to different layouts, so they are all taken again. A fit in E_F
     # rarely crosses between the types: over the whole gap it gives n = p.
     kept = _NestedRun(request, two_step, on_iteration, frame, structural, keep_type=other)
     kept.iteration, kept.began = free.iteration, free.began
     try:
-        second = kept.not_worse_than(short, _nested_fit(kept))
+        second = _nested_fit(kept)
     except OutOfTimeError:
         kept.report_result(result)
         return not_compared(result, other, basis="the two types are not compared")
-    second = without_cut(request, second)
-    if second.status != "failed" and not has_type(request, second.parameters, other):
-        second = dataclasses.replace(second, status="failed")
-    own: CarrierType = "p" if other == "n" else "n"
-    chosen = better_of_types(request, {own: result, other: second}, "n" if free.n_type else "p")
+    for fit in (second, short):
+        _add_fit(request, fits, fit, own, other)
+    chosen = fits[own]
+    if other in fits:
+        chosen = better_of_types(request, fits, "n" if free.n_type else "p")
     kept.report_result(chosen)
     return chosen
+
+
+def _add_fit(
+    request: FitRequest,
+    fits: dict[CarrierType, FitResult],
+    fit: FitResult | None,
+    own: CarrierType,
+    other: CarrierType,
+) -> None:
+    """Take `fit`, made for the `other` type, into `fits` under the type it ended on: a search may
+    leave its type as n = p moves with the bands, and still find a better fit of the own one."""
+    if fit is None or fit.status == "failed":
+        return
+    fit = without_cut(request, fit)
+    kind = other if has_type(request, fit.parameters, other) else own
+    fits[kind] = improved(request, fits[kind], fit) if kind in fits else fit
 
 
 def _nested_fit(nested: "_NestedRun") -> FitResult:
@@ -491,20 +518,25 @@ class _NestedRun:
 
     def may_fit(self, result: FitResult, other: CarrierType, short: FitResult | None) -> bool:
         """Whether the `other` type may fit as well as `result`: S shows it, a fit with it came
-        within the χ² window of `result`, or the `short` fit came near."""
+        within the χ² window of `result`, or the `short` fit has it and came near."""
         dof = self.structure_dof()
         best = grid_score(result)
         if (other == "n") == self.n_type or self.best_of_type[other] <= score_window(best, dof):
             return True
         # A search that followed S may never have looked at the other type.
-        return short is not None and grid_score(short) <= score_window(best, dof, EXPLORE_WIDTHS)
-
-    def not_worse_than(self, short: FitResult | None, result: FitResult) -> FitResult:
-        """`result`, or the `short` fit where the grid was too coarse to find its valley."""
-        if short is None or short.status == "failed":
-            return result
-        window = score_window(grid_score(short), self.structure_dof())
-        return short if grid_score(result) > window else result
+        if short is None or not has_type(self.request, short.parameters, other):
+            return False
+        of_s = grid_score(short)
+        if of_s > score_window(best, dof, EXPLORE_WIDTHS):
+            return False
+        if best > score_window(of_s, dof):
+            return True
+        # S leaves both open, so the χ² of all data decides.
+        engine = None if short.diagnostics is None else short.diagnostics.engine
+        of_all = score_window(
+            chi2_of_all_data(result), 1 if engine is None else max(engine.dof, 1), EXPLORE_WIDTHS
+        )
+        return chi2_of_all_data(short) <= of_all
 
     def structure_dof(self) -> int:
         return max(self.n_points - 2 * self.n_bands, 1)
@@ -519,9 +551,13 @@ class _NestedRun:
         box = {name: self.request.bounds[name] for name in (*moved, self.level)}
         held = (self.structural - moved) | set(result.held)
         try:
-            return self.run_of_type(result.parameters, held, REFINE_STARTS, box, carrier)
+            fit = self.run_of_type(result.parameters, held, REFINE_STARTS, box, carrier)
         except ValueError:
             return None
+        # What only this fit kept fixed is not known.
+        statuses: dict[str, ParameterStatus] = dict(fit.parameter_status)
+        _not_known(statuses, self.request.held, {n for n in held if statuses.get(n) == "held"})
+        return dataclasses.replace(fit, parameter_status=statuses, held=result.held)
 
     def run_of_type(
         self,

@@ -94,8 +94,9 @@ as the whole gap gives n = p. The nested search in μ(300 K) can (`composition_c
 Where its result has the type that S does not show, or a fit with the other type came within the χ²
 window, the search runs again with μ at each grid point held to the other type. A short fit of the
 other type from the result, with the same bands free, also calls for the second search if its χ² of S
-comes within three window widths, and stands in for it if the grid ends clearly worse. After 120 s
-the second search stops, and the result says that the types were not compared. The two results are
+comes within three window widths and, where S does not favour it, that of all data too. If one of
+these fits crosses n = p, it counts for the type it ends on. A fit clearly better than another of its
+type, by the same two χ², replaces it. After 120 s the second search stops, and the result says that the types were not compared. The two results are
 compared as those of explicit DPB: by χ² of S (and R_H), then, within the window, by χ² of all data.
 If that ties too, every parameter that differs is "not determined", the other solution is kept as an
 alternative and the message says so. The second search takes about as long as the first; past 120 s

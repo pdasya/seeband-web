@@ -25,7 +25,12 @@ from seeband_core.band_composition import (
 )
 from seeband_core.both_carrier_types import OutOfTimeError
 from seeband_core.bounded_fit import broken_limits, fit_within_bounds
-from seeband_core.composition_carrier_types import better_of_types, bounds_of_type, without_cut
+from seeband_core.composition_carrier_types import (
+    better_of_types,
+    bounds_of_type,
+    improved,
+    without_cut,
+)
 from seeband_core.doping_sweep import doping_sweep
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
@@ -465,12 +470,15 @@ def test_a_fit_in_the_fermi_energy_compares_no_carrier_types():
     assert run.other_type(_found(start, 3000.0)) is None
 
 
-def test_a_short_fit_stands_where_the_grid_missed_its_valley():
+def test_a_short_fit_replaces_a_clearly_worse_one_of_its_carrier_type():
     run, start = _nested_run()
-    short, near, far = (_found(start, 3000.0, chi2) for chi2 in (1.0, 2.0, 50.0))
-    assert run.not_worse_than(short, near) is near
-    assert run.not_worse_than(short, far) is short
-    assert run.not_worse_than(None, far) is far
+    unsure = {"mu_300_k": "estimated", "A": "estimated", "b2.mass_ratio": "not_determined"}
+    grid = _found(start, 3000.0, 50.0, status="not_determined", parameter_status=unsure)
+    assert improved(run.request, grid, _found(start, 2900.0, 48.0)) is grid
+    better = improved(run.request, grid, _found(start, 2900.0, 1.0))
+    assert better.parameters["mu_300_k"] == 2900.0
+    # What the grid left open does not become certain.
+    assert (better.status, better.parameter_status) == ("not_determined", unsure)
 
 
 def test_carrier_types_that_fit_equally_well_leave_what_differs_open():
@@ -511,7 +519,7 @@ def test_a_second_search_out_of_time_leaves_the_first_result_and_says_so(monkeyp
     assert "carrier type p did not finish" in result.message
 
 
-def test_a_second_search_that_leaves_its_carrier_type_is_not_compared(monkeypatch):
+def test_a_second_search_that_leaves_its_carrier_type_may_improve_the_first(monkeypatch):
     run, start = _nested_run()
 
     def nested_fit(nested: _NestedRun) -> FitResult:
@@ -520,7 +528,8 @@ def test_a_second_search_that_leaves_its_carrier_type_is_not_compared(monkeypatc
     monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
     monkeypatch.setattr(_NestedRun, "short_fit", lambda *_: None)
     result = registry.get("kpb").fit(run.request)
-    assert result.diagnostics.engine.chi2 == 50.0
+    assert result.diagnostics.engine.chi2 == 1.0
+    assert result.diagnostics.engine.alternatives == ()
 
 
 # μ(300 K) of n = p is −516 K. With 1 % scatter and few holes, S alone also fits electrons.

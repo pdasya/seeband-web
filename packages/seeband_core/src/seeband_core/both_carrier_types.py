@@ -119,20 +119,29 @@ def better_type(
         return not_compared(first, other, "had no result")
     if first.status == "failed":
         return _noted(second, f"carrier type {other}: the fit for the one S names had no result")
-    for score, dof in _scores(request, first, second, band_parameters):
-        window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(score) / max(dof, 1))
-        if abs(score[0] - score[1]) > window:
-            chosen = first if score[0] < score[1] else second
-            if chosen is first and second.status not in _FINISHED:
-                return not_compared(first, other)
-            kept = "worse" if chosen is first else "better, against the sign of S"
-            return _noted(chosen, f"carrier type {other} fitted too: {kept}")
+    chosen = clearly_better(request, first, second, band_parameters)
+    if chosen is not None:
+        if chosen is first and second.status not in _FINISHED:
+            return not_compared(first, other)
+        kept = "worse" if chosen is first else "better, against the sign of S"
+        return _noted(chosen, f"carrier type {other} fitted too: {kept}")
     if _type_of(first) == _type_of(second):
         # One solution, found twice.
-        return min((first, second), key=lambda r: (r.status not in _FINISHED, _chi2(r)))
+        return min((first, second), key=lambda r: (r.status not in _FINISHED, chi2_of_all_data(r)))
     if first.status not in _FINISHED and second.status in _FINISHED:
         return _undecided(second, first, "p" if other == "n" else "n")
     return _undecided(first, second, other)
+
+
+def clearly_better(
+    request: FitRequest, first: FitResult, second: FitResult, band_parameters: int
+) -> FitResult | None:
+    """The fit whose χ² is lower by more than the window: that of S (+ R_H), else of all data."""
+    for score, dof in _scores(request, first, second, band_parameters):
+        window = ALTERNATIVE_DELTA_CHI2 * max(1.0, min(score) / max(dof, 1))
+        if abs(score[0] - score[1]) > window:
+            return first if score[0] < score[1] else second
+    return None
 
 
 def _scores(
@@ -141,7 +150,7 @@ def _scores(
     """The χ² of both fits, with its degrees of freedom, in the order they decide."""
     engines = [r.diagnostics.engine if r.diagnostics else None for r in (first, second)]
     dof = 1 if engines[0] is None else engines[0].dof
-    of_all_data = ((_chi2(first), _chi2(second)), dof)
+    of_all_data = ((chi2_of_all_data(first), chi2_of_all_data(second)), dof)
     if any(e is None or e.band_parameters_from == "joint" for e in engines):
         return [of_all_data]
     # As the nested fit counts them.
@@ -149,7 +158,7 @@ def _scores(
     return [((grid_score(first), grid_score(second)), band_dof), of_all_data]
 
 
-def _chi2(result: FitResult) -> float:
+def chi2_of_all_data(result: FitResult) -> float:
     engine = None if result.diagnostics is None else result.diagnostics.engine
     return math.inf if engine is None else engine.chi2
 
@@ -196,7 +205,7 @@ def _undecided(first: FitResult, second: FitResult, other: CarrierType) -> FitRe
                 *engine.alternatives,
                 FitAlternative(
                     second.parameters,
-                    _chi2(second),
+                    chi2_of_all_data(second),
                     "converged" if second.status in _FINISHED else second.status,
                     f"type {other}",
                 ),

@@ -10,7 +10,7 @@ from dataclasses import replace
 
 from seeband_core.band_composition import compensated_potential, net_excess
 from seeband_core.band_filling import POTENTIAL
-from seeband_core.both_carrier_types import better_type
+from seeband_core.both_carrier_types import better_type, clearly_better
 from seeband_core.model_catalog import composition_of
 from seeband_core.model_interface import (
     Bounds,
@@ -20,6 +20,7 @@ from seeband_core.model_interface import (
     NestedGrid,
     ParameterStatus,
 )
+from seeband_core.nested_grid import grid_score
 
 Range = tuple[float, float]
 _AT_THE_CUT_K = 0.01
@@ -84,6 +85,40 @@ def without_cut(request: FitRequest, result: FitResult) -> FitResult:
     )
 
 
+def improved(request: FitRequest, result: FitResult, candidate: FitResult) -> FitResult:
+    """`candidate`, a fit off the grid, where it is clearly better than the grid's `result` of the
+    same carrier type. What the grid could not determine stays not determined."""
+    if candidate.status == "failed":
+        return result
+    if result.status == "failed":
+        return candidate
+    if clearly_better(request, result, candidate, _band_parameters(request)) is not candidate:
+        return result
+    statuses: dict[str, ParameterStatus] = dict(candidate.parameter_status)
+    statuses.update({n: s for n, s in result.parameter_status.items() if s == "not_determined"})
+    diagnostics, grid = candidate.diagnostics, _nested(result)
+    if diagnostics is not None and diagnostics.engine is not None and grid is not None:
+        window = {
+            name: (min(low, candidate.parameters[name]), max(high, candidate.parameters[name]))
+            for name, (low, high) in grid.window.items()
+        }
+        nested = replace(grid, chi2_chosen=grid_score(candidate), window=window)
+        diagnostics = replace(diagnostics, engine=replace(diagnostics.engine, nested=nested))
+    uncertain = candidate.status == "converged" and "not_determined" in statuses.values()
+    return replace(
+        candidate,
+        status="not_determined" if uncertain else candidate.status,
+        parameter_status=statuses,
+        diagnostics=diagnostics,
+    )
+
+
+def _band_parameters(request: FitRequest) -> int:
+    """Those a nested fit finds from S (+ R_H): offsets and mass ratios, with m₁ and the filling."""
+    assert request.band_structure is not None
+    return 2 * len(request.band_structure.types)
+
+
 def _nested(result: FitResult) -> NestedGrid | None:
     engine = None if result.diagnostics is None else result.diagnostics.engine
     return None if engine is None else engine.nested
@@ -115,9 +150,7 @@ def better_of_types(
         replace(fit, net_electron_density_per_m3=_excess(request, fit))
         for fit in (fits[of_s], fits[other])
     )
-    structure = request.band_structure
-    assert structure is not None
-    chosen = better_type(request, first, second, other, band_parameters=2 * len(structure.types))
+    chosen = better_type(request, first, second, other, _band_parameters(request))
     if chosen.net_electron_density_per_m3 is None:
         # Neither type is preferred.
         rival = second if chosen.parameters == first.parameters else first
