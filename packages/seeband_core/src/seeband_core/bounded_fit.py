@@ -14,6 +14,7 @@ from seeband_core.model_interface import (
     IterationUpdate,
     Model,
 )
+from seeband_core.zero_kelvin_level import with_zero_kelvin_level
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def fit_within_bounds(
     result = model.fit(request, None if on_iteration is None else forward)
     broken = broken_limits(request, result.parameters)
     if not broken:
-        return result
+        return with_zero_kelvin_level(model, request, result)
     if result.status != "failed":
         # Names only: a value could tell of the measurements.
         logger.error("A %s fit broke the limits of %s", request.fit_mode, ", ".join(broken))
@@ -86,4 +87,5 @@ def fit_within_bounds(
         diagnostics=None,
         net_electron_density_per_m3=None,
         derived_mu_300_k=None,
+        derived_mu_0_k=None,
     )

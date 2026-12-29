@@ -17,6 +17,7 @@ from math import isfinite
 import numpy as np
 
 from seeband_core import (
+    band_filling,
     diagram_window,
     fit_warnings,
     grain_boundary,
@@ -28,10 +29,10 @@ from seeband_core.band_composition import (
     DISTANT_BAND_PUSH,
     BandComposition,
     ParabolicBand,
-    distant_bands,
     fermi_energy_in_gap,
     lone_band_starts,
 )
+from seeband_core.band_filling import FERMI_ENERGY_IN_GAP
 from seeband_core.composition_model import CompositionEngineFit, CompositionModel
 from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_result import EngineFit
@@ -72,14 +73,13 @@ from seeband_core.model_scales import (
     BOLTZMANN_EV_PER_K,
     ENERGY_DISPLAY_UNIT,
 )
-from seeband_core.three_band_model import FERMI_ENERGY_IN_GAP
 
 MODEL_ID = "kpb"
 ALGORITHM: FitAlgorithm = ENGINE_ALGORITHM
 BANDS = 2
 SCATTERING = ("acPh", "acPhGB")
 _MODE_KEYS = {"kpb_s": "s", "kpb_s_rho": "s_rho", "kpb_s_rho_rh": "s_rho_hall"}
-_ENERGIES = ("fermi_energy", "b2.edge_offset_k")
+_OFFSET = "b2.edge_offset_k"
 UNCONFIRMED_WEIGHT = "kane_parabolic_weight_unconfirmed"
 # E_K below 6 k_B·T_max with a parabolic band of the other type: the carriers across the gap are
 # in the model, but in a parabolic band.
@@ -350,12 +350,14 @@ def composition_from(
                 kane_gap_ev=gap if structure.shapes[i] == "kane" else 0.0,
             )
         )
+    fermi_energy_k, mu_300_k = band_filling.composition_filling(parameters)
     return BandComposition(
         tuple(bands),
-        value("fermi_energy"),
+        fermi_energy_k,
         value("b1.mass_me"),
         value(grain_boundary.GB_RATIO, 0.0),
         value(grain_boundary.GB_BARRIER, 0.0),
+        mu_300_k,
     )
 
 
@@ -434,8 +436,8 @@ class KaneParabolicModel(CompositionModel):
         fit_mode = self._description.fit_mode(request.fit_mode)
         composition = composition_from(request.band_structure, request.parameters)
         edges, signs, masses = composition.edges_k, composition.signs, composition.masses_me
-        ef = composition.fermi_energy_k
-        levels = [*map(float, edges), float(ef)]
+        level = composition.level_k
+        levels = [*map(float, edges), level]
         kane_gap_k = next(
             band.kane_gap_ev * kane_band.KANE_GAP_K_PER_EV
             for band in composition.bands
@@ -455,7 +457,8 @@ class KaneParabolicModel(CompositionModel):
                 curves[f"band_{i + 1}_energy_k"] = edges[i] + shape
         if not np.isfinite(k).all() or any(not np.isfinite(v).all() for v in curves.values()):
             raise ValueError("Band diagram geometry is outside the finite numerical range")
-        curves["fermi_energy_k"] = np.full_like(k, ef)
+        name = "fermi_energy_k" if composition.mu_300_k is None else "mu_300_k"
+        curves[name] = np.full_like(k, level)
         return BandDiagramResult(
             k * 10.0,
             curves,
@@ -465,7 +468,7 @@ class KaneParabolicModel(CompositionModel):
 
 
 class _EngineFit(CompositionEngineFit):
-    energies = _ENERGIES
+    energies = ("fermi_energy", "mu_300_k", _OFFSET)
     mode_keys = _MODE_KEYS
     # The Kane quadrature and the Newton μ(T) agree with the exact curves to about 1e-10.
     fine_tolerance = 1e-9
@@ -478,9 +481,7 @@ class _EngineFit(CompositionEngineFit):
 
     def distant_offsets(self, values: Mapping[str, float]) -> dict[str, float]:
         composition = composition_from(self.structure, values)
-        far = distant_bands(
-            composition.signs, composition.edges_k, composition.fermi_energy_k, self.energy_floor
-        )
+        far = self.distant(composition)
         name = "b2.edge_offset_k"
         if not far[1] or name not in self.free:
             return {}
@@ -492,15 +493,14 @@ class _EngineFit(CompositionEngineFit):
     def distant_shifts(
         self, values: Mapping[str, float]
     ) -> list[tuple[tuple[str, ...], dict[str, float]]]:
-        # Band 1's edge is the zero of E_F and the offset: moving it further out moves both by the
-        # same amount. If the curves do not see that move, every parameter measured from band 1 is
-        # not determined.
-        if not all(name in self.free for name in _ENERGIES):
+        # Band 1's edge is the zero of the level and the offset: moving it further out moves both by
+        # the same amount. If the curves do not see that move, every parameter measured from band 1
+        # is not determined.
+        energies = (self.level, _OFFSET)
+        if not all(name in self.free for name in energies):
             return []
         composition = composition_from(self.structure, values)
-        far = distant_bands(
-            composition.signs, composition.edges_k, composition.fermi_energy_k, self.energy_floor
-        )
+        far = self.distant(composition)
         if not far[0]:
             return []
         shift = -float(composition.signs[0]) * DISTANT_BAND_PUSH * self.energy_floor
@@ -513,13 +513,13 @@ class _EngineFit(CompositionEngineFit):
             "A",
             *((GAP,) if kane_first else ()),
         )
-        names = tuple(n for n in (*_ENERGIES, *relative) if n in self.free)
-        return [(names, {n: float(values[n]) + shift for n in _ENERGIES})]
+        names = tuple(n for n in (*energies, *relative) if n in self.free)
+        return [(names, {n: float(values[n]) + shift for n in energies})]
 
     def subsets(self) -> list[EngineFit]:
         # Each band alone, so that the fit has a start where it can do without the other band
-        # (`lone_band_starts`); band 1, the energy zero, goes out of reach by moving E_F and band
-        # 2's edge together.
+        # (`lone_band_starts`); band 1, the energy zero, goes out of reach by moving the level
+        # and band 2's edge together.
         assert self.structure is not None
         offset = "b2.edge_offset_k"
         if offset not in self.free:
@@ -527,10 +527,10 @@ class _EngineFit(CompositionEngineFit):
         kane_first = self.structure.shapes[0] == "kane"
         s1, s2 = (1.0 if t == "cb" else -1.0 for t in self.structure.types)
         limits = self.bounds[offset]
-        fermi_limits = self.bounds.get("fermi_energy") if "fermi_energy" in self.free else None
+        fermi_limits = self.bounds.get(self.level) if self.level in self.free else None
         starts = lone_band_starts(
             (s1, s2),
-            float(self.start["fermi_energy"]),
+            float(self.start[self.level]),
             float(self.start[offset]),
             None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
             (limits.lower, limits.upper),
@@ -538,10 +538,10 @@ class _EngineFit(CompositionEngineFit):
         )
         holds = {
             1: {offset, "b2.mass_ratio", "b2.weight", *(() if kane_first else (GAP,))},
-            2: {"fermi_energy", "b1.mass_me", "A", *((GAP,) if kane_first else ())},
+            2: {self.level, "b1.mass_me", "A", *((GAP,) if kane_first else ())},
         }
         moves = [
-            (f"band {k} alone", {"fermi_energy": e[0], offset: e[1]}, holds[k])
+            (f"band {k} alone", {self.level: e[0], offset: e[1]}, holds[k])
             for k, e in starts.items()
         ]
         found: list[EngineFit] = []

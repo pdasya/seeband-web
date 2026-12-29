@@ -51,13 +51,14 @@ _BAND_PARAMETERS = {
     "dpb": ("mass_ratio", "band_offset_k", "fermi_energy", "mu_300_k"),
     "tpb": (
         "fermi_energy",
+        "mu_300_k",
         "b2.edge_offset_k",
         "b3.edge_offset_k",
         "b2.mass_ratio",
         "b3.mass_ratio",
     ),
     "skb": ("fermi_energy", "mu_300_k", "kane_gap_ev"),
-    "kpb": ("fermi_energy", "b2.edge_offset_k", "b2.mass_ratio", "kane_gap_ev"),
+    "kpb": ("fermi_energy", "mu_300_k", "b2.edge_offset_k", "b2.mass_ratio", "kane_gap_ev"),
 }
 # The scattering of the S step, every band alike, for every law but ionized impurities. With one
 # band (SPB, SKB) the scattering does not enter S at all. DPB: B = G = 1 and, for acPhDis, C = D;

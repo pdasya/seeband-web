@@ -75,6 +75,30 @@ the band across the gap, which the model leaves out, then holds more carriers. `
 The models describe E_F as their parameter; `band_filling.potential_description` gives the same
 modes with μ(300 K).
 
+## Two or three bands filled by μ at 300 K
+
+TPB and Kane + parabolic take the same two fillings, both from the edge of band 1
+(`band_composition.py`). μ(300 K) gives the conserved excess as the sum of the bands' carriers at
+300 K, D = Σ sᵢ nᵢ(μ − Eᵢ, 300 K), n₂ and p₁ above with their thermal populations, and μ(T) then
+solves the same balance. The curves are those of the E_F with the same D. Every E_F in an empty gap
+means D = 0, so it does not show where μ lies there; each μ(300 K) has its own D.
+
+D of light doping beside a small gap is the small difference of two larger carrier counts, so a
+rounded μ(300 K) stands for a slightly different doping, and below about 100 K the sign of S can
+then change. E_F keeps the digits of that doping.
+
+Beside n = p, bands of both types with a few electrons or a few holes can fit S almost equally well.
+A fit in E_F rarely crosses between them, as the whole gap gives n = p. The nested search in
+μ(300 K) therefore fits each grid point on the side of the carrier type that S shows, and repeats a
+refinement that crossed with μ held to that side, taking the lower χ² of S (and R_H).
+
+## μ at 0 K as a result
+
+A fit whose input is not E_F reports `derived_mu_0_k` (`zero_kelvin_level.py`): the level that gives
+its D at T → 0, which is the E_F of the same bands. Where D = 0 and a whole gap separates the bands
+it is the middle of the gap, the limit of μ(T). A fit with a held slope of the band offset has none:
+its bands at 0 K are not known.
+
 ## Numerical checks
 
 The solver uses Brent's method on the signed normalized balance,
