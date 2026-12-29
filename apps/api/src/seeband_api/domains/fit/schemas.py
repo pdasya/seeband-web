@@ -280,8 +280,9 @@ class FitResponse(BaseModel):
     derived: dict[str, float] = {}
     derived_mu_0_k: float | None = Field(
         default=None,
-        description="The chemical potential at 0 K, which is E_F, of a fit filled by `mu_300_k`, "
-        "in K from the edge of band 1. Left out of a failed fit, one with a slope of the band "
+        description="The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, "
+        "in K from the edge of band 1: E_F, or the middle of the gap where n = p. "
+        "Left out of a failed fit, one with a slope of the band "
         "offset, and one whose input was E_F.",
     )
 

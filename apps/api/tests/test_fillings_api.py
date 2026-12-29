@@ -240,6 +240,15 @@ def test_a_fit_finds_the_potential_and_reports_the_level_at_0_k(
     assert result["derived_mu_0_k"] == pytest.approx(point["parameters"]["fermi_energy"], abs=0.1)
 
 
+def test_a_fit_names_one_filling(client: TestClient) -> None:
+    body = _fit_body(client, "spb")
+    both = body | {"start": body["start"] | {"fermi_energy": 100.0}}
+    for path in ("/api/fit", "/api/start"):
+        detail = client.post(path, json=both).json()["details"][0]
+        assert detail["code"] == "two_fillings"
+        assert detail["location"] == ["body", "start", "mu_300_k"]
+
+
 def test_only_the_engine_fits_the_potential(client: TestClient) -> None:
     body = _fit_body(client, "spb") | {"algorithm": "verified-sequential-v2"}
     del body["starts"]
@@ -278,7 +287,7 @@ def test_bounds_and_error_of_one_band_convert(client: TestClient, name: str) -> 
     point = _point(client, name)
     sign = 1 if name == "spb" else -1
     level = point["parameters"]["fermi_energy"]
-    held = {"held": ["kane_gap_ev"]}
+    held = {"held": ["kane_gap_ev"] if name == "skb" else []}
 
     def mu(energy: float) -> float:
         shifted = point | {"parameters": point["parameters"] | {"fermi_energy": energy}}
@@ -320,6 +329,34 @@ def test_a_band_without_carriers_has_nothing_to_convert(client: TestClient, name
 
     assert response.status_code == 422
     assert response.json()["code"] == "no_chemical_potential"
+
+
+@pytest.mark.parametrize("energy", [1e100, 1e308])
+def test_a_value_past_any_band_is_refused(client: TestClient, energy: float) -> None:
+    sent = {key: value for key, value in DPB.items() if key != "scattering"}
+    sent["parameters"] = DPB["parameters"] | {"band_offset_k": energy}
+
+    response = client.post("/api/fermi-energy/convert", json=sent)
+
+    assert (response.status_code, response.json()["code"]) == (422, "no_chemical_potential")
+
+
+def test_a_bound_past_any_band_keeps_the_value(client: TestClient) -> None:
+    found = _convert(client, SPB, bounds={"lower": -1e308, "upper": 1e308})
+    assert found.keys() == {"mu_300_k", "mu_300_k_per_fermi_energy"}
+
+
+def test_a_carrier_type_that_conflicts_is_named(client: TestClient) -> None:
+    sent = {key: value for key, value in DPB.items() if key != "scattering"}
+    response = client.post("/api/fermi-energy/convert", json=sent | {"carrier_type": "n"})
+    assert response.json()["details"][0]["code"] == "fermi_energy_carrier_mismatch"
+
+
+def test_an_unknown_held_parameter_is_refused(client: TestClient) -> None:
+    sent = {key: value for key, value in SKB.items() if key != "scattering"}
+    response = client.post("/api/fermi-energy/convert", json=sent | {"held": ["kane_gap"]})
+    assert response.status_code == 422
+    assert response.json()["details"][0]["location"] == ["body", "held", "kane_gap"]
 
 
 def test_a_conversion_takes_a_point_filled_by_the_fermi_energy(client: TestClient) -> None:

@@ -480,15 +480,20 @@ of the band, or of band 1. Both in one request are refused with the detail code 
 `GET /api/models?filling=chemical_potential` describes these models with `mu_300_k`, with fit
 bounds of ±2 eV; DPB keeps the filling of its `parameterization`. For SPB `POST /api/guess` takes
 `filling` too. Only `fit-engine-v1` fits `mu_300_k`. A fit with it returns `derived_mu_0_k`, the
-chemical potential at 0 K, which is E_F.
+chemical potential at 0 K: E_F, or the middle of the gap where n = p.
 
 `POST /api/fermi-energy/convert` gives the `mu_300_k` of a point filled by E_F, of any model; DPB
-sends `explicit_fermi_v1`. The carrier excess is the same, and so are the curves, to about 1e-8. For
+sends `explicit_fermi_v1`. The carrier excess is the same, and so are the curves, to about 1e-8;
+only excesses below about 1e13 cm⁻³ beside a gap lose more. Keep every digit of `mu_300_k`: with E_F
+in a gap, n = p, a rounded value is a real doping that changes S at low temperature. For
 SPB, and for SKB with `kane_gap_ev` in `held`, it also converts the fit `bounds` of E_F and gives
-`mu_300_k_per_fermi_energy`, the factor for its standard error. With more bands, or a free Kane gap,
+`mu_300_k_per_fermi_energy`, the factor for its standard error, both for the sign of the mass in the
+point: convert again if it changes. With more bands, or a free Kane gap,
 μ(300 K) depends on other fitted parameters too, so only the value converts. A point whose bands
-hold no carriers has no such value: 422 `no_chemical_potential`. A held E_F and a held μ(300 K) are
-the same constraint in one band only (SKB: with the gap held).
+hold no carriers has no such value: 422 `no_chemical_potential`. A point not filled by E_F is refused
+with the detail code `not_a_fermi_energy_point`; historical DPB points with a signed mass go to
+`POST /api/dpb/migrate`. A held E_F and a held μ(300 K) are in general the same constraint in one
+band only (SKB: with the gap held).
 
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send

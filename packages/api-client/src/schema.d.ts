@@ -962,7 +962,8 @@ export interface components {
          * @description The filling `mu_300_k` that gives the same bands the same carriers, and so the same curves.
          *
          *     `bounds` and `mu_300_k_per_fermi_energy` come only where μ(300 K) depends on E_F alone: for SPB,
-         *     and for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point.
+         *     and for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point
+         *     only: convert again if it changes. The factor is of first order in the error.
          * @example {
          *       "bounds": {
          *         "lower": -564.46,
@@ -975,7 +976,7 @@ export interface components {
         ConvertedFermiEnergy: {
             /**
              * Mu 300 K
-             * @description The chemical potential at 300 K, in K from the edge of the band, or of band 1.
+             * @description The chemical potential at 300 K, in K from the edge of the band, or of band 1. Keep every digit: with E_F in a gap (n = p) a rounded value is a real doping, which can change the sign of S at low temperature.
              */
             mu_300_k: number;
             /**
@@ -983,7 +984,7 @@ export interface components {
              * @description The standard error of `mu_300_k` over that of E_F, dimensionless.
              */
             mu_300_k_per_fermi_energy?: number | null;
-            /** @description The bounds of `mu_300_k` that allow the band the same fillings. A bound of E_F that leaves the band empty becomes the end of the default range, 2 eV. Left out also where every E_F in the bounds sent leaves it empty. */
+            /** @description The bounds of `mu_300_k` that allow the band the same fillings. A bound of E_F that leaves the band empty becomes the end of the default range, 2 eV. Left out also where every E_F in the bounds sent leaves it empty, or one is too large to convert. */
             bounds?: components["schemas"]["BoundsResponse"] | null;
         };
         /**
@@ -2052,7 +2053,7 @@ export interface components {
             };
             /**
              * Derived Mu 0 K
-             * @description The chemical potential at 0 K, which is E_F, of a fit filled by `mu_300_k`, in K from the edge of band 1. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F.
+             * @description The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F.
              */
             derived_mu_0_k?: number | null;
         };

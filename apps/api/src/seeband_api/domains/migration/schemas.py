@@ -82,7 +82,8 @@ class ConvertedFermiEnergy(BaseModel):
     """The filling `mu_300_k` that gives the same bands the same carriers, and so the same curves.
 
     `bounds` and `mu_300_k_per_fermi_energy` come only where μ(300 K) depends on E_F alone: for SPB,
-    and for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point."""
+    and for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point
+    only: convert again if it changes. The factor is of first order in the error."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -97,7 +98,9 @@ class ConvertedFermiEnergy(BaseModel):
     )
 
     mu_300_k: float = Field(
-        description="The chemical potential at 300 K, in K from the edge of the band, or of band 1."
+        description="The chemical potential at 300 K, in K from the edge of the band, or of "
+        "band 1. Keep every digit: with E_F in a gap (n = p) a rounded value is a real doping, which can "
+        "change the sign of S at low temperature."
     )
     mu_300_k_per_fermi_energy: float | None = Field(
         default=None,
@@ -107,5 +110,5 @@ class ConvertedFermiEnergy(BaseModel):
         default=None,
         description="The bounds of `mu_300_k` that allow the band the same fillings. A bound of "
         "E_F that leaves the band empty becomes the end of the default range, 2 eV. Left out also "
-        "where every E_F in the bounds sent leaves it empty.",
+        "where every E_F in the bounds sent leaves it empty, or one is too large to convert.",
     )

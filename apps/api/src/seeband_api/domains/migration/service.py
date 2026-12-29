@@ -37,6 +37,8 @@ from seeband_api.shared.request_logging import log_calculation_failure
 from seeband_api.shared.schemas import BoundsResponse
 
 _INVALID = ("invalid_conversion", "Invalid conversion")
+# RuntimeError is a root search without convergence, at energies far past any band.
+_NO_CONVERSION = (ValueError, ArithmeticError, RuntimeError)
 
 
 def convert_legacy_point(body: LegacyDpbPoint) -> ConvertedDpbPoint:
@@ -86,21 +88,40 @@ def _filling_details(body: FermiEnergyPoint) -> list[ErrorDetail]:
     return [invalid("not_a_fermi_energy_point", "Send a point filled by E_F", ["parameters"])]
 
 
+def _held_details(body: FermiEnergyPoint) -> list[ErrorDetail]:
+    return [
+        invalid("unknown_parameter", "The point has no such parameter", ["held", name])
+        for name in body.held
+        if name not in body.parameters
+    ]
+
+
+def _bounds_of_potential(
+    body: FermiEnergyPoint, band_mass: float, kane_gap_ev: float | None
+) -> BoundsResponse | None:
+    if body.bounds is None:
+        return None
+    try:
+        found = potential_bounds(
+            Bounds(body.bounds.lower, body.bounds.upper), band_mass, kane_gap_ev
+        )
+    except _NO_CONVERSION as exc:
+        # A bound far past any band must not cost the point its value.
+        log_calculation_failure(type(exc).__name__)
+        return None
+    return None if found is None else BoundsResponse(lower=found.lower, upper=found.upper)
+
+
 def _one_band(body: FermiEnergyPoint) -> ConvertedFermiEnergy:
     kane = body.model == KANE_MODEL
     band = body.parameters["band_mass"], body.parameters["kane_gap_ev"] if kane else None
     mu_300_k = potential_at_fermi_energy(body.parameters[FERMI_ENERGY], *band)
     if kane and "kane_gap_ev" not in body.held:
         return ConvertedFermiEnergy(mu_300_k=mu_300_k)
-    bounds = (
-        None
-        if body.bounds is None
-        else potential_bounds(Bounds(body.bounds.lower, body.bounds.upper), *band)
-    )
     return ConvertedFermiEnergy(
         mu_300_k=mu_300_k,
         mu_300_k_per_fermi_energy=potential_per_fermi_energy(mu_300_k, *band),
-        bounds=None if bounds is None else BoundsResponse(lower=bounds.lower, upper=bounds.upper),
+        bounds=_bounds_of_potential(body, *band),
     )
 
 
@@ -129,6 +150,7 @@ def convert_fermi_energy(body: FermiEnergyPoint) -> ConvertedFermiEnergy:
     _, fit_mode = find_mode(body, body.fit_mode, *_INVALID)
     details = [
         *_filling_details(body),
+        *_held_details(body),
         *check_degeneracy(body.band_1_degeneracy, body.band_2_degeneracy, fit_mode),
         *check_parameter_names(list(body.parameters), "parameters", fit_mode),
     ]
@@ -136,11 +158,13 @@ def convert_fermi_energy(body: FermiEnergyPoint) -> ConvertedFermiEnergy:
         raise ApiError(422, *_INVALID, details)
     try:
         return _converted(body)
-    except (ValueError, ArithmeticError) as exc:
+    except _NO_CONVERSION as exc:
         # The core's text can quote the values sent, so only its type goes to the log.
         log_calculation_failure(type(exc).__name__)
+        code = getattr(exc, "code", None)
         raise ApiError(
             422,
             "no_chemical_potential",
             "These bands hold no carriers at this Fermi energy, or lie outside the model",
+            [] if code is None else [invalid(code, "No carriers to convert", ["parameters"])],
         ) from exc
