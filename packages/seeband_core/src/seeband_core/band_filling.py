@@ -5,7 +5,7 @@ electron axis, so carriers enter a valence band as μ falls. The model holds the
 constant, and the band mass cancels from that condition, so with η = s·μ/(300 K), s the sign of the
 mass and ε = 300 K/E_K (0 for a parabolic band)
 
-    E_F(1 + E_F/E_K) = 300 K · V(η, ε)^(2/3),   V = ∫₀^∞ (−∂f/∂x)[x(1 + εx)]^(3/2) dx,
+    s·E_F(1 + s·E_F/E_K) = 300 K · V(η, ε)^(2/3),   V = ∫₀^∞ (−∂f/∂x)[x(1 + εx)]^(3/2) dx,
 
 which is (3/2)F_{1/2}(η) for a parabolic band. The curves are then those of that E_F, unchanged.
 Unlike E_F, μ has a finite density on both sides of the edge, so it needs no carrier branch.
@@ -153,7 +153,8 @@ def _potential_mode(mode: FitMode) -> FitMode:
 
 @cache
 def potential_description(description: ModelDescription) -> ModelDescription:
-    """The one-band model `description` with μ at 300 K as its filling, at the same default band."""
+    """The one-band model `description` with μ at 300 K as its filling. Its default is that of
+    the same band, to 1 K."""
     return replace(description, fit_modes=tuple(_potential_mode(m) for m in description.fit_modes))
 
 

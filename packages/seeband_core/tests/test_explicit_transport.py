@@ -532,3 +532,11 @@ def test_same_type_bands_and_the_default_keep_the_raw_excess(configuration):
     raw = density_at_potential("vb_cb", p, mu, 300.0, 1, 1)
     assert raw == density_at_potential("vb_cb", p, mu, 300.0, 1, 1, resolve_compensation=True)
     assert raw == pytest.approx(1e13, rel=1e-3)
+
+
+def test_a_tiny_excess_beside_a_wide_gap_has_a_fermi_energy():
+    # Seen on n-Si: the excess is flat over the gap, and the root search ran out of steps.
+    p = {"mass_ratio": 0.8333883247069158, "band_offset_k": 33867.37833489556, "m1": 100.0}
+    energy = fermi_energy_at_density("vb_cb", p, 573.5731354488289, 1.0, 6.0)
+    # n-type: at the conduction band edge, as so few electrons fill less than one float of depth.
+    assert energy == pytest.approx(p["band_offset_k"], abs=1e-9)

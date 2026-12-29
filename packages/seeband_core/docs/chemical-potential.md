@@ -61,14 +61,17 @@ the conserved density, which is the balance above solved the other way round. Wi
 the mass, η = sμ/(300 K) and ε = 300 K/E_K (0 for SPB), the mass cancels:
 
 ```text
-E_F (1 + E_F/E_K) = 300 K · V(η, ε)^(2/3),   V = ∫₀^∞ (−∂f/∂x)[x(1 + εx)]^(3/2) dx
+s·E_F (1 + s·E_F/E_K) = 300 K · V(η, ε)^(2/3),   V = ∫₀^∞ (−∂f/∂x)[x(1 + εx)]^(3/2) dx
 ```
 
-with V = (3/2) F_{1/2}(η) for SPB, and E_F on the axis of the carriers. The curves are those of that
+with V = (3/2) F_{1/2}(η) for SPB. The curves are those of that
 E_F, through the same solver. Every finite μ gives a positive density, so a fit searches μ on a
 linear scale on both sides of the edge, by default within ±2 eV, and needs no carrier branch for it;
-the mass keeps its sign. Far outside the band the density is so small that only S still has a
-meaning: at μ = −2 eV, E_F is about 1e-20 K. `verified-sequential-v2` does not fit μ(300 K).
+the mass keeps its sign. Bounds of one sign that span over a decade are searched on a log scale.
+
+Far outside the band the density is negligible (at sμ = −2 eV, E_F is about 1e-20 K), and S is only
+the formal value of a single band. For SKB it stops being physical once sμ is below about −E_K/2:
+the band across the gap, which the model leaves out, then holds more carriers. `verified-sequential-v2` does not fit μ(300 K).
 The models describe E_F as their parameter; `band_filling.potential_description` gives the same
 modes with μ(300 K).
 

@@ -306,6 +306,34 @@ def test_the_estimate_finds_the_potential(sign, fermi_energy, scattering):
     assert estimate["mu_300_k"] == pytest.approx(expected, abs=1.0)
 
 
+@pytest.mark.parametrize("model_id", ["spb", "skb"])
+def test_a_mirrored_start_stays_in_its_bounds(model_id):
+    truth = _by_potential(_parameters(model_id, 300.0, -1.0))
+    start = truth | {"band_mass": 0.8, "mu_300_k": 2000.0}
+    request = _request(
+        model_id,
+        start,
+        _measured(model_id, truth),
+        fit_mode=f"{model_id}_s_rho",
+        bounds={"mu_300_k": Bounds(-500.0, 6000.0)},
+    )
+    found = smart_start(model_id, request)
+    assert found.values["band_mass"] < 0
+    assert -500 <= found.values["mu_300_k"] <= 6000
+    assert registry.get(model_id).fit(replace(request, start=found.values)).status == "converged"
+
+
+def test_an_estimate_at_the_end_of_its_range_says_so():
+    limit = band_filling.POTENTIAL_LIMIT_K
+    curve = registry.get("spb").calculate(
+        CurveRequest("spb_s", {"band_mass": 1.0, "mu_300_k": limit}, 300.0, 800.0, 20)
+    )
+    estimate = single_band_guess(
+        "spb", curve.temperature_k, curve.curves["seebeck_v_per_k"], chemical_potential=True
+    )
+    assert "estimate_at_bound" in estimate.warnings
+
+
 def test_a_start_of_the_other_type_is_mirrored():
     truth = _by_potential(_parameters("spb", 100.0, -1.0))
     data = _measured("spb", truth)

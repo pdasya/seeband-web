@@ -23,6 +23,7 @@ from seeband_core.grain_boundary import base_scattering
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
+    Bounds,
     CarrierType,
     CurveRequest,
     FitRequest,
@@ -130,14 +131,21 @@ def _one_type(request: FitRequest, start: Mapping[str, float]) -> bool:
 
 
 def _one_band_placed(
-    start: dict[str, float], held: Collection[str], sign: float
+    start: dict[str, float],
+    held: Collection[str],
+    sign: float,
+    potential_bounds: Bounds | None,
 ) -> dict[str, float]:
     # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
     # turn or neither, as a mass and E_F of opposite signs have no μ root.
     if "mu_300_k" in start:
-        # μ may lie on either side of the edge: with the other type it keeps its depth, mirrored.
+        # μ may lie on either side of the edge: with the other type it keeps its depth, mirrored,
+        # as far as its bounds allow.
         if start["band_mass"] * sign < 0 and not {"band_mass", "mu_300_k"} & set(held):
-            start |= {"band_mass": -start["band_mass"], "mu_300_k": -start["mu_300_k"]}
+            mu = -start["mu_300_k"]
+            if potential_bounds is not None:
+                mu = min(max(mu, potential_bounds.lower), potential_bounds.upper)
+            start |= {"band_mass": -start["band_mass"], "mu_300_k": mu}
         return start
     names = [name for name in ("band_mass", "fermi_energy") if name in start]
     if any(name in held and start[name] * sign < 0 for name in names):
@@ -158,7 +166,7 @@ def placed_start(request: FitRequest, carrier: CarrierType | None) -> dict[str, 
         return start
     sign = 1.0 if carrier == "n" else -1.0
     if "band_mass" in start:
-        return _one_band_placed(start, request.held, sign)
+        return _one_band_placed(start, request.held, sign, request.bounds.get("mu_300_k"))
     bands = _band_signs_and_edges(request, start)
     # E_F(0), or explicit DPB's μ at 300 K, which starts on the same side of the same edges.
     level = "mu_300_k" if "mu_300_k" in start else "fermi_energy"

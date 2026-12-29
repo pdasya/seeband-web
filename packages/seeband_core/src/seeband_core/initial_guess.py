@@ -107,7 +107,8 @@ def single_band_guess(
     energy = fermi_energy(sign * values[level])
     errors = _spb_seebeck(full_t[order], energy, sign, scattering) - full_s[order]
     rmse = float(np.sqrt(np.mean(errors**2)))
-    at_ends = (limits.maximum,) if chemical_potential else (1, limits.maximum)
+    end = control_value(specs[level], limits.maximum)
+    at_ends = (end,) if chemical_potential else (1, end)
     if np.any(result.active_mask) or abs(values[level]) in at_ends:
         warnings.append("estimate_at_bound")
     # A descriptive residual heuristic, not a diagnosis of band count.
