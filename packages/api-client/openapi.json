@@ -557,6 +557,22 @@
             }
           },
           {
+            "name": "filling",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "fermi_energy",
+                "chemical_potential"
+              ],
+              "type": "string",
+              "description": "The parameter that fills the bands of every model but DPB, whose `parameterization` says it: `fermi_energy`, or `mu_300_k` for `chemical_potential`.",
+              "default": "fermi_energy",
+              "title": "Filling"
+            },
+            "description": "The parameter that fills the bands of every model but DPB, whose `parameterization` says it: `fermi_energy`, or `mu_300_k` for `chemical_potential`."
+          },
+          {
             "name": "if-none-match",
             "in": "header",
             "required": false,
@@ -11653,6 +11669,304 @@
         }
       }
     },
+    "/api/fermi-energy/convert": {
+      "post": {
+        "tags": [
+          "fermi-energy"
+        ],
+        "summary": "Convert Level",
+        "operationId": "convert_level",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FermiEnergyPoint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertedFermiEnergy"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "code": "internal_error",
+                      "message": "Internal server error",
+                      "details": []
+                    }
+                  },
+                  "not_found": {
+                    "value": {
+                      "code": "not_found",
+                      "message": "Not Found",
+                      "details": []
+                    }
+                  },
+                  "calculation_failed": {
+                    "value": {
+                      "code": "calculation_failed",
+                      "message": "The calculation has no result for these parameters and temperatures",
+                      "details": []
+                    }
+                  },
+                  "calculation_timeout": {
+                    "value": {
+                      "code": "calculation_timeout",
+                      "message": "The calculation took too long",
+                      "details": []
+                    }
+                  },
+                  "calculation_unavailable": {
+                    "value": {
+                      "code": "calculation_unavailable",
+                      "message": "The calculation stopped unexpectedly. Try again.",
+                      "details": []
+                    }
+                  },
+                  "fit_mode_disabled": {
+                    "value": {
+                      "code": "fit_mode_disabled",
+                      "message": "This fit mode is disabled until its known issue is fixed",
+                      "details": []
+                    }
+                  },
+                  "invalid_fit": {
+                    "value": {
+                      "code": "invalid_fit",
+                      "message": "Invalid fit",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "bounds",
+                            "m_eff"
+                          ],
+                          "code": "parameter_not_fitted",
+                          "message": "This fit does not fit it"
+                        }
+                      ]
+                    }
+                  },
+                  "fit_queue_full": {
+                    "value": {
+                      "code": "fit_queue_full",
+                      "message": "Too many fits are running. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  },
+                  "request_too_large": {
+                    "value": {
+                      "code": "request_too_large",
+                      "message": "A request can hold at most 10000000 bytes",
+                      "details": []
+                    }
+                  },
+                  "calculation_busy": {
+                    "value": {
+                      "code": "calculation_busy",
+                      "message": "Too many calculations are waiting. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "client_calc_limit": {
+                    "value": {
+                      "code": "client_calc_limit",
+                      "message": "At most 4 calculations of one client at once",
+                      "details": []
+                    }
+                  },
+                  "server_busy": {
+                    "value": {
+                      "code": "server_busy",
+                      "message": "Too many requests at once. Try again shortly.",
+                      "details": []
+                    }
+                  },
+                  "request_timeout": {
+                    "value": {
+                      "code": "request_timeout",
+                      "message": "A request's body must arrive within 60.0 s, with no pause over 10.0 s",
+                      "details": []
+                    }
+                  },
+                  "client_fit_limit": {
+                    "value": {
+                      "code": "client_fit_limit",
+                      "message": "This client has too many fits running or waiting",
+                      "details": []
+                    }
+                  },
+                  "invalid_parse_request": {
+                    "value": {
+                      "code": "invalid_parse_request",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "mapping"
+                          ],
+                          "code": "unknown_column",
+                          "message": "The text has no such column"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_guess": {
+                    "value": {
+                      "code": "invalid_guess",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "unknown_model",
+                          "message": "This model does not exist"
+                        }
+                      ]
+                    }
+                  },
+                  "guess_unavailable": {
+                    "value": {
+                      "code": "guess_unavailable",
+                      "message": "This model has no neural net guess",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "model"
+                          ],
+                          "code": "no_neural_net",
+                          "message": "See has_initial_guess in GET /api/models"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_calculation": {
+                    "value": {
+                      "code": "invalid_calculation",
+                      "message": "Invalid calculation",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "parameters",
+                            "m_eff"
+                          ],
+                          "code": "missing_parameter",
+                          "message": "This mode needs it"
+                        }
+                      ]
+                    }
+                  },
+                  "invalid_feedback": {
+                    "value": {
+                      "code": "invalid_feedback",
+                      "message": "Invalid feedback",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "attachments",
+                            0
+                          ],
+                          "code": "attachment_too_large",
+                          "message": "A file can hold at most 4000000 bytes"
+                        }
+                      ]
+                    }
+                  },
+                  "feedback_unavailable": {
+                    "value": {
+                      "code": "feedback_unavailable",
+                      "message": "This server does not take feedback",
+                      "details": []
+                    }
+                  },
+                  "feedback_failed": {
+                    "value": {
+                      "code": "feedback_failed",
+                      "message": "create_issue: GitHub answered 502",
+                      "details": []
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "message": "Invalid request",
+                      "details": [
+                        {
+                          "location": [
+                            "body",
+                            "seebeck_v_per_k",
+                            3
+                          ],
+                          "code": "float_parsing",
+                          "message": "Input should be a valid number, unable to parse string as a number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client, or for the server",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "example": 5
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "code": "rate_limited",
+                      "message": "Too many requests",
+                      "details": []
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calc": {
       "post": {
         "tags": [
@@ -17316,6 +17630,54 @@
           }
         ]
       },
+      "ConvertedFermiEnergy": {
+        "properties": {
+          "mu_300_k": {
+            "type": "number",
+            "title": "Mu 300 K",
+            "description": "The chemical potential at 300 K, in K from the edge of the band, or of band 1."
+          },
+          "mu_300_k_per_fermi_energy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mu 300 K Per Fermi Energy",
+            "description": "The standard error of `mu_300_k` over that of E_F, dimensionless."
+          },
+          "bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bounds of `mu_300_k` that allow the band the same fillings. A bound of E_F that leaves the band empty becomes the end of the default range, 2 eV. Left out also where every E_F in the bounds sent leaves it empty."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mu_300_k"
+        ],
+        "title": "ConvertedFermiEnergy",
+        "description": "The filling `mu_300_k` that gives the same bands the same carriers, and so the same curves.\n\n`bounds` and `mu_300_k_per_fermi_energy` come only where μ(300 K) depends on E_F alone: for SPB,\nand for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point.",
+        "examples": [
+          {
+            "bounds": {
+              "lower": -564.46,
+              "upper": 914.58
+            },
+            "mu_300_k": 195.95,
+            "mu_300_k_per_fermi_energy": 1.528
+          }
+        ]
+      },
       "CurveAvailabilityResponse": {
         "properties": {
           "kind": {
@@ -17818,7 +18180,7 @@
           "temperature_k"
         ],
         "title": "DopingSweepRequest",
-        "description": "The model at one temperature as in `POST /api/calc`, with the doping swept.\n\n`parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K\nFermi energy `fermi_energy`, or for explicit DPB bands filled by a fixed density or by the\nchemical potential at 300 K their net electron density, on a grid the core chooses.\n`measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between\nthe nearest measured temperatures.",
+        "description": "The model at one temperature as in `POST /api/calc`, with the doping swept.\n\n`parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K\nFermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed\ndensity or by the chemical potential at 300 K their net electron density, on a grid the core\nchooses.\n`measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between\nthe nearest measured temperatures.",
         "examples": [
           {
             "band_configuration": "vb_cb",
@@ -18443,6 +18805,154 @@
           }
         ]
       },
+      "FermiEnergyPoint": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "parameterization": {
+            "type": "string",
+            "enum": [
+              "legacy_fermi",
+              "explicit_density_v1",
+              "explicit_fermi_v1",
+              "explicit_potential_v1",
+              "band_composition_v1"
+            ],
+            "title": "Parameterization",
+            "default": "legacy_fermi"
+          },
+          "band_configuration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vb_vb",
+                  "vb_cb",
+                  "cb_cb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Configuration"
+          },
+          "net_electron_density_per_m3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Electron Density Per M3"
+          },
+          "carrier_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "p",
+                  "n"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Type"
+          },
+          "band_offset_slope_ev_per_k": {
+            "type": "number",
+            "title": "Band Offset Slope Ev Per K",
+            "default": 0.0
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BandInput"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
+          "fit_mode": {
+            "type": "string",
+            "title": "Fit Mode"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 64,
+            "minProperties": 0,
+            "title": "Parameters"
+          },
+          "band_1_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 1 Degeneracy",
+            "default": 1.0
+          },
+          "band_2_degeneracy": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Band 2 Degeneracy",
+            "default": 1.0
+          },
+          "bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoundsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Held"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "fit_mode",
+          "parameters"
+        ],
+        "title": "FermiEnergyPoint",
+        "description": "A point filled by `fermi_energy`, E_F at 0 K, of SPB, SKB, explicit DPB\n(`explicit_fermi_v1`), TPB or Kane + parabolic bands, with every parameter of the\nmode in core units, as in a curve.\n\n`bounds` holds the fit bounds of E_F, to convert with it, and `held` the names of the parameters\nthat keep their value in the fit.",
+        "examples": [
+          {
+            "bounds": {
+              "lower": 100.0,
+              "upper": 1000.0
+            },
+            "fit_mode": "spb_s",
+            "model": "spb",
+            "parameters": {
+              "band_mass": 1.01,
+              "fermi_energy": 420.0
+            }
+          }
+        ]
+      },
       "FitAlternative": {
         "properties": {
           "parameters": {
@@ -18794,7 +19304,7 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only, and DPB filled by the chemical potential at 300 K\n(`explicit_potential_v1`) with `fit-engine-v1` only. Three bands, `model` `tpb` with\n`band_composition_v1`, fit with `fit-engine-v1` only. The engine solves one bounded\nleast-squares problem over every quantity of the mode, each residual divided by the stated error\nof its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of\nthe model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest\n|R_H|, and 1 % of the largest magnitude times ε); a quantity left out takes its default. These\nerrors are treated as independent on every point. With interpolated data, `measured_points`\ngives each quantity's measured point count in the range, and the fit counts the quantity as that\nmany points; `verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +\nρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band\nparameters with every band scattering alike, and their statuses, errors and profiles come from\nthat step; then all quantities set the rest with those held. The band parameters are E_F (SPB),\nm₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the\nband offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and\nE_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized\nimpurities keep the start's weights, held weights keep their value, and where the bounds exclude\nan equal weight the S step takes the nearest allowed one. Band masses that only\nset n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1\nalone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural\nstart net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one\nwith the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its\n`diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band\noffsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the\nband that is not the anchor (the band of the majority type), with E_K as requested\n(`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With\nE_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,\nand `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left\nto fit, `joint`. `joint`, the default, fits every quantity at once,\nand is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms\ntake none of these but `measured_points`.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only, and DPB filled by the chemical potential at 300 K\n(`explicit_potential_v1`) with `fit-engine-v1` only, as is every\nmodel filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with\n`fit-engine-v1` only. The engine solves one bounded\nleast-squares problem over every quantity of the mode, each residual divided by the stated error\nof its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of\nthe model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest\n|R_H|, and 1 % of the largest magnitude times ε); a quantity left out takes its default. These\nerrors are treated as independent on every point. With interpolated data, `measured_points`\ngives each quantity's measured point count in the range, and the fit counts the quantity as that\nmany points; `verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +\nρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band\nparameters with every band scattering alike, and their statuses, errors and profiles come from\nthat step; then all quantities set the rest with those held. The band parameters are E_F (SPB),\nm₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the\nband offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and\nE_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized\nimpurities keep the start's weights, held weights keep their value, and where the bounds exclude\nan equal weight the S step takes the nearest allowed one. Band masses that only\nset n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1\nalone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural\nstart net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one\nwith the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its\n`diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band\noffsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the\nband that is not the anchor (the band of the majority type), with E_K as requested\n(`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With\nE_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,\nand `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left\nto fit, `joint`. `joint`, the default, fits every quantity at once,\nand is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms\ntake none of these but `measured_points`.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
@@ -19389,6 +19899,18 @@
             "type": "object",
             "title": "Derived",
             "default": {}
+          },
+          "derived_mu_0_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derived Mu 0 K",
+            "description": "The chemical potential at 0 K, which is E_F, of a fit filled by `mu_300_k`, in K from the edge of band 1. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F."
           }
         },
         "type": "object",
@@ -19695,6 +20217,16 @@
               }
             ],
             "title": "Scattering"
+          },
+          "filling": {
+            "type": "string",
+            "enum": [
+              "fermi_energy",
+              "chemical_potential"
+            ],
+            "title": "Filling",
+            "description": "The filling to estimate for SPB: `fermi_energy`, or `mu_300_k` for `chemical_potential`. The neural net gives E_F only.",
+            "default": "fermi_energy"
           },
           "temperature_k": {
             "items": {

@@ -73,7 +73,9 @@ from seeband_api.shared.schemas import BoundsResponse
 _DISCONNECT_POLL_S = 0.1
 # Nobody reads it; it keeps a start whose client left apart from a failure in the log.
 _CLIENT_CLOSED_REQUEST = 499
-_THREE_BAND_ENERGIES = frozenset({"fermi_energy", "b2.edge_offset_k", "b3.edge_offset_k"})
+_THREE_BAND_ENERGIES = frozenset(
+    {"fermi_energy", "mu_300_k", "b2.edge_offset_k", "b3.edge_offset_k"}
+)
 
 
 def refuse(details: list[ErrorDetail]) -> ApiError:
@@ -150,7 +152,7 @@ def _magnitude_details(body: FitApiRequest) -> list[ErrorDetail]:
                     )
                 )
     elif body.model == KANE_MODEL:
-        # The model has no result at A = 0 or E_K = 0; the mass and E_F keep their branch.
+        # The model has no result at A = 0 or E_K = 0; the mass keeps its sign.
         magnitudes = ("A", "kane_gap_ev")
         for name in magnitudes:
             if name in body.bounds and body.bounds[name].lower == 0:
@@ -291,6 +293,7 @@ def _to_response(
         algorithm=result.algorithm,
         diagnostics=result.diagnostics,
         parameter_status=dict(result.parameter_status),
+        derived_mu_0_k=result.derived_mu_0_k,
     )
 
 
@@ -324,7 +327,7 @@ def _algorithm_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDeta
         return [
             invalid("unsupported_algorithm", "Grain boundaries use fit-engine-v1", ["algorithm"])
         ]
-    if body.algorithm != "fit-engine-v1" and body.parameterization == "explicit_potential_v1":
+    if body.algorithm != "fit-engine-v1" and "mu_300_k" in body.start:
         return [
             invalid(
                 "unsupported_algorithm",
@@ -440,9 +443,7 @@ def _measurements_in_range(body: FitApiRequest) -> dict[Quantity, Measurement]:
 
 
 def to_core_request(body: FitApiRequest, max_points: int) -> tuple[str, FitRequest]:
-    description, fit_mode = find_mode(
-        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
-    )
+    description, fit_mode = find_mode(body, body.fit_mode, "invalid_fit", "Invalid fit")
     scattering_details = check_scattering(body.scattering, fit_mode)
     details = [
         *scattering_details,
@@ -505,9 +506,7 @@ async def accept_fit(
     cancelled, at a stop of the server, the task still ends its process.
     """
     model_id, core_request = to_core_request(body, max_points)
-    _, fit_mode = find_mode(
-        body.model, body.fit_mode, "invalid_fit", "Invalid fit", body.explicit_settings()
-    )
+    _, fit_mode = find_mode(body, body.fit_mode, "invalid_fit", "Invalid fit")
     accepted = _accepted(core_request, fit_mode.degeneracy is not None)
     events: asyncio.Queue[FitEvent | None] = asyncio.Queue()
 

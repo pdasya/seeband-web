@@ -23,7 +23,7 @@ from seeband_api.shared.errors import ErrorResponse
 from seeband_api.shared.request_checks import (
     MAX_PARAMETERS,
     BandInputs,
-    FiniteFloat,
+    BoundsInput,
     MeasurementInput,
     Measurements,
     ParameterValues,
@@ -44,17 +44,6 @@ ENGINE_BUDGET_ALLOWANCE = 1.25
 FINAL_ASSESSMENT_MARGIN_S = 60.0
 LONGEST_ENGINE_FIT_S = ENGINE_BUDGET_ALLOWANCE * MAX_BUDGET_S + FINAL_ASSESSMENT_MARGIN_S
 MAX_STARTS = 64
-
-
-class BoundsInput(BaseModel):
-    lower: FiniteFloat
-    upper: FiniteFloat
-
-    @model_validator(mode="after")
-    def _ordered(self) -> Self:
-        if self.lower >= self.upper:
-            raise ValueError("lower must be below upper")
-        return self
 
 
 class FitApiRequest(BandInputs):
@@ -78,8 +67,9 @@ class FitApiRequest(BandInputs):
 
     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
     DPB with the first only, and DPB filled by the chemical potential at 300 K
-    (`explicit_potential_v1`) with `fit-engine-v1` only. Three bands, `model` `tpb` with
-    `band_composition_v1`, fit with `fit-engine-v1` only. The engine solves one bounded
+    (`explicit_potential_v1`) with `fit-engine-v1` only, as is every
+    model filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with
+    `fit-engine-v1` only. The engine solves one bounded
     least-squares problem over every quantity of the mode, each residual divided by the stated error
     of its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of
     the model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest
@@ -288,6 +278,12 @@ class FitResponse(BaseModel):
     # equivalent valleys of Band 1, N₁^(2/3) m_b,1 in mₑ, for a result with a single-valley mass
     # `m1` or `b1.mass_me` (TDD §15.5). Left out of a result without one.
     derived: dict[str, float] = {}
+    derived_mu_0_k: float | None = Field(
+        default=None,
+        description="The chemical potential at 0 K, which is E_F, of a fit filled by `mu_300_k`, "
+        "in K from the edge of band 1. Left out of a failed fit, one with a slope of the band "
+        "offset, and one whose input was E_F.",
+    )
 
 
 class FitStarted(BaseModel):

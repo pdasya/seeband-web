@@ -6,11 +6,11 @@ from examples in the contract, so this way the mock's example equals the real re
 
 from typing import Annotated
 
-from fastapi import Header, Response
+from fastapi import Header, Query, Response
 
 from seeband_api.domains.models.schemas import ModelsResponse
 from seeband_api.domains.models.service import registry_etag, registry_example, registry_response
-from seeband_api.shared.request_checks import Parameterization
+from seeband_api.shared.request_checks import Filling, Parameterization
 from seeband_api.shared.routing import api_router
 
 # Clients revalidate, as a client holding old descriptions could offer a mode that is now disabled.
@@ -48,11 +48,18 @@ router = api_router("models")
 async def get_models(
     response: Response,
     parameterization: Parameterization = "legacy_fermi",
+    filling: Annotated[
+        Filling,
+        Query(
+            description="The parameter that fills the bands of every model but DPB, whose "
+            "`parameterization` says it: `fermi_energy`, or `mu_300_k` for `chemical_potential`."
+        ),
+    ] = "fermi_energy",
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> ModelsResponse | Response:
-    etag = registry_etag(parameterization)
+    etag = registry_etag(parameterization, filling)
     headers = {"Cache-Control": CACHE_CONTROL, "ETag": etag}
     if if_none_match is not None and (if_none_match.strip() == "*" or etag in if_none_match):
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
-    return registry_response(parameterization)
+    return registry_response(parameterization, filling)

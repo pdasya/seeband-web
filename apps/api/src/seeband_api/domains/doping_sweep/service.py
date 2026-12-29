@@ -67,9 +67,7 @@ def _to_response(outcome: SweepOutcome, point: SamplePoint | None, t: float) -> 
 async def sweep_doping(
     body: DopingSweepRequest, pool: ClientPool, max_points: int
 ) -> DopingSweepResponse:
-    description, fit_mode = find_mode(
-        body.model, body.fit_mode, "invalid_sweep", "Invalid sweep", body.explicit_settings()
-    )
+    description, fit_mode = find_mode(body, body.fit_mode, "invalid_sweep", "Invalid sweep")
     details = [
         *check_scattering(body.scattering, fit_mode),
         *check_degeneracy(body.band_1_degeneracy, body.band_2_degeneracy, fit_mode),

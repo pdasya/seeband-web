@@ -5,6 +5,7 @@ from functools import cache
 from hashlib import sha256
 from typing import Any
 
+from seeband_core.band_filling import FILLED_BY_NAME, potential_description
 from seeband_core.known_issues import disabled_issue_ids
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_dpb_description
@@ -37,7 +38,7 @@ from seeband_api.domains.models.schemas import (
     ParameterResponse,
     ValueRangeResponse,
 )
-from seeband_api.shared.request_checks import COMPOSITION_BANDS, Parameterization
+from seeband_api.shared.request_checks import COMPOSITION_BANDS, Filling, Parameterization
 from seeband_api.shared.schemas import BoundsResponse
 
 
@@ -158,13 +159,20 @@ def build_models_response(descriptions: Iterable[ModelDescription]) -> ModelsRes
 
 
 @cache
-def registry_response(parameterization: Parameterization = "legacy_fermi") -> ModelsResponse:
+def registry_response(
+    parameterization: Parameterization = "legacy_fermi", filling: Filling = "fermi_energy"
+) -> ModelsResponse:
     """The models that take `parameterization`: `band_composition_v1` lists only three bands and
-    Kane + parabolic bands, and the others list the rest, with DPB in that parameterization."""
+    Kane + parabolic bands, and the others list the rest, with DPB in that parameterization. The
+    other models come with `filling`."""
+    descriptions = [
+        potential_description(d)
+        if filling == "chemical_potential" and d.id in FILLED_BY_NAME
+        else d
+        for d in registry.descriptions()
+    ]
     if parameterization == "band_composition_v1":
-        return build_models_response(
-            d for d in registry.descriptions() if d.id in COMPOSITION_BANDS
-        )
+        return build_models_response(d for d in descriptions if d.id in COMPOSITION_BANDS)
     return build_models_response(
         explicit_dpb_description(
             fermi_energy=parameterization == "explicit_fermi_v1",
@@ -172,13 +180,15 @@ def registry_response(parameterization: Parameterization = "legacy_fermi") -> Mo
         )
         if d.id == "dpb" and parameterization != "legacy_fermi"
         else d
-        for d in registry.descriptions()
+        for d in descriptions
         if d.id not in COMPOSITION_BANDS
     )
 
 
-def registry_etag(parameterization: Parameterization = "legacy_fermi") -> str:
-    body = registry_response(parameterization).model_dump_json(exclude_none=True)
+def registry_etag(
+    parameterization: Parameterization = "legacy_fermi", filling: Filling = "fermi_energy"
+) -> str:
+    body = registry_response(parameterization, filling).model_dump_json(exclude_none=True)
     return f'"{sha256(body.encode()).hexdigest()[:32]}"'
 
 

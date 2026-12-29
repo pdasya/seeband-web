@@ -21,6 +21,7 @@ from seeband_api.domains.fit.runner import FitRunner
 from seeband_api.domains.fit.schemas import LONGEST_ENGINE_FIT_S
 from seeband_api.domains.guess.router import router as guess_router
 from seeband_api.domains.health.router import router as health_router
+from seeband_api.domains.migration.router import level_router
 from seeband_api.domains.migration.router import router as migration_router
 from seeband_api.domains.models.router import router as models_router
 from seeband_api.domains.parse.router import demo_router
@@ -121,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/doping-sweep": settings.calc_per_minute,
         "/api/band-diagram": settings.band_diagram_per_minute,
         "/api/dpb/migrate": settings.calc_per_minute,
+        "/api/fermi-energy/convert": settings.calc_per_minute,
         "/api/parse": settings.parse_per_minute,
         "/api/guess": settings.guess_per_minute,
         "/api/fit": settings.fit_per_minute,
@@ -142,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "/api/guess",
                 "/api/band-diagram",
                 "/api/dpb/migrate",
+                "/api/fermi-energy/convert",
             ),
             settings.json_body_bytes,
         ),
@@ -163,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(models_router)
     app.include_router(migration_router)
+    app.include_router(level_router)
     app.include_router(calc_router)
     app.include_router(doping_sweep_router)
     app.include_router(band_diagram_router)

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +
+  parabolic bands, and the SPB estimate, accept the chemical potential at 300 K, `mu_300_k`, instead
+  of E_F. A request with both is refused. `GET /api/models?filling=chemical_potential` describes the
+  models with it, and a fit with it returns the chemical potential at 0 K. The new
+  `POST /api/fermi-energy/convert` turns E_F of a saved point, of any model, into the chemical
+  potential at 300 K with the same curves. The site still uses E_F for these models, and no result
+  there changes.
+
 - Core: TPB and Kane + parabolic curves, fits, band diagrams, doping sweeps and start values accept
   the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the same
   doping. Where electrons or holes could be the majority carriers, a nested fit tries both and says
