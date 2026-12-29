@@ -17,12 +17,22 @@ from seeband_core.model_interface import FitRequest, FitResult, IterationCallbac
 # Band 2's distance in the single-band (far) fit, eV: past any band a fit window sees, inside the
 # default E_F bounds with room for E_F beyond the far majority edge.
 FAR_EV = 2.0
+# While the level is measured from a band that is far away only for the search, its bounds do not
+# apply yet: it is searched at least this far, eV, from the majority edge.
+FAR_LEVEL_EV = 0.9
 # Gap between a valence and a conduction band, eV (no overlap).
 GAPS_EV = (0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45, 0.65, 0.9, 1.3)
 # How much deeper band 2 lies than band 1 for two bands of one type, eV (negative: band 2 above).
 SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)
 # Mass ratio m2/m1 of single-valley masses.
 RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
+# The room, eV, a level near its bound leaves when a far band that sets its zero, or its edge, is
+# moved inside the bounds.
+LEVEL_ROOM_EV = 0.1
+# A band of the majority type, d behind the level or the edge, holds about w·e^(−d/k_BT) of the
+# majority's carriers, with w the ratio of N·m^1.5. Above e⁻⁵ at the highest temperature it takes a
+# share of σ that S need not show, as A makes up for it.
+CARRYING_REACH = 5.0
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 0
 # Starts of the refinement of each grid valley (step 3), and how many valleys are refined.
@@ -70,6 +80,17 @@ def fit_off_grid(
     note = f"{reason}, so the bands were not searched on a grid: {how}"
     message = f"{result.message}. {note}" if result.message else note
     return dataclasses.replace(result, message=message)
+
+
+def carries_with_majority(
+    request: FitRequest, behind_level_k: float, valleys_ratio: float, mass_ratio: float
+) -> bool:
+    """Whether a majority-type band this far, K, behind the level or edge shares the carriers.
+
+    The ratios are the band's over the majority band's, the mass of one valley."""
+    t_max = max(float(max(m.temperature_k)) for m in request.measurements.values())
+    log_weight = math.log(valleys_ratio) + 1.5 * math.log(mass_ratio)
+    return behind_level_k < (CARRYING_REACH + log_weight) * t_max
 
 
 def grid_score(result: FitResult) -> float:

@@ -12,9 +12,10 @@ from seeband_core.model_interface import (
     CurveRequest,
     ExplicitBands,
     FitRequest,
+    IterationUpdate,
     Measurement,
 )
-from seeband_core.two_step_fit import StepOptions
+from seeband_core.two_step_fit import StepOptions, _with_user_values
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -525,3 +526,14 @@ def test_no_degrees_of_freedom_leaves_the_curve_chi2_without_a_reduced_one():
     engine = result.diagnostics.engine
     assert engine.dof == 0
     assert engine.curve_chi2.reduced_chi2 is None and engine.curve_chi2.chi2 > 0
+
+
+def test_the_s_step_shows_the_users_values_for_weights_outside_their_bounds():
+    # S is fitted with B = G = 1; B's bounds leave 1 out, G's do not.
+    request = FitRequest(
+        "dpb_s_rho", {}, {"B": 3.0, "G": 2.0}, {"B": Bounds(2.0, 5.0), "G": Bounds(0.1, 10.0)}
+    )
+    seen = []
+    feed = _with_user_values(seen.append, request, {"B": 1.0, "G": 1.0})
+    feed(IterationUpdate(1, {"B": 1.0, "G": 1.0, "mass_ratio": 4.0}))
+    assert seen[0].parameters == {"B": 3.0, "G": 1.0, "mass_ratio": 4.0}

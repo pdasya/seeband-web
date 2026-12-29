@@ -144,6 +144,18 @@ describe("fitFailureText", () => {
       "The fit started from a Fermi energy at or above the higher edge of two valence bands, which has no finite chemical potential.",
       "Start from E_F below the higher band edge, max(0, E_g)",
     ],
+    [
+      "The fit ended outside the bounds or changed a held value, so its values are not shown",
+      "Your start values stay",
+    ],
+    [
+      "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so the values are not shown",
+      "Widen them, or use μ(300 K)",
+    ],
+    [
+      "The bands that the data do not need could not be fitted inside their bounds: the values are the fit without them, with these bands put on their bounds, not fitted there",
+      "with these bands on their bounds",
+    ],
   ])("explains the fit failure %s", (message, explanation) => {
     expect(fitFailureText(done({ status: "failed", message }))).toContain(
       explanation,

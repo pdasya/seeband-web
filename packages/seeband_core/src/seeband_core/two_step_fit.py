@@ -193,7 +193,9 @@ def fit_in_two_steps(
     # leaves them to the end: the live feed keeps moving through the second step, and only the
     # wait after its result remains, as in a joint fit.
     s_result = step_fit(
-        s_request, relay("S:", (0, 0.0)), StepOptions(quantities=("seebeck",), profiles=False)
+        s_request,
+        _with_user_values(relay("S:", (0, 0.0)), request, equal),
+        StepOptions(quantities=("seebeck",), profiles=False),
     )
     if s_result.status in ("failed", "stopped"):
         return _two_step_result(request, s_result, None, band)
@@ -262,6 +264,23 @@ class _Relay:
             callback(moved)
 
         return forward
+
+
+def _with_user_values(
+    on_iteration: IterationCallback | None, request: FitRequest, equal: Mapping[str, float]
+) -> IterationCallback | None:
+    """The S step's feed with the start values in place of the equal weights that lie outside the
+    user's bounds: S is fitted with those, as G = 0, but nothing has been fitted for them yet."""
+    outside = {
+        n: float(request.start[n])
+        for n, v in equal.items()
+        if n in request.bounds and not request.bounds[n].lower <= v <= request.bounds[n].upper
+    }
+    if on_iteration is None or not outside:
+        return on_iteration
+    return lambda update: on_iteration(
+        replace(update, parameters=dict(update.parameters) | outside)
+    )
 
 
 def _equal_weights_start(

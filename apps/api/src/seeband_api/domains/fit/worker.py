@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from multiprocessing.connection import Connection
 
+from seeband_core.bounded_fit import fit_within_bounds
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import FitRequest, FitResult, IterationUpdate, Measurement
 from seeband_core.smart_start import SmartStart, smart_start
@@ -13,7 +14,7 @@ from seeband_api.shared.worker_process import initialise_worker
 def run_fit(
     model_id: str, request: FitRequest, send_iteration: Callable[[IterationUpdate], None]
 ) -> FitResult:
-    return registry.get(model_id).fit(request, send_iteration)
+    return fit_within_bounds(registry.get(model_id), request, send_iteration)
 
 
 def run_in_child(job: Connection, events: Connection) -> None:

@@ -4,15 +4,24 @@ import dataclasses
 
 import numpy as np
 import pytest
+from seeband_core.bounded_fit import broken_limits
 from seeband_core.model_interface import (
     BandStructure,
     Bounds,
     CurveRequest,
     FitRequest,
+    FitResult,
     Measurement,
 )
 from seeband_core.nested_grid import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
-from seeband_core.nested_three_band_fit import NESTED_THREE_BAND_REFUSAL, _Frame
+from seeband_core.nested_three_band_fit import (
+    NESTED_THREE_BAND_REFUSAL,
+    NOT_INSIDE_BOUNDS,
+    _cut,
+    _Frame,
+    _NestedRun,
+    _Placed,
+)
 from seeband_core.three_band_model import ThreeBandModel
 
 MODEL = ThreeBandModel()
@@ -208,3 +217,127 @@ def test_a_choice_on_a_grid_point_within_rounding_is_bounded_by_its_neighbours()
     grid = [-0.45, -0.3, -0.2, -0.1]
     window, opened, bracketed = grid_window(grid, [-0.3 * (1 + 1e-15)])
     assert window == (-0.45, -0.2) and opened == (False, False) and bracketed
+
+
+@pytest.mark.parametrize(
+    "limits, expected",
+    [
+        ((-9.0, 9.0), [3.0, 2.0, 1.0]),  # bounds past the grid leave it alone
+        ((1.5, 9.0), [3.0, 2.0, 1.5]),  # a bound that cuts the grid is searched itself
+        ((1.0, 2.0), [2.0, 1.0]),
+        ((2.2, 2.4), [2.4, 2.2]),  # no node inside
+        ((5.0, 6.0), [6.0, 5.0]),
+        ((2.0, 1.0), [3.0]),  # no place at all: one node, which `within_bounds` refuses
+    ],
+)
+def test_the_users_bounds_cut_the_grid_and_never_empty_it(limits, expected):
+    assert _cut([3.0, 2.0, 1.0], limits) == expected
+
+
+def _nested(structure, anchor, n_type, **bounds_ev):
+    names = {"level": "fermi_energy", "b2": "b2.edge_offset_k", "b3": "b3.edge_offset_k"}
+    bounds = dict(BOUNDS) | {
+        names[k]: Bounds(low * K_PER_EV, high * K_PER_EV) for k, (low, high) in bounds_ev.items()
+    }
+    request = _request(structure=structure, held=frozenset(), bounds=bounds)
+    structural = {n for n in BOUNDS if n.endswith(("edge_offset_k", "mass_ratio"))}
+    frame = _Frame(structure.types, anchor, n_type)
+    return _NestedRun(request, lambda *_: None, None, frame, structural)
+
+
+def test_unneeded_bands_go_as_far_as_the_bounds_let_them():
+    run = _nested(STRUCTURE, 0, False, b2=(0.1, 0.4), b3=(-0.3, 0.0))
+    far = TRUTH | {"b2.edge_offset_k": 2 * K_PER_EV, "b3.edge_offset_k": -2 * K_PER_EV}
+    inside = run.nearest_inside(far, [1, 2])
+    assert inside["b2.edge_offset_k"] == pytest.approx(0.4 * K_PER_EV)
+    assert inside["b3.edge_offset_k"] == pytest.approx(-0.3 * K_PER_EV)
+    assert inside["fermi_energy"] == far["fermi_energy"]
+    assert not broken_limits(run.request, inside)
+
+
+@pytest.mark.parametrize(
+    "bounds, gap_ev",
+    [
+        ({"b2": (0.1, 0.4)}, 0.4),
+        # E_F lies 0.05 eV inside band 2, so its bound, less 0.1 eV of room, keeps band 1 nearer.
+        ({"level": (-1.0, 1.0)}, 0.85),
+        # Band 3 is kept 0.1 eV above band 2, and its bound holds band 1 as well.
+        ({"b3": (0.2, 0.7)}, 0.6),
+        # No room left for E_F under its bound: band 1 goes as near as band 2's bound allows.
+        ({"b2": (0.8, 1.6), "level": (0.0, 0.9)}, 0.8),
+    ],
+)
+def test_an_unneeded_band_1_keeps_what_is_measured_from_it_inside_the_bounds(bounds, gap_ev):
+    run = _nested(BandStructure(("vb", "cb", "cb"), (1, 1, 1)), 1, True, **bounds)
+    far = TRUTH | {
+        "fermi_energy": 2.05 * K_PER_EV,
+        "b2.edge_offset_k": 2.0 * K_PER_EV,
+        "b3.edge_offset_k": 2.1 * K_PER_EV,
+    }
+    inside = run.nearest_inside(far, [0])
+    assert inside["b2.edge_offset_k"] == pytest.approx(gap_ev * K_PER_EV)
+    # The bands the data need and the level keep their places from each other.
+    for name, from_band_2 in (("b3.edge_offset_k", 0.1), ("fermi_energy", 0.05)):
+        assert inside[name] - inside["b2.edge_offset_k"] == pytest.approx(from_band_2 * K_PER_EV)
+    assert not broken_limits(run.request, inside)
+
+
+@pytest.mark.parametrize("high, b2_ev, b3_ev", [(1.8, 0.9, 1.8), (1.6, 0.8, 1.6), (3.0, 1.5, 3.0)])
+def test_two_unneeded_bands_share_the_room_the_bounds_leave(high, b2_ev, b3_ev):
+    # Band 1 and band 3 lie on two sides of the majority band 2, and both offsets are measured
+    # from band 1: moved alone, band 1 left band 3 on band 2.
+    structure = BandStructure(("vb", "cb", "cb"), (1, 1, 1))
+    run = _nested(structure, 1, True, b2=(0.1, 3.0), b3=(0.1, high))
+    far = TRUTH | {
+        "fermi_energy": 2.05 * K_PER_EV,
+        "b2.edge_offset_k": 2.0 * K_PER_EV,
+        "b3.edge_offset_k": 4.0 * K_PER_EV,
+    }
+    inside = run.nearest_inside(far, [0, 2])
+    assert inside["b2.edge_offset_k"] == pytest.approx(b2_ev * K_PER_EV)
+    assert inside["b3.edge_offset_k"] == pytest.approx(b3_ev * K_PER_EV)
+    assert not run.in_sight(inside, [0, 2])
+
+
+def test_a_band_beside_the_majority_band_is_in_sight():
+    run = _nested(STRUCTURE, 0, False)
+    # 12 valleys against 4; at 750 K a band 20 times as heavy is seen from further away.
+    for offset_ev, mass_ratio, seen in (
+        (-0.1, 1.0, True),
+        (-0.5, 1.0, False),
+        (-0.5, 20.0, True),
+        (-0.9, 20.0, False),
+    ):
+        near = TRUTH | {"b3.edge_offset_k": offset_ev * K_PER_EV, "b3.mass_ratio": mass_ratio}
+        assert run.in_sight(near, [1, 2]) == seen
+
+
+def test_bands_that_cannot_be_fitted_inside_the_bounds_fail_there(monkeypatch):
+    def refuse(*_):
+        raise ValueError("no start")
+
+    run = _nested(STRUCTURE, 0, False, b2=(0.1, 0.4))
+    monkeypatch.setattr(run, "run", refuse)
+    far = TRUTH | {"b2.edge_offset_k": 2 * K_PER_EV, "b3.edge_offset_k": -2 * K_PER_EV}
+    placed = _Placed([], {}, True, FitResult(far, "converged"), 10.0, 5.0)
+    run.place_inside(placed, {})
+    assert placed.chosen.status == "failed" and placed.chosen.message == NOT_INSIDE_BOUNDS
+    assert run.message(placed, []) == NOT_INSIDE_BOUNDS
+    assert not broken_limits(run.request, placed.chosen.parameters)
+
+
+def test_an_unneeded_band_its_bounds_hold_in_sight_is_said_so():
+    # Band 2 is not needed (0.65 eV away), but its bounds allow at most 0.2 eV.
+    bounds = dict(BOUNDS) | {"b2.edge_offset_k": Bounds(0.1 * K_PER_EV, 0.2 * K_PER_EV)}
+    request = _request(bounds=bounds, wall_clock_limits=False)
+    request = dataclasses.replace(
+        request, start=dict(request.start) | {"b2.edge_offset_k": 0.15 * K_PER_EV}
+    )
+    result = MODEL.fit(request)
+    assert result.status == "not_determined"
+    assert result.message.startswith("Band 2 is not needed, but its bounds keep it close enough")
+    assert not broken_limits(request, result.parameters)
+    reason = result.diagnostics.engine.nested.open_reason
+    assert reason.reason == "bounds_hold_band" and reason.bands == (2,)
+    # Band 3's place was found beside a band 2 the data do not have.
+    assert result.parameter_status["b3.edge_offset_k"] == "not_determined"

@@ -1088,6 +1088,24 @@ saved excess throughout the fit. When the Hall mass or relative scattering weigh
 them with a vector that improves their residuals together. The solver
 checks the separate stage objectives at the returned vector.
 
+### Bounds and held values
+
+A held value stays exactly as entered, and a fitted value ends inside its
+bounds; a fit that would break either fails with a message and keeps the start
+values. An unlocked start value is only a start, and the fit can leave it.
+
+To ask whether S (and $R_H$) need a band, the DPB, TPB and Kane + parabolic fits
+compare with the same bands and this one 2 eV away, out of sight. A band that is
+not needed is then put as far away as the bounds of its offset, its mass ratio
+and the filling level ($\mu$ or $E_F$) allow, and its place is reported not
+determined. Two such bands share the room: the nearer one goes as far as it can.
+If the fit of S (and $R_H$) then gets worse by more than a band must gain to be
+kept, or the band holds more than about $e^{-5}$ of the majority carriers at the
+highest temperature (from its distance, valleys and mass), the result says that
+the bounds hold it in sight, and gives the best layout found inside them. While
+the fit runs, the fields never show such a trial: they keep the last values
+inside the bounds.
+
 ### Typical values
 
 A fit stays within its bounds, but a value inside them can still be far from
@@ -1225,8 +1243,8 @@ sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
 and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
 no start of a search over ±3 eV lands there. The same curves have a valley
 about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The $E_F$ bounds
-bound μ(300 K), so a reported $E_F$ can lie past them and "at bound" means
-μ(300 K) at its bound. The standard error of $E_F$ is that of μ(300 K) carried
+bound μ(300 K), so "at bound" means μ(300 K) at its bound, and a fit whose
+$E_F$ ends past them fails and says so: widen them, or fit μ(300 K) itself. The standard error of $E_F$ is that of μ(300 K) carried
 over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
 judged on the distance from $E_F$ to the nearest band edge, at least
 $T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when

@@ -45,6 +45,7 @@ from seeband_core.model_interface import (
 from seeband_core.nested_grid import (
     EXPLORE_WIDTHS,
     FAR_EV,
+    FAR_LEVEL_EV,
     GAPS_EV,
     K_PER_EV,
     POINT_BUDGET_S,
@@ -305,13 +306,19 @@ class _NestedDpbRun:
         self.seeds: list[tuple[Mapping[str, float], float, float]] = []
         self.rows: list[Row] = []
 
-    def run(self, start: Mapping[str, float], starts: int | None) -> FitResult:
+    def run(
+        self,
+        start: Mapping[str, float],
+        starts: int | None,
+        bounds: Mapping[str, Bounds] | None = None,
+    ) -> FitResult:
         request = self.request
+        box = dict(request.bounds) | dict(bounds or {})
         step = dataclasses.replace(
             request,
             start=dict(start),
             held=frozenset(self.point_held),
-            bounds={k: v for k, v in request.bounds.items() if k not in self.point_held},
+            bounds={k: v for k, v in box.items() if k not in self.point_held},
             band_parameters_from="seebeck",
             starts=starts,
             budget_s=self.point_budget,
@@ -485,10 +492,14 @@ class _NestedDpbRun:
         step_e = abs(request.start.get(self.level, 100.0)) or 100.0
         start[self.level] = edge + (step_e if n_type else -step_e)
         limits = request.bounds.get(self.level)
+        if limits is not None and band2_major and not self.held_offset:
+            # The level then follows band 2's placeholder, so its bounds do not apply yet.
+            reach = FAR_LEVEL_EV * K_PER_EV
+            limits = Bounds(min(limits.lower, edge - reach), max(limits.upper, edge + reach))
         if self.level == "mu_300_k" and limits is not None:
             # The engine clips an E_F(0) start itself, but refuses a μ(300 K) outside its bounds.
             start[self.level] = _clipped(start[self.level], limits.lower, limits.upper)
-        far_fit = self.run(start, None)
+        far_fit = self.run(start, None, None if limits is None else {self.level: limits})
         far_score = grid_score(far_fit)
         self.report(far_fit, far_score, "far")
         depth = far_fit.parameters[self.level] - edge

@@ -104,6 +104,8 @@ const reasonText = (mode: Mode, grid: NestedGrid): string | null => {
   switch (open.reason) {
     case "band_2_not_needed":
       return openReasons.notNeeded(free);
+    case "bounds_hold_band":
+      return openReasons.boundsHoldBands(open.bands ?? []);
     case "range_not_checked":
       return openReasons.notChecked(free);
     case "lower_fit_found":

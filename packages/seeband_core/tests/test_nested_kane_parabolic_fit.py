@@ -4,6 +4,7 @@ import dataclasses
 
 import numpy as np
 import pytest
+from seeband_core.bounded_fit import broken_limits, fit_within_bounds
 from seeband_core.kane_parabolic_model import KaneParabolicModel
 from seeband_core.model_interface import (
     BandStructure,
@@ -150,3 +151,66 @@ def test_the_majority_band_2_anchors_and_a_minimum_sharper_than_the_grid_is_esti
     assert result.parameter_status["b2.mass_ratio"] == "estimated"
     low, high = grid.window["b2.mass_ratio"]
     assert low < 3.0 < high
+
+
+def _n_type_with_the_other_band_1() -> dict[str, float]:
+    # n-type data with band 1 the Kane valence band 0.3 eV below the conduction band 2: band 2
+    # anchors the grid, and every place is measured from the band that is searched.
+    return TRUTH | {
+        "fermi_energy": 0.35 * K_PER_EV,
+        "b2.edge_offset_k": 0.3 * K_PER_EV,
+        "b2.mass_ratio": 1.0,
+    }
+
+
+VB_CB = BandStructure(("vb", "cb"), (4, 4), ("kane", "parabolic"))
+
+
+@pytest.mark.parametrize(
+    "truth, structure, bounds_ev",
+    [
+        # Between two grid nodes: the grid then had none left, and the fit crashed.
+        (TRUTH, STRUCTURE, {"b2.edge_offset_k": (-0.14, -0.11)}),
+        # A band that is out of sight was returned 2 eV away, whatever the bounds.
+        (
+            TRUTH | {"b2.edge_offset_k": -1.3 * K_PER_EV, "b2.mass_ratio": 1.0},
+            STRUCTURE,
+            {"b2.edge_offset_k": (-0.9, -0.3)},
+        ),
+        (_n_type_with_the_other_band_1(), VB_CB, {"b2.edge_offset_k": (0.1, 0.4)}),
+        # The level's bounds limit where the unneeded band 1 can go too.
+        (_n_type_with_the_other_band_1(), VB_CB, {"fermi_energy": (0.2, 1.0)}),
+        (
+            _n_type_with_the_other_band_1()
+            | {"b2.edge_offset_k": 0.83 * K_PER_EV, "fermi_energy": 0.86 * K_PER_EV},
+            VB_CB,
+            {"b2.edge_offset_k": (0.8, 1.6), "fermi_energy": (0.0, 0.9)},
+        ),
+    ],
+)
+def test_a_fit_ends_inside_the_users_bounds(truth, structure, bounds_ev):
+    request = _request(truth, structure)
+    bounds = dict(request.bounds) | {
+        name: Bounds(low * K_PER_EV, high * K_PER_EV) for name, (low, high) in bounds_ev.items()
+    }
+    start = dict(request.start) | {
+        name: (low + high) / 2 * K_PER_EV for name, (low, high) in bounds_ev.items()
+    }
+    request = dataclasses.replace(request, start=start, bounds=bounds)
+    if structure is VB_CB:
+        # With another anchor than band 1, a held ratio would send the fit off the grid.
+        request = dataclasses.replace(
+            request,
+            held=frozenset({"kane_gap_ev"}),
+            bounds=bounds | {"b2.mass_ratio": Bounds(0.9, 1.2)},
+        )
+    updates = []
+    result = fit_within_bounds(MODEL, request, updates.append)
+    assert result.status != "failed", result.message
+    assert result.diagnostics.engine.nested is not None
+    assert not broken_limits(request, result.parameters)
+    assert not any(broken_limits(request, u.parameters) for u in updates)
+    # The truth lies inside, so no bound may hold the unneeded band in sight.
+    assert result.diagnostics.engine.nested.open_reason is None
+    for name, (low, high) in result.diagnostics.engine.nested.searched.items():
+        assert request.bounds[name].lower <= low <= high <= request.bounds[name].upper

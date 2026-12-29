@@ -10,10 +10,11 @@ the three-band layout.
 
 KPB places its one other band the same way. Its E_K is not on a grid: it is held by default, or
 fitted from S at each grid point when freed, and is not determined when the Kane band is not kept.
-The searched offsets and ratios are reported free. When the anchor is not band 1, a user-held
-offset or ratio ties the two other bands together, which this search does not do; that request is
-fitted in two steps from S (`band_parameters_from` "seebeck"), as is one with E_F(0) held
-(`fit_off_grid`).
+The searched offsets and ratios are reported free. The far places are only the search's: a band not
+kept is moved inside the user's bounds for the answer (`_NestedRun.place_inside`). When the anchor
+is not band 1, a user-held offset or ratio ties the two other bands together, which this search does
+not do; that request is fitted in two steps from S (`band_parameters_from` "seebeck"), as is one
+with E_F(0) held (`fit_off_grid`).
 """
 
 import dataclasses
@@ -33,13 +34,16 @@ from seeband_core.model_interface import (
     IterationCallback,
     IterationUpdate,
     NestedGrid,
+    NestedOpenReason,
     ParameterStatus,
     Quantity,
 )
 from seeband_core.nested_grid import (
     FAR_EV,
+    FAR_LEVEL_EV,
     GAPS_EV,
     K_PER_EV,
+    LEVEL_ROOM_EV,
     POINT_BUDGET_S,
     POINT_STARTS,
     RATIOS,
@@ -48,6 +52,7 @@ from seeband_core.nested_grid import (
     SHIFTS_EV,
     BandFit,
     adaptive_grid,
+    carries_with_majority,
     fit_off_grid,
     grid_score,
     grid_valleys,
@@ -66,6 +71,10 @@ NESTED_KANE_PARABOLIC_REFUSAL = (
 )
 # The Kane band's gap parameter (`kane_model.GAP`), named here to keep this module free of models.
 KANE_GAP = "kane_gap_ev"
+NOT_INSIDE_BOUNDS = (
+    "The bands that the data do not need could not be fitted inside their bounds: the values are"
+    " the fit without them, with these bands put on their bounds, not fitted there"
+)
 # A layout in the anchor's frame: each band's edge from the anchor's, K, and its single-valley mass
 # over the anchor's; the anchor is (0, 1).
 Layout = dict[int, tuple[float, float]]
@@ -229,6 +238,7 @@ def fit_nested_bands(
     # 2.–4. Each other band on its grid, kept where it pays for itself.
     first = {band: nested.search(band, far_fit, set(frame.others), None) for band in frame.others}
     placed = nested.place_bands(first, far_fit, far_score)
+    nested.place_inside(placed, first)
     # 5. Statuses: each kept band's window on its grid; a band not kept is not known.
     window = nested.window_statuses(first, placed)
     return nested.result(placed, window, far_score)
@@ -260,7 +270,38 @@ def _anchor(request: FitRequest, types: tuple[str, ...], n_type: bool) -> int:
     return anchor
 
 
-Box = tuple[tuple[float, float], tuple[float, float]]
+Range = tuple[float, float]
+Box = tuple[Range, Range]
+EVERYWHERE: Range = (-math.inf, math.inf)
+
+
+def _overlap(a: Range, b: Range) -> Range:
+    return max(a[0], b[0]), min(a[1], b[1])
+
+
+def _into(value: float, limits: Range) -> float:
+    """`value`, or the limit nearest it; `value` itself where the limits leave no room."""
+    lower, upper = limits
+    return value if lower > upper else min(max(value, lower), upper)
+
+
+def _cut(nodes: list[float], limits: Range) -> list[float]:
+    """The grid nodes within the limits, with each limit that cuts the grid, or that lies past it
+    while no node is left, as a node of its own. Never empty."""
+    lower, upper = limits
+    if lower > upper:
+        return nodes[:1]
+    kept = [n for n in nodes if lower <= n <= upper]
+    ends = [
+        end
+        for end in (lower, upper)
+        if math.isfinite(end)
+        and (not kept or min(nodes) < end < max(nodes))
+        and all(abs(end - n) > 1e-6 * max(abs(n), 1e-3) for n in kept)
+    ]
+    if not ends:
+        return kept
+    return sorted({*kept, *ends}, reverse=nodes[0] > nodes[-1])
 
 
 @dataclasses.dataclass
@@ -274,6 +315,8 @@ class _Placed:
     chosen: FitResult
     chosen_score: float
     last_threshold: float
+    # The bands not kept that the user's bounds hold close enough to change the curves.
+    forced: tuple[int, ...] = ()
 
 
 @dataclasses.dataclass
@@ -318,12 +361,63 @@ class _NestedRun:
         self.iteration = 0
         self.counts = {"points": 0, "refined": 0}
 
-    def inside(self, name: str, value: float) -> bool:
+    def user_range(self, name: str) -> Range:
+        """The user's bounds of a parameter the fit moves."""
         b = self.request.bounds.get(name)
-        return b is None or b.lower <= value <= b.upper
+        return EVERYWHERE if b is None or name in self.request.held else (b.lower, b.upper)
 
-    def clip(self, name: str, value: float) -> float:
-        b = self.request.bounds.get(name)
+    def limits(self, band: int, layout: Layout, far: set[int]) -> Box:
+        """Where the user's bounds let a band's edge and ratio from the anchor lie, with the bands
+        placed in `layout` (not `far`). The bounds are on places from band 1; while band 1 is far,
+        they still limit every other band's place from the anchor."""
+        if band == 0:
+            edges, ratios = EVERYWHERE, (0.0, math.inf)
+            for j in range(1, self.n_bands):
+                if j not in far:
+                    edge, ratio = layout[j]
+                    low, high = self.user_range(_offset(j))
+                    edges = _overlap(edges, (edge - high, edge - low))
+                    low, high = self.user_range(_ratio(j))
+                    ratios = _overlap(ratios, (ratio / high, ratio / low if low > 0 else math.inf))
+            return edges, ratios
+        (low, high), (low_r, high_r) = map(self.user_range, _band_names(band))
+        if self.anchor != 0 and 0 in far:
+            (low_a, high_a), (low_ar, high_ar) = map(self.user_range, _band_names(self.anchor))
+            return (low - high_a, high - low_a), (
+                low_r / high_ar,
+                high_r / low_ar if low_ar > 0 else math.inf,
+            )
+        edge, ratio = layout[0]
+        return (edge + low, edge + high), (ratio * low_r, ratio * high_r)
+
+    def within_bounds(self, layout: Layout, far: set[int]) -> bool:
+        """Whether the user's bounds allow the places of the bands not `far`."""
+        for band in self.frame.others:
+            if band in far:
+                continue
+            for value, (low, high) in zip(
+                layout[band], self.limits(band, layout, far | {band}), strict=True
+            ):
+                rounding = 1e-9 * max(abs(value), 1.0)
+                if not low - rounding <= value <= high + rounding:
+                    return False
+        return True
+
+    def level_bounds(self, layout: Layout, far: set[int]) -> dict[str, Bounds]:
+        """E_F's bounds: the user's, widened where E_F is measured from band 1's far placeholder."""
+        user = self.request.bounds.get("fermi_energy")
+        if user is None:
+            return {}
+        if self.anchor == 0 or 0 not in far:
+            return {"fermi_energy": user}
+        edge = self.frame.majority_edge(layout) - layout[0][0]
+        reach = FAR_LEVEL_EV * K_PER_EV
+        return {
+            "fermi_energy": Bounds(min(user.lower, edge - reach), max(user.upper, edge + reach))
+        }
+
+    def clip(self, name: str, value: float, bounds: Mapping[str, Bounds] | None = None) -> float:
+        b = (self.request.bounds if bounds is None else bounds).get(name)
         if b is None:
             return value
         span = b.upper - b.lower
@@ -337,9 +431,8 @@ class _NestedRun:
                 edges = [float(request.start[_offset(band)])]
             if _ratio(band) in request.held:
                 ratios = [float(request.start[_ratio(band)])]
-            edges = [e for e in edges if self.inside(_offset(band), e)]
-            ratios = [r for r in ratios if self.inside(_ratio(band), r)]
-        return edges, ratios
+        edge_limits, ratio_limits = self.limits(band, layout, far)
+        return _cut(edges, edge_limits), _cut(ratios, ratio_limits)
 
     def far_layout(self) -> Layout:
         request = self.request
@@ -363,6 +456,17 @@ class _NestedRun:
             names.add(KANE_GAP)
         return {n for n in names if n in self.request.bounds}
 
+    def within_rounding(self, values: dict[str, float]) -> dict[str, float]:
+        """The offsets and ratios of a grid node on a bound, put on it: from another anchor than
+        band 1 they come from a difference and a quotient."""
+        out = dict(values)
+        for name in self.structural & set(values):
+            low, high = self.user_range(name)
+            inside = _into(values[name], (low, high))
+            if abs(inside - values[name]) <= 1e-9 * max(abs(inside), 1.0):
+                out[name] = inside
+        return out
+
     def values_at(
         self, base: Mapping[str, float], layout: Layout, depth: float, m_anchor: float
     ) -> dict[str, float]:
@@ -370,7 +474,7 @@ class _NestedRun:
         majority edge and (when m₁ is fitted) the anchor's mass kept."""
         values = dict(self.request.start) | dict(base)
         fermi = self.frame.majority_edge(layout) + depth
-        values |= self.frame.to_parameters(layout, fermi)
+        values |= self.within_rounding(self.frame.to_parameters(layout, fermi))
         if not self.held_m1:
             values["b1.mass_me"] = self.clip("b1.mass_me", m_anchor * layout[0][1])
         else:
@@ -434,17 +538,18 @@ class _NestedRun:
         )
         # The far bands' places are held by the search, not clipped to the user's bounds: a band
         # pulled into reach by narrow bounds would make the one-band baseline a two-band fit.
-        far_values["fermi_energy"] = self.clip("fermi_energy", far_values["fermi_energy"])
+        level = self.level_bounds(layout_far, set(frame.others))
+        far_values["fermi_energy"] = self.clip("fermi_energy", far_values["fermi_energy"], level)
         far_hold = set(self.structural)
         for j in frame.others:
             far_hold |= self.far_held(j)
-        return self.run(far_values, far_hold, None)
+        return self.run(far_values, far_hold, None, level)
 
     def search(self, band: int, base: FitResult, far: set[int], joint: int | None) -> "Search":
         """Grid search of one band from `base`, every other band where `base` has it; the other
         `far` bands hold their weight and crossover. Its best valleys are refined, with `joint`
         (a placed band) free between its grid neighbours too."""
-        request, frame = self.request, self.frame
+        frame = self.frame
         far = far - {band}
         fixed, base_fermi = frame.from_parameters(base.parameters)
         edges, ratios = self.grids(band, fixed, far | {band})
@@ -461,14 +566,13 @@ class _NestedRun:
         def evaluate(i: int, k: int) -> float:
             layout = dict(fixed) | {band: (edges[i], ratios[k])}
             values = self.values_at(base.parameters, layout, depth, m_anchor)
-            if frame.overlap(layout, far) or any(
-                not self.inside(n, values[n]) for n in self.structural if n not in request.held
-            ):
+            if frame.overlap(layout, far) or not self.within_bounds(layout, far):
                 infeasible.add((i, k))
                 return math.inf
-            values["fermi_energy"] = self.clip("fermi_energy", values["fermi_energy"])
+            level = self.level_bounds(layout, far)
+            values["fermi_energy"] = self.clip("fermi_energy", values["fermi_energy"], level)
             try:
-                result = self.run(values, extra, POINT_STARTS)
+                result = self.run(values, extra, POINT_STARTS, level)
             except ValueError:  # a start the model refuses
                 return math.inf
             score = grid_score(result)
@@ -519,12 +623,16 @@ class _NestedRun:
             moved |= set(_anchor_names(frame, band))
         moved -= set(request.held)
         corners = _box_corners(frame, layout, boxes)
-        bounds = _corner_bounds(moved, corners, request.bounds)
+        # With band 1 far, its placeholder is not what the user's bounds are measured from; the
+        # boxes, cut by `limits`, hold them.
+        placeholder = self.anchor != 0 and 0 in far
+        bounds = _corner_bounds(moved, corners, {} if placeholder else request.bounds)
         if not bounds:
             return None
         held = (set(extra) - set(bounds)) | (self.structural - set(bounds))
+        level = self.level_bounds(layout, far)
         try:
-            refined = self.run(dict(point.parameters), held, REFINE_STARTS, bounds)
+            refined = self.run(dict(point.parameters), held, REFINE_STARTS, bounds | level)
         except ValueError:
             return None
         found, _ = frame.from_parameters(refined.parameters)
@@ -637,6 +745,150 @@ class _NestedRun:
                                 placed.settled = False
         return placed
 
+    def nearest_inside(
+        self, parameters: Mapping[str, float], unneeded: Collection[int]
+    ) -> dict[str, float]:
+        """`parameters` with the unneeded bands as near their far places as the user's bounds let
+        them; band 1's place also keeps E_F and m₁, which are measured from it, in theirs."""
+        frame, far = self.frame, set(unneeded)
+        layout, fermi = frame.from_parameters(parameters)
+        values = dict(parameters)
+        if self.anchor != 0 and 0 in far:
+            edges, ratios = self.limits(0, layout, far)
+            low, high = self.user_range("fermi_energy")
+            room = min(LEVEL_ROOM_EV * K_PER_EV, (high - low) / 2)
+            level = (fermi - high + room, fermi - low - room)
+            mass = frame.anchor_mass(parameters)
+            if not self.held_m1:
+                low, high = self.user_range("b1.mass_me")
+                both = _overlap(ratios, (low / mass, high / mass))
+                ratios = both if both[0] <= both[1] else ratios
+            edge, ratio = layout[0]
+            # Where the bounds of the bands leave E_F no room, the place nearest to it.
+            edge = _into(_into(edge, level), edges)
+            allowed = _overlap(edges, level)
+            for other in far - {0}:
+                edge = self.shared_place(edge, allowed, layout[other][0], other)
+            layout[0] = (edge, _into(ratio, ratios))
+            if not self.held_m1:
+                values["b1.mass_me"] = _into(mass * layout[0][1], self.user_range("b1.mass_me"))
+        for band in far - {0}:
+            edges, ratios = self.limits(band, layout, set())
+            layout[band] = (_into(layout[band][0], edges), _into(layout[band][1], ratios))
+        placed = self.within_rounding(frame.to_parameters(layout, fermi))
+        placed["fermi_energy"] = _into(placed["fermi_energy"], self.user_range("fermi_energy"))
+        # A place that did not move keeps its exact value.
+        for name, value in placed.items():
+            if abs(value - values[name]) > 1e-9 * max(abs(value), 1.0) or name in self.structural:
+                values[name] = value
+        return values
+
+    def shared_place(self, edge: float, allowed: Range, far: float, band: int) -> float:
+        """Band 1's edge from the anchor, `edge` or one that leaves both band 1 and `band`, also
+        not needed, more room: the bounds limit how far apart the two lie, so what one gains the
+        other can lose. The nearer of the two is put as far away as it goes."""
+        low, high = self.user_range(_offset(band))
+        side_1, side = self.frame.side(0), self.frame.side(band)
+
+        def nearer(place: float) -> float:
+            other = _into(far, (place + low, place + high))
+            return min(side_1 * place, side * other)
+
+        # `nearer` is piecewise linear: its maximum lies at an end, at a kink or where both bands
+        # are as far away.
+        places = [*allowed, *(far - b for b in (low, high))]
+        if side_1 != side:
+            places += [-b / 2 for b in (low, high)]
+        possible = [p for p in places if math.isfinite(p) and allowed[0] <= p <= allowed[1]]
+        return max((edge, *possible), key=nearer)
+
+    def in_sight(self, parameters: Mapping[str, float], bands: Collection[int]) -> bool:
+        """Whether one of these bands, of the majority type, shares the majority's carriers."""
+        frame = self.frame
+        layout, fermi = frame.from_parameters(parameters)
+        assert self.request.band_structure is not None
+        valleys = self.request.band_structure.valleys
+        kind = "cb" if self.n_type else "vb"
+        side = 1.0 if self.n_type else -1.0
+        level = max(side * fermi, side * layout[self.anchor][0])
+        return any(
+            frame.types[b] == kind
+            and carries_with_majority(
+                self.request,
+                side * layout[b][0] - level,
+                valleys[b] / valleys[self.anchor],
+                layout[b][1],
+            )
+            for b in bands
+        )
+
+    def place_inside(self, placed: _Placed, first: dict[int, "Search"]) -> None:
+        """Move the bands not kept from their far places to inside the user's bounds, as an answer
+        never leaves them. Where they still change the curves there (χ² above that of the far
+        places by more than a band's threshold, or a share of the majority carriers, which only A
+        would show), the bounds force them in, and the best layout
+        found inside the bounds is the answer."""
+        frame = self.frame
+        unneeded = [b for b in frame.others if b not in placed.kept]
+        if not unneeded or not math.isfinite(placed.chosen_score):
+            return
+        far_place = placed.chosen.parameters
+        inside = self.nearest_inside(far_place, unneeded)
+        if all(abs(inside[n] - far_place[n]) <= 1e-9 * max(abs(far_place[n]), 1.0) for n in inside):
+            return
+        hold = set(self.structural).union(*(self.far_held(b) for b in unneeded))
+        try:
+            best: FitResult | None = self.run(inside, hold, REFINE_STARTS)
+        except ValueError:
+            best = None
+        best = best if best is not None and math.isfinite(grid_score(best)) else None
+        limit = placed.chosen_score + self.threshold(placed.chosen_score, len(placed.kept))
+        if len(unneeded) == self.n_bands - 1 == 1:
+            # With one other band, its grid lay inside the bounds and is compared with too.
+            found = first[unneeded[0]].best()
+            score = grid_score(found) if found is not None else math.inf
+            limit = min(limit, score + self.threshold(score, 1))
+        # Only the bands that had to move: the bounds of the others do not hold them.
+        far_layout, _ = frame.from_parameters(far_place)
+        near_layout, _ = frame.from_parameters(inside)
+        held_in = [
+            b
+            for b in unneeded
+            if any(
+                abs(x - y) > 1e-6 * max(abs(x), 1e-3)
+                for x, y in zip(far_layout[b], near_layout[b], strict=True)
+            )
+        ]
+        if best is None or grid_score(best) > limit or self.in_sight(best.parameters, held_in):
+            placed.forced = tuple(held_in or unneeded)
+            best = self.best_inside(
+                best, dataclasses.replace(placed.chosen, parameters=inside), first
+            )
+        if best is None:
+            placed.chosen = dataclasses.replace(
+                placed.chosen, parameters=inside, status="failed", message=NOT_INSIDE_BOUNDS
+            )
+            return
+        placed.chosen, placed.chosen_score = best, grid_score(best)
+        self.report(best, placed.chosen_score, "inside")
+
+    def best_inside(
+        self, moved: FitResult | None, base: FitResult, first: dict[int, "Search"]
+    ) -> FitResult | None:
+        """The best layout with every band inside the user's bounds: `moved`, or one of the grids
+        with no band far away (for one other band, its first grid was that)."""
+        others = self.frame.others
+        best = moved
+        for band in others:
+            if len(others) == 1:
+                found = first[band].best()
+            else:
+                joint = next(b for b in others if b != band)
+                found = self.search(band, best or base, set(), joint).best()
+            if found is not None and (best is None or grid_score(found) < grid_score(best)):
+                best = found
+        return best
+
     def window_statuses(self, first: dict[int, "Search"], placed: _Placed) -> _Windows:
         """Step 5: each kept band's window on its grid; a band not kept is not known."""
         request, frame, anchor, shapes = self.request, self.frame, self.anchor, self.shapes
@@ -682,7 +934,23 @@ class _NestedRun:
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
-        return _Windows(statuses, searched, window_ranges, window_open, unbracketed, reported)
+        return _Windows(
+            statuses,
+            self.ranges_inside(searched),
+            self.ranges_inside(window_ranges),
+            window_open,
+            unbracketed,
+            reported,
+        )
+
+    def ranges_inside(self, ranges: Mapping[str, Range]) -> dict[str, Range]:
+        """Ranges of parameters within the user's bounds: a grid taken while band 1 was far is
+        reported from its place in the answer, which can shift its ends past them."""
+        inside = {}
+        for name, (low, high) in ranges.items():
+            user = self.user_range(name)
+            inside[name] = (_into(low, user), _into(high, user))
+        return inside
 
     def band_window(
         self,
@@ -712,7 +980,7 @@ class _NestedRun:
         blocked = bool(skipped)
         # The choice itself counts, as in DPB: a minimum sharper than the grid leaves no grid
         # point in the window, yet the grid points around it still bracket it.
-        bracketed = placed.settled and not blocked
+        bracketed = placed.settled and not placed.forced and not blocked
         values = (
             [r[0] for r in near] + [chosen_layout[band][0]],
             [r[1] for r in near] + [chosen_layout[band][1]],
@@ -734,6 +1002,17 @@ class _NestedRun:
 
     def message(self, placed: _Placed, unbracketed: list[int]) -> str | None:
         frame, kept, quantities = self.frame, placed.kept, self.quantities
+        if placed.chosen.status == "failed":
+            return placed.chosen.message
+        if placed.forced:
+            which = " and ".join(str(b + 1) for b in placed.forced)
+            return (
+                f"Band {which} is not needed, but its bounds keep it close enough to change the"
+                " curves: the values are the best layout found inside them"
+                if len(placed.forced) == 1
+                else f"Bands {which} are not needed, but their bounds keep them close enough to"
+                " change the curves: the values are the best layout found inside them"
+            )
         if len(kept) == len(frame.others):
             message = placed.chosen.message
             if unbracketed:
@@ -795,6 +1074,10 @@ class _NestedRun:
             for a in chosen.at_bounds
             if a not in released and (a not in self.structural or at_user_bound(a))
         )
+        # A place the search held can be on a bound too: a grid node on it, or a band not needed.
+        at_bounds += tuple(
+            sorted(n for n in self.structural & released - set(at_bounds) if at_user_bound(n))
+        )
         diagnostics = chosen.diagnostics
         if diagnostics is not None:
             nested_grid = NestedGrid(
@@ -812,6 +1095,11 @@ class _NestedRun:
                 bands=self.n_bands,
                 settled=placed.settled,
                 bands_searched=tuple(sorted(b + 1 for b in frame.others)),
+                open_reason=(
+                    NestedOpenReason("bounds_hold_band", bands=tuple(b + 1 for b in placed.forced))
+                    if placed.forced and chosen.status != "failed"
+                    else None
+                ),
             )
             engine = diagnostics.engine
             if engine is not None:
