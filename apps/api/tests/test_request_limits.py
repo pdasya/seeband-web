@@ -169,6 +169,15 @@ def _client(**settings: Any) -> TestClient:
                 "band_2_degeneracy": 3,
             },
         ),
+        (
+            "/api/fermi-energy/convert",
+            "calc_per_minute",
+            {
+                "model": "spb",
+                "fit_mode": "spb_s",
+                "parameters": {"band_mass": 1.0, "fermi_energy": 100.0},
+            },
+        ),
         ("/api/parse", "parse_per_minute", _PARSE),
         ("/api/guess", "guess_per_minute", _GUESS),
         ("/api/fit", "fit_per_minute", _FIT),
@@ -195,6 +204,7 @@ def test_every_route_that_takes_a_body_has_a_rate_limit() -> None:
         "/api/band-diagram",
         "/api/doping-sweep",
         "/api/dpb/migrate",
+        "/api/fermi-energy/convert",
         "/api/parse",
         "/api/guess",
         "/api/start",

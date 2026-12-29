@@ -52,9 +52,16 @@ def numerical_guess(
     temperature_k: np.ndarray,
     seebeck_v_per_k: np.ndarray,
     scattering: str | None = None,
+    chemical_potential: bool = False,
 ) -> NumericalEstimate:
     """Keep numerical failures within the public calculation-error contract."""
     try:
-        return single_band_guess(model_id, temperature_k, seebeck_v_per_k, scattering)
+        return single_band_guess(
+            model_id,
+            temperature_k,
+            seebeck_v_per_k,
+            scattering,
+            chemical_potential=chemical_potential,
+        )
     except (ArithmeticError, ValueError) as error:
         raise CalculationFailed(type(error).__name__) from error

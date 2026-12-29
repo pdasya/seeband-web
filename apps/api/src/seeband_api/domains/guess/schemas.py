@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from seeband_core.neural_nets import NET_RANGES_K
 
-from seeband_api.shared.request_checks import BandInputs, PointList, ValueList
+from seeband_api.shared.request_checks import BandInputs, Filling, PointList, ValueList
 
 GuessWarning = Literal[
     "unsorted_temperature",
@@ -78,6 +78,11 @@ class GuessRequest(BandInputs):
     model_config = ConfigDict(json_schema_extra={"examples": [REQUEST_EXAMPLE]})
 
     scattering: str | None = None
+    filling: Filling = Field(
+        default="fermi_energy",
+        description="The filling to estimate for SPB: `fermi_energy`, or `mu_300_k` for "
+        "`chemical_potential`. The neural net gives E_F only.",
+    )
     temperature_k: PointList
     seebeck_v_per_k: ValueList
 

@@ -62,7 +62,7 @@ uv run python -m seeband_api
 `src/seeband_api` is laid out by domain (package-by-domain, or vertical slices, as in the common FastAPI layout `src/<domain>/router.py`), not by Feature-Sliced Design as `apps/web` is:
 
 - `app`: the application factory (`main.py`), which includes every router and adds the middleware, the settings, and the OpenAPI export (`python -m seeband_api.app.export_openapi <file>`).
-- `domains/<domain>`: one package for each group of endpoints: `health`, `models`, `migration` (`/api/dpb/migrate`), `calc`, `band_diagram`, `doping_sweep`, `parse` (with `/api/demo`, which goes through the parser), `guess`, `fit` (with `/api/start`, which takes a fit's body and runs in a fit's process) and `feedback`. Each holds `router.py` (the routes, with their paths, responses and tags), `schemas.py` (the request and response models, and the contract's examples), `service.py` (checks, conversion to and from the core, and the call to the pool or the fit's process) and, where a job runs in another process, `worker.py`. `fit/runner.py` runs a fit's process, and `feedback/github.py` is the GitHub client.
+- `domains/<domain>`: one package for each group of endpoints: `health`, `models`, `migration` (`/api/dpb/migrate` and `/api/fermi-energy/convert`, for old sessions), `calc`, `band_diagram`, `doping_sweep`, `parse` (with `/api/demo`, which goes through the parser), `guess`, `fit` (with `/api/start`, which takes a fit's body and runs in a fit's process) and `feedback`. Each holds `router.py` (the routes, with their paths, responses and tags), `schemas.py` (the request and response models, and the contract's examples), `service.py` (checks, conversion to and from the core, and the call to the pool or the fit's process) and, where a job runs in another process, `worker.py`. `fit/runner.py` runs a fit's process, and `feedback/github.py` is the GitHub client.
 - `shared`: what every domain uses: errors, routing helpers, request checks and limits, request logging, the fork server (`processes.py`), the calculation pool, the worker processes' setup, JSON values, shared response models and the version.
 
 A module imports only downward, `app → domains → shared`, and a domain never imports another; what two domains need goes to `shared`, or to `seeband_core` if it is not about HTTP. A `worker.py` runs in a process forked from the fork server, so it imports neither FastAPI nor a router. `lint-imports` checks all three, by the contracts under `[tool.importlinter]` in the root `pyproject.toml`, and `pnpm check:py` and CI run it.
@@ -473,6 +473,27 @@ the offset at 300 K. A fit holds the slope. E_F at 0 K takes none, as a linear l
 down to 0 K. New sessions of the app use this filling. With a slope, the chemical-potential kind
 also returns the curve `band_2_edge_k`, and `POST /api/dpb/migrate` gives `mu_300_k` of the point
 it converts.
+
+SPB, SKB, TPB and Kane + parabolic bands take either filling by name, in any request:
+`fermi_energy`, E_F at 0 K, or `mu_300_k`, the chemical potential at 300 K, in kelvin from the edge
+of the band, or of band 1. Both in one request are refused with the detail code `two_fillings`.
+`GET /api/models?filling=chemical_potential` describes these models with `mu_300_k`, with fit
+bounds of ±2 eV; DPB keeps the filling of its `parameterization`. For SPB `POST /api/guess` takes
+`filling` too. Only `fit-engine-v1` fits `mu_300_k`. A fit with it returns `derived_mu_0_k`, the
+chemical potential at 0 K: E_F, or the middle of the gap where n = p.
+
+`POST /api/fermi-energy/convert` gives the `mu_300_k` of a point filled by E_F, of any model; DPB
+sends `explicit_fermi_v1`. The carrier excess is the same, and so are the curves, to about 1e-8;
+only excesses below about 1e13 cm⁻³ beside a gap lose more. Keep every digit of `mu_300_k`: with E_F
+in a gap, n = p, a rounded value is a real doping that changes S at low temperature. For
+SPB, and for SKB with `kane_gap_ev` in `held`, it also converts the fit `bounds` of E_F and gives
+`mu_300_k_per_fermi_energy`, the factor for its standard error, both for the sign of the mass in the
+point: convert again if it changes. With more bands, or a free Kane gap,
+μ(300 K) depends on other fitted parameters too, so only the value converts. A point whose bands
+hold no carriers has no such value: 422 `no_chemical_potential`. A point not filled by E_F is refused
+with the detail code `not_a_fermi_energy_point`; historical DPB points with a signed mass go to
+`POST /api/dpb/migrate`. A held E_F and a held μ(300 K) are in general the same constraint in one
+band only (SKB: with the gap held).
 
 Request `GET /api/models?parameterization=explicit_density_v1` for the saved fixed-density
 parameter names and bounds. On calculation, fit and diagram requests send

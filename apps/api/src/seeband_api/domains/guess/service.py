@@ -106,6 +106,9 @@ async def find_guess(
     if body.parameterization != "legacy_fermi":
         raise ApiError(422, "guess_unavailable", "Use manual starts for explicit DPB")
     _check_model(body.model)
+    numerical = registry.get(body.model).describe().initial_guess_method == "numerical"
+    if body.filling == "chemical_potential" and not numerical:
+        raise ApiError(422, "guess_unavailable", "The neural net guesses E_F, not μ(300 K)")
     if body.scattering is not None and not any(
         body.scattering in mode.scattering for mode in registry.get(body.model).describe().fit_modes
     ):
@@ -133,13 +136,14 @@ async def find_guess(
             status="unsupported", reason="scattering_not_supported", warnings=[]
         )
     try:
-        if registry.get(body.model).describe().initial_guess_method == "numerical":
+        if numerical:
             values = await pool.run(
                 numerical_guess,
                 body.model,
                 np.array(body.temperature_k),
                 np.array(body.seebeck_v_per_k),
                 body.scattering,
+                body.filling == "chemical_potential",
             )
             if values.reason is not None:
                 return GuessUnsupported(

@@ -15,9 +15,7 @@ NO_DIAGRAM_MESSAGE = "The core cannot draw these bands"
 
 
 def draw_band_diagram(body: BandDiagramRequest) -> BandDiagramResponse:
-    description, fit_mode = find_mode(
-        body.model, body.fit_mode, ERROR_CODE, ERROR_MESSAGE, body.explicit_settings()
-    )
+    description, fit_mode = find_mode(body, body.fit_mode, ERROR_CODE, ERROR_MESSAGE)
     details = [
         *check_degeneracy(body.band_1_degeneracy, body.band_2_degeneracy, fit_mode),
         *check_parameter_names(list(body.parameters), "parameters", fit_mode),

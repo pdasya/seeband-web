@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fermi-energy/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Level */
+        post: operations["convert_level"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calc": {
         parameters: {
             query?: never;
@@ -941,6 +958,36 @@ export interface components {
             mu_300_k: number;
         };
         /**
+         * ConvertedFermiEnergy
+         * @description The filling `mu_300_k` that gives the same bands the same carriers, and so the same curves.
+         *
+         *     `bounds` and `mu_300_k_per_fermi_energy` come only where μ(300 K) depends on E_F alone: for SPB,
+         *     and for SKB with `kane_gap_ev` in `held`. They hold for the sign of the mass in the point
+         *     only: convert again if it changes. The factor is of first order in the error.
+         * @example {
+         *       "bounds": {
+         *         "lower": -564.46,
+         *         "upper": 914.58
+         *       },
+         *       "mu_300_k": 195.95,
+         *       "mu_300_k_per_fermi_energy": 1.528
+         *     }
+         */
+        ConvertedFermiEnergy: {
+            /**
+             * Mu 300 K
+             * @description The chemical potential at 300 K, in K from the edge of the band, or of band 1. Keep every digit: with E_F in a gap (n = p) a rounded value is a real doping, which can change the sign of S at low temperature.
+             */
+            mu_300_k: number;
+            /**
+             * Mu 300 K Per Fermi Energy
+             * @description The standard error of `mu_300_k` over that of E_F, dimensionless.
+             */
+            mu_300_k_per_fermi_energy?: number | null;
+            /** @description The bounds of `mu_300_k` that allow the band the same fillings. A bound of E_F that leaves the band empty becomes the end of the default range, 2 eV. Left out also where every E_F in the bounds sent leaves it empty, or one is too large to convert. */
+            bounds?: components["schemas"]["BoundsResponse"] | null;
+        };
+        /**
          * CurveAvailabilityResponse
          * @description Whether a mode offers a kind of curve for `POST /api/calc`.
          *
@@ -1072,8 +1119,9 @@ export interface components {
          * @description The model at one temperature as in `POST /api/calc`, with the doping swept.
          *
          *     `parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K
-         *     Fermi energy `fermi_energy`, or for explicit DPB bands filled by a fixed density or by the
-         *     chemical potential at 300 K their net electron density, on a grid the core chooses.
+         *     Fermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed
+         *     density or by the chemical potential at 300 K their net electron density, on a grid the core
+         *     chooses.
          *     `measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between
          *     the nearest measured temperatures.
          * @example {
@@ -1455,6 +1503,69 @@ export interface components {
             attachments_stored?: boolean;
         };
         /**
+         * FermiEnergyPoint
+         * @description A point filled by `fermi_energy`, E_F at 0 K, of SPB, SKB, explicit DPB
+         *     (`explicit_fermi_v1`), TPB or Kane + parabolic bands, with every parameter of the
+         *     mode in core units, as in a curve.
+         *
+         *     `bounds` holds the fit bounds of E_F, to convert with it, and `held` the names of the parameters
+         *     that keep their value in the fit.
+         * @example {
+         *       "bounds": {
+         *         "lower": 100,
+         *         "upper": 1000
+         *       },
+         *       "fit_mode": "spb_s",
+         *       "model": "spb",
+         *       "parameters": {
+         *         "band_mass": 1.01,
+         *         "fermi_energy": 420
+         *       }
+         *     }
+         */
+        FermiEnergyPoint: {
+            /** Model */
+            model: string;
+            /**
+             * Parameterization
+             * @default legacy_fermi
+             * @enum {string}
+             */
+            parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
+            /** Band Configuration */
+            band_configuration?: ("vb_vb" | "vb_cb" | "cb_cb") | null;
+            /** Net Electron Density Per M3 */
+            net_electron_density_per_m3?: number | null;
+            /** Carrier Type */
+            carrier_type?: ("p" | "n") | null;
+            /**
+             * Band Offset Slope Ev Per K
+             * @default 0
+             */
+            band_offset_slope_ev_per_k?: number;
+            /** Bands */
+            bands?: components["schemas"]["BandInput"][] | null;
+            /** Fit Mode */
+            fit_mode: string;
+            /** Parameters */
+            parameters: {
+                [key: string]: number;
+            };
+            /**
+             * Band 1 Degeneracy
+             * @default 1
+             */
+            band_1_degeneracy?: number;
+            /**
+             * Band 2 Degeneracy
+             * @default 1
+             */
+            band_2_degeneracy?: number;
+            bounds?: components["schemas"]["BoundsInput"] | null;
+            /** Held */
+            held?: string[];
+        };
+        /**
          * FitAlternative
          * @description Another distinct minimum, within the stated Δχ² of the best, in core units.
          */
@@ -1492,8 +1603,9 @@ export interface components {
          *
          *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
          *     DPB with the first only, and DPB filled by the chemical potential at 300 K
-         *     (`explicit_potential_v1`) with `fit-engine-v1` only. Three bands, `model` `tpb` with
-         *     `band_composition_v1`, fit with `fit-engine-v1` only. The engine solves one bounded
+         *     (`explicit_potential_v1`) with `fit-engine-v1` only, as is every
+         *     model filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with
+         *     `fit-engine-v1` only. The engine solves one bounded
          *     least-squares problem over every quantity of the mode, each residual divided by the stated error
          *     of its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of
          *     the model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest
@@ -1939,6 +2051,11 @@ export interface components {
             derived?: {
                 [key: string]: number;
             };
+            /**
+             * Derived Mu 0 K
+             * @description The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F.
+             */
+            derived_mu_0_k?: number | null;
         };
         /**
          * FitStageResponse
@@ -2095,6 +2212,13 @@ export interface components {
             bands?: components["schemas"]["BandInput"][] | null;
             /** Scattering */
             scattering?: string | null;
+            /**
+             * Filling
+             * @description The filling to estimate for SPB: `fermi_energy`, or `mu_300_k` for `chemical_potential`. The neural net gives E_F only.
+             * @default fermi_energy
+             * @enum {string}
+             */
+            filling?: "fermi_energy" | "chemical_potential";
             /** Temperature K */
             temperature_k: number[];
             /** Seebeck V Per K */
@@ -3154,6 +3278,8 @@ export interface operations {
         parameters: {
             query?: {
                 parameterization?: "legacy_fermi" | "explicit_density_v1" | "explicit_fermi_v1" | "explicit_potential_v1" | "band_composition_v1";
+                /** @description The parameter that fills the bands of every model but DPB, whose `parameterization` says it: `fermi_energy`, or `mu_300_k` for `chemical_potential`. */
+                filling?: "fermi_energy" | "chemical_potential";
             };
             header?: {
                 "if-none-match"?: string | null;
@@ -3214,6 +3340,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConvertedDpbPoint"];
+                };
+            };
+            /** @description Too many requests from this client, or for the server */
+            429: {
+                headers: {
+                    /** @example 5 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    convert_level: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FermiEnergyPoint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConvertedFermiEnergy"];
                 };
             };
             /** @description Too many requests from this client, or for the server */

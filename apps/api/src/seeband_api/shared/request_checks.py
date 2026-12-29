@@ -1,6 +1,6 @@
 """Checks that `POST /api/calc` and `POST /api/fit` share, against a model's description."""
 
-from collections.abc import Callable, Sized
+from collections.abc import Callable, Mapping, Sized
 from http import HTTPStatus
 from typing import Annotated, Any, ClassVar, Literal, Self, get_args
 
@@ -8,6 +8,7 @@ import numpy as np
 from fastapi import Depends, Request
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 from pydantic_core import PydanticCustomError
+from seeband_core import band_filling
 from seeband_core.grain_boundary import GB_BARRIER, GB_RATIO, GB_SCATTERING, has_grain_boundary
 from seeband_core.model_catalog import registry
 from seeband_core.model_descriptions import explicit_mode_description
@@ -68,6 +69,17 @@ ValueList = Annotated[list[FiniteFloat], *bounded(MAX_LISTED_POINTS, min_length=
 ParameterValues = Annotated[dict[str, FiniteFloat], *bounded(MAX_PARAMETERS)]
 
 
+class BoundsInput(BaseModel):
+    lower: FiniteFloat
+    upper: FiniteFloat
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.lower >= self.upper:
+            raise ValueError("lower must be below upper")
+        return self
+
+
 # The parameterizations of a request: DPB's four, and explicit bands of a composition (#282).
 Parameterization = Literal[
     "legacy_fermi",
@@ -76,6 +88,8 @@ Parameterization = Literal[
     "explicit_potential_v1",
     "band_composition_v1",
 ]
+# What fills the bands of the models that name it in their parameters: E_F at 0 K or μ at 300 K.
+Filling = Literal["fermi_energy", "chemical_potential"]
 assert set(get_args(DpbParameterization)) < set(get_args(Parameterization))
 # The model that takes `band_composition_v1`, and how many bands it has.
 THREE_BAND_MODEL = "tpb"
@@ -105,7 +119,11 @@ class BandInputs(BaseModel):
     potential at 300 K, the parameter `mu_300_k` (`explicit_potential_v1`), or a fixed n − p
     (`explicit_density_v1`). The last two take `band_offset_slope_ev_per_k`, the change of the band
     offset E₂ − E₁ with temperature, at most 0.002 eV/K in size; `band_offset_k` is then the offset
-    at 300 K. A fit never changes the slope."""
+    at 300 K. A fit never changes the slope.
+
+    The other models take one of two parameters for their filling: `fermi_energy`, E_F at 0 K, or
+    `mu_300_k`, the chemical potential at 300 K, both in K from the edge of the band, or of band 1.
+    A request with both is refused."""
 
     requires_transport_fermi: ClassVar[bool] = True
 
@@ -206,7 +224,7 @@ def _check_explicit_degeneracies(inputs: BandInputs) -> None:
 
 
 def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
-    values = getattr(inputs, "parameters", None) or getattr(inputs, "start", {})
+    _, values = parameter_values(inputs)
     if getattr(inputs, "scattering", None) == "ionized" and values.get("B", 1) < 0:
         raise ValueError("The ionized relative weight B must be nonnegative")
     for name in ("m1", "mass_ratio"):
@@ -284,21 +302,37 @@ def invalid(code: str, message: str, location: list[str | int]) -> ErrorDetail:
     return ErrorDetail(location=["body", *location], code=code, message=message)
 
 
+def parameter_values(inputs: BandInputs) -> tuple[str, Mapping[str, float]]:
+    """The field of the request that holds its parameters, and what it holds."""
+    for field in ("parameters", "start"):
+        if field in type(inputs).model_fields:
+            return field, getattr(inputs, field)
+    return "parameters", {}
+
+
 def find_mode(
-    model_id: str,
-    fit_mode_id: str,
-    error_code: str,
-    error_message: str,
-    explicit: ExplicitBands | None = None,
+    inputs: BandInputs, fit_mode_id: str, error_code: str, error_message: str
 ) -> tuple[ModelDescription, FitMode]:
-    """Finds a mode that can run, or refuses with this error or as disabled."""
+    """Finds a mode that can run, with the filling the request names, or refuses with this error or
+    as disabled."""
     descriptions = {description.id: description for description in registry.descriptions()}
-    description = descriptions.get(model_id)
+    description = descriptions.get(inputs.model)
     if description is None:
         detail = invalid("unknown_model", "This model does not exist", ["model"])
         raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
+    explicit = inputs.explicit_settings()
+    field, values = parameter_values(inputs)
     if explicit is not None:
         description = explicit_mode_description(explicit)
+    elif description.id in band_filling.FILLED_BY_NAME:
+        if {band_filling.FERMI_ENERGY, band_filling.POTENTIAL} <= values.keys():
+            detail = invalid(
+                "two_fillings",
+                "Give the Fermi energy or the chemical potential at 300 K, not both",
+                [field, band_filling.POTENTIAL],
+            )
+            raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
+        description = band_filling.filling_description(description, values)
     try:
         fit_mode = description.fit_mode(fit_mode_id)
     except KeyError:

@@ -121,11 +121,7 @@ def _to_response(
 def _checked_mode(body: CalcInputs, max_points: int) -> tuple[ModelDescription, FitMode]:
     """The model and fit mode, once every check that holds for any kind has passed."""
     description, fit_mode = find_mode(
-        body.model,
-        body.fit_mode,
-        "invalid_calculation",
-        "Invalid calculation",
-        body.explicit_settings(),
+        body, body.fit_mode, "invalid_calculation", "Invalid calculation"
     )
     details = [
         *check_scattering(body.scattering, fit_mode),
