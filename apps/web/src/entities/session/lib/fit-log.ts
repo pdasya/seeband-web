@@ -196,10 +196,14 @@ const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
   ];
 };
 
+// How the core says that a held value kept the bands off their search (`fit_off_grid`).
+const NOT_SEARCHED = "so the bands were not searched on a grid";
+
 const engineSteps = (
   engine: EngineReport,
   start: LogStep,
   fitted: ReadonlySet<string>,
+  message: string,
 ): LogStep[] => {
   const grid = engine.nested;
 
@@ -214,6 +218,9 @@ const engineSteps = (
       ...start,
       text: `${start.text}. ${log.search(Math.max(engine.starts_requested - 1, 0))}`,
     },
+    ...(message.includes(NOT_SEARCHED)
+      ? [{ title: log.notSearched, text: log.notSearchedText }]
+      : []),
     { title: log.joint(quantities), text: log.finds(symbols) },
   ];
 };
@@ -278,7 +285,12 @@ export const fitLog = ({
   const steps =
     engine === null
       ? [start, ...stageSteps(mode, fit, fitted, iterations)]
-      : engineSteps(engine, start, fitted);
+      : engineSteps(
+          engine,
+          start,
+          fitted,
+          fit.status === "done" ? (fit.result.message ?? "") : "",
+        );
 
   return [...steps, endOf(mode, fit, iterations)];
 };

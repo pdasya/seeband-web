@@ -1,10 +1,11 @@
 """Two-step fits on `fit-engine-v1`: S sets the bands, the other quantities the scattering.
 
 Desktop SeeBand fits S + ρ (+ R_H) in this order: S is far less sensitive to the sample's
-microstructure than ρ. One pass, no alternation: alternating with the weights free drifts along
-the trade-off between a band's distance and its weight. The S step holds every band scattering
-alike (`equal_weights`). Ionized impurities keep their started channel factors instead, so their
-band parameters are conditional on those; bᵢ = Mᵢ² (#247) has not been chosen by a physicist.
+microstructure than ρ. One pass, no alternation: alternating with the weights free drifts along the
+trade-off between a band's distance and its weight. The S step holds every band scattering alike
+(`equal_weights`), or as nearly alike as the user's bounds allow. Ionized impurities keep their
+started channel factors instead, so their band parameters are conditional on those; bᵢ = Mᵢ² (#247)
+has not been chosen by a physicist.
 
 Where S cannot tell band solutions apart within the engine's Δχ² window, the second step runs from
 the best and up to `TIE_CANDIDATES` − 1 alternatives, and ρ (and R_H) choose: on n-PbTe, S fits a
@@ -287,7 +288,9 @@ def _equal_weights_start(
     request: FitRequest, mode_id: str, values: Mapping[str, float]
 ) -> dict[str, float]:
     """The S step's equal weights. Weights the user holds keep their value in both steps; a held
-    crossover sets its group's."""
+    crossover sets its group's. Where the user's bounds leave out an equal weight, the nearest one
+    they allow; for crossovers, S depends on their being equal and not on the value, so the nearest
+    one that every bound of the group allows, if there is one."""
     equal = {
         n: v
         for n, v in equal_weights(mode_id, request.scattering).items()
@@ -298,6 +301,15 @@ def _equal_weights_start(
         for n in group:
             if held and n in equal:
                 equal[n] = float(values[held[0]])
+        limits = [request.bounds[n] for n in group if n in equal and n in request.bounds]
+        if limits and not held:
+            # Sorted: where the bounds share no value, one between them, clipped to each below.
+            low, high = sorted((max(b.lower for b in limits), min(b.upper for b in limits)))
+            equal |= {n: min(max(equal[n], low), high) for n in group if n in equal}
+    for n in equal:
+        # G = 0 is no value of G: it switches grain boundaries off.
+        if n in request.bounds and n != grain_boundary.GB_RATIO:
+            equal[n] = min(max(equal[n], request.bounds[n].lower), request.bounds[n].upper)
     return equal
 
 
@@ -315,10 +327,9 @@ def _seebeck_request(
         start=dict(values) | dict(equal),
         held=frozenset(request.held | set(rest)),
         # Held parameters keep the request's bounds, which their start values are checked
-        # against (the mode's defaults otherwise: a start inside wider bounds the user set failed);
-        # a weight the S step sets equal is checked against the defaults, which hold that value.
-        bounds={n: b for n, b in request.bounds.items() if n not in equal}
+        # against (the mode's defaults otherwise: a start inside wider bounds the user set failed).
         # G = 0 switches grain boundaries off; it lies below G's search bounds, held here.
+        bounds=dict(request.bounds)
         | (
             {grain_boundary.GB_RATIO: Bounds(0.0, grain_boundary.RATIO_BOUNDS[1])}
             if grain_boundary.GB_RATIO in equal

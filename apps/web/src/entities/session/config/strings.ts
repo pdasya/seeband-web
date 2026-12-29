@@ -1205,6 +1205,9 @@ export const SESSION_STRINGS = {
         `The neural net's guess, from its net for ${minK}–${maxK} K`,
       fromNumerical: "Start estimated from the data",
       fromValues: "The values on the fit screen",
+      notSearched: "Band places not searched",
+      notSearchedText:
+        "The held values or bounds do not let the search move the bands: they are fitted from the start values.",
       stage: (symbol: string) => `Fit to ${symbol}`,
       nestedFar: (band: number) => `Band ${String(band)} far away`,
       nestedFarText: "One band fitted alone",

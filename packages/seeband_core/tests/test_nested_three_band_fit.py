@@ -16,6 +16,7 @@ from seeband_core.model_interface import (
 )
 from seeband_core.nested_grid import K_PER_EV, WIDE_GAPS_EV, adaptive_grid, grid_window
 from seeband_core.nested_three_band_fit import (
+    HELD_FROM_BAND_1,
     NESTED_THREE_BAND_REFUSAL,
     NOT_INSIDE_BOUNDS,
     Search,
@@ -134,6 +135,9 @@ def test_an_anchor_other_than_band_1_with_a_held_offset_falls_back_to_the_two_st
     assert result.status != "failed", result.message
     engine = result.diagnostics.engine
     assert engine.band_parameters_from == "seebeck" and engine.nested is None
+    # The change of method is said, with its reason.
+    assert HELD_FROM_BAND_1 in result.message
+    assert "so the bands were not searched on a grid" in result.message
 
 
 def test_s_only_refuses_it():

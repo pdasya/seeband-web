@@ -15,7 +15,7 @@ from seeband_core.model_interface import (
     IterationUpdate,
     Measurement,
 )
-from seeband_core.two_step_fit import StepOptions, _with_user_values
+from seeband_core.two_step_fit import StepOptions, _equal_weights_start, _with_user_values
 
 T = np.linspace(300.0, 700.0, 9)
 VB_CB = ExplicitBands("vb_cb")
@@ -526,6 +526,39 @@ def test_no_degrees_of_freedom_leaves_the_curve_chi2_without_a_reduced_one():
     engine = result.diagnostics.engine
     assert engine.dof == 0
     assert engine.curve_chi2.reduced_chi2 is None and engine.curve_chi2.chi2 > 0
+
+
+@pytest.mark.parametrize(
+    "bounds, expected",
+    [
+        ({}, {"B": 1.0, "C": 1.0, "D": 1.0}),
+        ({"B": Bounds(0.1, 10.0)}, {"B": 1.0, "C": 1.0, "D": 1.0}),
+        # S depends on C = D, not on their value: both take the value their bounds share.
+        ({"B": Bounds(2.0, 5.0), "C": Bounds(0.1, 0.4)}, {"B": 2.0, "C": 0.4, "D": 0.4}),
+        ({"C": Bounds(0.1, 0.4), "D": Bounds(2.0, 5.0)}, {"B": 1.0, "C": 0.4, "D": 2.0}),
+        ({"C": Bounds(2.0, 3.0), "D": Bounds(0.1, 5.0)}, {"B": 1.0, "C": 2.0, "D": 2.0}),
+    ],
+)
+def test_the_s_step_takes_the_allowed_weights_nearest_to_equal(bounds, expected):
+    start = {"B": 3.0, "C": 0.2, "D": 2.0}
+    request = FitRequest("dpb_s_rho", {}, start, bounds, "acPhDis")
+    assert _equal_weights_start(request, "dpb_s_rho", start) == expected
+
+
+# The second pair lies past B's default bounds.
+@pytest.mark.parametrize("low, high", [(2.0, 5.0), (20.0, 50.0)])
+def test_no_step_of_a_fit_leaves_the_bounds_of_b(low, high):
+    request = _request()
+    request = dataclasses.replace(
+        request,
+        start=dict(request.start) | {"B": 1.5 * low},
+        bounds=dict(request.bounds) | {"B": Bounds(low, high)},
+    )
+    updates = []
+    result = registry.get("dpb").fit(request, updates.append)
+    assert result.status != "failed", result.message
+    assert updates and all(low <= u.parameters["B"] <= high for u in updates)
+    assert low <= result.parameters["B"] <= high
 
 
 def test_the_s_step_shows_the_users_values_for_weights_outside_their_bounds():

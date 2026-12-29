@@ -71,6 +71,10 @@ NESTED_KANE_PARABOLIC_REFUSAL = (
 )
 # The Kane band's gap parameter (`kane_model.GAP`), named here to keep this module free of models.
 KANE_GAP = "kane_gap_ev"
+HELD_FROM_BAND_1 = (
+    "A band offset or mass ratio is held, and band 1, which it is measured from, is not of the"
+    " majority carrier type"
+)
 NOT_INSIDE_BOUNDS = (
     "The bands that the data do not need could not be fitted inside their bounds: the values are"
     " the fit without them, with these bands put on their bounds, not fitted there"
@@ -227,8 +231,7 @@ def fit_nested_bands(
     structural = {n for j in range(1, n_bands) for n in _band_names(j)}
     held_structural = structural & set(request.held)
     if anchor != 0 and held_structural:
-        fallback = dataclasses.replace(request, band_parameters_from="seebeck")
-        return two_step(fallback, on_iteration)
+        return fit_off_grid(request, HELD_FROM_BAND_1, two_step, on_iteration)
     nested = _NestedRun(request, two_step, on_iteration, frame, structural)
 
     # 1. Both other bands far away: the one-band model inside TPB.
