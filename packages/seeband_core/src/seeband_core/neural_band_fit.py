@@ -612,14 +612,17 @@ def _far_in_bounds(
     """Where band 2 is not needed, the far fit with band 2 moved inside the user's bounds.
 
     A result never leaves the user's bounds. Band 2 goes to the bound on the far side; if it still
-    changes the curves there (χ² above the far fit's by more than the band 2 threshold), the bounds
-    force it in and the best point found inside them is returned instead, flagged as forced."""
+    changes the curves there (χ² above the far fit's, or above that of the best point found inside
+    them, by more than the band 2 threshold), the bounds force it in and that point is returned
+    instead, flagged as forced."""
     inside = _nearest_inside(search, far_fit.parameters)
     if inside == dict(far_fit.parameters):
         return far_fit, far_score, False
     moved = search.fit_free(inside, {})
     moved_score = grid_score(moved) if moved is not None else math.inf
-    if moved is not None and moved_score <= far_score + threshold:
+    # Not needed there either: no better than the far fit, nor than the best layout found inside.
+    limit = min(far_score, grid_score(best) if best is not None else math.inf) + threshold
+    if moved is not None and moved_score <= limit:
         return moved, moved_score, False
     if best is not None:
         return best, grid_score(best), True
@@ -736,7 +739,9 @@ def fit_neural(
         message = chosen.message
     else:
         # With Δ held, the far fit has band 2 at that Δ with m2/m1 = 1: it is not one band alone.
-        if best is not None and not forced and "band_offset_k" in held_out:
+        if forced:
+            reason = NestedOpenReason("bounds_hold_band", bands=(2,))
+        elif best is not None and "band_offset_k" in held_out:
             reason = NestedOpenReason("band_2_not_needed")
         for name in held_out:
             statuses[name] = "not_determined"

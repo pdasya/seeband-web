@@ -508,6 +508,8 @@ export const SESSION_STRINGS = {
         "The bands that the data do not need could not be fitted inside their bounds. The values are the fit without them, with these bands on their bounds.",
       "The fit ended outside the bounds or changed a held value, so its values are not shown":
         "The fit ended outside its bounds or changed a held value, so its values are not shown. Your start values stay.",
+      "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so the values are not shown":
+        "E_F ended outside its bounds, which limit μ(300 K) during the fit. Widen them, or use μ(300 K) as the parameter. Your start values stay.",
       "The start values do not fit the bounds.":
         "The start values do not fit the bounds.",
       "The model gave values that are not finite during the fit.":
@@ -644,6 +646,10 @@ export const SESSION_STRINGS = {
       openReasons: {
         notNeeded: (symbols: readonly string[]) =>
           `Band 2 is not needed, so ${symbols.join(" and ")} ${symbols.length === 1 ? "has" : "have"} no meaning here.`,
+        boundsHoldBands: (bands: readonly number[]) =>
+          bands.length === 1
+            ? `Band ${bands.join()} is not needed, but its bounds keep it close enough to change the curves.`
+            : `Bands ${bands.join(" and ")} are not needed, but their bounds keep them close enough to change the curves.`,
         notChecked: (symbols: readonly string[]) =>
           `${symbols.join(" and ")}: range not checked. The best fit is one of the starting layouts; refining did not improve it.`,
         toSearchEdge: (symbol: string, searched: string) =>

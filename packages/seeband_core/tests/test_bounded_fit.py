@@ -3,7 +3,12 @@
 from types import SimpleNamespace
 
 import pytest
-from seeband_core.bounded_fit import OUTSIDE_BOUNDS, broken_limits, fit_within_bounds
+from seeband_core.bounded_fit import (
+    FERMI_OUTSIDE_BOUNDS,
+    OUTSIDE_BOUNDS,
+    broken_limits,
+    fit_within_bounds,
+)
 from seeband_core.model_interface import Bounds, FitRequest, FitResult, IterationUpdate
 
 START = {"gap": 1.0, "mass": 2.0, "A": 5.0}
@@ -41,6 +46,12 @@ def test_a_result_that_breaks_a_limit_fails_with_the_start_values(changes):
     assert result.parameters == START
     assert result.parameter_status == {"gap": "not_assessed", "mass": "held", "A": "not_assessed"}
     assert result.at_bounds == () and result.diagnostics is None
+
+
+def test_a_fermi_energy_past_its_bounds_says_what_they_limit():
+    request = FitRequest("mode", {}, {"fermi_energy": 0.0}, {"fermi_energy": Bounds(-1.0, 1.0)})
+    result = fit_within_bounds(_model(FitResult({"fermi_energy": 2.0}, "converged")), request)
+    assert result.status == "failed" and result.message == FERMI_OUTSIDE_BOUNDS
 
 
 def test_a_failed_fit_keeps_its_own_message():

@@ -10,14 +10,17 @@ from seeband_core.model_interface import (
     Bounds,
     CurveRequest,
     FitRequest,
+    FitResult,
     Measurement,
 )
 from seeband_core.nested_grid import GAPS_EV, K_PER_EV, adaptive_grid, grid_window
 from seeband_core.nested_three_band_fit import (
     NESTED_THREE_BAND_REFUSAL,
+    NOT_INSIDE_BOUNDS,
     _cut,
     _Frame,
     _NestedRun,
+    _Placed,
 )
 from seeband_core.three_band_model import ThreeBandModel
 
@@ -260,6 +263,8 @@ def test_unneeded_bands_go_as_far_as_the_bounds_let_them():
         ({"level": (-1.0, 1.0)}, 0.85),
         # Band 3 is kept 0.1 eV above band 2, and its bound holds band 1 as well.
         ({"b3": (0.2, 0.7)}, 0.6),
+        # No room left for E_F under its bound: band 1 goes as near as band 2's bound allows.
+        ({"b2": (0.8, 1.6), "level": (0.0, 0.9)}, 0.8),
     ],
 )
 def test_an_unneeded_band_1_keeps_what_is_measured_from_it_inside_the_bounds(bounds, gap_ev):
@@ -277,10 +282,24 @@ def test_an_unneeded_band_1_keeps_what_is_measured_from_it_inside_the_bounds(bou
     assert not broken_limits(run.request, inside)
 
 
+def test_bands_that_cannot_be_fitted_inside_the_bounds_fail_there(monkeypatch):
+    def refuse(*_):
+        raise ValueError("no start")
+
+    run = _nested(STRUCTURE, 0, False, b2=(0.1, 0.4))
+    monkeypatch.setattr(run, "run", refuse)
+    far = TRUTH | {"b2.edge_offset_k": 2 * K_PER_EV, "b3.edge_offset_k": -2 * K_PER_EV}
+    placed = _Placed([], {}, True, FitResult(far, "converged"), 10.0, 5.0)
+    run.place_inside(placed, {})
+    assert placed.chosen.status == "failed" and placed.chosen.message == NOT_INSIDE_BOUNDS
+    assert run.message(placed, []) == NOT_INSIDE_BOUNDS
+    assert not broken_limits(run.request, placed.chosen.parameters)
+
+
 def test_an_unneeded_band_its_bounds_hold_in_sight_is_said_so():
     # Band 2 is not needed (0.65 eV away), but its bounds allow at most 0.2 eV.
     bounds = dict(BOUNDS) | {"b2.edge_offset_k": Bounds(0.1 * K_PER_EV, 0.2 * K_PER_EV)}
-    request = _request(bounds=bounds)
+    request = _request(bounds=bounds, wall_clock_limits=False)
     request = dataclasses.replace(
         request, start=dict(request.start) | {"b2.edge_offset_k": 0.15 * K_PER_EV}
     )
@@ -288,5 +307,7 @@ def test_an_unneeded_band_its_bounds_hold_in_sight_is_said_so():
     assert result.status == "not_determined"
     assert result.message.startswith("Band 2 is not needed, but its bounds keep it close enough")
     assert not broken_limits(request, result.parameters)
+    reason = result.diagnostics.engine.nested.open_reason
+    assert reason.reason == "bounds_hold_band" and reason.bands == (2,)
     # Band 3's place was found beside a band 2 the data do not have.
     assert result.parameter_status["b3.edge_offset_k"] == "not_determined"

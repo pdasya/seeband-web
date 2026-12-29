@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 OUTSIDE_BOUNDS = (
     "The fit ended outside the bounds or changed a held value, so its values are not shown"
 )
+# Explicit DPB with E_F(0) as its input fits μ(300 K) within E_F's bounds, so E_F can end past them.
+FERMI_OUTSIDE_BOUNDS = (
+    "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so"
+    " the values are not shown"
+)
 # A bound reached through a logarithm or a change of parameters is met within rounding.
 ROUNDING = 1e-9
 
@@ -63,11 +68,15 @@ def fit_within_bounds(
     if result.status != "failed":
         # Names only: a value could tell of the measurements.
         logger.error("A %s fit broke the limits of %s", request.fit_mode, ", ".join(broken))
+        level_only = broken == ["fermi_energy"] and "fermi_energy" not in request.held
+        message: str | None = FERMI_OUTSIDE_BOUNDS if level_only else OUTSIDE_BOUNDS
+    else:
+        message = result.message
     return dataclasses.replace(
         result,
         parameters=dict(request.start),
         status="failed",
-        message=result.message if result.status == "failed" else OUTSIDE_BOUNDS,
+        message=message,
         parameter_errors={},
         at_bounds=(),
         parameter_status={

@@ -815,7 +815,8 @@ class EngineReport:
 
 @dataclass(frozen=True)
 class NestedOpenReason:
-    """Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.
+    """Why a nested fit left band places not determined: Δ and m2/m1 of explicit DPB from the
+    neural net, for every reason; TPB and Kane + parabolic give `bounds_hold_band` only.
 
     `band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.
     `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
@@ -827,9 +828,12 @@ class NestedOpenReason:
     `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
     inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
     offset (K) and mass ratio.
+    `bounds_hold_band`: the data do not need `bands` (from 1), but the bounds keep them close enough
+    to change the curves.
     """
 
     reason: Literal[
+        "bounds_hold_band",
         "band_2_not_needed",
         "range_not_checked",
         "range_to_search_edge",
@@ -840,6 +844,7 @@ class NestedOpenReason:
     ]
     parameter: str | None = None
     checked: tuple[float, float] | None = None
+    bands: tuple[int, ...] | None = None
     layout: Mapping[str, float] = field(default_factory=dict)
 
 

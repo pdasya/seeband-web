@@ -87,6 +87,14 @@ describe("notDeterminedNote", () => {
 
   test.each<[Schema<"NestedOpenReason">, string]>([
     [
+      { reason: "bounds_hold_band", bands: [2] },
+      "Band 2 is not needed, but its bounds keep it close enough to change the curves.",
+    ],
+    [
+      { reason: "bounds_hold_band", bands: [2, 3] },
+      "Bands 2 and 3 are not needed, but their bounds keep them close enough to change the curves.",
+    ],
+    [
       { reason: "band_2_not_needed" },
       "Band 2 is not needed, so Δ and m₂/m₁ have no meaning here.",
     ],

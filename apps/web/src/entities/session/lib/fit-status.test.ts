@@ -149,6 +149,10 @@ describe("fitFailureText", () => {
       "Your start values stay",
     ],
     [
+      "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so the values are not shown",
+      "Widen them, or use μ(300 K)",
+    ],
+    [
       "The bands that the data do not need could not be fitted inside their bounds: the values are the fit without them, with these bands put on their bounds, not fitted there",
       "with these bands on their bounds",
     ],

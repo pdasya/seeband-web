@@ -34,6 +34,7 @@ from seeband_core.model_interface import (
     IterationCallback,
     IterationUpdate,
     NestedGrid,
+    NestedOpenReason,
     ParameterStatus,
     Quantity,
 )
@@ -755,7 +756,7 @@ class _NestedRun:
             edges, ratios = self.limits(0, layout, far)
             low, high = self.user_range("fermi_energy")
             room = min(LEVEL_ROOM_EV * K_PER_EV, (high - low) / 2)
-            level = _overlap(edges, (fermi - high + room, fermi - low - room))
+            level = (fermi - high + room, fermi - low - room)
             mass = frame.anchor_mass(parameters)
             if not self.held_m1:
                 low, high = self.user_range("b1.mass_me")
@@ -763,7 +764,8 @@ class _NestedRun:
                 ratios = both if both[0] <= both[1] else ratios
             edge, ratio = layout[0]
             layout[0] = (
-                _into(edge, level if level[0] <= level[1] else edges),
+                # Where the bounds of the bands leave E_F no room, the place nearest to it.
+                _into(_into(edge, level), edges),
                 _into(ratio, ratios),
             )
             if not self.held_m1:
@@ -799,6 +801,11 @@ class _NestedRun:
             best = None
         best = best if best is not None and math.isfinite(grid_score(best)) else None
         limit = placed.chosen_score + self.threshold(placed.chosen_score, len(placed.kept))
+        if len(unneeded) == self.n_bands - 1 == 1:
+            # With one other band, its grid lay inside the bounds and is compared with too.
+            found = first[unneeded[0]].best()
+            score = grid_score(found) if found is not None else math.inf
+            limit = min(limit, score + self.threshold(score, 1))
         if best is None or grid_score(best) > limit:
             placed.forced = tuple(unneeded)
             best = self.best_inside(
@@ -874,7 +881,23 @@ class _NestedRun:
         # What the search held, not the user, is free in the answer.
         released = set(chosen.held) - set(request.held)
         _not_known(statuses, request.held, {n for n in released if statuses.get(n) == "held"})
-        return _Windows(statuses, searched, window_ranges, window_open, unbracketed, reported)
+        return _Windows(
+            statuses,
+            self.ranges_inside(searched),
+            self.ranges_inside(window_ranges),
+            window_open,
+            unbracketed,
+            reported,
+        )
+
+    def ranges_inside(self, ranges: Mapping[str, Range]) -> dict[str, Range]:
+        """Ranges of parameters within the user's bounds: a grid taken while band 1 was far is
+        reported from its place in the answer, which can shift its ends past them."""
+        inside = {}
+        for name, (low, high) in ranges.items():
+            user = self.user_range(name)
+            inside[name] = (_into(low, user), _into(high, user))
+        return inside
 
     def band_window(
         self,
@@ -1019,6 +1042,11 @@ class _NestedRun:
                 bands=self.n_bands,
                 settled=placed.settled,
                 bands_searched=tuple(sorted(b + 1 for b in frame.others)),
+                open_reason=(
+                    NestedOpenReason("bounds_hold_band", bands=tuple(b + 1 for b in placed.forced))
+                    if placed.forced and chosen.status != "failed"
+                    else None
+                ),
             )
             engine = diagnostics.engine
             if engine is not None:

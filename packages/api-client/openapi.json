@@ -20551,6 +20551,7 @@
           "reason": {
             "type": "string",
             "enum": [
+              "bounds_hold_band",
               "band_2_not_needed",
               "range_not_checked",
               "range_to_search_edge",
@@ -20593,6 +20594,20 @@
             ],
             "title": "Checked"
           },
+          "bands": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
           "layout": {
             "additionalProperties": {
               "type": "number"
@@ -20606,7 +20621,7 @@
           "reason"
         ],
         "title": "NestedOpenReason",
-        "description": "Why a nested explicit DPB fit from the neural net left Δ and m2/m1 not determined.\n\n`band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.\n`range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²\nprofile was run. The next three stop at the first profile that gives no end of the range, that\nof `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the\nedge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it\nfor every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`\nhad a fit without a result.\n`lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit\ninside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band\noffset (K) and mass ratio."
+        "description": "Why a nested fit left band places not determined: Δ and m2/m1 of explicit DPB from the\nneural net, for every reason; TPB and Kane + parabolic give `bounds_hold_band` only.\n\n`band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.\n`range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²\nprofile was run. The next three stop at the first profile that gives no end of the range, that\nof `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the\nedge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it\nfor every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`\nhad a fit without a result.\n`lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit\ninside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band\noffset (K) and mass ratio.\n`bounds_hold_band`: the data do not need `bands` (from 1), but the bounds keep them close enough\nto change the curves."
       },
       "NetRange": {
         "properties": {

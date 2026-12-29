@@ -9,7 +9,7 @@
   models a bound that cuts the grid is searched itself, and bounds between two grid values no
   longer stop the fit with an error. Every fit is now checked at the end: one that would leave the
   bounds or change a held value fails with a message and keeps the start values. This also fails
-  old sessions with E_F(0) as the input where E_F leaves its bounds, as those bound μ(300 K). While
+  old sessions with E_F(0) as the input where E_F leaves its bounds, as those bound μ(300 K), and says so. While
   a fit runs, the fields keep the last values inside the bounds when the search tries a band out
   of sight. SPB and SKB results do not change.
 

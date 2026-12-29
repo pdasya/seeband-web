@@ -180,6 +180,12 @@ VB_CB = BandStructure(("vb", "cb"), (4, 4), ("kane", "parabolic"))
         (_n_type_with_the_other_band_1(), VB_CB, {"b2.edge_offset_k": (0.1, 0.4)}),
         # The level's bounds limit where the unneeded band 1 can go too.
         (_n_type_with_the_other_band_1(), VB_CB, {"fermi_energy": (0.2, 1.0)}),
+        (
+            _n_type_with_the_other_band_1()
+            | {"b2.edge_offset_k": 0.83 * K_PER_EV, "fermi_energy": 0.86 * K_PER_EV},
+            VB_CB,
+            {"b2.edge_offset_k": (0.8, 1.6), "fermi_energy": (0.0, 0.9)},
+        ),
     ],
 )
 def test_a_fit_ends_inside_the_users_bounds(truth, structure, bounds_ev):
@@ -204,3 +210,7 @@ def test_a_fit_ends_inside_the_users_bounds(truth, structure, bounds_ev):
     assert result.diagnostics.engine.nested is not None
     assert not broken_limits(request, result.parameters)
     assert not any(broken_limits(request, u.parameters) for u in updates)
+    # The truth lies inside, so no bound may hold the unneeded band in sight.
+    assert result.diagnostics.engine.nested.open_reason is None
+    for name, (low, high) in result.diagnostics.engine.nested.searched.items():
+        assert request.bounds[name].lower <= low <= high <= request.bounds[name].upper
