@@ -99,8 +99,8 @@ class ConvertedFermiEnergy(BaseModel):
 
     mu_300_k: float = Field(
         description="The chemical potential at 300 K, in K from the edge of the band, or of "
-        "band 1. Keep every digit: with E_F in a gap (n = p) a rounded value is a real doping, which can "
-        "change the sign of S at low temperature."
+        "band 1. Keep every digit: with E_F in a gap (n = p) a rounded value is a real doping, "
+        "which can change the sign of S at low temperature."
     )
     mu_300_k_per_fermi_energy: float | None = Field(
         default=None,
