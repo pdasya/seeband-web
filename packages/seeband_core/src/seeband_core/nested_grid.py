@@ -26,6 +26,11 @@ GAPS_EV = (0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45, 0.65, 0.9, 1.3)
 SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)
 # Mass ratio m2/m1 of single-valley masses.
 RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
+# The TPB and Kane + parabolic grids go on past these to the user's bounds: over overlapping bands
+# (negative gaps) and far places, coarsely, as the curves change little from one to the next.
+WIDE_GAPS_EV = (-1.0, -0.4, -0.15, -0.05, *GAPS_EV, 2.0)
+WIDE_SHIFTS_EV = (-1.0, -0.45, *SHIFTS_EV, 1.3)
+WIDE_RATIOS = (0.03, *RATIOS, 30.0)
 # The room, eV, a level near its bound leaves when a far band that sets its zero, or its edge, is
 # moved inside the bounds.
 LEVEL_ROOM_EV = 0.1

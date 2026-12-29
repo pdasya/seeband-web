@@ -41,15 +41,15 @@ from seeband_core.model_interface import (
 from seeband_core.nested_grid import (
     FAR_EV,
     FAR_LEVEL_EV,
-    GAPS_EV,
     K_PER_EV,
     LEVEL_ROOM_EV,
     POINT_BUDGET_S,
     POINT_STARTS,
-    RATIOS,
     REFINE_MOVES,
     REFINE_STARTS,
-    SHIFTS_EV,
+    WIDE_GAPS_EV,
+    WIDE_RATIOS,
+    WIDE_SHIFTS_EV,
     BandFit,
     adaptive_grid,
     carries_with_majority,
@@ -121,10 +121,10 @@ class _Frame:
     def grid(self, band: int, layout: Layout, far: set[int]) -> list[float]:
         """The band's edges from the anchor on its grid, K. A band of the anchor's type is shifted
         from the anchor; a band of the other type lies a gap beyond the edge of the anchor's type
-        nearest the gap among the bands placed in `layout` (not `far`), so it never overlaps it."""
+        nearest the gap among the bands placed in `layout` (not `far`), or overlaps it."""
         if self.types[band] == self.types[self.anchor]:
             # Deeper into its own band is down for a VB, up for a CB.
-            return [self.side(band) * d * K_PER_EV for d in SHIFTS_EV]
+            return [self.side(band) * d * K_PER_EV for d in WIDE_SHIFTS_EV]
         kind = self.types[self.anchor]
         edges = [
             layout[j][0]
@@ -132,13 +132,7 @@ class _Frame:
             if j != band and j not in far and self.types[j] == kind
         ]
         reference = max(edges) if kind == "vb" else min(edges)
-        return [reference + self.side(band) * g * K_PER_EV for g in GAPS_EV]
-
-    def overlap(self, layout: Layout, far: set[int]) -> bool:
-        placed = [j for j in range(self.bands) if j not in far]
-        cb = [layout[j][0] for j in placed if self.types[j] == "cb"]
-        vb = [layout[j][0] for j in placed if self.types[j] == "vb"]
-        return bool(cb and vb and min(cb) < max(vb))
+        return [reference + self.side(band) * g * K_PER_EV for g in WIDE_GAPS_EV]
 
     def far(self, band: int) -> float:
         return self.side(band) * FAR_EV * K_PER_EV
@@ -286,8 +280,8 @@ def _into(value: float, limits: Range) -> float:
 
 
 def _cut(nodes: list[float], limits: Range) -> list[float]:
-    """The grid nodes within the limits, with each limit that cuts the grid, or that lies past it
-    while no node is left, as a node of its own. Never empty."""
+    """The grid nodes within the limits, and the limits themselves: the grid ends exactly on them.
+    Never empty."""
     lower, upper = limits
     if lower > upper:
         return nodes[:1]
@@ -295,12 +289,8 @@ def _cut(nodes: list[float], limits: Range) -> list[float]:
     ends = [
         end
         for end in (lower, upper)
-        if math.isfinite(end)
-        and (not kept or min(nodes) < end < max(nodes))
-        and all(abs(end - n) > 1e-6 * max(abs(n), 1e-3) for n in kept)
+        if math.isfinite(end) and all(abs(end - n) > 1e-6 * max(abs(n), 1e-3) for n in kept)
     ]
-    if not ends:
-        return kept
     return sorted({*kept, *ends}, reverse=nodes[0] > nodes[-1])
 
 
@@ -425,7 +415,7 @@ class _NestedRun:
 
     def grids(self, band: int, layout: Layout, far: set[int]) -> tuple[list[float], list[float]]:
         request = self.request
-        edges, ratios = self.frame.grid(band, layout, far), list(RATIOS)
+        edges, ratios = self.frame.grid(band, layout, far), list(WIDE_RATIOS)
         if self.anchor == 0:
             if _offset(band) in request.held:
                 edges = [float(request.start[_offset(band)])]
@@ -566,7 +556,7 @@ class _NestedRun:
         def evaluate(i: int, k: int) -> float:
             layout = dict(fixed) | {band: (edges[i], ratios[k])}
             values = self.values_at(base.parameters, layout, depth, m_anchor)
-            if frame.overlap(layout, far) or not self.within_bounds(layout, far):
+            if not self.within_bounds(layout, far):
                 infeasible.add((i, k))
                 return math.inf
             level = self.level_bounds(layout, far)
@@ -613,7 +603,7 @@ class _NestedRun:
     ) -> FitResult | None:
         """The two-step fit from a grid point with the boxed bands' offsets and ratios free within
         their grid neighbours (as a box in TPB's parameters). None if the refined layout leaves a
-        band's box (a relabelling of two like bands) or makes the bands overlap."""
+        band's box (a relabelling of two like bands)."""
         request, frame = self.request, self.frame
         layout, _ = frame.from_parameters(point.parameters)
         # The parameters that carry a boxed band's place: its own offset and ratio, or, for band 1
@@ -636,7 +626,7 @@ class _NestedRun:
         except ValueError:
             return None
         found, _ = frame.from_parameters(refined.parameters)
-        if frame.overlap(found, far) or not _inside_boxes(found, boxes):
+        if not _inside_boxes(found, boxes):
             return None
         return refined
 
@@ -967,8 +957,8 @@ class _NestedRun:
         names = _anchor_names(self.frame, band)
         window = score_window(placed.chosen_score, max(self.n_points - 2 - 2 * found.placed, 1))
         near = [r for r in found.rows if r[2] <= window]
-        # A window next to a skipped grid point (outside the bounds, or overlapping bands) is
-        # open there: the grid cannot say the χ² rises beyond it.
+        # A window next to a skipped grid point (outside the bounds) is open there: the grid
+        # cannot say the χ² rises beyond it.
         index = {(found.edges.index(r[0]), found.ratios.index(r[1])) for r in near}
         skipped = [
             (i, k, di, dk)

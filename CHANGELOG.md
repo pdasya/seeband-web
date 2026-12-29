@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: DPB, TPB and Kane + parabolic fits search the band offsets and mass ratios over
+  the whole bounds set in Parameters. Until now they cut them without saying so, to gaps of 0 (TPB
+  and Kane + parabolic 0.03) to 1.3 eV, 0.7 eV into the band and 0.2 eV the other way for bands of
+  one type, and mass ratios of 0.1 to 10. With the default bounds a fit can now end on overlapping
+  bands or on a mass ratio past 10, so narrow the bounds where the sample rules them out. Results
+  of SPB and SKB do not change.
+
 - Core and web: a fit's answer never leaves the bounds set in Parameters. TPB and Kane + parabolic
   returned a band that the data do not need 2 eV away, whatever its bounds; it now goes as far as
   the bounds of its offset, its mass ratio and E_F allow, and where it still changes the curves

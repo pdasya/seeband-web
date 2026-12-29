@@ -1094,6 +1094,13 @@ A held value stays exactly as entered, and a fitted value ends inside its
 bounds; a fit that would break either fails with a message and keeps the start
 values. An unlocked start value is only a start, and the fit can leave it.
 
+The band offsets and mass ratios of DPB, TPB and Kane + parabolic are searched
+over their whole bounds in Parameters, so "at bound" means a bound set there.
+The default bounds are wide: a valence and a conduction band may overlap
+(Δ < 0), and a mass ratio may reach 0.01 or 100. A layout far from any
+[typical value](#typical-values) can then fit S as well as a physical one;
+narrow the bounds where it can be ruled out.
+
 To ask whether S (and $R_H$) need a band, the DPB, TPB and Kane + parabolic fits
 compare with the same bands and this one 2 eV away, out of sight. A band that is
 not needed is then put as far away as the bounds of its offset, its mass ratio
@@ -1311,7 +1318,9 @@ In explicit DPB with S and ρ, another neural net proposes where band 2 lies fro
 measured curves, and each proposal starts the same two-step fit. The net only chooses
 the starts: the fit, its χ² and whether band 2 is kept are the model's own. No other
 search runs behind it, so a second layout that fits as well is seen only if a proposal
-lands near it; Δ and m₂/m₁ are then not determined.
+lands near it; Δ and m₂/m₁ are then not determined. The
+fit moves on from the best starts step by step, so it can miss a layout that lies inside the
+bounds but far from every proposal.
 
 ## Input data
 
