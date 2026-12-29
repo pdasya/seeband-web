@@ -1515,7 +1515,8 @@ export interface components {
          *     m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the
          *     band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
          *     E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
-         *     impurities keep the start's weights, and held weights keep their value. Band masses that only
+         *     impurities keep the start's weights, held weights keep their value, and where the bounds exclude
+         *     an equal weight the S step takes the nearest allowed one. Band masses that only
          *     set n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1
          *     alone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural
          *     start net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one

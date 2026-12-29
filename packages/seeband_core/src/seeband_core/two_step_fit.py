@@ -271,7 +271,7 @@ def _with_user_values(
     on_iteration: IterationCallback | None, request: FitRequest, equal: Mapping[str, float]
 ) -> IterationCallback | None:
     """The S step's feed with the start values in place of the equal weights that lie outside the
-    user's bounds: S is fitted with those, as G = 0, but nothing has been fitted for them yet."""
+    user's bounds, as G = 0 does: S is fitted with it, but nothing has been fitted for G yet."""
     outside = {
         n: float(request.start[n])
         for n, v in equal.items()
@@ -290,7 +290,8 @@ def _equal_weights_start(
     """The S step's equal weights. Weights the user holds keep their value in both steps; a held
     crossover sets its group's. Where the user's bounds leave out an equal weight, the nearest one
     they allow; for crossovers, S depends on their being equal and not on the value, so the nearest
-    one that every bound of the group allows, if there is one."""
+    one that the bounds of all fitted ones allow, if there is one. A held one may be a band the
+    search put out of reach, so the fitted ones agree among themselves first."""
     equal = {
         n: v
         for n, v in equal_weights(mode_id, request.scattering).items()
@@ -302,7 +303,7 @@ def _equal_weights_start(
             if held and n in equal:
                 equal[n] = float(values[held[0]])
         limits = [request.bounds[n] for n in group if n in equal and n in request.bounds]
-        if limits and not held:
+        if limits:
             # Sorted: where the bounds share no value, one between them, clipped to each below.
             low, high = sorted((max(b.lower for b in limits), min(b.upper for b in limits)))
             equal |= {n: min(max(equal[n], low), high) for n in group if n in equal}

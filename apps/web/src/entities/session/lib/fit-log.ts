@@ -210,7 +210,15 @@ const engineSteps = (
   if (grid !== null && grid !== undefined) {
     return [start, ...nestedSteps(engine, grid)];
   }
-  const symbols = [...fitted].map(parameterSymbol).join(", ");
+  // A two-step fit holds what S found while the other curves set the rest.
+  const fromS =
+    engine.band_parameters_from === "seebeck"
+      ? (engine.conditional_on ?? []).filter((name) => fitted.has(name))
+      : [];
+  const symbols = [...fitted]
+    .filter((name) => !fromS.includes(name))
+    .map(parameterSymbol)
+    .join(", ");
   const quantities = Object.keys(engine.errors).map(quantitySymbol).join(", ");
 
   return [
@@ -220,6 +228,14 @@ const engineSteps = (
     },
     ...(message.includes(NOT_SEARCHED)
       ? [{ title: log.notSearched, text: log.notSearchedText }]
+      : []),
+    ...(fromS.length > 0
+      ? [
+          {
+            title: log.stage(quantitySymbol("seebeck")),
+            text: log.finds(fromS.map(parameterSymbol).join(", ")),
+          },
+        ]
       : []),
     { title: log.joint(quantities), text: log.finds(symbols) },
   ];
