@@ -135,6 +135,9 @@ const withUnit = (value: number, unit: string): string => {
 const OFFSET_SLOPE = "band_offset_slope";
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
 const DOS_MASS = "dos_mass_1";
+/** The row of the derived chemical potential at 0 K. */
+const LEVEL_AT_0_K = "derived_mu_0_k";
+const LEVEL = "mu_300_k";
 // The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
 const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
 const NOT_FOUND: readonly FoundStatus[] = [
@@ -285,6 +288,30 @@ const dosMassRow = (
     : null;
 };
 
+// μ at 0 K of a fit filled by μ at 300 K. A held μ is the value entered, but the bands around it
+// were fitted, so the level is still a result.
+const levelRow = (
+  mode: Schema<"FitModeResponse">,
+  fit: FitState,
+): ParameterRow | null => {
+  const level = fit.status === "done" ? fit.result.derived_mu_0_k : undefined;
+  const parameter = mode.parameters.find(({ name }) => name === LEVEL);
+
+  return level === undefined || level === null || parameter === undefined
+    ? null
+    : {
+        name: LEVEL_AT_0_K,
+        symbol: text.levelSymbol,
+        value: withUnit(
+          shownValue(parameter, coreToDisplay(parameter, level)),
+          parameter.display_unit,
+        ),
+        bounds: "",
+        atBound: false,
+        status: { kind: "derived" },
+      };
+};
+
 export const parameterRows = ({
   mode,
   scattering,
@@ -317,7 +344,11 @@ export const parameterRows = ({
   const rows = visibleParameters(mode, scattering).map((parameter) =>
     parameterRow(parameter, context),
   );
-  const more = [slopeRow(selection), dosMassRow(rows, fit, selection)];
+  const more = [
+    slopeRow(selection),
+    levelRow(mode, fit),
+    dosMassRow(rows, fit, selection),
+  ];
 
   return [...rows, ...more.filter((row) => row !== null)];
 };
@@ -480,6 +511,7 @@ export const resultRows = ({
       valleysOf === null ? null : formatNumber(valleysOf),
     ),
     [OFFSET_SLOPE]: slopeText.slopeMeaning,
+    [LEVEL_AT_0_K]: text.levelMeaning,
   };
   const rows: ResultRow[] = parameterRows({
     mode,

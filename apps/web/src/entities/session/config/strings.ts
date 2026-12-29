@@ -561,6 +561,8 @@ export const SESSION_STRINGS = {
     dosMassSymbol: "m_DOS",
     dosMassMeaning: (valleys: string | null) =>
       `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
+    levelSymbol: "μ(0 K)",
+    levelMeaning: "chemical potential at 0 K, derived from the fit",
     degeneracyMeaning: "band degeneracies",
     degeneracyOf: (band: 1 | 2) =>
       `band degeneracies ${band === 1 ? "N₁" : "N₂"}`,
