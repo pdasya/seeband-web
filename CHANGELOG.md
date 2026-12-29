@@ -4,7 +4,8 @@
 
 - Core: TPB and Kane + parabolic curves, fits, band diagrams, doping sweeps and start values accept
   the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the same
-  doping. A fit with it, in any model, also gives the chemical potential at 0 K, which is E_F, as a
+  doping. Where electrons and holes compete as the majority carriers of a nested fit, both are
+  fitted, and the result says when S cannot tell them apart. A fit with it, in any model, also gives the chemical potential at 0 K, which is E_F, as a
   result. The site and the API still use E_F for these models, and no result there changes.
 
 - Core: SPB and SKB curves, fits, band diagrams, doping sweeps, start values and the SPB estimate

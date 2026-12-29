@@ -87,10 +87,13 @@ D of light doping beside a small gap is the small difference of two larger carri
 rounded μ(300 K) stands for a slightly different doping, and below about 100 K the sign of S can
 then change. E_F keeps the digits of that doping.
 
-Beside n = p, bands of both types with a few electrons or a few holes can fit S almost equally well.
-A fit in E_F rarely crosses between them, as the whole gap gives n = p. The nested search in
-μ(300 K) therefore fits each grid point on the side of the carrier type that S shows, and repeats a
-refinement that crossed with μ held to that side, taking the lower χ² of S (and R_H).
+Near n = p, bands of both types with a few electrons or a few holes can fit S almost equally well,
+and S need not have the sign of the majority carriers: lighter minority carriers can outweigh them,
+more so with a small gap and no low-temperature data. A fit in E_F rarely crosses between the types,
+as the whole gap gives n = p. The nested search in μ(300 K) can. Where it meets the type that S does
+not show, it is run again with μ held at each grid point to the type S shows, and the lower χ² of S
+(and R_H), with the usual cost of a band, decides. Where both types fit within the χ² window, μ is
+"not determined" and the message says so. This second search takes about as long as the first.
 
 ## μ at 0 K as a result
 

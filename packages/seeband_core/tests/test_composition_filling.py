@@ -19,6 +19,7 @@ from seeband_core.band_composition import (
     ParabolicBand,
     chemical_potentials,
     compensated_potential,
+    lone_band_starts,
     net_excess,
     zero_kelvin_potential,
 )
@@ -350,7 +351,7 @@ def test_equal_carriers_of_both_types_are_found():
         compensated_potential(BandComposition((ParabolicBand("b1", "cb"),), None, 1.0, mu_300_k=0))
 
 
-def _nested_run(two_step) -> tuple[_NestedRun, dict[str, float]]:
+def _nested_run(level: str = "mu_300_k") -> tuple[_NestedRun, dict[str, float]]:
     """A nested KPB run on p-type S, and a start with few holes."""
     start = _by_potential("kpb", -100.0)
     request = _fit_request(
@@ -360,54 +361,110 @@ def _nested_run(two_step) -> tuple[_NestedRun, dict[str, float]]:
         held={"b2.weight", "kane_gap_ev"},
         band_parameters_from="nested",
     )
-    frame = _Frame(("vb", "cb"), 0, False, "mu_300_k")
+    frame = _Frame(("vb", "cb"), 0, False, level)
     structural = {"b2.edge_offset_k", "b2.mass_ratio"}
-    return _NestedRun(request, two_step, None, frame, structural), start
+    return _NestedRun(request, None, None, frame, structural), start
 
 
-def test_the_grid_keeps_the_carrier_type_of_the_seebeck_coefficient():
-    run, start = _nested_run(None)
+def test_the_second_search_keeps_the_type_of_the_seebeck_coefficient():
+    run, start = _nested_run()
     user = {"mu_300_k": BOUNDS["mu_300_k"]}
-    cut = run.of_majority_type(user, start)
-    composition = registry.get("kpb").composition(STRUCTURES["kpb"], start)
-    middle = compensated_potential(composition)
-    assert cut == {"mu_300_k": Bounds(user["mu_300_k"].lower, middle)}
+    middle = compensated_potential(registry.get("kpb").composition(STRUCTURES["kpb"], start))
+    assert run.of_s_type(user, start) == {"mu_300_k": Bounds(user["mu_300_k"].lower, middle)}
     # Bounds that leave out n = p stay as the user set them.
     narrow = {"mu_300_k": Bounds(-3000.0, middle - 100.0)}
-    assert run.of_majority_type(narrow, start) == narrow
+    assert run.of_s_type(narrow, start) == narrow
 
-
-@pytest.mark.parametrize("chi2_again, taken", [(1.0, "again"), (3.0, "first")])
-def test_a_refinement_that_changes_the_carrier_type_is_repeated(monkeypatch, chi2_again, taken):
-    """Beside n = p a few electrons and a few holes can fit S almost equally well."""
-    calls = []
-
-    def two_step(request: FitRequest) -> FitResult:
-        limits = request.bounds["mu_300_k"]
-        first = not calls
-        calls.append(limits)
-        # The first fit ends among electrons, the second on the cut at n = p.
-        mu = 3000.0 if first else limits.upper
+    def stopped(mu: float) -> FitResult:
         return FitResult(
-            parameters=dict(request.start) | {"mu_300_k": mu},
+            parameters=start | {"mu_300_k": mu},
             status="converged",
-            message="first" if first else "again",
-            at_bounds=() if first else ("mu_300_k",),
-            parameter_status={"mu_300_k": "estimated" if first else "at_bound"},
+            at_bounds=("mu_300_k",),
+            parameter_status={"mu_300_k": "at_bound"},
         )
 
-    scores = {"first": 2.0, "again": chi2_again}
-    monkeypatch.setattr(nested_three_band_fit, "grid_score", lambda fit: scores[fit.message])
-    run, start = _nested_run(two_step)
-    user = {"mu_300_k": BOUNDS["mu_300_k"]}
-    found = run.refined_of_majority_type(start, set(), {}, user)
-    assert found.message == taken
-    assert calls[0] == user["mu_300_k"]
-    assert calls[1].upper < 3000.0
-    # The cut is not a bound the user set.
-    assert found.at_bounds == ()
-    if taken == "again":
-        assert found.parameter_status["mu_300_k"] == "not_determined"
+    # A stop at n = p is no bound of the user's; one at the user's bound is.
+    result = run.off_the_cut(stopped(middle))
+    assert (result.at_bounds, result.status) == ((), "not_determined")
+    assert result.parameter_status["mu_300_k"] == "not_determined"
+    at_user = stopped(user["mu_300_k"].lower)
+    assert run.off_the_cut(at_user) is at_user
+
+
+def test_only_the_other_type_in_the_potential_asks_for_a_second_search():
+    for level, mu, expected in (
+        ("mu_300_k", -1000.0, False),
+        ("mu_300_k", 3000.0, True),
+        ("fermi_energy", 3000.0, False),
+    ):
+        run, start = _nested_run(level)
+        run.note_type(FitResult(parameters=start | {"mu_300_k": mu}, status="converged"))
+        assert run.other_type is expected
+
+
+def test_a_nested_fit_finds_holes_whose_seebeck_coefficient_is_negative():
+    """Light electrons outweigh heavier holes in S from 300 K up, although p > n."""
+    structure = BandStructure(("cb", "vb"), (6, 4), ("parabolic", "kane"))
+    truth = {
+        "mu_300_k": -1187.0,
+        "b1.mass_me": 0.2,
+        "b2.edge_offset_k": -0.15 * EV_IN_K,
+        "b2.mass_ratio": 5.0,
+        "b2.weight": 1.0,
+        "kane_gap_ev": 0.3,
+        "A": 5e4,
+    }
+    start = truth | {"mu_300_k": 100.0, "b2.edge_offset_k": -0.25 * EV_IN_K, "b2.mass_ratio": 2.0}
+    curves = _curves("kpb", truth, 300.0, 750.0, "_s_rho", points=10, band_structure=structure)
+    assert (curves["seebeck_v_per_k"] < 0).all()
+    request = replace(
+        _fit_request(
+            "kpb", truth, start, held={"b2.weight", "kane_gap_ev"}, band_parameters_from="nested"
+        ),
+        band_structure=structure,
+        measurements={q: Measurement(T, curves[name]) for q, name in KEYS.items()},
+    )
+    result = registry.get("kpb").fit(request)
+    for name in ("mu_300_k", "b2.edge_offset_k", "b2.mass_ratio"):
+        assert result.parameters[name] == pytest.approx(truth[name], rel=0.02)
+
+
+def test_a_fit_says_when_the_seebeck_coefficient_leaves_the_type_open(monkeypatch):
+    """Two searches of equal χ² with different carrier types: neither is preferred silently."""
+    run, start = _nested_run()
+    scores = {-1000.0: 1.0, 3000.0: 1.05}
+
+    def nested_fit(nested: _NestedRun) -> tuple[FitResult, float]:
+        mu = -1000.0 if nested.one_type else 3000.0
+        nested.other_type = not nested.one_type
+        result = FitResult(
+            parameters=start | {"mu_300_k": mu},
+            status="converged",
+            parameter_status={"mu_300_k": "estimated"},
+        )
+        return result, scores[mu]
+
+    monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
+    monkeypatch.setattr(
+        nested_three_band_fit, "grid_score", lambda fit: scores[fit.parameters["mu_300_k"]]
+    )
+    result = registry.get("kpb").fit(run.request)
+    assert result.parameters["mu_300_k"] == -1000.0
+    assert result.status == "not_determined"
+    assert result.parameter_status["mu_300_k"] == "not_determined"
+    assert nested_three_band_fit.BOTH_TYPES_FIT in result.message
+
+
+def test_a_band_alone_starts_with_carriers_from_the_potential():
+    """μ below a conduction edge still gives it carriers, so each lone band keeps that depth."""
+    gap, depth, reach = 3481.0, -802.0, 800.0
+    starts = lone_band_starts(
+        (-1.0, 1.0), gap + depth, gap, (-2.0 * EV_IN_K, 2.0 * EV_IN_K), (-3e4, 3e4), reach, True
+    )
+    level, _ = starts[1]
+    assert -level == pytest.approx(depth)
+    level, edge = starts[2]
+    assert level - edge == pytest.approx(depth)
 
 
 def test_a_start_is_placed_in_the_majority_band():

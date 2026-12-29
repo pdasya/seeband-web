@@ -314,8 +314,12 @@ def compensated_potential(composition: BandComposition) -> float:
     # Beyond every edge one type outnumbers the other, but for a much heavier band of it.
     low, high = float(composition.edges_k.min()), float(composition.edges_k.max())
     width = REFERENCE_TEMPERATURE_K
-    while charge(low - width) > 0 or charge(high + width) < 0:
+    for _ in range(128):
+        if charge(low - width) <= 0 <= charge(high + width):
+            break
         width *= 2
+    else:
+        raise mm.ChemicalPotentialError(REFERENCE_TEMPERATURE_K, "compensation bracket failed")
     return float(brentq(charge, low - width, high + width, xtol=1e-6, rtol=1e-12))
 
 
@@ -1223,9 +1227,11 @@ def lone_band_starts(
     fermi_bounds_k: tuple[float, float] | None,
     offset_bounds_k: tuple[float, float],
     temperature_k: float,
+    thermal: bool = False,
 ) -> dict[int, tuple[float, float]]:
     """The 0 K Fermi energy and band 2's edge offset that start a subset fit of each band of two
-    alone, by band number; a band is missing where the bounds cannot take the other band
+    alone, by band number (`thermal`: μ at 300 K in its place, which gives a band carriers from
+    either side of its edge); a band is missing where the bounds cannot take the other band
     `DISTANT_BAND_REACH`·T out of reach. The band kept takes the larger filling of the two, so that
     a start whose carriers sit in the other band does not become an intrinsic one with E_F in the
     gap."""
@@ -1237,17 +1243,18 @@ def lone_band_starts(
         return min(max(value, bounds[0]), bounds[1])
 
     fermi = fermi_energy_k
-    if fermi_bounds_k is not None and filling > 0:
+    if fermi_bounds_k is not None and (thermal or filling > 0):
         fermi = clamp(s1 * filling, fermi_bounds_k)
     edge = subset_edge(fermi, s2, *offset_bounds_k, temperature_k)
     # A band 1 kept with no carriers at 0 K and E_F held could never fill: no subset then. Where
     # E_F (band 1 alone) or the offset (band 2 alone) is free, the subset fit can fill it.
-    if edge is not None and (fermi_bounds_k is not None or s1 * fermi > 0):
+    if edge is not None and (thermal or fermi_bounds_k is not None or s1 * fermi > 0):
         found[1] = (fermi, edge)
     if fermi_bounds_k is not None:
         fermi = clamp(-s1 * SUBSET_REACH * temperature_k, fermi_bounds_k)
         if -s1 * fermi >= DISTANT_BAND_REACH * temperature_k:
-            kept = fermi - s2 * filling if filling > 0 else edge_offset_k + fermi - fermi_energy_k
+            filled = thermal or filling > 0
+            kept = fermi - s2 * filling if filled else edge_offset_k + fermi - fermi_energy_k
             found[2] = (fermi, clamp(kept, offset_bounds_k))
     return found
 
