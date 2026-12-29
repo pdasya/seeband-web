@@ -465,6 +465,13 @@ def test_the_other_carrier_type_is_fitted_where_it_competes(met_chi2, short_chi2
     assert run.may_fit(result, other, short) is expected
 
 
+@pytest.mark.parametrize("chi2, expected", [(200.0, True), (900.0, False)])
+def test_a_short_fit_that_crosses_back_may_still_show_a_poor_result(chi2, expected):
+    run, start = _nested_run()
+    result = _found(start, -1000.0, 900.0)
+    assert run.may_fit(result, "n", _found(start, -900.0, chi2)) is expected
+
+
 def test_a_fit_in_the_fermi_energy_compares_no_carrier_types():
     run, start = _nested_run("fermi_energy")
     assert run.other_type(_found(start, 3000.0)) is None
@@ -517,6 +524,46 @@ def test_a_second_search_out_of_time_leaves_the_first_result_and_says_so(monkeyp
     result = registry.get("kpb").fit(run.request)
     assert result.parameters["mu_300_k"] == 3000.0
     assert "carrier type p did not finish" in result.message
+
+
+def test_a_short_fit_is_compared_when_the_second_search_runs_out_of_time(monkeypatch):
+    run, start = _nested_run()
+
+    def nested_fit(nested: _NestedRun) -> FitResult:
+        if nested.keep_type is not None:
+            raise OutOfTimeError
+        return _found(start, 3000.0, 500.0)
+
+    short = _found(start, -1000.0, status="not_determined")
+    monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
+    monkeypatch.setattr(_NestedRun, "short_fit", lambda *_: short)
+    result = registry.get("kpb").fit(run.request)
+    assert (result.parameters["mu_300_k"], result.status) == (-1000.0, "not_determined")
+    assert "only a single fit of it was compared" in result.message
+
+
+def test_a_second_search_without_a_result_is_said(monkeypatch):
+    run, start = _nested_run()
+
+    def nested_fit(nested: _NestedRun) -> FitResult:
+        found = _found(start, 3000.0)
+        return found if nested.keep_type is None else replace(found, status="failed")
+
+    monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
+    monkeypatch.setattr(_NestedRun, "short_fit", lambda *_: None)
+    result = registry.get("kpb").fit(run.request)
+    assert result.parameters["mu_300_k"] == 3000.0
+    assert "carrier type p had no result" in result.message
+
+
+@pytest.mark.parametrize("side", [-0.005, 0.005])
+def test_a_tie_at_equal_carriers_does_not_depend_on_rounding(side):
+    run, start = _nested_run()
+    middle = compensated_potential(registry.get("kpb").composition(STRUCTURES["kpb"], start))
+    fits = {"n": _found(start, 3000.0), "p": _found(start, middle + side, 1.5)}
+    result = better_of_types(run.request, fits, "n")
+    assert result.status == "not_determined"
+    assert len(result.diagnostics.engine.alternatives) == 1
 
 
 def test_a_second_search_that_leaves_its_carrier_type_may_improve_the_first(monkeypatch):

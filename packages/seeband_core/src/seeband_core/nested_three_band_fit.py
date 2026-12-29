@@ -31,6 +31,7 @@ from seeband_core.both_carrier_types import (
     NESTED_LIMIT_S,
     OutOfTimeError,
     chi2_of_all_data,
+    clearly_better,
     not_compared,
 )
 from seeband_core.carrier_type import carrier_type_from_seebeck
@@ -268,16 +269,21 @@ def fit_nested_bands(
     # rarely crosses between the types: over the whole gap it gives n = p.
     kept = _NestedRun(request, two_step, on_iteration, frame, structural, keep_type=other)
     kept.iteration, kept.began = free.iteration, free.began
+    second: FitResult | None
     try:
         second = _nested_fit(kept)
     except OutOfTimeError:
-        kept.report_result(result)
-        return not_compared(result, other, basis="the two types are not compared")
+        second = None
     for fit in (second, short):
         _add_fit(request, fits, fit, own, other)
     chosen = fits[own]
     if other in fits:
         chosen = better_of_types(request, fits, "n" if free.n_type else "p")
+    if second is None:
+        basis = "only a single fit of it" if other in fits else "no fit of it"
+        chosen = not_compared(chosen, other, basis=f"{basis} was compared")
+    elif other not in fits:
+        chosen = not_compared(chosen, other, "had no result", "the two types are not compared")
     kept.report_result(chosen)
     return chosen
 
@@ -519,14 +525,19 @@ class _NestedRun:
 
     def may_fit(self, result: FitResult, other: CarrierType, short: FitResult | None) -> bool:
         """Whether the `other` type may fit as well as `result`: S shows it, a fit with it came
-        within the χ² window of `result`, or the `short` fit has it and came near."""
+        within the χ² window of `result`, or the `short` fit came near, or left the type but found
+        `result` to be far from the best. Also with no time left, so that the result says so."""
         dof = self.structure_dof()
         best = grid_score(result)
         if (other == "n") == self.n_type or self.best_of_type[other] <= score_window(best, dof):
             return True
+        if self.out_of_time():
+            return True
         # A search that followed S may never have looked at the other type.
-        if short is None or not has_type(self.request, short.parameters, other):
+        if short is None or short.status == "failed":
             return False
+        if not has_type(self.request, short.parameters, other):
+            return clearly_better(self.request, result, short, 2 * self.n_bands) is short
         of_s = grid_score(short)
         if of_s > score_window(best, dof, EXPLORE_WIDTHS):
             return False
@@ -539,6 +550,11 @@ class _NestedRun:
         )
         return chi2_of_all_data(short) <= of_all
 
+    def out_of_time(self) -> bool:
+        """Whether a second search would pass the server's time limit, which loses the first."""
+        elapsed = time.perf_counter() - self.began
+        return self.request.wall_clock_limits and elapsed > NESTED_LIMIT_S
+
     def structure_dof(self) -> int:
         return max(self.n_points - 2 * self.n_bands, 1)
 
@@ -547,7 +563,7 @@ class _NestedRun:
         kept free in the user's bounds; one the data do not need stays far away. None if no place
         is free or no band in sight is of that type."""
         engine = None if result.diagnostics is None else result.diagnostics.engine
-        if engine is None or engine.nested is None:
+        if engine is None or engine.nested is None or self.out_of_time():
             return None
         kept = {number - 1 for number in engine.nested.bands_kept}
         in_sight = {self.frame.types[band] for band in (self.anchor, *kept)}
@@ -588,8 +604,8 @@ class _NestedRun:
             cut = bounds_of_type(self.request, box[self.level], values, carrier)
             result = self.run(values, held, starts, {**box, self.level: cut})
             moved = bounds_of_type(self.request, box[self.level], result.parameters, carrier)
-            stopped = self.level in result.at_bounds and moved != cut
-            if has_type(self.request, result.parameters, carrier) and not stopped:
+            stopped = self.level in result.at_bounds
+            if moved == cut or has_type(self.request, result.parameters, carrier) and not stopped:
                 break
             values = result.parameters
         return result
@@ -704,10 +720,8 @@ class _NestedRun:
 
     def report(self, result: FitResult, score: float, label: str) -> None:
         self.iteration += 1
-        if self.keep_type is not None and self.request.wall_clock_limits:
-            # The first search has a result, which the server's time limit would lose.
-            if time.perf_counter() - self.began > NESTED_LIMIT_S:
-                raise OutOfTimeError
+        if self.keep_type is not None and self.out_of_time():
+            raise OutOfTimeError
         if self.on_iteration is None:
             return
         layout, _ = self.frame.from_parameters(result.parameters)

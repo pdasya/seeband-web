@@ -86,18 +86,23 @@ def without_cut(request: FitRequest, result: FitResult) -> FitResult:
 
 
 def improved(request: FitRequest, result: FitResult, candidate: FitResult) -> FitResult:
-    """`candidate`, a fit off the grid, where it is clearly better than the grid's `result` of the
-    same carrier type. What the grid could not determine stays not determined."""
+    """`candidate`, another fit of the same carrier type, where it is clearly better than `result`,
+    and by the search's own threshold where it needs more bands. What `result` could not determine
+    stays not determined."""
     if candidate.status == "failed":
         return result
     if result.status == "failed":
         return candidate
     if clearly_better(request, result, candidate, _band_parameters(request)) is not candidate:
         return result
+    grid, own = _nested(result), _nested(candidate)
+    if grid is not None and own is not None and len(own.bands_kept) > len(grid.bands_kept):
+        if grid_score(result) - grid_score(candidate) <= own.chi2_threshold:
+            return result
     statuses: dict[str, ParameterStatus] = dict(candidate.parameter_status)
     statuses.update({n: s for n, s in result.parameter_status.items() if s == "not_determined"})
-    diagnostics, grid = candidate.diagnostics, _nested(result)
-    if diagnostics is not None and diagnostics.engine is not None and grid is not None:
+    diagnostics = candidate.diagnostics
+    if own is None and diagnostics is not None and diagnostics.engine and grid is not None:
         window = {
             name: (min(low, candidate.parameters[name]), max(high, candidate.parameters[name]))
             for name, (low, high) in grid.window.items()
@@ -145,10 +150,10 @@ def better_of_types(
 ) -> FitResult:
     """The better of a fit with each carrier type, `of_s` being the one S shows."""
     other: CarrierType = "p" if of_s == "n" else "n"
-    # The comparison reads the types from n − p.
+    # The comparison reads the types from the sign of n − p, which rounding sets at n = p.
     first, second = (
-        replace(fit, net_electron_density_per_m3=_excess(request, fit))
-        for fit in (fits[of_s], fits[other])
+        replace(fits[kind], net_electron_density_per_m3=1.0 if kind == "n" else -1.0)
+        for kind in (of_s, other)
     )
     chosen = better_type(request, first, second, other, _band_parameters(request))
     if chosen.net_electron_density_per_m3 is None:
@@ -156,7 +161,3 @@ def better_of_types(
         rival = second if chosen.parameters == first.parameters else first
         chosen = _with_both_windows(chosen, rival)
     return replace(chosen, net_electron_density_per_m3=None)
-
-
-def _excess(request: FitRequest, result: FitResult) -> float:
-    return net_excess(composition_of(request.fit_mode, request.band_structure, result.parameters))
