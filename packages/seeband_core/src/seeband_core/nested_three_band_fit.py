@@ -343,6 +343,7 @@ def _anchor(request: FitRequest, types: tuple[str, ...], n_type: bool) -> int:
     return anchor
 
 
+SINGLE_FIT = "A single fit found the bands, not the search, so their places are not determined"
 # How often a fit held to one carrier type follows n = p of the bands it moved.
 CUT_REPEATS = 3
 Range = tuple[float, float]
@@ -543,10 +544,16 @@ class _NestedRun:
 
     def short_fit(self, result: FitResult, carrier: CarrierType) -> FitResult | None:
         """One fit of `carrier` type from `result`, with the places of the bands that `result`
-        keeps free in the user's bounds. None if it keeps no place free."""
-        fixed = set(result.held) | set(self.request.held)
-        moved = {name for name in self.structural - fixed if name in self.request.bounds}
-        if not moved:
+        kept free in the user's bounds; one the data do not need stays far away. None if no place
+        is free or no band in sight is of that type."""
+        engine = None if result.diagnostics is None else result.diagnostics.engine
+        if engine is None or engine.nested is None:
+            return None
+        kept = {number - 1 for number in engine.nested.bands_kept}
+        in_sight = {self.frame.types[band] for band in (self.anchor, *kept)}
+        names = {name for band in kept for name in _anchor_names(self.frame, band)}
+        moved = {name for name in names - set(self.request.held) if name in self.request.bounds}
+        if not moved or ("cb" if carrier == "n" else "vb") not in in_sight:
             return None
         box = {name: self.request.bounds[name] for name in (*moved, self.level)}
         held = (self.structural - moved) | set(result.held)
@@ -554,10 +561,18 @@ class _NestedRun:
             fit = self.run_of_type(result.parameters, held, REFINE_STARTS, box, carrier)
         except ValueError:
             return None
-        # What only this fit kept fixed is not known.
+        # What only this fit kept fixed is not known, nor whether the bands fit elsewhere as well.
         statuses: dict[str, ParameterStatus] = dict(fit.parameter_status)
-        _not_known(statuses, self.request.held, {n for n in held if statuses.get(n) == "held"})
-        return dataclasses.replace(fit, parameter_status=statuses, held=result.held)
+        unknown = moved | {n for n in held if statuses.get(n) == "held"}
+        _not_known(statuses, self.request.held, unknown)
+        converged = fit.status == "converged"
+        return dataclasses.replace(
+            fit,
+            status="not_determined" if converged else fit.status,
+            message=SINGLE_FIT if converged else fit.message,
+            parameter_status=statuses,
+            held=result.held,
+        )
 
     def run_of_type(
         self,

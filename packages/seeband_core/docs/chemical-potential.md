@@ -93,7 +93,7 @@ more so with a small gap and no low-temperature data. A fit in E_F rarely crosse
 as the whole gap gives n = p. The nested search in μ(300 K) can (`composition_carrier_types.py`).
 Where its result has the type that S does not show, or a fit with the other type came within the χ²
 window, the search runs again with μ at each grid point held to the other type. A short fit of the
-other type from the result, with the same bands free, also calls for the second search if its χ² of S
+other type from the result, with only the bands it kept free, also calls for the second search if its χ² of S
 comes within three window widths and, where S does not favour it, that of all data too. If one of
 these fits crosses n = p, it counts for the type it ends on. A fit clearly better than another of its
 type, by the same two χ², replaces it. After 120 s the second search stops, and the result says that the types were not compared. The two results are
