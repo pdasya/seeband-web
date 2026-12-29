@@ -30,7 +30,8 @@ RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # moved inside the bounds.
 LEVEL_ROOM_EV = 0.1
 # A band of the majority type this many k_B·T_max behind the level, or the majority edge, holds
-# about e⁻⁵ of its carriers. Nearer, it takes a share of σ that S need not show, as A makes up for it.
+# about e⁻⁵ of its carriers. Nearer, it takes a share of σ that S need not show, as A makes up for
+# it.
 CARRYING_REACH = 5.0
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 0
