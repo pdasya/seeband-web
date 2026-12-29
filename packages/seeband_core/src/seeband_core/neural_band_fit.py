@@ -8,7 +8,8 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 2. Proposals: the request's own start and `SAMPLES` net samples, turned into band offset, mass
    ratio, filling and B; for VB + CB also from the other branch (no net carriers, or bands
    touching) where the net is unsure of it. The search range is the user's bounds: a proposal
-   outside them goes onto the nearest one.
+   outside them goes onto the nearest one, and a few layouts are added where no proposal is within
+   reach of a refinement.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
 4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
@@ -359,6 +360,23 @@ class _Search:
                 for o in out
             ):
                 out.append(c)
+        return out + self._spread(out)
+
+    def _spread(self, found: list[dict[str, float]]) -> list[dict[str, float]]:
+        """Layouts that leave no part of the search range farther from a start than a refinement
+        can move, along Δ and along m2/m1: the net's proposals can all lie at one end of it."""
+        first, out = found[0], []
+        moves = REFINE_MOVES + 1
+        if (b := self.box.get("band_offset_k")) is not None:
+            places = [c["band_offset_k"] for c in found]
+            for offset in _uncovered(places, (b.lower, b.upper), moves * LOCAL_EV * K_PER_EV):
+                out.append({"band_offset_k": offset, "mass_ratio": first["mass_ratio"]})
+        if (b := self.box.get("mass_ratio")) is not None:
+            logs = [math.log(c["mass_ratio"]) for c in found]
+            span = (math.log(b.lower), math.log(b.upper))
+            for log_ratio in _uncovered(logs, span, moves * math.log(LOCAL_FACTOR)):
+                ratio = min(max(math.exp(log_ratio), b.lower), b.upper)
+                out.append({"band_offset_k": first["band_offset_k"], "mass_ratio": ratio})
         return out
 
     def _own_seed(self, cand: Mapping[str, float]) -> tuple[dict[str, float], float, float] | None:
@@ -519,6 +537,18 @@ class _Search:
         if not determined:
             return False, _span(pool, window, self.box), reason
         return True, (ranges, {name: (False, False) for name in ranges}), None
+
+
+def _uncovered(places: list[float], span: tuple[float, float], reach: float) -> list[float]:
+    """Places to add so that every point of `span` lies within `reach` of one."""
+    covered, upper = span
+    added = []
+    for place in (*sorted(places), math.inf):
+        while covered < min(place - reach, upper):
+            added.append(min(covered + reach, upper))
+            covered += 2 * reach
+        covered = max(covered, place + reach)
+    return added
 
 
 def _layout(result: FitResult) -> dict[str, float]:

@@ -18,6 +18,9 @@ from seeband_core.nested_grid import K_PER_EV, WIDE_GAPS_EV, adaptive_grid, grid
 from seeband_core.nested_three_band_fit import (
     NESTED_THREE_BAND_REFUSAL,
     NOT_INSIDE_BOUNDS,
+    Search,
+    _cell,
+    _connected,
     _cut,
     _Frame,
     _NestedRun,
@@ -343,3 +346,36 @@ def test_an_unneeded_band_its_bounds_hold_in_sight_is_said_so():
     assert reason.reason == "bounds_hold_band" and reason.bands == (2,)
     # Band 3's place was found beside a band 2 the data do not have.
     assert result.parameter_status["b3.edge_offset_k"] == "not_determined"
+
+
+def test_a_window_with_a_separate_valley_is_not_one_region():
+    edges, ratios = [0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 4.0]
+    found = Search([], None, edges, ratios, set(), 0)
+    cell = _cell(found, (0.5, 1.5))
+    assert cell == {(0, 0), (0, 1), (1, 0), (1, 1)}
+    assert _cell(found, (1.0, 4.0)) == {(1, 2)}
+    assert _connected(set(), cell)
+    assert _connected({(1, 1), (2, 2), (3, 2)}, cell)
+    assert not _connected({(1, 1), (3, 2)}, cell)
+
+
+def test_a_missing_ratio_bound_puts_no_zero_on_the_grid():
+    # Band 1 placed from band 2: its ratio is the inverse of band 2's, here without bounds.
+    structure = BandStructure(("vb", "cb", "cb"), (1, 1, 1))
+    run = _nested(structure, 1, True)
+    run.request = dataclasses.replace(run.request, bounds={})
+    layout = {0: (-2 * K_PER_EV, 1.0), 1: (0.0, 1.0), 2: (2 * K_PER_EV, 1.0)}
+    assert min(run.grids(0, layout, {0, 2})[1]) > 0
+
+
+def test_a_band_behind_a_kept_majority_band_is_out_of_sight():
+    # Band 2, kept, lies 2 eV above band 1 and holds the holes; band 3 is 2.2 eV below its edge.
+    run = _nested(BandStructure(("vb", "vb", "vb"), (4, 4, 4)), 0, False)
+    values = TRUTH | {
+        "b2.edge_offset_k": 2.0 * K_PER_EV,
+        "b3.edge_offset_k": -0.2 * K_PER_EV,
+        "b2.mass_ratio": 1.0,
+        "b3.mass_ratio": 1.0,
+        "fermi_energy": 2.2 * K_PER_EV,
+    }
+    assert not run.in_sight(values, [2])

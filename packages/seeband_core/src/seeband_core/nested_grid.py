@@ -20,7 +20,7 @@ FAR_EV = 2.0
 # While the level is measured from a band that is far away only for the search, its bounds do not
 # apply yet: it is searched at least this far, eV, from the majority edge.
 FAR_LEVEL_EV = 0.9
-# Gap between a valence and a conduction band, eV (no overlap).
+# Gap between a valence and a conduction band, eV.
 GAPS_EV = (0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.45, 0.65, 0.9, 1.3)
 # How much deeper band 2 lies than band 1 for two bands of one type, eV (negative: band 2 above).
 SHIFTS_EV = (-0.2, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7)

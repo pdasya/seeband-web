@@ -120,6 +120,17 @@ def test_the_search_range_is_the_users_bounds(bounds_ev):
     assert neural._Search(run).box == {"band_offset_k": offset, "mass_ratio": ratio}
 
 
+def test_starts_cover_the_search_range():
+    # Every proposal may lie at one end of the bounds; a refinement moves four steps of 0.1 eV.
+    assert neural._uncovered([1.5], (1.5, 2.5), 0.4) == pytest.approx([2.3])
+    assert neural._uncovered([0.0, 0.3], (-0.4, 0.7), 0.4) == []
+    span, places = (-3.0, 3.0), [0.1, 0.9]
+    everywhere = places + neural._uncovered(places, span, 0.4)
+    for x in np.linspace(*span, 601):
+        assert min(abs(x - place) for place in everywhere) <= 0.4 + 1e-9
+    assert all(span[0] <= place <= span[1] for place in everywhere)
+
+
 def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(monkeypatch):
     monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
     result = registry.get("dpb").fit(_request())

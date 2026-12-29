@@ -1095,7 +1095,9 @@ bounds; a fit that would break either fails with a message and keeps the start
 values. An unlocked start value is only a start, and the fit can leave it.
 
 The band offsets and mass ratios of DPB, TPB and Kane + parabolic are searched
-over their whole bounds in Parameters, so "at bound" means a bound set there.
+up to their bounds in Parameters, so "at bound" means a bound set there. The
+search is not dense, coarser the farther from the usual places of bands, so a
+narrow minimum there can be missed; narrower bounds are searched more closely.
 The default bounds are wide: a valence and a conduction band may overlap
 (Δ < 0), and a mass ratio may reach 0.01 or 100. A layout far from any
 [typical value](#typical-values) can then fit S as well as a physical one;
@@ -1318,9 +1320,8 @@ In explicit DPB with S and ρ, another neural net proposes where band 2 lies fro
 measured curves, and each proposal starts the same two-step fit. The net only chooses
 the starts: the fit, its χ² and whether band 2 is kept are the model's own. No other
 search runs behind it, so a second layout that fits as well is seen only if a proposal
-lands near it; Δ and m₂/m₁ are then not determined. The
-fit moves on from the best starts step by step, so it can miss a layout that lies inside the
-bounds but far from every proposal.
+lands near it; Δ and m₂/m₁ are then not determined. Where the bounds
+reach far beyond the proposals, a few evenly spaced starts are added.
 
 ## Input data
 
