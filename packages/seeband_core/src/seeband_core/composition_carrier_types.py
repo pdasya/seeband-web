@@ -22,6 +22,7 @@ from seeband_core.model_interface import (
 )
 
 Range = tuple[float, float]
+_AT_THE_CUT_K = 0.01
 
 
 def carrier_type(request: FitRequest, values: Mapping[str, float]) -> CarrierType:
@@ -43,6 +44,15 @@ def bounds_of_type(
     if middle is None or not user.lower < middle < user.upper:
         return user
     return Bounds(middle, user.upper) if carrier == "n" else Bounds(user.lower, middle)
+
+
+def has_type(request: FitRequest, values: Mapping[str, float], carrier: CarrierType) -> bool:
+    """Whether the bands of `values` have majority carriers `carrier`, or n = p to rounding."""
+    middle = _compensated(request, values)
+    if middle is None:
+        return carrier_type(request, values) == carrier
+    side = 1.0 if carrier == "n" else -1.0
+    return side * (values[POTENTIAL] - middle) >= -_AT_THE_CUT_K
 
 
 def without_cut(request: FitRequest, result: FitResult) -> FitResult:

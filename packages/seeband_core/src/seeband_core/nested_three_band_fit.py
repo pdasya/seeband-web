@@ -33,6 +33,7 @@ from seeband_core.composition_carrier_types import (
     better_of_types,
     bounds_of_type,
     carrier_type,
+    has_type,
     without_cut,
 )
 from seeband_core.model_interface import (
@@ -48,6 +49,7 @@ from seeband_core.model_interface import (
     Quantity,
 )
 from seeband_core.nested_grid import (
+    EXPLORE_WIDTHS,
     FAR_EV,
     FAR_LEVEL_EV,
     K_PER_EV,
@@ -245,17 +247,24 @@ def fit_nested_bands(
         return fit_off_grid(request, HELD_FROM_BAND_1, two_step, on_iteration)
     free = _NestedRun(request, two_step, on_iteration, frame, structural)
     result = _nested_fit(free)
-    other = free.type_to_compare(result)
+    other = free.other_type(result)
     if other is None:
+        return result
+    short = free.short_fit(result, other)
+    if not free.may_fit(result, other, short):
         return result
     # The two types lead the steps to different layouts, so they are all taken again. A fit in E_F
     # rarely crosses between the types: over the whole gap it gives n = p.
     kept = _NestedRun(request, two_step, on_iteration, frame, structural, keep_type=other)
     kept.iteration, kept.began = free.iteration, free.began
     try:
-        second = without_cut(request, _nested_fit(kept))
+        second = kept.not_worse_than(short, _nested_fit(kept))
     except OutOfTimeError:
+        kept.report_result(result)
         return not_compared(result, other, basis="the two types are not compared")
+    second = without_cut(request, second)
+    if second.status != "failed" and not has_type(request, second.parameters, other):
+        second = dataclasses.replace(second, status="failed")
     own: CarrierType = "p" if other == "n" else "n"
     chosen = better_of_types(request, {own: result, other: second}, "n" if free.n_type else "p")
     kept.report_result(chosen)
@@ -307,6 +316,8 @@ def _anchor(request: FitRequest, types: tuple[str, ...], n_type: bool) -> int:
     return anchor
 
 
+# How often a fit held to one carrier type follows n = p of the bands it moved.
+CUT_REPEATS = 3
 Range = tuple[float, float]
 Box = tuple[Range, Range]
 EVERYWHERE: Range = (-math.inf, math.inf)
@@ -470,20 +481,67 @@ class _NestedRun:
             kind = carrier_type(self.request, result.parameters)
             self.best_of_type[kind] = min(self.best_of_type[kind], score)
 
-    def type_to_compare(self, result: FitResult) -> CarrierType | None:
-        """The carrier type `result` does not have, where S shows it or a fit with it came within
-        the χ² window of `result`."""
-        if self.level != POTENTIAL or result.status == "failed":
+    def other_type(self, result: FitResult) -> CarrierType | None:
+        """The carrier type `result` does not have, where the structure has a band of it."""
+        structure = self.request.band_structure
+        if self.level != POTENTIAL or result.status == "failed" or structure is None:
             return None
-        own = carrier_type(self.request, result.parameters)
-        other: CarrierType = "p" if own == "n" else "n"
-        kind = "cb" if other == "n" else "vb"
-        if self.request.band_structure is None or kind not in self.request.band_structure.types:
+        other: CarrierType = "p" if carrier_type(self.request, result.parameters) == "n" else "n"
+        return other if ("cb" if other == "n" else "vb") in structure.types else None
+
+    def may_fit(self, result: FitResult, other: CarrierType, short: FitResult | None) -> bool:
+        """Whether the `other` type may fit as well as `result`: S shows it, a fit with it came
+        within the χ² window of `result`, or the `short` fit came near."""
+        dof = self.structure_dof()
+        best = grid_score(result)
+        if (other == "n") == self.n_type or self.best_of_type[other] <= score_window(best, dof):
+            return True
+        # A search that followed S may never have looked at the other type.
+        return short is not None and grid_score(short) <= score_window(best, dof, EXPLORE_WIDTHS)
+
+    def not_worse_than(self, short: FitResult | None, result: FitResult) -> FitResult:
+        """`result`, or the `short` fit where the grid was too coarse to find its valley."""
+        if short is None or short.status == "failed":
+            return result
+        window = score_window(grid_score(short), self.structure_dof())
+        return short if grid_score(result) > window else result
+
+    def structure_dof(self) -> int:
+        return max(self.n_points - 2 * self.n_bands, 1)
+
+    def short_fit(self, result: FitResult, carrier: CarrierType) -> FitResult | None:
+        """One fit of `carrier` type from `result`, with the places of the bands that `result`
+        keeps free in the user's bounds. None if it keeps no place free."""
+        fixed = set(result.held) | set(self.request.held)
+        moved = {name for name in self.structural - fixed if name in self.request.bounds}
+        if not moved:
             return None
-        near = score_window(grid_score(result), max(self.n_points - 2 * self.n_bands, 1))
-        if (other == "n") == self.n_type or self.best_of_type[other] <= near:
-            return other
-        return None
+        box = {name: self.request.bounds[name] for name in (*moved, self.level)}
+        held = (self.structural - moved) | set(result.held)
+        try:
+            return self.run_of_type(result.parameters, held, REFINE_STARTS, box, carrier)
+        except ValueError:
+            return None
+
+    def run_of_type(
+        self,
+        values: Mapping[str, float],
+        held: set[str],
+        starts: int,
+        box: Mapping[str, Bounds],
+        carrier: CarrierType,
+    ) -> FitResult:
+        """`run` with μ(300 K) held to `carrier`. The level of n = p moves with the bands, so a fit
+        that ends beyond it, or at the cut of other bands, is repeated from there."""
+        for _ in range(CUT_REPEATS):
+            cut = bounds_of_type(self.request, box[self.level], values, carrier)
+            result = self.run(values, held, starts, {**box, self.level: cut})
+            moved = bounds_of_type(self.request, box[self.level], result.parameters, carrier)
+            stopped = self.level in result.at_bounds and moved != cut
+            if has_type(self.request, result.parameters, carrier) and not stopped:
+                break
+            values = result.parameters
+        return result
 
     def report_result(self, result: FitResult) -> None:
         """The last update: the result, as the search before it may have ended on another fit."""
@@ -669,6 +727,7 @@ class _NestedRun:
                 self.counts["points"] += 1
                 self.report(result, score, f"grid {self.counts['points']}")
                 rows.append((edges[i], ratios[k], score, result))
+                self.note_type(result)
             return score
 
         by_point = adaptive_grid(len(edges), len(ratios), evaluate, dof)
@@ -677,7 +736,6 @@ class _NestedRun:
         moves = [REFINE_MOVES]
         for point in grid_valleys(by_point, dof):
             row = index[point]
-            self.note_type(row[3])
             boxes = {band: _neighbours(edges, ratios, row[0], row[1])}
             if joint is not None:
                 j_layout, _ = frame.from_parameters(row[3].parameters)
@@ -722,10 +780,12 @@ class _NestedRun:
         held = (set(extra) - set(bounds)) | (self.structural - set(bounds))
         level = self.level_bounds(layout, far)
         try:
-            refined = self.run(point.parameters, held, REFINE_STARTS, bounds | level)
-            if self.keep_type not in (None, carrier_type(request, refined.parameters)):
-                cut = self.point_level(layout, far, refined.parameters)
-                refined = self.run(point.parameters, held, REFINE_STARTS, bounds | cut)
+            if self.keep_type is None or not level:
+                refined = self.run(point.parameters, held, REFINE_STARTS, bounds | level)
+            else:
+                refined = self.run_of_type(
+                    point.parameters, held, REFINE_STARTS, bounds | level, self.keep_type
+                )
         except ValueError:
             return None
         self.note_type(refined)

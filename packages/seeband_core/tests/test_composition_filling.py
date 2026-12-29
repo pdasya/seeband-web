@@ -436,22 +436,41 @@ def test_a_search_for_one_carrier_type_is_cut_at_equal_carriers():
 
 
 @pytest.mark.parametrize(
-    "level, met, mu, expected",
+    "met_chi2, short_chi2, mu, expected",
     [
-        ("mu_300_k", (), -1000.0, None),
-        # S shows holes; electrons came close, or were far worse.
-        ("mu_300_k", ((3000.0, 2.0),), -1000.0, "n"),
-        ("mu_300_k", ((3000.0, 900.0),), -1000.0, None),
+        # S shows holes, and no fit with electrons came near.
+        (None, None, -1000.0, False),
+        (900.0, 900.0, -1000.0, False),
+        # The search met electrons, or only the short fit found them.
+        (2.0, None, -1000.0, True),
+        (900.0, 8.0, -1000.0, True),
         # The search ended on the type that S does not show.
-        ("mu_300_k", (), 3000.0, "p"),
-        ("fermi_energy", ((3000.0, 2.0),), 3000.0, None),
+        (None, None, 3000.0, True),
     ],
 )
-def test_the_other_carrier_type_is_fitted_where_it_competes(level, met, mu, expected):
-    run, start = _nested_run(level)
-    for other_mu, chi2 in met:
-        run.note_type(_found(start, other_mu, chi2))
-    assert run.type_to_compare(_found(start, mu)) == expected
+def test_the_other_carrier_type_is_fitted_where_it_competes(met_chi2, short_chi2, mu, expected):
+    run, start = _nested_run()
+    result = _found(start, mu)
+    other = run.other_type(result)
+    assert other == ("n" if mu < 0 else "p")
+    other_mu = 3000.0 if other == "n" else -1000.0
+    if met_chi2 is not None:
+        run.note_type(_found(start, other_mu, met_chi2))
+    short = None if short_chi2 is None else _found(start, other_mu, short_chi2)
+    assert run.may_fit(result, other, short) is expected
+
+
+def test_a_fit_in_the_fermi_energy_compares_no_carrier_types():
+    run, start = _nested_run("fermi_energy")
+    assert run.other_type(_found(start, 3000.0)) is None
+
+
+def test_a_short_fit_stands_where_the_grid_missed_its_valley():
+    run, start = _nested_run()
+    short, near, far = (_found(start, 3000.0, chi2) for chi2 in (1.0, 2.0, 50.0))
+    assert run.not_worse_than(short, near) is near
+    assert run.not_worse_than(short, far) is short
+    assert run.not_worse_than(None, far) is far
 
 
 def test_carrier_types_that_fit_equally_well_leave_what_differs_open():
@@ -486,16 +505,31 @@ def test_a_second_search_out_of_time_leaves_the_first_result_and_says_so(monkeyp
         return _found(start, 3000.0)
 
     monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
+    monkeypatch.setattr(_NestedRun, "short_fit", lambda *_: None)
     result = registry.get("kpb").fit(run.request)
     assert result.parameters["mu_300_k"] == 3000.0
     assert "carrier type p did not finish" in result.message
 
 
-def test_a_nested_fit_finds_holes_whose_seebeck_coefficient_is_negative():
+def test_a_second_search_that_leaves_its_carrier_type_is_not_compared(monkeypatch):
+    run, start = _nested_run()
+
+    def nested_fit(nested: _NestedRun) -> FitResult:
+        return _found(start, 3000.0, 1.0 if nested.keep_type is not None else 50.0)
+
+    monkeypatch.setattr(nested_three_band_fit, "_nested_fit", nested_fit)
+    monkeypatch.setattr(_NestedRun, "short_fit", lambda *_: None)
+    result = registry.get("kpb").fit(run.request)
+    assert result.diagnostics.engine.chi2 == 50.0
+
+
+# μ(300 K) of n = p is −516 K. With 1 % scatter and few holes, S alone also fits electrons.
+@pytest.mark.parametrize("mu, seed", [(-1187.0, None), (-816.2, 4)])
+def test_a_nested_fit_finds_holes_whose_seebeck_coefficient_is_negative(mu, seed):
     """Light electrons outweigh heavier holes in S from 300 K up, although p > n."""
     structure = BandStructure(("cb", "vb"), (6, 4), ("parabolic", "kane"))
     truth = {
-        "mu_300_k": -1187.0,
+        "mu_300_k": mu,
         "b1.mass_me": 0.2,
         "b2.edge_offset_k": -0.15 * EV_IN_K,
         "b2.mass_ratio": 5.0,
@@ -506,16 +540,24 @@ def test_a_nested_fit_finds_holes_whose_seebeck_coefficient_is_negative():
     start = truth | {"mu_300_k": 100.0, "b2.edge_offset_k": -0.25 * EV_IN_K, "b2.mass_ratio": 2.0}
     curves = _curves("kpb", truth, 300.0, 750.0, "_s_rho", points=10, band_structure=structure)
     assert (curves["seebeck_v_per_k"] < 0).all()
+    rng = np.random.default_rng(seed)
+    scatter = 0.0 if seed is None else 0.01
     request = replace(
         _fit_request(
             "kpb", truth, start, held={"b2.weight", "kane_gap_ev"}, band_parameters_from="nested"
         ),
         band_structure=structure,
-        measurements={q: Measurement(T, curves[name]) for q, name in KEYS.items()},
+        measurements={
+            q: Measurement(T, curves[name] * (1.0 + scatter * rng.standard_normal(len(T))))
+            for q, name in KEYS.items()
+        },
+        wall_clock_limits=False,
     )
     result = registry.get("kpb").fit(request)
     for name in ("mu_300_k", "b2.edge_offset_k", "b2.mass_ratio"):
-        assert result.parameters[name] == pytest.approx(truth[name], rel=0.02)
+        assert result.parameters[name] == pytest.approx(
+            truth[name], rel=0.02 if seed is None else 0.05
+        )
 
 
 def test_a_band_alone_starts_with_carriers_from_the_potential():
