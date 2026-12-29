@@ -981,17 +981,19 @@ def _reweight(
     deadline: float,
     on_step: Callable[[str], Callable[[float, np.ndarray], None]] | None = None,
 ) -> tuple[list[Solution], list[Solution], bool]:
-    """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
-    the best refined again while the budget lasts. Only the best is certified under the new σ."""
-    # Starts that ended in the lead's minimum go first: only the lead moves with the new σ, so its
-    # copies would stay behind and read as another minimum, or not, by the width of the bounds.
-    evaluations = sum(s.evaluations for s in solutions)
-    solutions = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
-    if not solutions:
-        return solutions, witnesses, False
+    """σ from the best solution's curves, in place in `sigma`; every distinct solution rescored with
+    it, and the best refined again while the budget lasts. Only the best is certified under the new
+    σ."""
+    # Starts that ended in one minimum are merged before σ changes: only the lead moves with the new
+    # σ, so its copies would stay behind and read as another minimum, or not, by the width of the
+    # bounds.
+    kept = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
+    if not kept:
+        return kept, witnesses, False
     # The lead takes over the evaluations of the copies, so that the fit still reports them all.
-    copies = evaluations - sum(s.evaluations for s in solutions)
-    solutions[0] = lead = replace(solutions[0], evaluations=solutions[0].evaluations + copies)
+    merged = sum(s.evaluations for s in solutions) - sum(s.evaluations for s in kept)
+    lead = replace(kept[0], evaluations=kept[0].evaluations + merged)
+    solutions = [lead, *kept[1:]]
     try:
         predicted = problem.predict(lead.values, None)
     except OutsideDomain:

@@ -104,9 +104,13 @@ def test_one_minimum_that_moves_with_its_errors_is_reported_once(width):
             "seebeck": v["a"] * 1e-6 * (few[subset["seebeck"]] if subset else few)
         },
     )
-    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8))
+    options = EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8)
+    outcome = run(problem, options)
     assert outcome.best is not None and outcome.best.status == "converged"
     assert outcome.alternatives == ()
+    one_start = run(problem, replace(options, starts=0))
+    assert one_start.best is not None
+    assert outcome.best.evaluations > one_start.best.evaluations, "merged starts still count"
 
 
 def test_starts_outside_the_domain_are_counted_and_skipped():
