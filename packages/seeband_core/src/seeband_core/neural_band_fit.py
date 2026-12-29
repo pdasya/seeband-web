@@ -22,8 +22,8 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 
 The net reads the structure under the base scattering law: it was trained without grain
 boundaries, which change S only through the bands' weights. The fit keeps the user's law. With no
-usable proposal from the net, only the request's start and the far fit remain, and the result says
-so.
+usable proposal from the net, only the request's start, the spread layouts and the far fit remain,
+and the result says so.
 """
 
 import dataclasses
@@ -64,6 +64,7 @@ from seeband_core.nested_band_fit import (
     _clipped,
     _majority,
     _NestedDpbRun,
+    held_inside,
 )
 from seeband_core.nested_grid import (
     K_PER_EV,
@@ -96,8 +97,8 @@ STRUCTURE = ("band_offset_k", "mass_ratio", "fermi_energy", "mu_300_k", "B", "m1
 # Δ and m2/m1: their ranges and whether each end is open.
 Window = tuple[dict[str, tuple[float, float]], dict[str, tuple[bool, bool]]]
 NO_NET = (
-    "The neural net gave no usable start: band 2 started from the current values and the fit of"
-    " one band only"
+    "The neural net gave no usable start: band 2 started from the current values, a few places"
+    " spread over its bounds and the fit of one band only"
 )
 FORCED_IN = (
     "Band 2 is not needed, but its bounds keep it close enough to change the curves: the values"
@@ -325,12 +326,11 @@ class _Search:
     def fit_free(self, start: Mapping[str, float], boxes: Mapping[str, Bounds]) -> FitResult | None:
         request = self.request
         held = request.held | ({"band_offset_k", "mass_ratio"} - set(boxes))
-        bounds = {k: v for k, v in request.bounds.items() if k not in held} | dict(boxes)
         step = dataclasses.replace(
             request,
             start=dict(start),
             held=frozenset(held),
-            bounds=bounds,
+            bounds=held_inside(dict(request.bounds) | dict(boxes), held, start),
             band_parameters_from="seebeck",
             starts=REFINE_STARTS,
             budget_s=self.run.point_budget,

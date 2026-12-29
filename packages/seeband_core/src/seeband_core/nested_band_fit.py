@@ -18,7 +18,7 @@ A held E_F(0) or μ(300 K) is fitted without the grid (`fit_off_grid`).
 import dataclasses
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 import numpy as np
 
@@ -115,6 +115,15 @@ def _majority(configuration: str, n_type: bool, offset: float) -> tuple[bool, fl
     if configuration == "cb_cb":
         return offset < 0, min(0.0, offset)
     return offset > 0, max(0.0, offset)
+
+
+def held_inside(
+    bounds: Mapping[str, Bounds], held: Collection[str], start: Mapping[str, float]
+) -> dict[str, Bounds]:
+    """The bounds of a fit that holds `held`. A held value keeps bounds that contain it: without
+    them it is checked against the mode's default bounds, which the user may have widened. One
+    outside them (a band placed far away) goes without."""
+    return {k: b for k, b in bounds.items() if k not in held or b.lower <= start[k] <= b.upper}
 
 
 def _inside(request: FitRequest, name: str, value: float) -> bool:
@@ -318,7 +327,7 @@ class _NestedDpbRun:
             request,
             start=dict(start),
             held=frozenset(self.point_held),
-            bounds={k: v for k, v in box.items() if k not in self.point_held},
+            bounds=held_inside(box, self.point_held, start),
             band_parameters_from="seebeck",
             starts=starts,
             budget_s=self.point_budget,
@@ -357,7 +366,7 @@ class _NestedDpbRun:
             request,
             start=dict(point.parameters),
             held=frozenset(held),
-            bounds={k: v for k, v in bounds.items() if k not in held},
+            bounds=held_inside(bounds, held, point.parameters),
             band_parameters_from="seebeck",
             starts=REFINE_STARTS,
             budget_s=self.point_budget,

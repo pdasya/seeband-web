@@ -8,7 +8,9 @@
   one type, and mass ratios of 0.1 to 10. With the default bounds a fit can now end on overlapping
   bands or on a mass ratio past 10, so narrow the bounds where the sample rules them out. TPB and Kane + parabolic
   call a band's place "not determined" also when another, separate layout fits S as well, or when
-  only E_F on its bound limits the place. Results of SPB and SKB do not change.
+  only E_F on its bound limits the place. Results of SPB and SKB do not change. An explicit DPB fit no
+  longer drops, without saying so, a held offset or mass ratio past the default bounds that the
+  bounds you set allow.
 
 - Core and web: a fit's answer never leaves the bounds set in Parameters. TPB and Kane + parabolic
   returned a band that the data do not need 2 eV away, whatever its bounds; it now goes as far as

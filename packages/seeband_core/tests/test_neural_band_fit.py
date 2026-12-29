@@ -135,7 +135,22 @@ def test_without_proposals_the_fit_starts_from_the_current_values_and_says_so(mo
     monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([], "a reason"))
     result = registry.get("dpb").fit(_request())
     assert result.message.startswith(neural.NO_NET + " (a reason)")
-    assert result.diagnostics.engine.nested.points == 1
+    # The current values and the layouts spread over the bounds of Δ, with m2/m1 held.
+    assert result.diagnostics.engine.nested.points == 9
+
+
+def test_a_held_value_past_the_default_bounds_is_fitted_within_the_users():
+    held = 150.0  # past the default upper bound of m2/m1
+    request = _request(truth=TRUTH | {"mass_ratio": held})
+    result = registry.get("dpb").fit(
+        dataclasses.replace(
+            request,
+            start=dict(request.start) | {"mass_ratio": held},
+            bounds=dict(request.bounds) | {"mass_ratio": Bounds(0.01, 1000.0)},
+        )
+    )
+    assert result.parameters["mass_ratio"] == held
+    assert result.diagnostics.engine.nested.points > 1
 
 
 def test_proposals_keep_the_held_and_bounded_values():
@@ -334,7 +349,8 @@ def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
     assert result.parameter_status["mass_ratio"] == statuses
     reason = result.diagnostics.engine.nested.open_reason
     assert (reason and reason.reason) == open_reason
-    assert result.diagnostics.engine.nested.points == 33
+    # 33 from the start and the net, the rest spread over the bounds.
+    assert result.diagnostics.engine.nested.points == 42
 
 
 @pytest.mark.parametrize(
