@@ -44,6 +44,7 @@ from seeband_core.model_interface import (
     FitRequest,
     FitResult,
     Measurement,
+    NestedGrid,
 )
 from seeband_core.nested_three_band_fit import _Frame, _NestedRun
 from seeband_core.smart_start import placed_start
@@ -486,6 +487,68 @@ def test_a_short_fit_replaces_a_clearly_worse_one_of_its_carrier_type():
     assert better.parameters["mu_300_k"] == 2900.0
     # What the grid left open does not become certain.
     assert (better.status, better.parameter_status) == ("not_determined", unsure)
+
+
+def _on_grid(result: FitResult, kept: tuple[int, ...], chi2: float) -> FitResult:
+    """`result` with the grid report of a search that kept the bands `kept`."""
+    grid = NestedGrid(
+        points=45,
+        refined=2,
+        band_2_kept=bool(kept),
+        chi2_far=100.0,
+        chi2_chosen=chi2,
+        chi2_threshold=9.0,
+        searched={},
+        window={"b2.mass_ratio": (1.4, 1.6)} if kept else {},
+        window_open={"b2.mass_ratio": (False, False)} if kept else {},
+        elapsed_s=0.0,
+        bands_kept=kept,
+    )
+    engine = replace(result.diagnostics.engine, nested=grid)
+    return replace(result, diagnostics=replace(result.diagnostics, engine=engine))
+
+
+@pytest.mark.parametrize("chi2, replaced", [(8.0, False), (12.0, True)])
+def test_a_fit_with_one_more_band_needs_the_threshold_of_the_search(chi2, replaced):
+    run, start = _nested_run()
+    without = _on_grid(_found(start, 3000.0, chi2), (), chi2)
+    with_band = _on_grid(_found(start, 2900.0, 1.0), (2,), 1.0)
+    result = improved(run.request, without, with_band)
+    assert result.parameters["mu_300_k"] == (2900.0 if replaced else 3000.0)
+    assert result.diagnostics.engine.nested.bands_kept == ((2,) if replaced else ())
+
+
+def test_a_short_fit_leaves_the_places_of_its_bands_open():
+    run, start = _nested_run()
+    run.run = lambda values, held, starts, box: _found(dict(values) | {"b2.mass_ratio": 3.0}, 3000)
+    short = run.short_fit(_on_grid(_found(start, -1000.0), (2,), 1.0), "n")
+    assert (short.status, short.parameter_status["b2.mass_ratio"]) == ("not_determined",) * 2
+    assert "A single fit found the bands" in short.message
+    assert short.diagnostics.engine.nested.window["b2.mass_ratio"] == (1.4, 3.0)
+    # Without a band beside it, the valence band alone gives no electrons.
+    alone = _on_grid(_found(start, -1000.0), (), 1.0)
+    assert run.short_fit(alone, "p" if run.frame.types[run.anchor] == "cb" else "n") is None
+
+
+def test_a_fit_held_to_a_carrier_type_follows_the_level_of_equal_carriers():
+    run, start = _nested_run()
+    composition = registry.get("kpb").composition
+    moved = start | {"b2.edge_offset_k": 0.5 * start["b2.edge_offset_k"]}
+    middle, middle_moved = (
+        compensated_potential(composition(STRUCTURES["kpb"], values)) for values in (start, moved)
+    )
+    cuts = []
+
+    def fit(values, held, starts, box) -> FitResult:
+        cut = box["mu_300_k"].lower
+        cuts.append(cut)
+        return _found(moved, cut, at_bounds=("mu_300_k",))
+
+    run.run = fit
+    box = {"mu_300_k": BOUNDS["mu_300_k"]}
+    run.run_of_type(start, set(), 1, box, "n")
+    # Once more from the bands it moved, and then the cut stays.
+    assert cuts == [pytest.approx(middle), pytest.approx(middle_moved)]
 
 
 def test_carrier_types_that_fit_equally_well_leave_what_differs_open():

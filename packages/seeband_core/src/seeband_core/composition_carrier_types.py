@@ -101,21 +101,27 @@ def improved(request: FitRequest, result: FitResult, candidate: FitResult) -> Fi
             return result
     statuses: dict[str, ParameterStatus] = dict(candidate.parameter_status)
     statuses.update({n: s for n, s in result.parameter_status.items() if s == "not_determined"})
-    diagnostics = candidate.diagnostics
-    if own is None and diagnostics is not None and diagnostics.engine and grid is not None:
-        window = {
-            name: (min(low, candidate.parameters[name]), max(high, candidate.parameters[name]))
-            for name, (low, high) in grid.window.items()
-        }
-        nested = replace(grid, chi2_chosen=grid_score(candidate), window=window)
-        diagnostics = replace(diagnostics, engine=replace(diagnostics.engine, nested=nested))
     uncertain = candidate.status == "converged" and "not_determined" in statuses.values()
     return replace(
         candidate,
         status="not_determined" if uncertain else candidate.status,
         parameter_status=statuses,
-        diagnostics=diagnostics,
     )
+
+
+def with_grid_of(fit: FitResult, searched: FitResult) -> FitResult:
+    """`fit`, made from the result `searched` with the same bands, with the grid report of that
+    search, its windows widened to where `fit` ended."""
+    diagnostics, grid = fit.diagnostics, _nested(searched)
+    if diagnostics is None or diagnostics.engine is None or grid is None:
+        return fit
+    window = {
+        name: (min(low, fit.parameters[name]), max(high, fit.parameters[name]))
+        for name, (low, high) in grid.window.items()
+    }
+    nested = replace(grid, chi2_chosen=grid_score(fit), window=window)
+    engine = replace(diagnostics.engine, nested=nested)
+    return replace(fit, diagnostics=replace(diagnostics, engine=engine))
 
 
 def _band_parameters(request: FitRequest) -> int:

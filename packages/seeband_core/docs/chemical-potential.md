@@ -94,7 +94,7 @@ as the whole gap gives n = p. The nested search in μ(300 K) can (`composition_c
 Where its result has the type that S does not show, or a fit with the other type came within the χ²
 window, the search runs again with μ at each grid point held to the other type. A short fit of the
 other type from the result can also call for it. That fit moves only the bands the search kept, and
-is left out if none of these is of the other type. It counts if its χ² of S comes within three window
+is left out if neither these nor the band they are placed from is of the other type. It counts if its χ² of S comes within three window
 widths and, where S does not favour it, that of all data too, or if it crosses n = p but shows the
 result to be far from the best. Each fit counts for the type it ends on, and one clearly better than
 another of its type, by the same two χ², replaces it. Places that only the short fit found are "not

@@ -41,6 +41,7 @@ from seeband_core.composition_carrier_types import (
     carrier_type,
     has_type,
     improved,
+    with_grid_of,
     without_cut,
 )
 from seeband_core.model_interface import (
@@ -561,15 +562,19 @@ class _NestedRun:
     def short_fit(self, result: FitResult, carrier: CarrierType) -> FitResult | None:
         """One fit of `carrier` type from `result`, with the places of the bands that `result`
         kept free in the user's bounds; one the data do not need stays far away. None if no place
-        is free or no band in sight is of that type."""
+        is free, no band in sight is of that type, no time is left or no fit is possible."""
         engine = None if result.diagnostics is None else result.diagnostics.engine
         if engine is None or engine.nested is None or self.out_of_time():
             return None
         kept = {number - 1 for number in engine.nested.bands_kept}
-        in_sight = {self.frame.types[band] for band in (self.anchor, *kept)}
+        types_in_sight = {self.frame.types[band] for band in (self.anchor, *kept)}
         names = {name for band in kept for name in _anchor_names(self.frame, band)}
         moved = {name for name in names - set(self.request.held) if name in self.request.bounds}
-        if not moved or ("cb" if carrier == "n" else "vb") not in in_sight:
+        if (
+            not moved
+            or self.level not in self.request.bounds
+            or ("cb" if carrier == "n" else "vb") not in types_in_sight
+        ):
             return None
         box = {name: self.request.bounds[name] for name in (*moved, self.level)}
         held = (self.structural - moved) | set(result.held)
@@ -581,14 +586,14 @@ class _NestedRun:
         statuses: dict[str, ParameterStatus] = dict(fit.parameter_status)
         unknown = moved | {n for n in held if statuses.get(n) == "held"}
         _not_known(statuses, self.request.held, unknown)
-        converged = fit.status == "converged"
-        return dataclasses.replace(
+        found = dataclasses.replace(
             fit,
-            status="not_determined" if converged else fit.status,
-            message=SINGLE_FIT if converged else fit.message,
+            status="not_determined" if fit.status == "converged" else fit.status,
+            message=f"{fit.message}. {SINGLE_FIT}" if fit.message else SINGLE_FIT,
             parameter_status=statuses,
             held=result.held,
         )
+        return with_grid_of(found, result)
 
     def run_of_type(
         self,
