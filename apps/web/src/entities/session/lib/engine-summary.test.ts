@@ -365,7 +365,7 @@ test("searchFacts names the neural net and says when it gave no layouts", () => 
       },
       (q) => q,
     )[0]?.value;
-  expect(net(32)).toBe("Neural net: 32 band 2 layouts, 2 best refined, 21,5 s");
+  expect(net(32)).toBe("Neural net: 32 band 2 layouts, 2 starts refined, 21,5 s");
   expect(net(0)).toBe(
     "Neural net gave no band 2 layouts; start values fitted, 21,5 s",
   );
