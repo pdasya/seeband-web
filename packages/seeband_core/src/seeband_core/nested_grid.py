@@ -29,9 +29,9 @@ RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # The room, eV, a level near its bound leaves when a far band that sets its zero, or its edge, is
 # moved inside the bounds.
 LEVEL_ROOM_EV = 0.1
-# A band of the majority type this many k_B·T_max behind the level, or the majority edge, holds
-# about e⁻⁵ of its carriers. Nearer, it takes a share of σ that S need not show, as A makes up for
-# it.
+# A band of the majority type, d behind the level or the edge, holds about w·e^(−d/k_BT) of the
+# majority's carriers, with w the ratio of N·m^1.5. Above e⁻⁵ at the highest temperature it takes a
+# share of σ that S need not show, as A makes up for it.
 CARRYING_REACH = 5.0
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 0
@@ -82,10 +82,15 @@ def fit_off_grid(
     return dataclasses.replace(result, message=message)
 
 
-def carries_with_majority(request: FitRequest, behind_level_k: float) -> bool:
-    """Whether a majority-type band this far, K, behind the level or edge shares the carriers."""
+def carries_with_majority(
+    request: FitRequest, behind_level_k: float, valleys_ratio: float, mass_ratio: float
+) -> bool:
+    """Whether a majority-type band this far, K, behind the level or edge shares the carriers.
+
+    The ratios are the band's over the majority band's, the mass of one valley."""
     t_max = max(float(max(m.temperature_k)) for m in request.measurements.values())
-    return behind_level_k < CARRYING_REACH * t_max
+    log_weight = math.log(valleys_ratio) + 1.5 * math.log(mass_ratio)
+    return behind_level_k < (CARRYING_REACH + log_weight) * t_max
 
 
 def grid_score(result: FitResult) -> float:

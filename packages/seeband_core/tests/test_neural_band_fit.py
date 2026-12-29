@@ -394,7 +394,7 @@ def test_a_second_valence_band_beside_the_first_is_forced_though_chi2_is_the_sam
     far.parameters.update(level)
     moved.parameters.update(level)
     bounds = dict(BOUNDS) | {"band_offset_k": Bounds(bound_ev * K_PER_EV, 0.0)}
-    run = SimpleNamespace(level="fermi_energy", configuration="vb_vb", n_type=False)
+    run = SimpleNamespace(level="fermi_energy", configuration="vb_vb", n_type=False, n1=1.0, n2=1.0)
     search = SimpleNamespace(
         request=_request(bounds=bounds), run=run, fit_free=lambda start, boxes: moved
     )

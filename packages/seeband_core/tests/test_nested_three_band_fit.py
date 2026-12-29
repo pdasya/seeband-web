@@ -301,8 +301,14 @@ def test_two_unneeded_bands_share_the_room_the_bounds_leave(high, b2_ev, b3_ev):
 
 def test_a_band_beside_the_majority_band_is_in_sight():
     run = _nested(STRUCTURE, 0, False)
-    for offset_ev, seen in ((-0.1, True), (-0.5, False)):
-        near = TRUTH | {"b3.edge_offset_k": offset_ev * K_PER_EV}
+    # 12 valleys against 4; at 750 K a band 20 times as heavy is seen from further away.
+    for offset_ev, mass_ratio, seen in (
+        (-0.1, 1.0, True),
+        (-0.5, 1.0, False),
+        (-0.5, 20.0, True),
+        (-0.9, 20.0, False),
+    ):
+        near = TRUTH | {"b3.edge_offset_k": offset_ev * K_PER_EV, "b3.mass_ratio": mass_ratio}
         assert run.in_sight(near, [1, 2]) == seen
 
 

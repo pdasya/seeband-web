@@ -612,7 +612,10 @@ def _in_sight(search: _Search, parameters: Mapping[str, float]) -> bool:
     offset, level = side * parameters["band_offset_k"], side * parameters[run.level]
     # The band behind the other one, seen from the level or the majority edge.
     behind = max(offset, 0.0) - max(level, min(offset, 0.0))
-    return carries_with_majority(search.request, behind)
+    valleys, mass = run.n2 / run.n1, parameters["mass_ratio"]
+    if offset < 0:
+        valleys, mass = 1 / valleys, 1 / mass
+    return carries_with_majority(search.request, behind, valleys, mass)
 
 
 def _far_in_bounds(

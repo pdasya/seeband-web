@@ -806,12 +806,19 @@ class _NestedRun:
         """Whether one of these bands, of the majority type, shares the majority's carriers."""
         frame = self.frame
         layout, fermi = frame.from_parameters(parameters)
+        assert self.request.band_structure is not None
+        valleys = self.request.band_structure.valleys
         kind = "cb" if self.n_type else "vb"
         side = 1.0 if self.n_type else -1.0
         level = max(side * fermi, side * layout[self.anchor][0])
         return any(
             frame.types[b] == kind
-            and carries_with_majority(self.request, side * layout[b][0] - level)
+            and carries_with_majority(
+                self.request,
+                side * layout[b][0] - level,
+                valleys[b] / valleys[self.anchor],
+                layout[b][1],
+            )
             for b in bands
         )
 
