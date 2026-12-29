@@ -67,6 +67,7 @@ from seeband_core.nested_band_fit import (
 )
 from seeband_core.nested_grid import (
     K_PER_EV,
+    LEVEL_ROOM_EV,
     POINT_STARTS,
     RATIOS,
     REFINE_MOVES,
@@ -579,6 +580,28 @@ def _span(pool: list[FitResult], window: float, box: Mapping[str, Bounds]) -> Wi
     return ranges, {name: (True, True) for name in ranges}
 
 
+def _nearest_inside(search: _Search, far: Mapping[str, float]) -> dict[str, float]:
+    """`far` with band 2 and the level moved into the user's bounds. A far band 2 that holds the
+    majority carriers takes the level with it, so its offset also leaves the level its bounds."""
+    request, run = search.request, search.run
+    inside, level = dict(far), far[run.level]
+    offset = far["band_offset_k"]
+    band2_major, edge = _majority(run.configuration, run.n_type, offset)
+    depth = level - edge
+    limits = request.bounds.get(run.level)
+    if limits is not None and band2_major:
+        room = min(LEVEL_ROOM_EV * K_PER_EV, (limits.upper - limits.lower) / 2)
+        inside["band_offset_k"] += min(max(level, limits.lower + room), limits.upper - room) - level
+    for name in ("band_offset_k", "mass_ratio"):
+        inside[name] = _allowed(request, name, inside[name])
+    if inside["band_offset_k"] != offset:
+        edge = _majority(run.configuration, run.n_type, inside["band_offset_k"])[1]
+        inside[run.level] = edge + depth
+    if limits is not None:
+        inside[run.level] = min(max(inside[run.level], limits.lower), limits.upper)
+    return inside
+
+
 def _far_in_bounds(
     search: _Search,
     far_fit: FitResult,
@@ -591,13 +614,8 @@ def _far_in_bounds(
     A result never leaves the user's bounds. Band 2 goes to the bound on the far side; if it still
     changes the curves there (χ² above the far fit's by more than the band 2 threshold), the bounds
     force it in and the best point found inside them is returned instead, flagged as forced."""
-    request = search.request
-    inside = dict(far_fit.parameters)
-    for name in ("band_offset_k", "mass_ratio"):
-        limits = request.bounds.get(name)
-        if name not in request.held and limits is not None:
-            inside[name] = min(max(inside[name], limits.lower), limits.upper)
-    if all(inside[n] == far_fit.parameters[n] for n in ("band_offset_k", "mass_ratio")):
+    inside = _nearest_inside(search, far_fit.parameters)
+    if inside == dict(far_fit.parameters):
         return far_fit, far_score, False
     moved = search.fit_free(inside, {})
     moved_score = grid_score(moved) if moved is not None else math.inf

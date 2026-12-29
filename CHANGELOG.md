@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Core and web: a fit's answer never leaves the bounds set in Parameters. TPB and Kane + parabolic
+  returned a band that the data do not need 2 eV away, whatever its bounds; it now goes as far as
+  the bounds of its offset, its mass ratio and E_F allow, and where it still changes the curves
+  there, the fit says so and gives the best layout found inside the bounds, as DPB does. In both
+  models a bound that cuts the grid is searched itself, and bounds between two grid values no
+  longer stop the fit with an error. Every fit is now checked at the end: one that would leave the
+  bounds or change a held value fails with a message and keeps the start values. This also fails
+  old sessions with E_F(0) as the input where E_F leaves its bounds, as those bound μ(300 K). While
+  a fit runs, the fields keep the last values inside the bounds when the search tries a band out
+  of sight. SPB and SKB results do not change.
+
 - Site: Conventions states the limits of several estimates more exactly: from which A the band
   picture is in doubt, the gap from the largest S, S of compensated and overlapping bands, and
   grain boundaries (what E_b and G mean in a degenerate sample, and the jump of S near n = p).

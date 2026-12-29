@@ -504,6 +504,10 @@ export const SESSION_STRINGS = {
     resultFailures: {
       "Band 2 could not be fitted inside its bounds: the values are the one-band fit with band 2 put on its bound, not fitted there":
         "Band 2 could not be fitted inside its bounds. The values are the one-band fit with band 2 on its bound.",
+      "The bands that the data do not need could not be fitted inside their bounds: the values are the fit without them, with these bands put on their bounds, not fitted there":
+        "The bands that the data do not need could not be fitted inside their bounds. The values are the fit without them, with these bands on their bounds.",
+      "The fit ended outside the bounds or changed a held value, so its values are not shown":
+        "The fit ended outside its bounds or changed a held value, so its values are not shown. Your start values stay.",
       "The start values do not fit the bounds.":
         "The start values do not fit the bounds.",
       "The model gave values that are not finite during the fit.":

@@ -1088,6 +1088,21 @@ saved excess throughout the fit. When the Hall mass or relative scattering weigh
 them with a vector that improves their residuals together. The solver
 checks the separate stage objectives at the returned vector.
 
+### Bounds and held values
+
+A held value stays exactly as entered, and a fitted value ends inside its
+bounds; a fit that would break either fails with a message and keeps the start
+values. An unlocked start value is only a start, and the fit can leave it.
+
+To ask whether S (and $R_H$) need a band, the DPB, TPB and Kane + parabolic fits
+compare with the same bands and this one 2 eV away, out of sight. A band that is
+not needed is then put as far away as the bounds of its offset, its mass ratio
+and the filling level ($\mu$ or $E_F$) allow, and its place is reported not
+determined. If it still changes the curves there, the result says that the bounds
+hold it in sight, and gives the best layout found inside them. While the fit
+runs, the fields never show such a trial: they keep the last values inside the
+bounds.
+
 ### Typical values
 
 A fit stays within its bounds, but a value inside them can still be far from

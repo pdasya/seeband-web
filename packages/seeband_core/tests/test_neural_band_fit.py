@@ -172,11 +172,37 @@ def test_band_2_that_cannot_be_fitted_inside_its_bounds_is_never_reported_outsid
     far = registry.get("dpb").fit(_request(band_parameters_from="seebeck"))
     far = dataclasses.replace(far, parameters=far.parameters | {"band_offset_k": 2.0 * K_PER_EV})
     request = _request(bounds=dict(BOUNDS) | {"band_offset_k": Bounds(0.0, 0.5 * K_PER_EV)})
-    search = SimpleNamespace(request=request, fit_free=lambda start, boxes: None)
+    run = SimpleNamespace(level="fermi_energy", configuration="vb_cb", n_type=False)
+    search = SimpleNamespace(request=request, run=run, fit_free=lambda start, boxes: None)
     result, _, forced = neural._far_in_bounds(search, far, 10.0, None, 5.0)
     assert not forced
     assert result.status == "failed" and result.message == neural.NOT_INSIDE
     assert result.parameters["band_offset_k"] == 0.5 * K_PER_EV
+
+
+@pytest.mark.parametrize(
+    "bounds_ev, offset_ev, level_ev",
+    [
+        ({}, 2.0, 2.05),
+        # Band 2 holds the electrons, so the level goes with it.
+        ({"band_offset_k": (0.0, 0.5)}, 0.5, 0.55),
+        # The level's own bound, less 0.1 eV of room, brings band 2 nearer.
+        ({"mu_300_k": (-1.0, 1.0)}, 0.85, 0.9),
+        ({"mu_300_k": (-1.0, 0.3), "band_offset_k": (0.4, 3.0)}, 0.4, 0.3),
+    ],
+)
+def test_a_far_band_2_with_the_majority_carriers_moves_with_its_level(
+    bounds_ev, offset_ev, level_ev
+):
+    from types import SimpleNamespace
+
+    bounds = {n: Bounds(low * K_PER_EV, high * K_PER_EV) for n, (low, high) in bounds_ev.items()}
+    run = SimpleNamespace(level="mu_300_k", configuration="vb_cb", n_type=True)
+    search = SimpleNamespace(request=_request(bounds=bounds, held=frozenset()), run=run)
+    far = {"band_offset_k": 2.0 * K_PER_EV, "mu_300_k": 2.05 * K_PER_EV, "mass_ratio": 1.0}
+    inside = neural._nearest_inside(search, far)
+    assert inside["band_offset_k"] == pytest.approx(offset_ev * K_PER_EV)
+    assert inside["mu_300_k"] == pytest.approx(level_ev * K_PER_EV)
 
 
 def _fake(offset_ev: float, ratio: float, chi2: float):
