@@ -14,6 +14,7 @@ from math import isfinite
 import numpy as np
 
 from seeband_core import (
+    band_filling,
     derived_curves,
     diagram_window,
     fit_warnings,
@@ -259,8 +260,14 @@ class SkbModel:
     def describe(self) -> ModelDescription:
         return self._description
 
-    def _mode(self, mode_id: str, scattering: str | None) -> FitMode:
-        fit_mode = self._description.fit_mode(mode_id)
+    def _mode(
+        self,
+        mode_id: str,
+        scattering: str | None,
+        parameters: Mapping[str, float] | None = None,
+    ) -> FitMode:
+        description = band_filling.filling_description(self._description, parameters or {})
+        fit_mode = description.fit_mode(mode_id)
         if scattering is not None and scattering not in SCATTERING:
             raise ValueError(
                 f"The single Kane band has acoustic-phonon scattering only, not {scattering}: "
@@ -300,18 +307,19 @@ class SkbModel:
         return {q: curves[_QUANTITY_KEYS[q]][index] for q in quantities}
 
     def band_diagram(self, request: BandDiagramRequest) -> BandDiagramResult:
-        """E(k) of the Kane band and the 0 K Fermi energy. Without Hall data only the mass's sign is
-        set by the data, so the curvature takes |m| = mₑ, as SPB's diagram does."""
+        """E(k) of the Kane band and the level that fills it. Without Hall data only the mass's
+        sign is set by the data, so the curvature takes |m| = mₑ, as SPB's diagram does."""
         fit_mode = self._mode(request.fit_mode, None)
         mass = float(request.parameters["band_mass"])
         gap = float(request.parameters[GAP])
-        fermi = float(request.parameters["fermi_energy"])
+        uses_potential = band_filling.uses_potential(request.parameters)
+        level = float(request.parameters["mu_300_k" if uses_potential else "fermi_energy"])
         reference_mass_assumed = "hall" not in fit_mode.quantities
         if reference_mass_assumed:
             mass = float(np.sign(mass)) or 1.0
         if mass == 0 or not gap > 0:
             raise ValueError("The band diagram needs a nonzero mass and a positive Kane gap")
-        levels = [0.0, fermi]
+        levels = [0.0, level]
         extent = diagram_window.wavevector_extent_per_m(
             levels, [mass], gap * kane_band.KANE_GAP_K_PER_EV
         )
@@ -321,7 +329,10 @@ class SkbModel:
             raise ValueError("Band diagram geometry is outside the finite numerical range")
         return BandDiagramResult(
             k * 1e-9,
-            {"band_1_energy_k": energy, "fermi_energy_k": np.full_like(k, fermi)},
+            {
+                "band_1_energy_k": energy,
+                "mu_300_k" if uses_potential else "fermi_energy_k": np.full_like(k, level),
+            },
             reference_mass_assumed=reference_mass_assumed,
             energy_window_k=diagram_window.energy_window_k(levels),
         )
@@ -334,7 +345,7 @@ class SkbModel:
         if request.band_parameters_from == "seebeck":
             from seeband_core import two_step_fit
 
-            fit_mode = self._mode(request.fit_mode, request.scattering)
+            fit_mode = self._mode(request.fit_mode, request.scattering, request.start)
             if request.algorithm != ENGINE_ALGORITHM or not two_step_fit.two_step_mode(fit_mode.id):
                 raise ValueError(two_step_fit.TWO_STEP_REFUSAL)
             joint = dataclasses.replace(request, band_parameters_from="joint")
@@ -356,11 +367,12 @@ class SkbModel:
     ) -> FitResult:
         if request.algorithm != ALGORITHM:
             raise ValueError("The single Kane band fits with fit-engine-v1 only")
-        fit_mode = self._mode(request.fit_mode, request.scattering)
+        fit_mode = self._mode(request.fit_mode, request.scattering, request.start)
         declared = {spec.name: spec for spec in fit_mode.parameters}
         start = dict(request.start)
         free = _free_names(request, fit_mode.id, declared, start)
-        kane_band.check_parameters(start["band_mass"], start["fermi_energy"], start[GAP])
+        fermi = band_filling.with_fermi_energy("skb", start)["fermi_energy"]
+        kane_band.check_parameters(start["band_mass"], fermi, start[GAP])
         bounds = _free_bounds(request, declared, free, start)
         for quantity in fit_mode.quantities:
             if quantity not in request.measurements:
@@ -451,14 +463,15 @@ def _issues(gap_ev: float, max_temperature_k: float, extrapolated: bool) -> tupl
 
 
 def _with_amplitude(fit_mode: FitMode, parameters: Mapping[str, float]) -> dict[str, float]:
-    """Core-unit parameters, without A in S alone, where σ is not part of the mode."""
+    """Core-unit parameters with E_F(0), without A in S alone, where σ is not part of the mode."""
     names = ("band_mass", "fermi_energy", GAP) + (
         ("A",) if "resistivity" in fit_mode.quantities else ()
     )
-    missing = [name for name in names if name not in parameters]
+    values = band_filling.with_fermi_energy("skb", parameters)
+    missing = [name for name in names if name not in values]
     if missing:
         raise ValueError(f"Missing parameters {missing}")
-    return {name: float(parameters[name]) for name in names}
+    return {name: float(values[name]) for name in names}
 
 
 def _select(
@@ -492,7 +505,7 @@ def _select(
 
 
 class _SkbEngineFit(EngineFit):
-    energies = ("fermi_energy",)
+    energies = ("fermi_energy", "mu_300_k")
     single_band = True
     # μ(T) is solved to 1e-13 in ln n and the quadrature is exact to about 1e-12.
     fine_tolerance = 1e-10

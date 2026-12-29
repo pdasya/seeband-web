@@ -13,6 +13,8 @@ no sign reversal. It minimizes squared Seebeck residuals in microvolts/K using
 the selected SPB forward model: lambda=0 for acPh/dis and lambda=2 for ionized impurities. The fitted coordinate is log(|E_F|), bounded
 between 1 K and the control maximum of 3000 K. The Seebeck sign selects the
 carrier branch. The result is rounded to control resolution.
+With `chemical_potential=True` it returns μ at 300 K (`mu_300_k`) instead, searched on a linear
+scale from 2 eV below to 2 eV above the band edge.
 
 Absolute mass is not identifiable from S(T). The core returns a signed unit
 reference mass. The client preserves each mode's existing mass magnitude and

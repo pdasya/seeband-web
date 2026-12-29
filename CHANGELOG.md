@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Core: SPB and SKB curves, fits, band diagrams, doping sweeps, start values and the SPB estimate
+  accept the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the
+  same band. The site and the API still use E_F, and no result there changes.
+
 - Core and web: the first step of a two-step fit, which finds the bands from S, no longer takes
   B = 1, equal band weights or equal C and D where the bounds of Parameters exclude them, but the
   nearest values they allow; C and D stay equal if their bounds share a value. The fit log now says

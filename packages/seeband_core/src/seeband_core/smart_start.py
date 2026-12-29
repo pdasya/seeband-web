@@ -134,6 +134,11 @@ def _one_band_placed(
 ) -> dict[str, float]:
     # One band: E_F has the sign of the mass, as the band's own energy axis turns with it. Both
     # turn or neither, as a mass and E_F of opposite signs have no μ root.
+    if "mu_300_k" in start:
+        # μ may lie on either side of the edge: with the other type it keeps its depth, mirrored.
+        if start["band_mass"] * sign < 0 and not {"band_mass", "mu_300_k"} & set(held):
+            start |= {"band_mass": -start["band_mass"], "mu_300_k": -start["mu_300_k"]}
+        return start
     names = [name for name in ("band_mass", "fermi_energy") if name in start]
     if any(name in held and start[name] * sign < 0 for name in names):
         return start

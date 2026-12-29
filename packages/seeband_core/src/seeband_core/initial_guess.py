@@ -10,9 +10,9 @@ from typing import Literal
 import numpy as np
 from scipy.optimize import least_squares
 
-from seeband_core import grain_boundary, math_module
+from seeband_core import band_filling, grain_boundary, math_module
 from seeband_core.model_catalog import registry
-from seeband_core.model_interface import Measurement
+from seeband_core.model_interface import REFERENCE_TEMPERATURE_K, Measurement
 from seeband_core.model_scales import control_value, core_range
 
 EstimateWarning = Literal["estimate_at_bound", "large_estimate_residual"]
@@ -46,8 +46,13 @@ def single_band_guess(
     temperature_k: np.ndarray,
     seebeck_v_per_k: np.ndarray,
     scattering: str | None = None,
+    *,
+    chemical_potential: bool = False,
 ) -> NumericalEstimate:
-    """Estimate E_F on up to 24 measured points using bounded log coordinates."""
+    """Estimate E_F, or with `chemical_potential` μ at 300 K, on up to 24 measured points.
+
+    E_F is searched on a logarithmic scale and μ, which may lie on either side of the band edge,
+    on a linear one."""
     if model_id != "spb":
         raise ValueError("An SPB model is required")
     Measurement(temperature_k, seebeck_v_per_k).check("seebeck")
@@ -65,26 +70,45 @@ def single_band_guess(
     sign = -1.0 if np.mean(s) > 0 else 1.0
     indexes = np.unique(np.linspace(0, len(t) - 1, min(len(t), 24)).astype(int))
     t, s = t[indexes], s[indexes]
-    specs = {p.name: p for p in registry.get(model_id).describe().fit_modes[0].parameters}
-    ef_limits = core_range(specs["fermi_energy"])
+    description = registry.get(model_id).describe()
+    if chemical_potential:
+        description = band_filling.potential_description(description)
+    level = band_filling.POTENTIAL if chemical_potential else "fermi_energy"
+    specs = {p.name: p for p in description.fit_modes[0].parameters}
+    limits = core_range(specs[level])
+
+    def fermi_energy(depth: float) -> float:
+        """E_F of the level `depth` K inside the band."""
+        if chemical_potential:
+            return band_filling.fermi_energy_at_potential(sign * depth, sign)
+        return sign * depth
+
+    def depth_of(x: np.ndarray) -> float:
+        coordinate = float(x[0])
+        return REFERENCE_TEMPERATURE_K * coordinate if chemical_potential else np.exp(coordinate)
 
     def residual(x: np.ndarray) -> np.ndarray:
-        predicted = _spb_seebeck(t, sign * float(np.exp(x[0])), sign, scattering)
+        predicted = _spb_seebeck(t, fermi_energy(depth_of(x)), sign, scattering)
         residuals: np.ndarray = (predicted - s) * 1e6
         return residuals
 
-    result = least_squares(
-        residual, [np.log(300.0)], bounds=([0.0], [np.log(ef_limits.maximum)]), max_nfev=60
-    )
+    if chemical_potential:
+        start, reach = 0.0, limits.maximum / REFERENCE_TEMPERATURE_K
+        bounds = ([-reach], [reach])
+    else:
+        start, bounds = np.log(300.0), ([0.0], [np.log(limits.maximum)])
+    result = least_squares(residual, [start], bounds=bounds, max_nfev=60)
     if not result.success or not np.all(np.isfinite(result.fun)):
         raise ValueError("No finite SPB estimate")
-    values = {"band_mass": sign, "fermi_energy": sign * float(np.exp(result.x[0]))}
+    values = {"band_mass": sign, level: sign * float(depth_of(result.x))}
     values = {name: control_value(specs[name], value) for name, value in values.items()}
     full_t, full_s = temperature_k, seebeck_v_per_k
     order = np.argsort(full_t)
-    errors = _spb_seebeck(full_t[order], values["fermi_energy"], sign, scattering) - full_s[order]
+    energy = fermi_energy(sign * values[level])
+    errors = _spb_seebeck(full_t[order], energy, sign, scattering) - full_s[order]
     rmse = float(np.sqrt(np.mean(errors**2)))
-    if np.any(result.active_mask) or abs(values["fermi_energy"]) in (1, ef_limits.maximum):
+    at_ends = (limits.maximum,) if chemical_potential else (1, limits.maximum)
+    if np.any(result.active_mask) or abs(values[level]) in at_ends:
         warnings.append("estimate_at_bound")
     # A descriptive residual heuristic, not a diagnosis of band count.
     if rmse > 0.2 * float(np.sqrt(np.mean(full_s**2))):
