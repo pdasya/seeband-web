@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: the first step of a two-step fit, which finds the bands from S, no longer takes
+  B = 1, equal band weights or equal C and D where the bounds of Parameters exclude them, but the
+  nearest values they allow; C and D stay equal if their bounds share a value. The fit log now says
+  when held values or bounds keep the search from moving the bands, and shows the two steps of a
+  two-step fit instead of one fit of all curves. Fits whose bounds contain 1
+  and that hold no C, D or r do not change.
+
 - Core and web: explicit DPB (S + ρ, with or without R_H), TPB and Kane + parabolic fits search the
   band offsets and mass ratios up to the bounds set in Parameters. Until now they cut them without
   saying so, to gaps of 0 (TPB and Kane + parabolic 0.03) to 1.3 eV, 0.7 eV into the band and 0.2 eV

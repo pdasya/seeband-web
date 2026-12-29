@@ -196,17 +196,29 @@ const nestedSteps = (engine: EngineReport, grid: NestedGrid): LogStep[] => {
   ];
 };
 
+// How the core says that a held value kept the bands off their search (`fit_off_grid`).
+const NOT_SEARCHED = "so the bands were not searched on a grid";
+
 const engineSteps = (
   engine: EngineReport,
   start: LogStep,
   fitted: ReadonlySet<string>,
+  message: string,
 ): LogStep[] => {
   const grid = engine.nested;
 
   if (grid !== null && grid !== undefined) {
     return [start, ...nestedSteps(engine, grid)];
   }
-  const symbols = [...fitted].map(parameterSymbol).join(", ");
+  // A two-step fit holds what S found while the other curves set the rest.
+  const fromS =
+    engine.band_parameters_from === "seebeck"
+      ? (engine.conditional_on ?? []).filter((name) => fitted.has(name))
+      : [];
+  const symbols = [...fitted]
+    .filter((name) => !fromS.includes(name))
+    .map(parameterSymbol)
+    .join(", ");
   const quantities = Object.keys(engine.errors).map(quantitySymbol).join(", ");
 
   return [
@@ -214,6 +226,17 @@ const engineSteps = (
       ...start,
       text: `${start.text}. ${log.search(Math.max(engine.starts_requested - 1, 0))}`,
     },
+    ...(message.includes(NOT_SEARCHED)
+      ? [{ title: log.notSearched, text: log.notSearchedText }]
+      : []),
+    ...(fromS.length > 0
+      ? [
+          {
+            title: log.stage(quantitySymbol("seebeck")),
+            text: log.finds(fromS.map(parameterSymbol).join(", ")),
+          },
+        ]
+      : []),
     { title: log.joint(quantities), text: log.finds(symbols) },
   ];
 };
@@ -278,7 +301,12 @@ export const fitLog = ({
   const steps =
     engine === null
       ? [start, ...stageSteps(mode, fit, fitted, iterations)]
-      : engineSteps(engine, start, fitted);
+      : engineSteps(
+          engine,
+          start,
+          fitted,
+          fit.status === "done" ? (fit.result.message ?? "") : "",
+        );
 
   return [...steps, endOf(mode, fit, iterations)];
 };

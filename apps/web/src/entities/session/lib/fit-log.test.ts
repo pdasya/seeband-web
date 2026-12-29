@@ -241,6 +241,54 @@ test("an engine fit logs its starts and one joint fit, not the stages", () => {
   expect(steps).toHaveLength(3);
 });
 
+test("an engine log shows the two steps of a fit whose bands come from S", () => {
+  const steps = fitLog({
+    mode: modeOf("spb_s_rho"),
+    scattering: "acPh",
+    fit: done({
+      algorithm: "fit-engine-v1",
+      iterations: null,
+      diagnostics: {
+        engine: {
+          ...ENGINE,
+          errors: { seebeck: 0.05, resistivity: 0.05 },
+          band_parameters_from: "seebeck",
+          conditional_on: ["fermi_energy"],
+        },
+      } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
+    }),
+    startNet: null,
+  });
+
+  expect(steps[1]).toEqual({ title: "Fit to S", text: "Finds E_F" });
+  expect(steps[2]?.title).toBe("Fit to S, ρ together");
+  expect(steps[2]?.text).not.toContain("E_F");
+});
+
+test("an engine log says that held values kept the bands off their search", () => {
+  const titles = (message: string | null) =>
+    fitLog({
+      mode: modeOf("dpb_s_rho"),
+      scattering: "acPh",
+      fit: done({
+        algorithm: "fit-engine-v1",
+        iterations: null,
+        message,
+        diagnostics: {
+          engine: { ...ENGINE, errors: { seebeck: 0.05, resistivity: 0.05 } },
+        } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
+      }),
+      startNet: null,
+    }).map(({ title }) => title);
+
+  expect(
+    titles(
+      "E_F(0) is held, so the bands were not searched on a grid: a two-step fit",
+    ),
+  ).toContain("Band places not searched");
+  expect(titles(null)).not.toContain("Band places not searched");
+});
+
 test("an engine log leaves out the m₁ that explicit DPB holds for itself", () => {
   const base = modeOf("dpb_s_rho");
   const mass = base.parameters.find(({ name }) => name === "m_eff");
