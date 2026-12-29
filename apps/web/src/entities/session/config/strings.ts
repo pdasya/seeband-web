@@ -1142,7 +1142,7 @@ export const SESSION_STRINGS = {
       ) =>
         proposals === 0
           ? `Neural net gave no band ${String(band)} layouts; start values fitted, ${elapsed} s`
-          : `Neural net: ${String(proposals)} band ${String(band)} ${proposals === 1 ? "layout" : "layouts"}, ${String(refined)} best refined, ${elapsed} s`,
+          : `Neural net: ${String(proposals)} band ${String(band)} ${proposals === 1 ? "layout" : "layouts"}, ${String(refined)} starts refined, ${elapsed} s`,
       searchGrids: (points: number, refined: number, elapsed: string) =>
         `Grids of ${String(points)} band layouts, ${String(refined)} best refined, ${elapsed} s`,
       noneGrid: (kept: boolean, band: number, offset: string) =>

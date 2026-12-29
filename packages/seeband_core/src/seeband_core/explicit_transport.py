@@ -644,7 +644,10 @@ def fermi_energy_at_density(
         width *= 2
     else:
         raise mm.ChemicalPotentialError(0.0, "zero-temperature explicit density bracket failed")
-    found = float(brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps))
+    # A tiny excess is flat over an empty gap, which takes more than the default 100 steps.
+    found = float(
+        brentq(balance, -width, width, xtol=1e-11, rtol=4 * np.finfo(float).eps, maxiter=1000)
+    )
     if density == 0:
         return found
     # A tiny excess lies within the root's tolerance of a band edge, and the root can land on the
