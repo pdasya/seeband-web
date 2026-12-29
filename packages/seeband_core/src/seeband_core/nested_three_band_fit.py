@@ -52,6 +52,7 @@ from seeband_core.nested_grid import (
     SHIFTS_EV,
     BandFit,
     adaptive_grid,
+    carries_with_majority,
     fit_off_grid,
     grid_score,
     grid_valleys,
@@ -763,11 +764,12 @@ class _NestedRun:
                 both = _overlap(ratios, (low / mass, high / mass))
                 ratios = both if both[0] <= both[1] else ratios
             edge, ratio = layout[0]
-            layout[0] = (
-                # Where the bounds of the bands leave E_F no room, the place nearest to it.
-                _into(_into(edge, level), edges),
-                _into(ratio, ratios),
-            )
+            # Where the bounds of the bands leave E_F no room, the place nearest to it.
+            edge = _into(_into(edge, level), edges)
+            allowed = _overlap(edges, level)
+            for other in far - {0}:
+                edge = self.shared_place(edge, allowed, layout[other][0], other)
+            layout[0] = (edge, _into(ratio, ratios))
             if not self.held_m1:
                 values["b1.mass_me"] = _into(mass * layout[0][1], self.user_range("b1.mass_me"))
         for band in far - {0}:
@@ -781,10 +783,43 @@ class _NestedRun:
                 values[name] = value
         return values
 
+    def shared_place(self, edge: float, allowed: Range, far: float, band: int) -> float:
+        """Band 1's edge from the anchor, `edge` or one that leaves both band 1 and `band`, also
+        not needed, more room: the bounds limit how far apart the two lie, so what one gains the
+        other can lose. The nearer of the two is put as far away as it goes."""
+        low, high = self.user_range(_offset(band))
+        side_1, side = self.frame.side(0), self.frame.side(band)
+
+        def nearer(place: float) -> float:
+            other = _into(far, (place + low, place + high))
+            return min(side_1 * place, side * other)
+
+        # `nearer` is piecewise linear: its maximum lies at an end, at a kink or where both bands
+        # are as far away.
+        places = [*allowed, *(far - b for b in (low, high))]
+        if side_1 != side:
+            places += [-b / 2 for b in (low, high)]
+        possible = [p for p in places if math.isfinite(p) and allowed[0] <= p <= allowed[1]]
+        return max((edge, *possible), key=nearer)
+
+    def in_sight(self, parameters: Mapping[str, float], bands: Collection[int]) -> bool:
+        """Whether one of these bands, of the majority type, shares the majority's carriers."""
+        frame = self.frame
+        layout, fermi = frame.from_parameters(parameters)
+        kind = "cb" if self.n_type else "vb"
+        side = 1.0 if self.n_type else -1.0
+        level = max(side * fermi, side * layout[self.anchor][0])
+        return any(
+            frame.types[b] == kind
+            and carries_with_majority(self.request, side * layout[b][0] - level)
+            for b in bands
+        )
+
     def place_inside(self, placed: _Placed, first: dict[int, "Search"]) -> None:
         """Move the bands not kept from their far places to inside the user's bounds, as an answer
         never leaves them. Where they still change the curves there (χ² above that of the far
-        places by more than a band's threshold), the bounds force them in, and the best layout
+        places by more than a band's threshold, or a share of the majority carriers, which only A
+        would show), the bounds force them in, and the best layout
         found inside the bounds is the answer."""
         frame = self.frame
         unneeded = [b for b in frame.others if b not in placed.kept]
@@ -806,8 +841,19 @@ class _NestedRun:
             found = first[unneeded[0]].best()
             score = grid_score(found) if found is not None else math.inf
             limit = min(limit, score + self.threshold(score, 1))
-        if best is None or grid_score(best) > limit:
-            placed.forced = tuple(unneeded)
+        # Only the bands that had to move: the bounds of the others do not hold them.
+        far_layout, _ = frame.from_parameters(far_place)
+        near_layout, _ = frame.from_parameters(inside)
+        held_in = [
+            b
+            for b in unneeded
+            if any(
+                abs(x - y) > 1e-6 * max(abs(x), 1e-3)
+                for x, y in zip(far_layout[b], near_layout[b], strict=True)
+            )
+        ]
+        if best is None or grid_score(best) > limit or self.in_sight(best.parameters, held_in):
+            placed.forced = tuple(held_in or unneeded)
             best = self.best_inside(
                 best, dataclasses.replace(placed.chosen, parameters=inside), first
             )

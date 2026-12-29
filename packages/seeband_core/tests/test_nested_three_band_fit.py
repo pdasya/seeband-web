@@ -282,6 +282,30 @@ def test_an_unneeded_band_1_keeps_what_is_measured_from_it_inside_the_bounds(bou
     assert not broken_limits(run.request, inside)
 
 
+@pytest.mark.parametrize("high, b2_ev, b3_ev", [(1.8, 0.9, 1.8), (1.6, 0.8, 1.6), (3.0, 1.5, 3.0)])
+def test_two_unneeded_bands_share_the_room_the_bounds_leave(high, b2_ev, b3_ev):
+    # Band 1 and band 3 lie on two sides of the majority band 2, and both offsets are measured
+    # from band 1: moved alone, band 1 left band 3 on band 2.
+    structure = BandStructure(("vb", "cb", "cb"), (1, 1, 1))
+    run = _nested(structure, 1, True, b2=(0.1, 3.0), b3=(0.1, high))
+    far = TRUTH | {
+        "fermi_energy": 2.05 * K_PER_EV,
+        "b2.edge_offset_k": 2.0 * K_PER_EV,
+        "b3.edge_offset_k": 4.0 * K_PER_EV,
+    }
+    inside = run.nearest_inside(far, [0, 2])
+    assert inside["b2.edge_offset_k"] == pytest.approx(b2_ev * K_PER_EV)
+    assert inside["b3.edge_offset_k"] == pytest.approx(b3_ev * K_PER_EV)
+    assert not run.in_sight(inside, [0, 2])
+
+
+def test_a_band_beside_the_majority_band_is_in_sight():
+    run = _nested(STRUCTURE, 0, False)
+    for offset_ev, seen in ((-0.1, True), (-0.5, False)):
+        near = TRUTH | {"b3.edge_offset_k": offset_ev * K_PER_EV}
+        assert run.in_sight(near, [1, 2]) == seen
+
+
 def test_bands_that_cannot_be_fitted_inside_the_bounds_fail_there(monkeypatch):
     def refuse(*_):
         raise ValueError("no start")

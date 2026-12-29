@@ -73,6 +73,7 @@ from seeband_core.nested_grid import (
     REFINE_MOVES,
     REFINE_STARTS,
     BandFit,
+    carries_with_majority,
     fit_off_grid,
     grid_score,
     held_level,
@@ -602,6 +603,18 @@ def _nearest_inside(search: _Search, far: Mapping[str, float]) -> dict[str, floa
     return inside
 
 
+def _in_sight(search: _Search, parameters: Mapping[str, float]) -> bool:
+    """Whether a second band of the majority type shares the carriers, which only A would show."""
+    run = search.run
+    if run.configuration == "vb_cb":
+        return False
+    side = 1.0 if run.n_type else -1.0
+    offset, level = side * parameters["band_offset_k"], side * parameters[run.level]
+    # The band behind the other one, seen from the level or the majority edge.
+    behind = max(offset, 0.0) - max(level, min(offset, 0.0))
+    return carries_with_majority(search.request, behind)
+
+
 def _far_in_bounds(
     search: _Search,
     far_fit: FitResult,
@@ -622,9 +635,9 @@ def _far_in_bounds(
     moved_score = grid_score(moved) if moved is not None else math.inf
     # Not needed there either: no better than the far fit, nor than the best layout found inside.
     limit = min(far_score, grid_score(best) if best is not None else math.inf) + threshold
-    if moved is not None and moved_score <= limit:
+    if moved is not None and moved_score <= limit and not _in_sight(search, moved.parameters):
         return moved, moved_score, False
-    if best is not None:
+    if best is not None and grid_score(best) <= moved_score:
         return best, grid_score(best), True
     if moved is not None:
         return moved, moved_score, True

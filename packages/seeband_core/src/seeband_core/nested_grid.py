@@ -29,6 +29,9 @@ RATIOS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 10.0)
 # The room, eV, a level near its bound leaves when a far band that sets its zero, or its edge, is
 # moved inside the bounds.
 LEVEL_ROOM_EV = 0.1
+# A band of the majority type this many k_B·T_max behind the level, or the majority edge, holds
+# about e⁻⁵ of its carriers. Nearer, it takes a share of σ that S need not show, as A makes up for it.
+CARRYING_REACH = 5.0
 # Starts and budget of the fit at each grid point (its start comes from the far fit).
 POINT_STARTS = 0
 # Starts of the refinement of each grid valley (step 3), and how many valleys are refined.
@@ -76,6 +79,12 @@ def fit_off_grid(
     note = f"{reason}, so the bands were not searched on a grid: {how}"
     message = f"{result.message}. {note}" if result.message else note
     return dataclasses.replace(result, message=message)
+
+
+def carries_with_majority(request: FitRequest, behind_level_k: float) -> bool:
+    """Whether a majority-type band this far, K, behind the level or edge shares the carriers."""
+    t_max = max(float(max(m.temperature_k)) for m in request.measurements.values())
+    return behind_level_k < CARRYING_REACH * t_max
 
 
 def grid_score(result: FitResult) -> float:

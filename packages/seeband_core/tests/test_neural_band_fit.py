@@ -385,6 +385,23 @@ def test_bounds_that_force_band_2_in_say_so(monkeypatch):
     assert result is best and forced
 
 
+@pytest.mark.parametrize("bound_ev, forced", [(-0.1, True), (-0.9, False)])
+def test_a_second_valence_band_beside_the_first_is_forced_though_chi2_is_the_same(bound_ev, forced):
+    from types import SimpleNamespace
+
+    level = {"fermi_energy": -300.0}
+    far, moved = _fake(-2.0, 1.0, 100.0), _fake(bound_ev, 1.0, 100.0)
+    far.parameters.update(level)
+    moved.parameters.update(level)
+    bounds = dict(BOUNDS) | {"band_offset_k": Bounds(bound_ev * K_PER_EV, 0.0)}
+    run = SimpleNamespace(level="fermi_energy", configuration="vb_vb", n_type=False)
+    search = SimpleNamespace(
+        request=_request(bounds=bounds), run=run, fit_free=lambda start, boxes: moved
+    )
+    result, _, was_forced = neural._far_in_bounds(search, far, 100.0, None, 10.0)
+    assert result is moved and was_forced == forced
+
+
 def test_the_start_on_load_comes_from_the_net_with_rho_setting_only_the_scale(monkeypatch):
     from seeband_core import smart_start as start_module
 
