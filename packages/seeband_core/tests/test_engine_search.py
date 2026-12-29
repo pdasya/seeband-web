@@ -87,6 +87,28 @@ def test_two_equal_minima_are_both_reported():
     assert outcome.alternatives[0].values["a"] == pytest.approx(-outcome.best.values["a"])
 
 
+@pytest.mark.parametrize("width", [5.0, 500.0])
+def test_one_minimum_that_moves_with_its_errors_is_reported_once(width):
+    """S = a·T on data that curve: σ from the model moves the minimum by far more than the starts
+    that end in it differ, and it is one minimum however wide the bounds are. With so few points
+    every start is refined on all of them, so all end in it."""
+    few = np.linspace(100.0, 800.0, 6)
+    y = 2e-6 * few * (few / 400.0) ** 0.2
+    problem = FitProblem(
+        free=("a",),
+        bounds={"a": Bounds(-width, width)},
+        start={"a": 1.0},
+        data={"seebeck": y},
+        temperatures={"seebeck": few},
+        predict=lambda v, subset=None: {
+            "seebeck": v["a"] * 1e-6 * (few[subset["seebeck"]] if subset else few)
+        },
+    )
+    outcome = run(problem, EngineOptions(error_model(("seebeck",)), budget_s=60, starts=8))
+    assert outcome.best is not None and outcome.best.status == "converged"
+    assert outcome.alternatives == ()
+
+
 def test_starts_outside_the_domain_are_counted_and_skipped():
     def predict(v):
         if v["a"] < 0:
