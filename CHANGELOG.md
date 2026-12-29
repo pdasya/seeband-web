@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Core: an explicit DPB fit refines the neural net's best proposals again, whatever the starts it
+  adds to fill the bounds of Parameters give. Those with band 2 far away could take all the places,
+  and a better fit with two bands was then missed.
+
 - Core and web: the first step of a two-step fit, which finds the bands from S, no longer takes
   B = 1, equal band weights or equal C and D where the bounds of Parameters exclude them, but the
   nearest values they allow; C and D stay equal if their bounds share a value. The fit log now says

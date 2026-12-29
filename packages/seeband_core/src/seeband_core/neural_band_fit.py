@@ -12,8 +12,9 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
    reach of a refinement.
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
-4. The best `REFINED` distinct points refined with Δ and m2/m1 free in a box Δ ± 0.1 eV,
-   m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while it sits on an inner side.
+4. The best `REFINED` distinct proposals, and as many of the added layouts, refined with Δ and m2/m1
+   free in a box Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while
+   it sits on an inner side.
 5. Band 2 is kept only if it lowers the χ² of S (+ R_H) by more than 3 ln N · max(1, χ²/ν) below
    the far fit (the nested fit's rule). Where it is not, the far fit is the result, with band 2
    moved inside the user's bounds, and Δ and m2/m1 are not determined.
@@ -362,12 +363,12 @@ class _Search:
                 for o in out
             ):
                 out.append(c)
-        return out + self._spread(out)
+        return out
 
-    def _spread(self, found: list[dict[str, float]]) -> list[dict[str, float]]:
+    def spread(self, found: list[dict[str, float]]) -> list[dict[str, float]]:
         """Layouts that fill the gaps between the starts along Δ and, separately, along m2/m1,
         wider than a refinement can move: the net's proposals can all lie at one end of the
-        bounds. Only the best starts are refined, so this does not search every pair."""
+        bounds. Only the best of them are refined, so this does not search every pair."""
         first, out = found[0], []
         moves = REFINE_MOVES + 1
         if (b := self.box.get("band_offset_k")) is not None:
@@ -728,8 +729,14 @@ def fit_neural(
     dof = max(points_of(request, quantities) - 4, 1)
     search = _Search(run)
     net, refused = net_proposals(request, run.level)
-    points = [p for p in (search.point(c) for c in search.candidates(net)) if p is not None]
-    picked = _distinct_best(points)
+    starts = search.candidates(net)
+    # Picked apart: a spread layout with band 2 out of sight fits as the far fit does, often better
+    # than any proposal before its refinement, and would leave none of the proposals refined.
+    groups = [
+        [p for p in map(search.point, group) if p is not None]
+        for group in (starts, search.spread(starts))
+    ]
+    picked = [p for group in groups for p in _distinct_best(group)]
     refined = []
     for number, point in enumerate(picked, 1):
         run.report(point, grid_score(point), f"refining {number}")

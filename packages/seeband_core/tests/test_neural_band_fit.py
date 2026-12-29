@@ -161,6 +161,16 @@ def test_a_zero_lower_bound_of_the_mass_ratio_still_fits():
     assert result.diagnostics.engine.nested.searched["mass_ratio"] == (0.0, 10.0)
 
 
+def test_far_starts_leave_the_nets_proposal_refined(monkeypatch):
+    # Before its refinement the proposal fits worse than the layouts with band 2 out of sight.
+    proposal = TRUTH | {"band_offset_k": 0.1 * K_PER_EV}
+    monkeypatch.setattr(neural, "net_proposals", lambda request, level: ([proposal], None))
+    request = _request()
+    start = dict(request.start) | {"band_offset_k": -0.5 * K_PER_EV}
+    result = registry.get("dpb").fit(dataclasses.replace(request, start=start))
+    assert result.parameters["band_offset_k"] == pytest.approx(TRUTH["band_offset_k"], rel=1e-6)
+
+
 def test_proposals_keep_the_held_and_bounded_values():
     request = _request(bounds=dict(BOUNDS) | {"B": Bounds(0.5, 2.0)})
     proposals, refused = neural.net_proposals(request, "fermi_energy")
