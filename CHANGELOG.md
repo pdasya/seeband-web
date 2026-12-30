@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Core: with relative errors, the fit engine merges starts that end in one minimum before it
+- Core: with relative errors, the fit engine merges starts that end in one minimum when it
   recomputes the errors from the model. Until now only the best of them was refined with the new
   errors; the others kept their old parameters and could be listed as another solution, depending
   on how wide the bounds were. A two-step fit could then go on from the worse of the two, so a fit
