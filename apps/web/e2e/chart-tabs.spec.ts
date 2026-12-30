@@ -564,7 +564,7 @@ for (const detail of [null, "chemical_potential_dpb_fermi_energy"]) {
     await expect(chart(page).getByRole("alert")).toContainText(
       detail === null
         ? "no result"
-        : "Set EF below the higher band edge, max(0, Eg).",
+        : "neither valence band has hole carriers",
     );
     await expect(chart(page).getByRole("alert")).not.toContainText(
       "last curve",

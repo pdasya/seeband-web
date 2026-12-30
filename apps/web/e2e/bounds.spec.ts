@@ -495,7 +495,7 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
   await expect(row(page, "μ")).toContainText("0,1 … 0,2");
   await expect(run(page)).toBeDisabled();
   await expect(
-    page.getByText("A fit cannot start outside its bounds: EF."),
+    page.getByText("A fit cannot start outside its bounds: μ."),
   ).toBeVisible();
 });
 
@@ -681,7 +681,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
 }) => {
   await open(page);
   await page
-    .getByRole("button", { name: "Hold EF at its value in a fit" })
+    .getByRole("button", { name: "Hold μ at its value in a fit" })
     .click();
   await value(page, "m₂/m₁").fill("-0,5");
   await value(page, "m₂/m₁").blur();
