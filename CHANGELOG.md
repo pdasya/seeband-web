@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Core: a DPB fit with two bands of one type takes about a third of the time it took since μ is
+- Core: a DPB fit with two bands of one type takes about half the time it took since μ is
   limited to ±2 eV. It spent up to 40 s on each trial place of band 2 more than 0.4 eV past what μ
   can reach. Such a place is still tried, but no longer refined if it fits worse than one band.
 
