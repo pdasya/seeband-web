@@ -689,13 +689,26 @@ def test_a_layout_the_level_cannot_reach_is_tried_but_not_refined():
 
 
 @pytest.mark.parametrize(
-    ("mu_ev", "chi2", "unfillable"), [(2.0, 11.0, True), (2.0, 9.0, False), (1.9, 11.0, False)]
+    ("offset_ev", "mu_ev", "chi2", "held", "unfillable"),
+    [
+        (2.5, 2.0, 11.0, False, True),
+        (2.5, 2.0, 9.0, False, False),
+        (2.5, 1.9, 11.0, False, False),
+        # A refinement can still move Δ back to where μ may be, unless Δ is held.
+        (2.3, 2.0, 11.0, False, False),
+        (2.3, 2.0, 11.0, True, True),
+        # The holes are in band 1, at the edge 0.
+        (-2.5, 2.0, 11.0, False, False),
+    ],
 )
-def test_only_a_level_on_its_bound_with_a_worse_fit_than_one_band_is_unfillable(
-    mu_ev, chi2, unfillable, monkeypatch
+def test_a_layout_is_unfillable_only_where_no_refinement_can_bring_it_back(
+    offset_ev, mu_ev, chi2, held, unfillable, monkeypatch
 ):
     request = _two_valence_bands()
-    search = SimpleNamespace(request=request, run=SimpleNamespace(level="mu_300_k"))
-    point = SimpleNamespace(parameters={"mu_300_k": mu_ev * K_PER_EV})
+    run = SimpleNamespace(level="mu_300_k", configuration="vb_vb", n_type=False)
+    box = {} if held else {"band_offset_k": request.bounds["band_offset_k"]}
+    search = SimpleNamespace(request=request, run=run, box=box)
+    values = {"mu_300_k": mu_ev * K_PER_EV, "band_offset_k": offset_ev * K_PER_EV}
     monkeypatch.setattr(neural, "grid_score", lambda _: chi2)
+    point = SimpleNamespace(parameters=values)
     assert neural._unfillable(search, point, far_score=10.0) is unfillable

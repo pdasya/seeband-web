@@ -13,9 +13,9 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 3. Each proposal: the nested fit's held-structure two-step point fit (S, + R_H, choose; ρ gives B
    and the scattering), seeded from the far fit and from the proposal's own level, m1 and B.
 4. The best `REFINED` distinct proposals, and as many of the added layouts that do not fit as the
-   far fit does and whose level the user's bounds let in, refined with Δ and m2/m1 free in a box
-   Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while it sits on an
-   inner side.
+   far fit does and that the level can reach inside its bounds, refined with Δ and m2/m1 free in a
+   box Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while it sits
+   on an inner side.
 5. Band 2 is kept only if it lowers the χ² of S (+ R_H) by more than 3 ln N · max(1, χ²/ν) below
    the far fit (the nested fit's rule). Where it is not, the far fit is the result, with band 2
    moved inside the user's bounds, and Δ and m2/m1 are not determined.
@@ -664,15 +664,19 @@ def _far_in_bounds(
 
 
 def _unfillable(search: _Search, point: FitResult, far_score: float) -> bool:
-    """Whether the level of a layout ends on the user's bound with a worse fit than one band alone.
+    """Whether the bounds of the level keep the majority carriers out of a layout, refined or not.
 
-    Two bands of one type with the majority carriers in band 2 need a level near Δ. Where that is
-    past the bounds of the level, every refinement runs out of its time and stays as bad."""
-    level = search.run.level
-    if level not in point.parameters:
+    Its level is on the user's bound, it fits worse than one band alone, and the majority edge lies
+    further past that bound than a refinement can move Δ. Refining it would only use up its time."""
+    run, request = search.run, search.request
+    limits = request.bounds.get(run.level)
+    if limits is None or grid_score(point) <= far_score:
         return False
-    on_bound = _on_user_bound(search.request, level, point.parameters[level])
-    return on_bound and grid_score(point) > far_score
+    if not _on_user_bound(request, run.level, point.parameters[run.level]):
+        return False
+    edge = _majority(run.configuration, run.n_type, point.parameters["band_offset_k"])[1]
+    reach = (REFINE_MOVES + 1) * LOCAL_EV * K_PER_EV if "band_offset_k" in search.box else 0.0
+    return max(edge - limits.upper, limits.lower - edge) > reach
 
 
 def _distinct_best(points: list[FitResult]) -> list[FitResult]:
