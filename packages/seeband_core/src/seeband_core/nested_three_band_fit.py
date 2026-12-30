@@ -26,7 +26,6 @@ from collections.abc import Collection, Mapping
 import numpy as np
 
 from seeband_core import math_module as mm
-from seeband_core.band_composition import DISTANT_BAND_REACH
 from seeband_core.band_filling import FERMI_ENERGY, POTENTIAL, uses_potential
 from seeband_core.both_carrier_types import (
     NESTED_LIMIT_S,
@@ -257,10 +256,9 @@ def fit_nested_bands(
     types = tuple(structure.types)
     anchor = _anchor(request, types, n_type)
     closing = _closing(request)
-    far_k = FAR_EV * K_PER_EV
-    if closing:
-        needed = DISTANT_BAND_REACH * float(_temperatures(request).max()) + max(closing)
-        far_k = max(far_k, needed)
+    # Across the gap the far band must stay as far as without a slope: its few carriers show at
+    # light doping.
+    far_k = FAR_EV * K_PER_EV + max(closing, default=0.0)
     frame = _Frame(types, anchor, n_type, _level(request), closing, far_k)
     structural = {n for j in range(1, n_bands) for n in _band_names(j)}
     held_structural = structural & set(request.held)

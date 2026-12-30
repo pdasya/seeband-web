@@ -204,6 +204,9 @@ def doping_sweep(
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands
+    structure = request.band_structure
+    if structure is not None and structure.net_electron_density_per_m3 is not None:
+        raise ValueError("A doping sweep sets n − p itself")
     sloped = _sloped_composition(request)
     density = sloped or (explicit is not None and not explicit.uses_fermi_energy)
     if sloped:

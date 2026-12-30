@@ -111,16 +111,20 @@ type was found.
 
 Explicit DPB and Kane + parabolic bands take a held slope α of the band offset,
 Δ(T) = E₂ − E₁ = Δ₃₀₀ + α·(T − 300 K). α > 0 raises band 2: a lower valence band 2 that rises towards
-band 1 has α > 0, a valence–conduction gap that closes on heating has α < 0. The filling gives D at
+band 1 has α > 0. A gap that closes on heating has α < 0 with the conduction band as band 2, and α > 0
+with the valence band as band 2. The filling gives D at
 300 K, D stays the same at every temperature, and μ(T) solves the balance with the edges of that
 temperature. Each point of a curve is therefore the point of a constant offset Δ(T) at the same D.
-The masses and E_K stay constant, although in PbTe and PbSe both grow with T. S is taken from the edge at each
-temperature, as without a slope. A fit in E_F(0) refuses a slope, as the line need not hold down to 0 K.
+The masses and E_K stay constant, although in PbTe and PbSe both grow with T. S is the mean
+energy of the carriers above μ(T), with the edges at T. Whether the part of an edge's shift that comes
+from lattice vibrations adds to S is left open; it is not included. A fit in E_F(0) refuses a slope, as the line need not hold down to 0 K.
 
-A fit never changes α, and its χ² hardly shows an error in it: in 150 synthetic Kane + parabolic
-structures with α of 1 to 5·10⁻⁴ eV/K, fits of S and R_H with E_K known found the right bands in 55 % with the true slope,
-in 23 % with one wrong by 10⁻⁴ eV/K and in 5 % with none. Where the bands did not move, a needless
-10⁻⁴ eV/K lowered it from 32 % to 10 %. Leave α at 0 unless a source gives it.
+A fit never changes α, and its χ² hardly shows an error of 10⁻⁴ eV/K in it. This was tried on 150
+synthetic pairs of valence bands with α of 1 to 5·10⁻⁴ eV/K, acoustic phonons, noise of 2 and 5 %,
+curves from this model and E_K known. Fits of S and R_H kept band 2 with Δ₃₀₀ within 0.05 eV and
+m₂/m₁ within a factor of 1.4 in 55 % with the true slope, in 23 % with one wrong by 10⁻⁴ eV/K and in
+5 % with none. In 50 pairs that did not move, a needless 10⁻⁴ eV/K lowered it from 32 % to 10 %. Leave
+α at 0 unless a source gives it.
 
 ## μ at 0 K as a result
 

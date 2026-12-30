@@ -426,11 +426,21 @@ class BandStructure:
         """The same bands and slope at a fixed n − p."""
         return replace(self, net_electron_density_per_m3=net_electron_density_per_m3)
 
-    def _check_slope(self) -> None:
+    def _check_slope_and_density(self) -> None:
         slope, status = self.band_offset_slope_ev_per_k, self.band_offset_slope_status
         _check_offset_slope(slope, status, self.band_offset_slope_source)
-        if (slope != 0 or status != "unknown") and sorted(self.shapes) != ["kane", "parabolic"]:
+        kane_parabolic = sorted(self.shapes) == ["kane", "parabolic"]
+        if (slope != 0 or status != "unknown") and not kane_parabolic:
             raise ValueError("Of these models only Kane + parabolic bands take a band offset slope")
+        density = self.net_electron_density_per_m3
+        if density is None:
+            return
+        if isinstance(density, bool | np.bool_) or not isinstance(density, Real):
+            raise ValueError("The net electron density n − p must be a number in m⁻³")
+        if not isfinite(density):
+            raise ValueError("The net electron density n − p must be finite")
+        if not kane_parabolic:
+            raise ValueError("Of these models only Kane + parabolic bands take a fixed n − p")
 
     def __post_init__(self) -> None:
         if len(self.types) != len(self.valleys):
@@ -443,7 +453,7 @@ class BandStructure:
             raise ValueError("Band types are vb or cb")
         if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):
             raise ValueError("Valley counts are positive integers")
-        self._check_slope()
+        self._check_slope_and_density()
 
 
 @dataclass(frozen=True, eq=False)

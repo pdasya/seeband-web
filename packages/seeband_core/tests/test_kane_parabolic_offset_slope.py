@@ -230,9 +230,12 @@ def test_a_slope_of_0_gives_the_same_bits_as_none(status, source):
         ((), {"band_offset_slope_ev_per_k": 1e-4}, "only Kane"),
         ((), {"band_offset_slope_status": "zero"}, "only Kane"),
         (("parabolic", "parabolic"), {"band_offset_slope_ev_per_k": 1e-4}, "only Kane"),
+        (("kane", "parabolic"), {"net_electron_density_per_m3": float("nan")}, "finite"),
+        (("kane", "parabolic"), {"net_electron_density_per_m3": True}, "must be a number"),
+        ((), {"net_electron_density_per_m3": -1e25}, "only Kane"),
     ],
 )
-def test_the_slope_is_checked(shapes, fields, message):
+def test_the_slope_and_the_density_are_checked(shapes, fields, message):
     with pytest.raises(ValueError, match=message):
         BandStructure(("vb", "vb"), (4, 12), shapes, **fields)
 
@@ -277,12 +280,19 @@ def test_the_diagram_is_at_300_k():
 
 
 @pytest.mark.parametrize("slope, near", [(0.0, False), (-6e-4, True), (6e-4, False)])
-def test_the_partner_caution_takes_the_smallest_gap_in_the_range(slope, near):
+def test_the_partner_caution_takes_the_gap_at_the_highest_temperature(slope, near):
     # 6 k_B·800 K is 0.41 eV; the offset is 0.6 eV at 300 K.
     values = parameters(0.6, mu_300_k=-0.02 * EV)
     issues = MODEL.calculate(_request(structure("vb_cb", slope=slope), values)).known_issues
     assert (PARABOLIC_PARTNER in issues) == near
     assert (GAP_BELOW_BIPOLAR_LIMIT in issues) != near
+
+
+def test_a_partner_that_moves_away_is_no_partner():
+    # Near at 300 K, but 0.6 eV off at 800 K, where the carriers across E_K = 0.3 eV matter.
+    values = parameters(0.3, mu_300_k=-0.02 * EV) | {"kane_gap_ev": 0.3}
+    issues = MODEL.calculate(_request(structure("vb_cb", slope=6e-4), values)).known_issues
+    assert GAP_BELOW_BIPOLAR_LIMIT in issues and PARABOLIC_PARTNER not in issues
 
 
 @pytest.mark.parametrize("types, sign", [("vb_cb", 0), ("vb_vb", -1), ("cb_cb", 1)])
@@ -304,6 +314,12 @@ def test_a_sweep_holds_the_bands_of_its_temperature(types, sign, temperature):
         alone = composition((types, True, float(density[i]), here, 0.0))
         expected = bc.composition_curves(alone, [temperature], "acPh", "s")["seebeck_v_per_k"][0]
         assert seebeck[i] == pytest.approx(expected, rel=1e-9, abs=1e-14)
+
+
+def test_a_sweep_refuses_a_fixed_density():
+    bands = structure(density=-1e25)
+    with pytest.raises(ValueError, match="sets n − p itself"):
+        doping_sweep(MODEL, _request(bands, parameters(-0.1)), 300.0)
 
 
 # --- fits
@@ -398,6 +414,27 @@ def test_a_far_band_leaves_room_for_the_slope():
     frame = _Frame(("vb", "vb"), 0, False, "mu_300_k", _closing(request), 3 * EV)
     assert frame.far(1) == -3 * EV
     assert _closing(_fit_request(structure(), _true(-1.0, -0.03))) == ()
+
+
+def test_one_band_data_need_no_band_across_a_closing_gap():
+    alone = parameters(20.0) | {"b2.weight": 1.0, "b2.mass_ratio": 1.0}
+    bands = structure("vb_cb", density=-1e24, valleys=(4, 4))
+    curves = MODEL.calculate(_request(bands, alone, t=(300.0, 1000.0, 11))).curves
+    t = np.linspace(300.0, 1000.0, 11)
+    start = alone | {"b2.edge_offset_k": 1.0 * EV, "mu_300_k": 0.0}
+    request = _fit_request(structure("vb_cb", slope=-1e-3, valleys=(4, 4)), start)
+    request = dataclasses.replace(
+        request,
+        measurements={q: Measurement(t, curves[key]) for q, key in CURVES.items()},
+        bounds=dict(request.bounds) | {"b2.edge_offset_k": Bounds(-3 * EV, 3 * EV)},
+        band_parameters_from="nested",
+    )
+    result = fit_within_bounds(MODEL, request)
+    assert result.diagnostics.engine.nested.bands_kept == ()
+    fitted = MODEL.calculate(
+        _request(request.band_structure, result.parameters, t=(300.0, 1000.0, 11))
+    ).curves
+    np.testing.assert_allclose(fitted["seebeck_v_per_k"], curves["seebeck_v_per_k"], atol=1e-7)
 
 
 @pytest.mark.parametrize("slope", [0.0, 1e-3, -1e-3])
