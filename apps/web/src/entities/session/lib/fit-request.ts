@@ -325,13 +325,19 @@ export const startsOutsideBounds = (
   request: Schema<"FitApiRequest">,
   custom: Readonly<Record<string, Schema<"BoundsInput">>> = {},
 ): string[] => {
-  const explicit = request.band_configuration != null || request.bands != null;
+  const explicit = request.band_configuration != null;
+  // Of three bands a held μ has no bounds to keep.
+  const levelBounded = !(
+    request.bands != null && request.held?.includes("mu_300_k")
+  );
 
   return Object.entries(request.bounds ?? {}).flatMap(
     ([name, { lower, upper }]) => {
       const value = request.start[name];
 
-      return (explicit || name === "mu_300_k" || name in custom) &&
+      return (explicit ||
+        (name === "mu_300_k" && levelBounded) ||
+        name in custom) &&
         value !== undefined &&
         (value < lower || value > upper)
         ? [name]

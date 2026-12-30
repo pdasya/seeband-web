@@ -358,6 +358,19 @@ describe("bounds of the user's", () => {
       measurements: {},
     };
     expect(startsOutsideBounds(request)).toEqual(["mu_300_k"]);
+    expect(
+      startsOutsideBounds({
+        ...request,
+        bands: [
+          { type: "vb", valleys: 1 },
+          { type: "cb", valleys: 1 },
+          { type: "vb", valleys: 1 },
+        ],
+        held: ["mu_300_k", "b2.weight"],
+        start: { ...request.start, "b2.weight": 15 },
+        bounds: { ...request.bounds, "b2.weight": { lower: 0.1, upper: 10 } },
+      }),
+    ).toEqual([]);
   });
 
   test("a start outside them leaves the same inputs, for a fit that runs", () => {

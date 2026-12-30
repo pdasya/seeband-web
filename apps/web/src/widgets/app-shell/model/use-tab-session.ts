@@ -4,6 +4,7 @@ import {
   fitRequest,
   holdsFiles,
   readSessionFile,
+  readsFiles,
   type Restored,
   restoredSession,
   uncheckedSessionFile,
@@ -156,10 +157,7 @@ const restoreSaved = async (saved: Kept): Promise<boolean> => {
   }
 
   // The answer of a file still being read would be lost, so the copy waits for it.
-  if (
-    converted === null ||
-    useSessionStore.getState().slotsReading.length > 0
-  ) {
+  if (converted === null || readsFiles(useSessionStore.getState())) {
     return false;
   }
   useSessionStore.getState().restoreSession(
