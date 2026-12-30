@@ -180,7 +180,7 @@ class AcceptedAssumptions(BaseModel):
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-    `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
+    `band_offset_slope_ev_per_k` is left out for a model other than DPB.
     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -248,7 +248,7 @@ class FitResponse(BaseModel):
                     "parameters": {
                         "mass_ratio": 0.57,
                         "band_offset_k": 910.0,
-                        "mu_300_k": 95.0,
+                        "mu_300_k": 554.6,
                         "m1": 1.0,
                     },
                     "core_version": CORE_VERSION,
@@ -356,7 +356,7 @@ def _failure_example(code: str, message: str) -> dict[str, Any]:
 
 
 _EXAMPLE_RESULT = FitResponse(
-    parameters={"mass_ratio": 0.57, "band_offset_k": 910.0, "mu_300_k": 95.0, "m1": 1.0},
+    parameters={"mass_ratio": 0.57, "band_offset_k": 910.0, "mu_300_k": 554.6, "m1": 1.0},
     status="converged",
     parameter_errors={},
     at_bounds=[],
@@ -380,11 +380,21 @@ STREAM_EXAMPLES: dict[str, dict[str, Any]] = {
             FitStarted(),
             FitIteration(
                 iteration=1,
-                parameters={"mass_ratio": 0.8, "band_offset_k": 950.0, "mu_300_k": 60.0, "m1": 1.0},
+                parameters={
+                    "mass_ratio": 0.8,
+                    "band_offset_k": 950.0,
+                    "mu_300_k": 462.7,
+                    "m1": 1.0,
+                },
             ),
             FitIteration(
                 iteration=2,
-                parameters={"mass_ratio": 0.6, "band_offset_k": 915.0, "mu_300_k": 90.0, "m1": 1.0},
+                parameters={
+                    "mass_ratio": 0.6,
+                    "band_offset_k": 915.0,
+                    "mu_300_k": 541.2,
+                    "m1": 1.0,
+                },
             ),
             FitDone(result=_EXAMPLE_RESULT.model_copy(update={"iterations": 2})),
         ),

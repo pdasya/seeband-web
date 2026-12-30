@@ -241,6 +241,7 @@ def test_m_eff_that_rounds_to_zero_warns_and_really_has_no_bands(client: TestCli
     assert "m_eff_rounds_to_zero" in body["warnings"]
     answer = client.post("/api/dpb/migrate", json=_historical(body["start_values"]))
     assert answer.status_code == 422
+    assert answer.json()["code"] == "invalid_legacy_bands"
 
 
 def test_ordinary_guess_has_no_warning_about_m_eff(client: TestClient) -> None:

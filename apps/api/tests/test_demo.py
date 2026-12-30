@@ -65,7 +65,8 @@ def test_migrated_true_parameters_give_a_curve_near_the_data(
     """As the README says, and through what a client has: the responses of the API."""
     valleys = {"band_1_degeneracy": 1, "band_2_degeneracy": 1}
     migrated = client.post(
-        "/api/dpb/migrate", json={"parameters": demo["true_parameters"], "m1": 1.0} | valleys
+        "/api/dpb/migrate",
+        json={"parameters": demo["true_parameters"], "m1": demo["true_parameters"]["m1"]} | valleys,
     )
     assert migrated.status_code == 200, migrated.text
     point = migrated.json()
@@ -93,10 +94,14 @@ def test_migrated_true_parameters_give_a_curve_near_the_data(
     )
 
     assert answer.status_code == 200, answer.text
-    rmse = answer.json()["rmse"]["seebeck"]
+    rmse = answer.json()["rmse"]
+    assert set(rmse) == {"seebeck", "resistivity", "hall"}
     # The data's noise on S is 1 µV/K, which comes to about 1,2 % of S over the demo's points.
-    assert rmse["unit"] == "%"
-    assert rmse["value"] < 2.0
+    # That of ρ and R_H is 0.5 % each.
+    assert all(quantity["unit"] == "%" for quantity in rmse.values())
+    assert rmse["seebeck"]["value"] < 2.0
+    assert rmse["resistivity"]["value"] < 1.0
+    assert rmse["hall"]["value"] < 1.0
 
 
 def test_its_example_in_the_contract_is_the_real_response(demo: dict[str, Any]) -> None:

@@ -270,7 +270,7 @@ export interface components {
          *
          *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
          *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-         *     `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
+         *     `band_offset_slope_ev_per_k` is left out for a model other than DPB.
          *     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
          *     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
          *     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -1149,7 +1149,7 @@ export interface components {
          *         "band_offset_k": 1160,
          *         "m1": 1.25,
          *         "mass_ratio": 4,
-         *         "mu_300_k": -90
+         *         "mu_300_k": 88.87
          *       },
          *       "scattering": "acPh",
          *       "temperature_k": 300
@@ -1226,24 +1226,24 @@ export interface components {
          *       "core_version": "0.4.2",
          *       "curves": {
          *         "electrical_conductivity_s_per_m": [
-         *           210000,
-         *           44000,
-         *           170
-         *         ],
-         *         "fermi_energy_k": [
-         *           -1200,
-         *           -300,
-         *           -0.3
+         *           64100,
+         *           32800,
+         *           21000
          *         ],
          *         "hall_concentration_per_cm3": [
-         *           200000000000000000000,
-         *           25000000000000000000,
-         *           26000000000000000
+         *           57500000000000000000,
+         *           28100000000000000000,
+         *           22800000000000000000
+         *         ],
+         *         "net_electron_density_per_m3": [
+         *           -5.98e+25,
+         *           -2.1e+25,
+         *           0
          *         ],
          *         "seebeck_v_per_k": [
-         *           0.000032,
-         *           0.00011,
-         *           0.00091
+         *           0.000135,
+         *           0.000155,
+         *           0.000089
          *         ]
          *       },
          *       "point": {
@@ -1253,19 +1253,19 @@ export interface components {
          *       },
          *       "spb": {
          *         "spb_electrical_conductivity_s_per_m": [
-         *           40,
-         *           44000,
-         *           2000000
+         *           1.34,
+         *           6.63,
+         *           49
          *         ],
          *         "spb_hall_concentration_per_cm3": [
-         *           6000000000000000,
-         *           25000000000000000000,
-         *           4e+21
+         *           906000000000000,
+         *           4490000000000000,
+         *           33100000000000000
          *         ],
          *         "spb_seebeck_v_per_k": [
-         *           0.001,
-         *           0.00011,
-         *           0.000014
+         *           0.00107,
+         *           0.000931,
+         *           0.000758
          *         ]
          *       },
          *       "spb_band": 1,
@@ -2005,7 +2005,7 @@ export interface components {
          *         "band_offset_k": 910,
          *         "m1": 1,
          *         "mass_ratio": 0.57,
-         *         "mu_300_k": 95
+         *         "mu_300_k": 554.6
          *       },
          *       "status": "converged",
          *       "uncertainty": "not_assessed"
@@ -2109,7 +2109,8 @@ export interface components {
          *     `start_values` holds what to use, by the parameter names of `GET /api/models`, in core units as
          *     in `core_range`: `m_eff` is dimensionless, `band_gap` and `fermi_energy` are in K. They are
          *     rounded and limited as the desktop's sliders do, so they lie in `core_range` of every mode of
-         *     the model. Other parameters keep their values. With the warning `m_eff_rounds_to_zero`, `m_eff`
+         *     the model. Other parameters keep their values. Those of DPB are a historical point filled by
+         *     E_F, which `POST /api/dpb/migrate` converts. With the warning `m_eff_rounds_to_zero`, `m_eff`
          *     is 0, which has no curve, and a fit from it fails, so a client should not use it as it is.
          */
         GuessFound: {

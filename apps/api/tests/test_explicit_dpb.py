@@ -244,6 +244,28 @@ def test_the_diagram_draws_a_potential_outside_the_bands(client, configuration, 
 
 
 @pytest.mark.parametrize("path,field", [("/api/calc", "parameters"), ("/api/fit", "start")])
+@pytest.mark.parametrize("carrier,mu", [("n", -100), ("p", 1100)])
+def test_a_potential_that_contradicts_the_carrier_type_is_refused(client, path, field, carrier, mu):
+    body = dict(
+        model="dpb",
+        fit_mode="dpb_s",
+        parameterization="explicit_potential_v1",
+        band_configuration="vb_cb",
+        carrier_type=carrier,
+        band_1_degeneracy=1,
+        band_2_degeneracy=1,
+        min_temperature_k=100,
+        max_temperature_k=500,
+        measurements={"seebeck": {"temperature_k": [100, 300, 500], "values": [0, 0, 0]}},
+    )
+    body[field] = dict(m1=1, mass_ratio=1, band_offset_k=1000, mu_300_k=mu)
+    response = client.post(path, json=body)
+    assert response.status_code == 422, response.text
+    codes = [d["code"] for d in response.json()["details"]]
+    assert codes == ["chemical_potential_carrier_mismatch"]
+
+
+@pytest.mark.parametrize("path,field", [("/api/calc", "parameters"), ("/api/fit", "start")])
 @pytest.mark.parametrize(
     "configuration,ef", [("vb_vb", -100), ("vb_vb", 1100), ("cb_cb", -100), ("vb_cb", 500)]
 )

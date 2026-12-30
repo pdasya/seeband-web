@@ -405,6 +405,14 @@ def test_a_verified_fit_counts_interpolated_data_as_their_measured_points(
     assert stated["dof"] == 5 - 1
 
 
+def test_a_single_pass_fit_sends_no_iteration_counter(client: TestClient) -> None:
+    response = client.post("/api/fit", json=_density_fit())
+    stream = events(response)
+
+    assert [event["type"] for event in stream] == ["started", "done"]
+    assert "iterations" not in stream[-1]["result"]
+
+
 def test_measured_points_of_a_quantity_the_mode_does_not_use_are_refused(
     client: TestClient,
 ) -> None:

@@ -23,6 +23,7 @@
   `POST /api/fermi-energy/convert` and `POST /api/dpb/migrate` still turn saved points into the
   chemical potential at 300 K. A fit request that names no `algorithm` uses `fit-engine-v1`; until
   now it used `verified-sequential-v2`, which does not fit the chemical potential.
+  Valley counts of DPB are positive integers in every request.
 
 - API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +
   parabolic bands, and the SPB estimate, accept the chemical potential at 300 K, `mu_300_k`, instead

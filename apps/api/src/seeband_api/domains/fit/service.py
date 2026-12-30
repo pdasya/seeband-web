@@ -246,9 +246,7 @@ def _finite(parameters: Mapping[str, float]) -> dict[str, float | None]:
 def _accepted(request: FitRequest, multiplicities: bool) -> AcceptedAssumptions:
     bands = request.explicit_bands
     return AcceptedAssumptions(
-        band_offset_slope_ev_per_k=(
-            None if bands is None or bands.uses_fermi_energy else bands.band_offset_slope_ev_per_k
-        ),
+        band_offset_slope_ev_per_k=(None if bands is None else bands.band_offset_slope_ev_per_k),
         bounds={
             name: BoundsResponse(lower=bounds.lower, upper=bounds.upper)
             for name, bounds in request.bounds.items()
@@ -335,18 +333,6 @@ def _algorithm_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDeta
                 ["algorithm"],
             )
         ]
-    if (
-        body.algorithm == "fit-engine-v1"
-        and body.model == "dpb"
-        and body.explicit_settings() is None
-    ):
-        return [
-            invalid(
-                "unsupported_algorithm",
-                "fit-engine-v1 fits DPB in the explicit parameterization only",
-                ["algorithm"],
-            )
-        ]
     if body.algorithm != "fit-engine-v1":
         return [
             invalid(
@@ -393,9 +379,7 @@ def _error_model_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDe
 def _band_parameters_from_details(body: FitApiRequest, fit_mode: FitMode) -> list[ErrorDetail]:
     details = []
     if body.band_parameters_from == "seebeck" and not (
-        body.algorithm == "fit-engine-v1"
-        and (body.model != "dpb" or body.explicit_settings() is not None)
-        and two_step_mode(fit_mode.id)
+        body.algorithm == "fit-engine-v1" and two_step_mode(fit_mode.id)
     ):
         details.append(
             invalid(

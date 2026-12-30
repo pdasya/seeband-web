@@ -240,6 +240,18 @@ def test_a_whole_request_error_refuses_the_batch_as_it_would_each_kind(
     assert batch.json() == single.json()
 
 
+def test_a_batch_refuses_a_fermi_energy(
+    client: TestClient, models: dict[str, dict[str, Any]]
+) -> None:
+    inputs = _inputs(models, "spb", "spb_s", "acPh")
+    inputs["parameters"] = {"band_mass": 1.0, "fermi_energy": 100.0}
+
+    answer = client.post("/api/calc/batch", json=inputs | {"kinds": ["measured"]})
+
+    assert answer.status_code == 422
+    assert [item["code"] for item in answer.json()["details"]] == ["fermi_energy_input"]
+
+
 @pytest.mark.parametrize(
     "kinds",
     [[], ["measured", "measured"], ["measured", "spin"], list(ALL_CURVE_KINDS) * 2],

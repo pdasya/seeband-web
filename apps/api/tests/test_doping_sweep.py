@@ -96,3 +96,23 @@ def test_modes_without_r_h_or_rho_leave_their_curves_out(client: TestClient) -> 
 def test_bad_requests_are_refused(client: TestClient, change: dict[str, Any]) -> None:
     response = client.post("/api/doping-sweep", json=_body("dpb_s_rho", **change))
     assert response.status_code == 422
+
+
+def test_a_model_other_than_dpb_is_swept_along_the_zero_kelvin_level(client: TestClient) -> None:
+    body = {
+        "model": "spb",
+        "fit_mode": "spb_s",
+        "scattering": "acPh",
+        "parameters": {"band_mass": -1.0, "mu_300_k": -100.0},
+        "temperature_k": 300.0,
+        "points": 31,
+    }
+    response = client.post("/api/doping-sweep", json=body)
+
+    assert response.status_code == 200, response.text
+    curves = response.json()["curves"]
+    assert set(curves) == {"fermi_energy_k", "seebeck_v_per_k"}
+    levels = curves["fermi_energy_k"]
+    assert levels == sorted(levels) and levels[-1] < 0
+    # Deeper in the valence band S falls.
+    assert curves["seebeck_v_per_k"] == sorted(curves["seebeck_v_per_k"])

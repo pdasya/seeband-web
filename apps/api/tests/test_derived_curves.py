@@ -318,7 +318,8 @@ def test_carrier_concentration_is_absolute_as_the_mass_is_given(
 ) -> None:
     curves = {curve["kind"]: curve["relative"] for curve in modes[fit_mode_id]["curves"]}
 
-    assert curves["carrier_concentration_by_band"] is False
+    assert "carrier_concentration_by_band" in curves
+    assert not any(curves.values())
 
 
 def test_absolute_n_scales_with_m1_and_relative_n_uses_one(client: TestClient) -> None:
