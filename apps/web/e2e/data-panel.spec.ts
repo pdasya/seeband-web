@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { ABORTED, nextControlKey } from "./support/browsers";
-import { serveModels } from "./support/models";
+import { EXPLICIT_MODELS, serveModels } from "./support/models";
 import { expect, test } from "./support/test";
 
 const SEEBECK = {
@@ -615,6 +615,9 @@ test("a reload keeps the files of the tab, without asking", async ({
     dialogs.push(dialog.type());
     void dialog.accept();
   });
+  // Only the DPB of today, which every new session has, goes into a session.
+  await serveModels(page, EXPLICIT_MODELS);
+  await page.goto("/fit");
   await page.route("**/api/parse", (route) =>
     route.fulfill({ json: PARSED_FOR_RELOAD }),
   );
@@ -639,6 +642,9 @@ test("a reload keeps the files of the tab, without asking", async ({
 test("a reload at once after a change keeps it too, as the page writes on its way out", async ({
   page,
 }) => {
+  // Only the DPB of today, which every new session has, goes into a session.
+  await serveModels(page, EXPLICIT_MODELS);
+  await page.goto("/fit");
   await page.route("**/api/parse", (route) =>
     route.fulfill({ json: PARSED_FOR_RELOAD }),
   );
