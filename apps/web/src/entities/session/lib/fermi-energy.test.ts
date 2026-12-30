@@ -245,6 +245,82 @@ test("three bands keep the curves, lose their bounds of E_F, and say that the ho
   });
 });
 
+test("a fit of three bands shows no bound of μ that it did not have", async () => {
+  const state = spb();
+  Object.assign(state, {
+    selection: {
+      ...state.selection,
+      model: "tpb",
+      fitMode: "tpb_s",
+      bands: [
+        { type: "vb", valleys: 1 },
+        { type: "cb", valleys: 1 },
+        { type: "vb", valleys: 1 },
+      ],
+    },
+    parameters: { tpb_s: { fermi_energy: 500 } },
+    customBounds: {},
+    held: {},
+    runs: [],
+  });
+  const file = await oldFile(state, 3);
+  const bounds = {
+    fermi_energy: { lower: 0, upper: 500 },
+    "b1.mass_me": { lower: 0.5, upper: 2 },
+  };
+  file.content.fit = {
+    request: { ...REQUEST, model: "tpb", fit_mode: "tpb_s", held: [], bounds },
+    result: {
+      ...RESULT,
+      parameters: { fermi_energy: 500 },
+      parameter_status: { fermi_energy: "at_bound" },
+      held: [],
+      accepted: { bounds },
+    },
+  };
+  const { content } = await withoutFermiEnergies(file);
+
+  expect(content.fit?.result).toMatchObject({
+    parameters: { mu_300_k: 495 },
+    derived_mu_0_k: 500,
+    at_bounds: [],
+    parameter_status: { mu_300_k: "not_assessed" },
+    accepted: { bounds: { "b1.mass_me": { lower: 0.5, upper: 2 } } },
+  });
+  expect(content.fit?.result.accepted?.bounds).not.toHaveProperty("mu_300_k");
+});
+
+test("bounds of E_F in explicit DPB were those of μ, so they stay where they hold it", async () => {
+  const converting = async (fermi_energy: number) => {
+    const state = spb();
+    Object.assign(state, {
+      selection: {
+        ...state.selection,
+        model: "dpb",
+        fitMode: "dpb_s",
+        parameterization: "explicit_fermi_v1",
+        bandConfiguration: "vb_cb",
+      },
+      parameters: { dpb_s: { fermi_energy } },
+      customBounds: { dpb_s: { fermi_energy: { lower: 0, upper: 500 } } },
+      held: {},
+      fit: { status: "idle" },
+      runs: [],
+    });
+
+    return withoutFermiEnergies(await oldFile(state));
+  };
+  const inside = await converting(200);
+  expect(inside.content.customBounds.dpb_s).toEqual({
+    mu_300_k: { lower: 0, upper: 500 },
+  });
+  expect(inside.notes?.bounds).toEqual([]);
+  // μ is 5 K below E_F, so below the bounds.
+  const outside = await converting(2);
+  expect(outside.content.customBounds.dpb_s).toEqual({});
+  expect(outside.notes?.bounds).toEqual(["dpb"]);
+});
+
 test("a session that left E_F at its default takes the μ of that default", async () => {
   const state = spb();
   Object.assign(state, {

@@ -103,7 +103,8 @@ In every model the app takes the filling as the chemical potential at 300 K,
 μ(300 K) (`mu_300_k`), from the edge of the band, or of band 1. A fit searches it
 within ±2 eV unless you change its bounds. The number of carriers it stands for
 at 300 K stays the same at every temperature. The level these carriers reach at
-T = 0 is a result, μ(0 K), shown on Results. In the formulas below $E_F$ is this
+T = 0 is a result, μ(0 K), shown on Results after a fit without a temperature
+slope of the band offset. In the formulas below $E_F$ is this
 μ(0 K).
 
 Sessions saved before the app took μ(300 K) hold $E_F$ as the filling. Opening
@@ -112,14 +113,19 @@ same to rounding. The fit is not run again: its $E_F$ becomes μ(0 K), with its
 error.
 
 - **One band.** μ(300 K) depends on $E_F$ and, in the single Kane band, on
-  $E_K$. SPB, and SKB with $E_K$ held, therefore keep their bounds and the error
+  $E_K$. SPB, and SKB with $E_K$ held, therefore keep bounds you set and the error
   of the filling, both converted. The error is first order; the bounds hold for
   the sign the mass has. A bound that left the band empty becomes ±2 eV.
-- **More bands.** μ(300 K) also depends on the other edges and masses, so bounds
-  of $E_F$ have no counterpart. They give way to ±2 eV, and μ(300 K) has no error
+- **More bands.** μ(300 K) also depends on the other edges and masses, so in TPB and
+  Kane + parabolic, and in SKB with $E_K$ free, bounds of $E_F$ have no
+  counterpart and give way to ±2 eV. In explicit DPB a fit already searched
+  μ(300 K) within the bounds of $E_F$, so bounds you set stay as they are where
+  they contain the converted μ(300 K). μ(300 K) has no error and is not assessed
   until the next fit. A held $E_F$ becomes a held μ(300 K): the curves stay, but
   this is another condition, as the carrier excess then follows the bands during
   a fit. The app says so when it opens the session.
+- **Start outside ±2 eV.** A converted μ(300 K) can lie past the default bounds, as
+  with a gap above 2 eV. The curves are drawn; widen the bounds before a fit.
 
 ## Units and signs
 
@@ -900,8 +906,7 @@ probe (see Fitting methods), with interpolated data counted as their measured
 points. In explicit DPB the band offset is bounded to ±3 eV (about ±34813 K,
 D36) and μ(300 K), measured from band 1, to ±2 eV (about ±23209 K) as in every
 model. An n-type sample whose conduction band lies more than about 2 eV above
-band 1 may therefore end at the bound of μ(300 K), which Result marks: widen it,
-or make the conduction band band 1. The project owner chose both ranges for the
+band 1 may therefore end at the bound of μ(300 K), which Result marks; widen it then. The project owner chose both ranges for the
 slider, the bounds dialog and the fit alike; a physicist has not confirmed them.
 Bounds stay editable. Its C and D, each band's
 τ_ac/τ_dis at 300 K (disorder rate over acoustic rate), are bounded to
@@ -1272,7 +1277,7 @@ method: its relabelling is not derived, and a request for the engine is
 refused.
 
 A fit searches the chemical potential at 300 K, μ(300 K), and reports $E_F$,
-the chemical potential at 0 K, with it; each μ(300 K)
+the chemical potential at 0 K, with it, without an error; each μ(300 K)
 gives one carrier excess and so one $E_F$, and the same curves. With a valence
 and a conduction band, $E_F$ jumps across the gap where the excess changes
 sign, at the intrinsic μ(300 K); there the excess 0 is reported as midgap (with
@@ -1285,7 +1290,8 @@ sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
 4.8·10²⁰ m⁻³ (Agrawal et al. 2024 data) χ² of S is 38 at 0.03 meV above the edge
 and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
 no start of a search of $E_F$ over several eV lands there. The same curves have a valley
-about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The standard error of $E_F$ is that of μ(300 K) carried
+about 50 meV wide at μ(300 K) = −0.28 eV below the edge. For an API request that gives explicit DPB by
+$E_F$, the standard error of $E_F$ is that of μ(300 K) carried
 over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
 judged on the distance from $E_F$ to the nearest band edge, at least
 $T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when

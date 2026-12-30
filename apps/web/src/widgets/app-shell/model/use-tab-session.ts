@@ -126,7 +126,10 @@ const keptText = (saved: Kept): string | null => {
   return file === null ? null : JSON.stringify(file);
 };
 
-/** False if the server could not convert a copy with E_F: it stays as it is for the next load. */
+const FIRST_RETRY_MS = 2_000;
+const MAX_RETRY_MS = 60_000;
+
+/** False if the server could not convert a copy with E_F: the copy stays as it is. */
 const restoreSaved = async (saved: Kept): Promise<boolean> => {
   const text = keptText(saved);
 
@@ -147,13 +150,13 @@ const restoreSaved = async (saved: Kept): Promise<boolean> => {
   const { session } = opened;
   const converted = await withoutFermiEnergies(session).catch(() => null);
 
-  if (converted === null) {
-    return false;
-  }
-
-  // A file loaded in the moment the copy was read wins over it.
+  // A file loaded while the copy was read wins over it.
   if (holdsFiles(useSessionStore.getState())) {
     return true;
+  }
+
+  if (converted === null) {
+    return false;
   }
   useSessionStore.getState().restoreSession(
     restoredSession(converted.content),
@@ -172,10 +175,13 @@ const restoreSaved = async (saved: Kept): Promise<boolean> => {
         ? null
         : {
             ...saved.restored,
-            result:
-              saved.restoredFitStands && state.fit.status === "done"
-                ? state.fit.result
-                : null,
+            ...(saved.restoredFitStands && state.fit.status === "done"
+              ? {
+                  result: state.fit.result,
+                  // As the copy had it, with μ in place of an E_F.
+                  request: state.restored?.request ?? null,
+                }
+              : { result: null }),
           },
   });
 
@@ -193,7 +199,7 @@ const useRestore = (
       return;
     }
     started.current = true;
-    void (async () => {
+    const attempt = async (wait: number): Promise<void> => {
       const settled = await restoreSaved(saved).catch(() => {
         forget();
 
@@ -202,8 +208,14 @@ const useRestore = (
 
       if (settled) {
         setReady(true);
+      } else {
+        window.setTimeout(
+          () => void attempt(Math.min(2 * wait, MAX_RETRY_MS)),
+          wait,
+        );
       }
-    })();
+    };
+    void attempt(FIRST_RETRY_MS);
   }, [saved, setReady]);
 };
 

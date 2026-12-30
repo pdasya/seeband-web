@@ -79,13 +79,6 @@ const given = <T>(
   value: T | null | undefined,
 ): Record<string, T> => (value == null ? {} : { [name]: value });
 
-const renamed = <T>(
-  values: Readonly<Record<string, T>>,
-): Record<string, T> => ({
-  ...without(values, FERMI_ENERGY),
-  ...given(LEVEL, values[FERMI_ENERGY]),
-});
-
 const renamedIn = (names: readonly string[]): string[] =>
   names.map((name) => (name === FERMI_ENERGY ? LEVEL : name));
 
@@ -153,6 +146,19 @@ const createConverter = (modes: ReadonlyMap<string, Described>): Converter => {
   };
 };
 
+/**
+ * An explicit DPB fit in E_F searched μ at 300 K within the bounds of E_F (`spb_dpb_engine`), so
+ * they are those of μ, unless the μ of the file lies past them.
+ */
+const boundsOfBoth = (
+  model: string,
+  mu: number,
+  bounds: Bounds | null | undefined,
+): Bounds | null =>
+  model === "dpb" && bounds && bounds.lower <= mu && mu <= bounds.upper
+    ? { lower: bounds.lower, upper: bounds.upper }
+    : null;
+
 const askLevel = async (
   body: Schema<"FermiEnergyPoint">,
 ): Promise<Level | null> => {
@@ -164,7 +170,8 @@ const askLevel = async (
     return {
       mu: answer.mu_300_k,
       perFermiEnergy: answer.mu_300_k_per_fermi_energy ?? null,
-      bounds: answer.bounds ?? null,
+      bounds:
+        answer.bounds ?? boundsOfBoth(body.model, answer.mu_300_k, body.bounds),
     };
   } catch (error) {
     if (error instanceof ApiError && error.code === "no_chemical_potential") {
@@ -320,6 +327,34 @@ const finite = (values: FitResult["parameters"]): Record<string, number> =>
     ),
   );
 
+/** What the data said of E_F holds for μ only where E_F alone sets it. */
+const convertedStatus = (
+  statuses: NonNullable<FitResult["parameter_status"]>,
+  factor: number | null | undefined,
+): NonNullable<FitResult["parameter_status"]> => {
+  const found = statuses[FERMI_ENERGY];
+  const kept = factor != null || found === "held" || found === "fixed";
+
+  return {
+    ...without(statuses, FERMI_ENERGY),
+    ...given(LEVEL, found && !kept ? ("not_assessed" as const) : found),
+  };
+};
+
+/** The bounds the fit ran within; without those of μ where E_F's have no counterpart. */
+const convertedAccepted = (
+  accepted: NonNullable<FitResult["accepted"]>,
+  bounds: Bounds | null | undefined,
+): NonNullable<FitResult["accepted"]> => ({
+  ...accepted,
+  ...(accepted.bounds && {
+    bounds: {
+      ...without(accepted.bounds, FERMI_ENERGY),
+      ...given(LEVEL, bounds),
+    },
+  }),
+});
+
 /**
  * A finished fit in μ. E_F becomes what it was, the level at 0 K, with its error; μ gets an error
  * only where it follows from E_F alone, as the file lacks the covariances for more.
@@ -327,6 +362,8 @@ const finite = (values: FitResult["parameters"]): Record<string, number> =>
 const convertedResult = (result: FitResult, level: Level | null): FitResult => {
   const error = result.parameter_errors[FERMI_ENERGY];
   const factor = level?.perFermiEnergy;
+  // E_F at its bound says so of μ only where the bound carries over.
+  const boundCarriesOver = factor != null || level?.bounds != null;
 
   return {
     ...result,
@@ -339,10 +376,15 @@ const convertedResult = (result: FitResult, level: Level | null): FitResult => {
       ...given(LEVEL_AT_0_K, error),
       ...given(LEVEL, error && factor ? error * factor : null),
     },
-    at_bounds: renamedIn(result.at_bounds),
+    at_bounds: boundCarriesOver
+      ? renamedIn(result.at_bounds)
+      : result.at_bounds.filter((name) => name !== FERMI_ENERGY),
     ...(result.held && { held: renamedIn(result.held) }),
     ...(result.parameter_status && {
-      parameter_status: renamed(result.parameter_status),
+      parameter_status: convertedStatus(result.parameter_status, factor),
+    }),
+    ...(result.accepted && {
+      accepted: convertedAccepted(result.accepted, level?.bounds),
     }),
     ...given(LEVEL_AT_0_K, result.parameters[FERMI_ENERGY]),
   };
@@ -360,8 +402,8 @@ const convertedPoint = async (
   described: Described,
   { selection, start, result, held }: FitPoint,
 ) => {
-  const at = (values: Values) =>
-    converter.level(described, { selection, values, held });
+  const at = (values: Values, bounds?: Bounds) =>
+    converter.level(described, { selection, values, held, bounds });
   const found = finite(result.parameters);
 
   return {
@@ -370,7 +412,10 @@ const convertedPoint = async (
       result,
       found[FERMI_ENERGY] === undefined
         ? null
-        : await at({ ...start, ...found }),
+        : await at(
+            { ...start, ...found },
+            result.accepted?.bounds?.[FERMI_ENERGY],
+          ),
     ),
   };
 };
@@ -467,17 +512,19 @@ const convertedRun = async (
   if (described === null) {
     return run;
   }
+  // The run names the holds its user changed; its answer also those of the mode, as E_K's.
+  const held = run.result.held ?? run.held;
   const settings = await converter.level(described, {
     selection,
     values: run.parameters,
-    held: run.held,
+    held,
     bounds: run.customBounds[FERMI_ENERGY],
   });
   const point = await convertedPoint(converter, described, {
     selection,
     start: run.start,
     result: run.result,
-    held: run.held,
+    held,
   });
 
   return {

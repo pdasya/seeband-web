@@ -20,7 +20,9 @@ export const OPEN_SESSION_STRINGS = {
         "The contents of this session file do not match the checksum stored with them, so it is damaged or was edited, and was not opened.",
       read_failed: "This file could not be read.",
       server_failed:
-        "The server did not answer, so the session was not opened. Try again.",
+        "The server could not read the bands of this session, so it was not opened. Try again.",
+      session_changed:
+        "The session on screen changed while the file was read, so the file was not opened. Open it again to replace that session.",
     },
     restored: (saved: string, app: string) =>
       `Opened from a session file saved ${saved} with SeeBand Web ${app}.`,
@@ -36,7 +38,7 @@ export const OPEN_SESSION_STRINGS = {
       held: (models: string) =>
         `${models}: E_F was held, now μ is. This is another condition, so a new fit can end elsewhere.`,
       bounds: (models: string) =>
-        `${models}: your bounds of E_F have no counterpart in μ. μ has the default bounds, ±2 eV.`,
+        `${models}: your bounds of E_F could not be carried over to μ. μ has the default bounds, ±2 eV.`,
       empty: (models: string) =>
         `${models}: with its E_F the bands had no carriers at 0 K. μ has the default start value.`,
     },

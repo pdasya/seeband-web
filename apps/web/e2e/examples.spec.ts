@@ -731,7 +731,7 @@ test.describe("real fits", () => {
         parameters: Record<string, Record<string, number>>;
       };
     };
-    expect(session.version).toBe(5);
+    expect(session.version).toBe(6);
     expect(session.content.selection).toMatchObject({
       parameterization: "explicit_potential_v1",
       bandConfiguration: "vb_cb",

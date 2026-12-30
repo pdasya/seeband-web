@@ -220,6 +220,13 @@ const rowStatus = (
   return held.includes(name) ? { kind: "held" } : foundStatus(fit, name);
 };
 
+/** A fit converted from E_F has no bounds of μ where E_F's have no counterpart. */
+const ranWithoutBounds = (name: string, { usedBounds, held }: RowContext) =>
+  name === LEVEL &&
+  usedBounds !== undefined &&
+  usedBounds[LEVEL] === undefined &&
+  !held.includes(LEVEL);
+
 const parameterRow = (
   parameter: ModeParameter,
   context: RowContext,
@@ -239,7 +246,9 @@ const parameterRow = (
       shownValue(parameter, coreToDisplay(parameter, value)),
       unit,
     ),
-    bounds: boundsText(parameter, bounds, context.held),
+    bounds: ranWithoutBounds(name, context)
+      ? "—"
+      : boundsText(parameter, bounds, context.held),
     atBound: context.atBounds.includes(name),
     status: rowStatus(parameter, context.fit, context.held),
   };

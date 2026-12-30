@@ -2,11 +2,13 @@ import { useState } from "react";
 
 import { NEW_DPB, offersExplicitDpb } from "@entities/fit-model";
 import {
+  isFitActive,
   MAX_SESSION_BYTES,
   readSessionFile,
   restoredSession,
   type SessionFile,
   type SessionFileProblem,
+  type SessionState,
   useModels,
   useSessionStore,
   withoutFermiEnergies,
@@ -29,7 +31,11 @@ const EXPLICIT_DPB = {
 };
 
 export type Problem =
-  SessionFileProblem | "read_failed" | "server_failed" | "migration_failed";
+  | SessionFileProblem
+  | "read_failed"
+  | "server_failed"
+  | "session_changed"
+  | "migration_failed";
 
 type Catalog = Schema<"ModelsResponse"> | undefined;
 
@@ -105,6 +111,17 @@ const migratedSession = async ({
   return { restored: restoredSession(restored), notes, serverCore };
 };
 
+/** Work done while the server converted a file, which opening it would throw away. */
+const changedSince = (before: SessionState): boolean => {
+  const now = useSessionStore.getState();
+
+  return (
+    now.data !== before.data ||
+    now.parameterEdits !== before.parameterEdits ||
+    (now.fit !== before.fit && isFitActive(now.fit))
+  );
+};
+
 const fileVersions = (session: SessionFile, serverCore: string | null) => ({
   saved: session.saved,
   appVersion: session.appVersion,
@@ -129,17 +146,21 @@ export const useSessionOpen = () => {
     }
     const dormantDpb =
       holdsDormantDpb(session) && (await offersExplicit(catalog));
+    const before = useSessionStore.getState();
     const { content, notes } = await withoutFermiEnergies(
       dormantDpb
         ? { ...session, content: withoutDormantDpb(session) }
         : session,
     );
+    const serverCore = await serverCoreVersion();
+
+    if (changedSince(before)) {
+      setProblem("session_changed");
+
+      return;
+    }
     setArchivedDpb(dormantDpb);
-    restore(
-      restoredSession(content),
-      fileVersions(session, await serverCoreVersion()),
-      notes,
-    );
+    restore(restoredSession(content), fileVersions(session, serverCore), notes);
   };
 
   const open = async (file: File) => {
@@ -173,6 +194,7 @@ export const useSessionOpen = () => {
       return;
     }
     setBusy(true);
+    const before = useSessionStore.getState();
     try {
       const { restored, notes, serverCore } = await migratedSession({
         pending,
@@ -181,6 +203,13 @@ export const useSessionOpen = () => {
         band2,
         convention,
       });
+
+      if (changedSince(before)) {
+        setProblem("session_changed");
+        setPending(null);
+
+        return;
+      }
       restore(
         restored,
         { ...fileVersions(pending, serverCore), fitCoreVersion: null },
