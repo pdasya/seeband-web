@@ -1,4 +1,4 @@
-"""Both fit algorithms retain A13 request guards before a task can be admitted."""
+"""The default fit algorithm and a named one keep the request guards before a task is admitted."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -12,7 +12,7 @@ from seeband_api.shared.request_checks import MAX_PARAMETERS
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
 
-ALGORITHMS = (None, "verified-sequential-v2")
+ALGORITHMS = (None, "fit-engine-v1")
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,7 @@ def client() -> Iterator[TestClient]:
 
 
 def body(algorithm: str | None) -> dict[str, Any]:
-    parameters = {"band_mass": 1.0, "fermi_energy": 300.0}
+    parameters = {"band_mass": 1.0, "mu_300_k": 300.0}
     curve = registry.get("spb").calculate(CurveRequest("spb_s", parameters, 100.0, 400.0, 3))
     request: dict[str, Any] = {
         "model": "spb",
@@ -30,7 +30,7 @@ def body(algorithm: str | None) -> dict[str, Any]:
         "start": parameters,
         "min_temperature_k": 100.0,
         "max_temperature_k": 400.0,
-        "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+        "bounds": {"mu_300_k": {"lower": -3000.0, "upper": 3000.0}},
         "measurements": {
             "seebeck": {
                 "temperature_k": curve.temperature_k.tolist(),
@@ -53,7 +53,7 @@ def test_valid_fit_keeps_selected_method_and_diagnostics(
     last = list(read_events(iter(response.text.splitlines())))[-1]
     assert last["type"] == "done"
     result = last["result"]
-    assert result["algorithm"] == "verified-sequential-v2"
+    assert result["algorithm"] == "fit-engine-v1"
     assert result["status"] == "converged"
     assert result["diagnostics"]["stage_consistent"] is True
     assert result["diagnostics"]["uncertainty"] == "not_assessed"

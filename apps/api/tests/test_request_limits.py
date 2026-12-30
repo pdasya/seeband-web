@@ -13,36 +13,34 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from potential import bands, start
 from running_server import free_port, running_server
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
 from seeband_api.shared.request_limits import RateLimiter, RequestLimitsMiddleware, client_key
-from seeband_core.model_catalog import registry
-from seeband_core.model_scales import default_start
 from starlette.responses import Response
 from starlette.types import Message, Receive, Scope, Send
 
-_MODE = registry.get("dpb").describe().fit_mode("dpb_s")
 _MEASUREMENT = {"temperature_k": [100.0, 200.0, 300.0], "values": [2e-4, 1e-4, 5e-5]}
 _FIT = {
     "model": "dpb",
     "fit_mode": "dpb_s",
-    "start": default_start(_MODE),
+    **bands("dpb"),
+    "start": start("dpb", "dpb_s"),
     "min_temperature_k": 100.0,
     "max_temperature_k": 300.0,
     "bounds": {
-        "m_eff": {"lower": -3.0, "upper": 3.0},
-        "band_gap": {"lower": -3000.0, "upper": 3000.0},
-        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+        "mass_ratio": {"lower": 0.1, "upper": 10.0},
+        "band_offset_k": {"lower": -3000.0, "upper": 3000.0},
+        "mu_300_k": {"lower": -3000.0, "upper": 3000.0},
     },
-    "band_1_degeneracy": 1.0,
-    "band_2_degeneracy": 1.0,
     "measurements": {"seebeck": _MEASUREMENT},
 }
 _CALC = {
     "model": "dpb",
     "fit_mode": "dpb_s",
-    "parameters": default_start(_MODE),
+    **bands("dpb"),
+    "parameters": start("dpb", "dpb_s"),
     "min_temperature_k": 100.0,
     "max_temperature_k": 300.0,
     "measurements": {"seebeck": _MEASUREMENT},

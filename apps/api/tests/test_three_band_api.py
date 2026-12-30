@@ -14,7 +14,7 @@ from seeband_core.three_band_model import ThreeBandModel
 BANDS = [{"type": "vb", "valleys": 2}, {"type": "cb", "valleys": 6}, {"type": "vb", "valleys": 3}]
 STRUCTURE = BandStructure(("vb", "cb", "vb"), (2, 6, 3))
 TRUE = {
-    "fermi_energy": -200.0,
+    "mu_300_k": -200.0,
     "b2.edge_offset_k": 600.0,
     "b3.edge_offset_k": -400.0,
     "b1.mass_me": 1.2,
@@ -108,7 +108,7 @@ def test_the_band_diagram_draws_three_bands(client: TestClient) -> None:
         "band_1_energy_k",
         "band_2_energy_k",
         "band_3_energy_k",
-        "fermi_energy_k",
+        "mu_300_k",
     }
 
 
@@ -155,7 +155,7 @@ def test_bands_belong_to_three_bands_only(client: TestClient) -> None:
         json={
             "model": "spb",
             "fit_mode": "spb_s",
-            "parameters": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "parameters": {"band_mass": 1.0, "mu_300_k": 100.0},
             "min_temperature_k": 100.0,
             "max_temperature_k": 500.0,
             "bands": BANDS,
@@ -168,7 +168,7 @@ def test_bands_belong_to_three_bands_only(client: TestClient) -> None:
             "model": "spb",
             "parameterization": "band_composition_v1",
             "fit_mode": "spb_s",
-            "parameters": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "parameters": {"band_mass": 1.0, "mu_300_k": 100.0},
             "min_temperature_k": 100.0,
             "max_temperature_k": 500.0,
             "bands": BANDS,
@@ -178,7 +178,7 @@ def test_bands_belong_to_three_bands_only(client: TestClient) -> None:
 
 
 FIT_BOUNDS = {
-    "fermi_energy": {"lower": -1000.0, "upper": 1000.0},
+    "mu_300_k": {"lower": -1000.0, "upper": 1000.0},
     "b2.edge_offset_k": {"lower": -3000.0, "upper": 3000.0},
     "b3.edge_offset_k": {"lower": -3000.0, "upper": 3000.0},
     "b1.mass_me": {"lower": 0.1, "upper": 10.0},
@@ -189,7 +189,7 @@ FIT_BOUNDS = {
 
 
 def fit(**changes: Any) -> dict[str, Any]:
-    start = TRUE | {"fermi_energy": -150.0, "b2.edge_offset_k": 500.0, "b1.mass_me": 1.0}
+    start = TRUE | {"mu_300_k": -150.0, "b2.edge_offset_k": 500.0, "b1.mass_me": 1.0}
     return {
         "model": "tpb",
         "parameterization": "band_composition_v1",
@@ -274,8 +274,8 @@ def _spb_engine_fit() -> dict[str, Any]:
     return {
         "model": "spb",
         "fit_mode": "spb_s",
-        "start": {"band_mass": 1.0, "fermi_energy": 100.0},
-        "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+        "start": {"band_mass": 1.0, "mu_300_k": 100.0},
+        "bounds": {"mu_300_k": {"lower": -3000.0, "upper": 3000.0}},
         "held": [],
         "min_temperature_k": 100.0,
         "max_temperature_k": 800.0,
@@ -296,18 +296,24 @@ def test_spb_fits_on_the_engine_and_records_its_options(client: TestClient) -> N
     assert result["diagnostics"]["engine"]["starts_requested"] == 3
 
 
-def test_legacy_dpb_refuses_the_engine(client: TestClient) -> None:
-    body = _spb_engine_fit() | {
+def _density_fit() -> dict[str, Any]:
+    """Bands with a fixed n − p, which the staged algorithm still fits."""
+    return {
         "model": "dpb",
-        "fit_mode": "dpb_s",
-        "start": {"m_eff": 1.0, "band_gap": 1000.0, "fermi_energy": -100.0},
-        "held": ["m_eff", "band_gap"],
+        "parameterization": "explicit_density_v1",
+        "band_configuration": "vb_cb",
+        "net_electron_density_per_m3": -1.0e25,
         "band_1_degeneracy": 1.0,
         "band_2_degeneracy": 1.0,
+        "fit_mode": "dpb_s",
+        "start": {"mass_ratio": 1.0, "band_offset_k": 1000.0, "m1": 1.0},
+        "held": ["mass_ratio"],
+        "bounds": {"band_offset_k": {"lower": -3000.0, "upper": 3000.0}},
+        "min_temperature_k": 100.0,
+        "max_temperature_k": 800.0,
+        "measurements": {"seebeck": measured()["seebeck"]},
+        "algorithm": "verified-sequential-v2",
     }
-    response = client.post("/api/fit", json=body)
-    assert response.status_code == 422
-    assert "unsupported_algorithm" in {d["code"] for d in response.json()["details"]}
 
 
 def test_absolute_error_scales_are_recorded_with_the_fit(client: TestClient) -> None:
@@ -360,19 +366,7 @@ def test_errors_belong_to_the_mode_and_the_engine(client: TestClient) -> None:
     assert ["body", "relative_errors", "hall"] in [
         d["location"] for d in response.json()["details"]
     ]
-    response = client.post(
-        "/api/fit",
-        json={
-            "model": "spb",
-            "fit_mode": "spb_s",
-            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
-            "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
-            "min_temperature_k": 100.0,
-            "max_temperature_k": 800.0,
-            "measurements": {"seebeck": measured()["seebeck"]},
-            "error_scales": {"seebeck": 1e-6},
-        },
-    )
+    response = client.post("/api/fit", json=_density_fit() | {"error_scales": {"seebeck": 1e-6}})
     assert response.status_code == 422
     assert "error_scales_not_in_algorithm" in {d["code"] for d in response.json()["details"]}
 
@@ -401,25 +395,13 @@ def test_an_engine_fit_streams_its_iterations_before_the_result(client: TestClie
 def test_a_verified_fit_counts_interpolated_data_as_their_measured_points(
     client: TestClient,
 ) -> None:
-    response = client.post(
-        "/api/fit",
-        json={
-            "model": "spb",
-            "fit_mode": "spb_s",
-            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
-            "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
-            "min_temperature_k": 100.0,
-            "max_temperature_k": 800.0,
-            "measurements": {"seebeck": measured()["seebeck"]},
-            "measured_points": {"seebeck": 5},
-        },
-    )
+    response = client.post("/api/fit", json=_density_fit() | {"measured_points": {"seebeck": 5}})
     assert response.status_code == 200, response.text
     result = events(response)[-1]["result"]
     assert result["algorithm"] == "verified-sequential-v2"
     stated = result["diagnostics"]["stated_errors"]
     assert stated["points_counted"] == {"seebeck": 5}
-    # spb_s fits E_F only.
+    # Only the band offset is fitted.
     assert stated["dof"] == 5 - 1
 
 
@@ -431,7 +413,7 @@ def test_measured_points_of_a_quantity_the_mode_does_not_use_are_refused(
         json={
             "model": "spb",
             "fit_mode": "spb_s",
-            "start": {"band_mass": 1.0, "fermi_energy": 100.0},
+            "start": {"band_mass": 1.0, "mu_300_k": 100.0},
             "min_temperature_k": 100.0,
             "max_temperature_k": 800.0,
             "measurements": {"seebeck": measured()["seebeck"]},

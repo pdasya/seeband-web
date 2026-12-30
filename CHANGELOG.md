@@ -17,6 +17,13 @@
   on how wide the bounds were. A two-step fit could then go on from the worse of the two, so a fit
   within narrower bounds could end with a higher χ² although the better answer lay inside them.
 
+- API: E_F is no longer an input. Calculations, fits, start values, band diagrams and doping sweeps
+  take the filling as `mu_300_k`, or for DPB as a fixed carrier excess; `fermi_energy`,
+  `explicit_fermi_v1` and DPB with a signed mass are refused with `fermi_energy_input`.
+  `POST /api/fermi-energy/convert` and `POST /api/dpb/migrate` still turn saved points into the
+  chemical potential at 300 K. A fit request that names no `algorithm` uses `fit-engine-v1`; until
+  now it used `verified-sequential-v2`, which does not fit the chemical potential.
+
 - API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +
   parabolic bands, and the SPB estimate, accept the chemical potential at 300 K, `mu_300_k`, instead
   of E_F. A request with both is refused. `GET /api/models?filling=chemical_potential` describes the

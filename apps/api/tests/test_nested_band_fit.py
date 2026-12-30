@@ -9,7 +9,7 @@ from seeband_api.app.main import create_app
 
 REQUEST = {
     "model": "dpb",
-    "parameterization": "explicit_fermi_v1",
+    "parameterization": "explicit_potential_v1",
     "band_configuration": "vb_cb",
     "band_1_degeneracy": 1.0,
     "band_2_degeneracy": 1.0,
@@ -19,11 +19,11 @@ REQUEST = {
     "max_temperature_k": 700.0,
 }
 # Band 2 0.2 eV above band 1.
-TRUE = {"mass_ratio": 2.0, "band_offset_k": 2320.9, "fermi_energy": -300.0, "A": 3e4, "B": 1.0}
+TRUE = {"mass_ratio": 2.0, "band_offset_k": 2320.9, "mu_300_k": -300.0, "A": 3e4, "B": 1.0}
 CALC_ONLY = {"F": 1000.0, "G": 1.0, "m1": 1.0, "C": 1.0, "D": 1.0}
 BOUNDS = {
     "band_offset_k": {"lower": -34813.0, "upper": 34813.0},
-    "fermi_energy": {"lower": -34813.0, "upper": 34813.0},
+    "mu_300_k": {"lower": -34813.0, "upper": 34813.0},
     "A": {"lower": 0.1, "upper": 1e7},
     "B": {"lower": 0.1, "upper": 10.0},
 }
@@ -49,7 +49,7 @@ def _body(client: TestClient) -> dict:
             "resistivity": {"temperature_k": t, "values": found["curves"]["resistivity_ohm_m"]},
         },
         "algorithm": "fit-engine-v1",
-        "start": TRUE | {"band_offset_k": 1000.0, "fermi_energy": -100.0} | CALC_ONLY,
+        "start": TRUE | {"band_offset_k": 1000.0, "mu_300_k": -100.0} | CALC_ONLY,
         "bounds": BOUNDS,
         "held": ["mass_ratio"],
         "band_parameters_from": "nested",

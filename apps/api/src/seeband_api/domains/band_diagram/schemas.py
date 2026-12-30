@@ -14,13 +14,13 @@ class BandDiagramRequest(BandInputs):
                 {
                     "model": "spb",
                     "fit_mode": "spb_s",
-                    "parameters": {"band_mass": 1.01, "fermi_energy": 100.0},
+                    "parameters": {"band_mass": 1.01, "mu_300_k": 100.0},
                 }
             ]
         }
     )
 
-    requires_transport_fermi = False
+    requires_carriers = False
 
     fit_mode: str
     parameters: ParameterValues
@@ -47,7 +47,7 @@ class BandDiagramResponse(BaseModel):
                     "wavevector_nm_inv": [-2.0, 0.0, 2.0],
                     "curves": {
                         "band_1_energy_k": [1751.01016, 0.0, 1751.01016],
-                        "fermi_energy_k": [100.0, 100.0, 100.0],
+                        "mu_300_k": [100.0, 100.0, 100.0],
                     },
                     "known_issues": [],
                     "reference_mass_assumed": False,

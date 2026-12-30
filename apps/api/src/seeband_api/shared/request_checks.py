@@ -115,17 +115,19 @@ class BandInputs(BaseModel):
     the three-band model takes, in the order of its parameters b1, b2 and b3. A fit never changes a
     type or a valley count.
 
-    Explicit DPB has three ways to give its filling: E_F at 0 K (`explicit_fermi_v1`), the chemical
-    potential at 300 K, the parameter `mu_300_k` (`explicit_potential_v1`), or a fixed n − p
-    (`explicit_density_v1`). The last two take `band_offset_slope_ev_per_k`, the change of the band
-    offset E₂ − E₁ with temperature, at most 0.002 eV/K in size; `band_offset_k` is then the offset
-    at 300 K. A fit never changes the slope.
+    The filling of every model is the parameter `mu_300_k`, the chemical potential at 300 K in K
+    from the edge of the band, or of band 1. DPB takes it as `explicit_potential_v1`, or a fixed
+    n − p instead as `explicit_density_v1`. Both take `band_offset_slope_ev_per_k`, the change of
+    the band offset E₂ − E₁ with temperature, at most 0.002 eV/K in size; `band_offset_k` is then
+    the offset at 300 K. A fit never changes the slope.
 
-    The other models take one of two parameters for their filling: `fermi_energy`, E_F at 0 K, or
-    `mu_300_k`, the chemical potential at 300 K, both in K from the edge of the band, or of band 1.
-    A request with both is refused."""
+    A filling by `fermi_energy`, E_F at 0 K, which `legacy_fermi` DPB and `explicit_fermi_v1` have,
+    is refused with `fermi_energy_input`. `POST /api/fermi-energy/convert` turns such a point into
+    one with `mu_300_k`."""
 
-    requires_transport_fermi: ClassVar[bool] = True
+    requires_carriers: ClassVar[bool] = True
+    # Only the conversion to μ(300 K) takes points filled by E_F.
+    takes_fermi_energy: ClassVar[bool] = False
 
     model: str
     parameterization: Parameterization = "legacy_fermi"
@@ -231,9 +233,9 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
         if name in values and values[name] <= 0:
             raise ValueError(f"{name} must be positive in explicit DPB")
     if (
-        inputs.requires_transport_fermi
-        and settings.filling_parameter is not None
-        and {"m1", "mass_ratio", "band_offset_k", settings.filling_parameter} <= values.keys()
+        inputs.requires_carriers
+        and settings.uses_chemical_potential
+        and {"m1", "mass_ratio", "band_offset_k", band_filling.POTENTIAL} <= values.keys()
     ):
         from seeband_core.explicit_transport import density_settings
         from seeband_core.math_module import NoCarriersError, NoFiniteChemicalPotentialError
@@ -250,8 +252,6 @@ def _check_explicit_values(inputs: BandInputs, settings: ExplicitBands) -> None:
                 raise
             raise PydanticCustomError(exc.code, exc.reason) from exc
         except NoCarriersError as exc:
-            if settings.uses_fermi_energy:
-                raise
             raise PydanticCustomError(
                 "chemical_potential_unoccupied_bands",
                 "The chemical potential at 300 K leaves the bands no usable number of carriers",
@@ -310,6 +310,14 @@ def parameter_values(inputs: BandInputs) -> tuple[str, Mapping[str, float]]:
     return "parameters", {}
 
 
+def _filled_by_fermi_energy(inputs: BandInputs, values: Mapping[str, float]) -> bool:
+    return (
+        band_filling.FERMI_ENERGY in values
+        or inputs.parameterization == "explicit_fermi_v1"
+        or (inputs.model == "dpb" and inputs.parameterization == "legacy_fermi")
+    )
+
+
 def find_mode(
     inputs: BandInputs, fit_mode_id: str, error_code: str, error_message: str
 ) -> tuple[ModelDescription, FitMode]:
@@ -322,6 +330,14 @@ def find_mode(
         raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
     explicit = inputs.explicit_settings()
     field, values = parameter_values(inputs)
+    if not inputs.takes_fermi_energy and _filled_by_fermi_energy(inputs, values):
+        detail = invalid(
+            "fermi_energy_input",
+            "Give the chemical potential at 300 K, mu_300_k. "
+            "POST /api/fermi-energy/convert turns a Fermi energy at 0 K into it",
+            [field, band_filling.FERMI_ENERGY],
+        )
+        raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
     if explicit is not None:
         description = explicit_mode_description(explicit)
     elif description.id in band_filling.FILLED_BY_NAME:

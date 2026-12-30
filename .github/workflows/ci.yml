@@ -295,7 +295,7 @@ jobs:
           # A calculation runs in the API's worker processes, behind the proxy.
           curl -fsS "$base/api/calc" -H "Content-Type: application/json" -d '{
             "model": "spb", "fit_mode": "spb_s", "scattering": "acPh",
-            "parameters": {"band_mass": 1.01, "fermi_energy": 100},
+            "parameters": {"band_mass": 1.01, "mu_300_k": 100},
             "min_temperature_k": 50, "max_temperature_k": 800
           }' | grep -q '"curves"'
           # JSON is compressed, a fit's event stream is not, so its events are not held back.
@@ -312,8 +312,8 @@ jobs:
           curl -sSN --max-time 30 -D stream-headers -H "Accept-Encoding: zstd, gzip" \
             "$base/api/fit" -H "Content-Type: application/json" -d '{
             "algorithm": "fit-engine-v1", "model": "spb", "fit_mode": "spb_s", "scattering": "acPh",
-            "start": {"band_mass": 1.01, "fermi_energy": 100},
-            "bounds": {"fermi_energy": {"lower": -3000, "upper": 3000}},
+            "start": {"band_mass": 1.01, "mu_300_k": 100},
+            "bounds": {"mu_300_k": {"lower": -3000, "upper": 3000}},
             "min_temperature_k": 50, "max_temperature_k": 800,
             "measurements": {"seebeck": {"temperature_k": [100, 300, 500, 700],
                                          "values": [-4e-5, -9e-5, -1.2e-4, -1e-4]}}

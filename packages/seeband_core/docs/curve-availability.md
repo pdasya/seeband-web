@@ -21,7 +21,7 @@ Which curves each mode offers through `POST /api/calc`, from the desktop's addit
 | `weighted_mobility`               | `needs_resistivity` | yes¹                   | `needs_resistivity` | yes¹ ²        | yes¹ ²          |
 
 ¹ For acPh, dis and acPhDis only: these laws share τ ∝ ε^(-1/2), so σ_E0 and Matthiessen's split hold exactly. Under ionized impurities or grain boundaries the calculation fails with `calculation_failed`.
-² With explicit band types (`explicit_fermi_v1`, `explicit_potential_v1`, `explicit_density_v1`), which the app always sends; the legacy DPB answers `needs_band_types`, a choice of scope.
+² With explicit band types, the only ones the API calculates. The core's legacy DPB answers `needs_band_types`, a choice of scope.
 
 The last three are not on the desktop. `power_factor` is S²σ; `hall_mobility` is μ_H = σ|R_H| with each band's drift mobility σᵢ/(e|nᵢ|); `weighted_mobility` is each parabolic band's μ_w = σ_E0/[8πe(2mₑk_BT)^(3/2)/(3h³)] (Snyder et al. 2020) and Snyder's eq 1 from the model's S and ρ. TPB and Kane + parabolic offer the same kinds with the same rules; SKB offers `power_factor` and `hall_mobility` and answers `kane_band` for `weighted_mobility`. See `derived_curves.py`.
 
@@ -31,11 +31,13 @@ The last three are not on the desktop. `power_factor` is S²σ; `hall_mobility` 
 
 ## Relative and absolute n
 
-Carrier concentration scales with m1^1.5, where m1 is the mass of band 1, and only R_H can set it. DPB S and S + ρ use m1 = 1, as on the desktop, so their n is **relative**: its size rests on that assumption.
+Carrier concentration scales with m1^1.5, where m1 is the mass of band 1, and only R_H can set it. The core's legacy DPB S and S + ρ use m1 = 1, as on the desktop, so their n is **relative**: its size rests on that assumption.
 
 In DPB S + ρ + R_H, n uses the m1 it is given, and the mode reports it as **absolute**. That describes the mode, not the value: at the default m1 = 1, before a fit, n equals the relative one.
 
 P2 (#81) corrects the DPB Hall prefactor. At fixed R_H and unchanged band/scattering parameters, the inferred m₁ increases by 2^(2/3) and its carrier density doubles, unless bounds limit the fit.
+
+With explicit band types every mode takes m1, so its n is **absolute** at that mass.
 
 ## The sign of n
 

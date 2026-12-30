@@ -4,6 +4,7 @@ from typing import Any
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from potential import start
 from seeband_api.app.main import create_app
 from seeband_api.domains.parse.schemas import ParseResponse
 from seeband_core.demo_dataset import demo_table_text, load_demo_dataset
@@ -58,35 +59,41 @@ def test_it_holds_the_stored_data_exactly(demo: dict[str, Any]) -> None:
         assert np.array_equal(sent["values"], measurement.values)
 
 
-def test_true_parameters_over_the_described_defaults_give_a_curve_near_the_data(
+def test_migrated_true_parameters_give_a_curve_near_the_data(
     client: TestClient, demo: dict[str, Any]
 ) -> None:
-    """As the README says, and through what a client has: the two responses of the API."""
-    models = client.get("/api/models").json()["models"]
-    model = next(item for item in models if item["id"] == demo["model"])
-    mode = next(item for item in model["fit_modes"] if item["id"] == demo["fit_mode"])
-    defaults = {spec["name"]: spec["core_range"]["default"] for spec in mode["parameters"]}
+    """As the README says, and through what a client has: the responses of the API."""
+    valleys = {"band_1_degeneracy": 1, "band_2_degeneracy": 1}
+    migrated = client.post(
+        "/api/dpb/migrate", json={"parameters": demo["true_parameters"], "m1": 1.0} | valleys
+    )
+    assert migrated.status_code == 200, migrated.text
+    point = migrated.json()
     temperature_k = demo["measurements"]["seebeck"]["temperature_k"]
-    body = {
-        "model": demo["model"],
-        "fit_mode": demo["fit_mode"],
-        "scattering": demo["scattering"],
-        "min_temperature_k": min(temperature_k),
-        "max_temperature_k": max(temperature_k),
-        "measurements": {
-            quantity: {key: item[key] for key in ("temperature_k", "values")}
-            for quantity, item in demo["measurements"].items()
-        },
-    }
 
-    alone = client.post("/api/calc", json=body | {"parameters": demo["true_parameters"]})
-    merged = client.post(
-        "/api/calc", json=body | {"parameters": defaults | demo["true_parameters"]}
+    answer = client.post(
+        "/api/calc",
+        json={
+            "model": demo["model"],
+            "parameterization": "explicit_potential_v1",
+            "band_configuration": point["band_configuration"],
+            "fit_mode": demo["fit_mode"],
+            "scattering": demo["scattering"],
+            "parameters": start("dpb", demo["fit_mode"])
+            | point["parameters"]
+            | {"mu_300_k": point["mu_300_k"]},
+            "min_temperature_k": min(temperature_k),
+            "max_temperature_k": max(temperature_k),
+            "measurements": {
+                quantity: {key: item[key] for key in ("temperature_k", "values")}
+                for quantity, item in demo["measurements"].items()
+            },
+        }
+        | valleys,
     )
 
-    assert alone.status_code == 422
-    assert merged.status_code == 200
-    rmse = merged.json()["rmse"]["seebeck"]
+    assert answer.status_code == 200, answer.text
+    rmse = answer.json()["rmse"]["seebeck"]
     # The data's noise on S is 1 µV/K, which comes to about 1,2 % of S over the demo's points.
     assert rmse["unit"] == "%"
     assert rmse["value"] < 2.0

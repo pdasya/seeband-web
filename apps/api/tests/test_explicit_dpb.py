@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from log_records import recorded_logs
 from running_server import read_events
 from seeband_api.app.main import create_app
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import CurveRequest, ExplicitBands
 
 
 @pytest.fixture(scope="module")
@@ -122,51 +124,60 @@ def test_a_migrated_point_filled_by_its_potential_keeps_its_curves(client, m_eff
     answer = client.post("/api/dpb/migrate", json=dict(parameters=legacy, m1=1.2, **counts))
     assert answer.status_code == 200, answer.text
     point = answer.json()
-    body = dict(
-        model="dpb",
-        fit_mode="dpb_s",
-        scattering="acPh",
-        band_configuration=point["band_configuration"],
-        min_temperature_k=100,
-        max_temperature_k=800,
-        points=8,
-        **counts,
+    curves = client.post(
+        "/api/calc",
+        json=dict(
+            model="dpb",
+            fit_mode="dpb_s",
+            scattering="acPh",
+            parameterization="explicit_potential_v1",
+            band_configuration=point["band_configuration"],
+            parameters=point["parameters"] | dict(mu_300_k=point["mu_300_k"]),
+            min_temperature_k=100,
+            max_temperature_k=800,
+            points=8,
+            **counts,
+        ),
     )
-
-    def seebeck(parameterization, **filling):
-        request = body | dict(
-            parameterization=parameterization, parameters=point["parameters"] | filling
+    assert curves.status_code == 200, curves.text
+    by_fermi_energy = registry.get("dpb").calculate(
+        CurveRequest(
+            "dpb_s",
+            point["parameters"] | dict(fermi_energy=energy),
+            100,
+            800,
+            8,
+            "acPh",
+            explicit_bands=ExplicitBands(point["band_configuration"]),
+            **counts,
         )
-        curves = client.post("/api/calc", json=request)
-        assert curves.status_code == 200, curves.text
-        return curves.json()["curves"]["seebeck_v_per_k"]
-
+    )
     np.testing.assert_allclose(
-        seebeck("explicit_potential_v1", mu_300_k=point["mu_300_k"]),
-        seebeck("explicit_fermi_v1", fermi_energy=energy),
+        curves.json()["curves"]["seebeck_v_per_k"],
+        by_fermi_energy.curves["seebeck_v_per_k"],
         rtol=1e-9,
         atol=1e-12,
     )
 
 
-def test_fermi_energy_is_fitted_and_density_follows_the_trial(client):
-    response = client.get("/api/models?parameterization=explicit_fermi_v1")
+def test_the_potential_is_fitted_and_density_follows_the_trial(client):
+    response = client.get("/api/models?parameterization=explicit_potential_v1")
     assert response.status_code == 200, response.text
     dpb = next(m for m in response.json()["models"] if m["id"] == "dpb")
     for mode in dpb["fit_modes"]:
-        energy = next(p for p in mode["parameters"] if p["name"] == "fermi_energy")
+        energy = next(p for p in mode["parameters"] if p["name"] == "mu_300_k")
         assert energy["role"] == "fitted"
 
     body = dict(
         model="dpb",
         fit_mode="dpb_s",
         scattering="acPh",
-        parameterization="explicit_fermi_v1",
+        parameterization="explicit_potential_v1",
         band_configuration="cb_cb",
         band_1_degeneracy=2,
         band_2_degeneracy=3,
     )
-    p = dict(m1=1.2, mass_ratio=1.7, band_offset_k=140, fermi_energy=85)
+    p = dict(m1=1.2, mass_ratio=1.7, band_offset_k=140, mu_300_k=85)
     grid = dict(min_temperature_k=180, max_temperature_k=510)
     request = body | grid | dict(parameters=p, points=5)
     calculated = client.post("/api/calc", json=request)
@@ -182,17 +193,17 @@ def test_fermi_energy_is_fitted_and_density_follows_the_trial(client):
         json=body
         | grid
         | dict(
-            start=p | {"fermi_energy": 95},
+            start=p | {"mu_300_k": 95},
             measurements=data,
             held=["mass_ratio", "band_offset_k"],
-            bounds={"fermi_energy": {"lower": 50, "upper": 120}},
+            bounds={"mu_300_k": {"lower": 50, "upper": 120}},
         ),
     )
     assert result.status_code == 200, result.text
     fit = list(read_events(iter(result.text.splitlines())))[-1]
     assert fit["type"] == "done", fit
     assert fit["result"]["status"] == "converged"
-    assert fit["result"]["parameters"]["fermi_energy"] == pytest.approx(85, rel=1e-5)
+    assert fit["result"]["parameters"]["mu_300_k"] == pytest.approx(85, rel=1e-5)
 
     for change in [
         {"net_electron_density_per_m3": 1e24},
@@ -202,33 +213,31 @@ def test_fermi_energy_is_fitted_and_density_follows_the_trial(client):
 
 
 @pytest.mark.parametrize(
-    "configuration,carrier,ef",
+    "configuration,carrier,mu",
     [
         ("vb_vb", "p", 1000),
         ("vb_vb", "p", 1100),
         ("cb_cb", "n", 0),
         ("cb_cb", "n", -100),
-        ("vb_cb", "n", -100),
-        ("vb_cb", "p", 1100),
+        ("vb_cb", None, -100),
+        ("vb_cb", None, 1100),
     ],
 )
-def test_ef_diagram_draws_unoccupied_and_opposite_carrier_states(
-    client, configuration, carrier, ef
-):
+def test_the_diagram_draws_a_potential_outside_the_bands(client, configuration, carrier, mu):
     body = dict(
         model="dpb",
         fit_mode="dpb_s",
-        parameterization="explicit_fermi_v1",
+        parameterization="explicit_potential_v1",
         band_configuration=configuration,
         carrier_type=carrier,
         band_1_degeneracy=1,
         band_2_degeneracy=1,
-        parameters=dict(m1=1, mass_ratio=1, band_offset_k=1000, fermi_energy=ef),
+        parameters=dict(m1=1, mass_ratio=1, band_offset_k=1000, mu_300_k=mu),
     )
     response = client.post("/api/band-diagram", json=body)
     assert response.status_code == 200, response.text
     curves = response.json()["curves"]
-    assert set(curves["fermi_energy_k"]) == {ef}
+    assert set(curves["mu_300_k"]) == {mu}
     assert curves["band_1_energy_k"][50] == 0
     assert curves["band_2_energy_k"][50] == 1000
     assert all(np.isfinite(values).all() for values in curves.values())
@@ -236,25 +245,14 @@ def test_ef_diagram_draws_unoccupied_and_opposite_carrier_states(
 
 @pytest.mark.parametrize("path,field", [("/api/calc", "parameters"), ("/api/fit", "start")])
 @pytest.mark.parametrize(
-    "configuration,carrier,ef,code",
-    [
-        ("vb_vb", "p", 1000, "fermi_energy_unoccupied_bands"),
-        ("vb_vb", "p", 1100, "fermi_energy_unoccupied_bands"),
-        ("cb_cb", "n", 0, "fermi_energy_unoccupied_bands"),
-        ("cb_cb", "n", -100, "fermi_energy_unoccupied_bands"),
-        ("vb_cb", "n", -100, "fermi_energy_carrier_mismatch"),
-        ("vb_cb", "p", 1100, "fermi_energy_carrier_mismatch"),
-    ],
+    "configuration,ef", [("vb_vb", -100), ("vb_vb", 1100), ("cb_cb", -100), ("vb_cb", 500)]
 )
-def test_transport_ef_domain_errors_are_actionable(
-    client, path, field, configuration, carrier, ef, code
-):
+def test_a_fermi_energy_is_refused_wherever_it_lies(client, path, field, configuration, ef):
     body = dict(
         model="dpb",
         fit_mode="dpb_s",
         parameterization="explicit_fermi_v1",
         band_configuration=configuration,
-        carrier_type=carrier,
         band_1_degeneracy=1,
         band_2_degeneracy=1,
         min_temperature_k=100,
@@ -264,7 +262,7 @@ def test_transport_ef_domain_errors_are_actionable(
     body[field] = dict(m1=1, mass_ratio=1, band_offset_k=1000, fermi_energy=ef)
     response = client.post(path, json=body)
     assert response.status_code == 422, response.text
-    assert response.json()["details"][0]["code"] == code
+    assert [d["code"] for d in response.json()["details"]] == ["fermi_energy_input"]
 
 
 @pytest.mark.parametrize(
@@ -274,22 +272,22 @@ def test_transport_ef_domain_errors_are_actionable(
         {"net_electron_density_per_m3": 1e24},
         {"band_1_degeneracy": 0},
         {"band_2_degeneracy": 1.5},
-        {"parameters": dict(m1=0, mass_ratio=1, band_offset_k=1000, fermi_energy=1100)},
-        {"parameters": dict(m1=1, mass_ratio=-1, band_offset_k=1000, fermi_energy=1100)},
+        {"parameters": dict(m1=0, mass_ratio=1, band_offset_k=1000, mu_300_k=1100)},
+        {"parameters": dict(m1=1, mass_ratio=-1, band_offset_k=1000, mu_300_k=1100)},
         {"parameters": dict(m1=1, mass_ratio=1, band_offset_k=1000)},
-        {"parameters": dict(m1=1, mass_ratio=1, band_offset_k=1000, fermi_energy="NaN")},
+        {"parameters": dict(m1=1, mass_ratio=1, band_offset_k=1000, mu_300_k="NaN")},
     ],
 )
-def test_ef_diagram_keeps_structural_input_validation(client, change):
+def test_the_diagram_keeps_structural_input_validation(client, change):
     body = dict(
         model="dpb",
         fit_mode="dpb_s",
-        parameterization="explicit_fermi_v1",
+        parameterization="explicit_potential_v1",
         band_configuration="vb_vb",
         carrier_type="p",
         band_1_degeneracy=1,
         band_2_degeneracy=1,
-        parameters=dict(m1=1, mass_ratio=1, band_offset_k=1000, fermi_energy=1100),
+        parameters=dict(m1=1, mass_ratio=1, band_offset_k=1000, mu_300_k=1100),
     )
     assert client.post("/api/band-diagram", json=body | change).status_code == 422
 
@@ -314,19 +312,23 @@ def test_migrated_hall_curves_follow_confirmed_mass_convention(
         max_temperature_k=500,
         points=3,
     )
-    historic = client.post(
-        "/api/calc",
-        json=grid
-        | dict(
-            parameters=shape, band_1_degeneracy=reference_count, band_2_degeneracy=reference_count
-        ),
+    historic = registry.get("dpb").calculate(
+        CurveRequest(
+            "dpb_s_rho_rh",
+            shape,
+            100,
+            500,
+            3,
+            "acPh",
+            band_1_degeneracy=reference_count,
+            band_2_degeneracy=reference_count,
+        )
     )
     migrated = client.post("/api/calc", json=grid | point.json() | counts)
-    assert historic.status_code == 200, historic.text
     assert migrated.status_code == 200, migrated.text
     for curve in ("seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c"):
         np.testing.assert_allclose(
-            migrated.json()["curves"][curve], historic.json()["curves"][curve], rtol=1e-6, atol=0
+            migrated.json()["curves"][curve], historic.curves[curve], rtol=1e-6, atol=0
         )
 
 

@@ -2,16 +2,14 @@
 
 from typing import Any
 
-from seeband_core.model_catalog import registry
+from potential import fit_mode
 
 
 def accepted(body: dict[str, Any]) -> dict[str, Any]:
     """Adds the description's bounds and N1 = N2 = 1 that `body` leaves out, as a client
-    that showed them and had them accepted sends them. Explicit DPB bodies choose their own."""
-    if "band_configuration" in body:
-        return body
+    that showed them and had them accepted sends them."""
     try:
-        mode = registry.get(body["model"]).describe().fit_mode(body["fit_mode"])
+        mode = fit_mode(body["model"], body["fit_mode"])
     except KeyError:
         # A body the API refuses for its model or mode has nothing to accept.
         return body

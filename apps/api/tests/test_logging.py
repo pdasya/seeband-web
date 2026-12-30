@@ -302,7 +302,7 @@ def test_calculation_through_real_workers_logs_no_values(tmp_path: Path) -> None
         "model": "spb",
         "fit_mode": "spb_s",
         # The large positive reduced potential previously overflowed in transport.
-        "parameters": {"band_mass": 1.0, "fermi_energy": 1e6},
+        "parameters": {"band_mass": 1.0, "mu_300_k": 1e6},
         "min_temperature_k": 123.456789,
         "max_temperature_k": 765.4321,
         "measurements": {
@@ -408,7 +408,9 @@ def test_fit_through_a_real_process_logs_no_values_and_leaves_none(tmp_path: Pat
     body = {
         "model": "dpb",
         "fit_mode": "dpb_s",
-        "start": {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": -100.0},
+        "parameterization": "explicit_potential_v1",
+        "band_configuration": "vb_cb",
+        "start": FAKE_FIT_BODY["start"],
         "min_temperature_k": 100.0,
         "max_temperature_k": 500.0,
         "bounds": FAKE_FIT_BODY["bounds"],
@@ -427,7 +429,7 @@ def test_fit_through_a_real_process_logs_no_values_and_leaves_none(tmp_path: Pat
     with running_server(command, port, log_path, env) as client:
         assert client.post("/api/fit", json=body, timeout=60).status_code == 200
         # Bounds that exclude the start make the core's solver raise.
-        bounds = FAKE_FIT_BODY["bounds"] | {"band_gap": {"lower": 1.0, "upper": 2.0}}
+        bounds = FAKE_FIT_BODY["bounds"] | {"band_offset_k": {"lower": 1.0, "upper": 2.0}}
         failed = {**body, "bounds": bounds}
         response = client.post("/api/fit", json=failed, timeout=60)
         assert '"status":"failed"' in response.text
@@ -486,7 +488,7 @@ def test_workers_end_with_the_server(tmp_path: Path, stop_signal: signal.Signals
     body = {
         "model": "spb",
         "fit_mode": "spb_s",
-        "parameters": {"band_mass": 1.0, "fermi_energy": 100.0},
+        "parameters": {"band_mass": 1.0, "mu_300_k": 100.0},
         "min_temperature_k": 100,
         "max_temperature_k": 500,
         "points": 5,

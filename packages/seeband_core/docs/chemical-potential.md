@@ -56,7 +56,8 @@ parabolic-band balance; they still await physicist confirmation (#106).
 ## One band filled by μ at 300 K
 
 SPB and SKB take the filling as either E_F, `fermi_energy`, or μ at 300 K, `mu_300_k`, never both
-(`band_filling.py`). Both are energies in K from the band edge on the electron axis. μ(300 K) sets
+(`band_filling.py`). The API takes μ only and converts E_F of saved points
+(`POST /api/fermi-energy/convert`). Both are energies in K from the band edge on the electron axis. μ(300 K) sets
 the conserved density, which is the balance above solved the other way round. With s the sign of
 the mass, η = sμ/(300 K) and ε = 300 K/E_K (0 for SPB), the mass cancels:
 

@@ -19,9 +19,7 @@ class DopingSweepRequest(BandInputs):
     """The model at one temperature as in `POST /api/calc`, with the doping swept.
 
     `parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K
-    Fermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed
-    density or by the chemical potential at 300 K their net electron density, on a grid the core
-    chooses.
+    Fermi energy, or for DPB the net electron density, on a grid the core chooses.
     `measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between
     the nearest measured temperatures.
     """
@@ -31,7 +29,7 @@ class DopingSweepRequest(BandInputs):
             "examples": [
                 {
                     "model": "dpb",
-                    "parameterization": "explicit_fermi_v1",
+                    "parameterization": "explicit_potential_v1",
                     "band_configuration": "vb_cb",
                     "carrier_type": "p",
                     "fit_mode": "dpb_s_rho_rh",
@@ -39,7 +37,7 @@ class DopingSweepRequest(BandInputs):
                     "parameters": {
                         "mass_ratio": 4.0,
                         "band_offset_k": 1160.0,
-                        "fermi_energy": -190.0,
+                        "mu_300_k": -90.0,
                         "A": 44000.0,
                         "B": 10.0,
                         "F": 1000.0,
@@ -47,6 +45,8 @@ class DopingSweepRequest(BandInputs):
                         "m1": 1.25,
                     },
                     "temperature_k": 300.0,
+                    "band_1_degeneracy": 1.0,
+                    "band_2_degeneracy": 1.0,
                 }
             ]
         }

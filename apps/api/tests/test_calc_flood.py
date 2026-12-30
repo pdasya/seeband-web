@@ -14,19 +14,18 @@ from typing import Any
 
 import httpx2
 import pytest
+from potential import bands, start
 from running_server import free_port, running_server
-from seeband_core.model_catalog import registry
-from seeband_core.model_scales import default_start
 
 # Measures wall-clock latency, so it runs alone, not beside other test workers.
 pytestmark = pytest.mark.timing
 
-_MODE = registry.get("dpb").describe().fit_mode("dpb_s_rho")
 _CURVE = {
     "model": "dpb",
     "fit_mode": "dpb_s_rho",
     "scattering": "acPh",
-    "parameters": default_start(_MODE),
+    **bands("dpb"),
+    "parameters": start("dpb", "dpb_s_rho"),
     "min_temperature_k": 50.0,
     "max_temperature_k": 800.0,
 }

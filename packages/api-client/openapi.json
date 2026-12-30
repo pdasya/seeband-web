@@ -14793,10 +14793,10 @@
               "text/event-stream": {
                 "examples": {
                   "single_pass": {
-                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.5.0\",\"status\":\"converged\",\"parameter_errors\":{},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"verified-sequential-v2\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"derived\":{}}}\n\n"
+                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"mass_ratio\":0.57,\"band_offset_k\":910.0,\"mu_300_k\":95.0,\"m1\":1.0},\"core_version\":\"0.5.0\",\"status\":\"converged\",\"parameter_errors\":{},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"fit-engine-v1\",\"parameter_status\":{\"mass_ratio\":\"estimated\",\"band_offset_k\":\"estimated\",\"mu_300_k\":\"estimated\",\"m1\":\"fixed\"},\"uncertainty\":\"not_assessed\",\"derived\":{}}}\n\n"
                   },
                   "iterative": {
-                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"iteration\",\"iteration\":1,\"parameters\":{\"m_eff\":0.8,\"band_gap\":950.0,\"fermi_energy\":-60.0}}\n\ndata: {\"type\":\"iteration\",\"iteration\":2,\"parameters\":{\"m_eff\":0.6,\"band_gap\":915.0,\"fermi_energy\":-38.0}}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"m_eff\":0.57,\"band_gap\":910.0,\"fermi_energy\":-35.0},\"core_version\":\"0.5.0\",\"status\":\"converged\",\"iterations\":2,\"parameter_errors\":{},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"verified-sequential-v2\",\"parameter_status\":{\"m_eff\":\"estimated\",\"band_gap\":\"estimated\",\"fermi_energy\":\"estimated\"},\"uncertainty\":\"not_assessed\",\"derived\":{}}}\n\n"
+                    "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"iteration\",\"iteration\":1,\"parameters\":{\"mass_ratio\":0.8,\"band_offset_k\":950.0,\"mu_300_k\":60.0,\"m1\":1.0}}\n\ndata: {\"type\":\"iteration\",\"iteration\":2,\"parameters\":{\"mass_ratio\":0.6,\"band_offset_k\":915.0,\"mu_300_k\":90.0,\"m1\":1.0}}\n\ndata: {\"type\":\"done\",\"result\":{\"parameters\":{\"mass_ratio\":0.57,\"band_offset_k\":910.0,\"mu_300_k\":95.0,\"m1\":1.0},\"core_version\":\"0.5.0\",\"status\":\"converged\",\"iterations\":2,\"parameter_errors\":{},\"at_bounds\":[],\"known_issues\":[],\"held\":[],\"algorithm\":\"fit-engine-v1\",\"parameter_status\":{\"mass_ratio\":\"estimated\",\"band_offset_k\":\"estimated\",\"mu_300_k\":\"estimated\",\"m1\":\"fixed\"},\"uncertainty\":\"not_assessed\",\"derived\":{}}}\n\n"
                   },
                   "fit_timeout": {
                     "value": "data: {\"type\":\"started\"}\n\ndata: {\"type\":\"error\",\"error\":{\"code\":\"fit_timeout\",\"message\":\"The fit took too long\",\"details\":[]}}\n\n"
@@ -16473,7 +16473,7 @@
             "model": "spb",
             "parameters": {
               "band_mass": 1.01,
-              "fermi_energy": 100.0
+              "mu_300_k": 100.0
             }
           }
         ]
@@ -16548,7 +16548,7 @@
                 0.0,
                 1751.01016
               ],
-              "fermi_energy_k": [
+              "mu_300_k": [
                 100.0,
                 100.0,
                 100.0
@@ -16885,6 +16885,9 @@
         "description": "Several kinds of curve for the same inputs, in one calculation: as many `POST /api/calc`\nrequests that differ only in `kind`.\n\nEach kind is asked for once. The batch takes one of the client's calculations, and its kinds\nshare the solve of the chemical potential, as the parts of one curve do. `measurements` give an\nRMSE to the `measured` kind, and any other kind is refused with them, as `POST /api/calc` would.",
         "examples": [
           {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
+            "band_configuration": "vb_cb",
             "fit_mode": "dpb_s_rho",
             "kinds": [
               "measured",
@@ -16907,14 +16910,16 @@
             },
             "min_temperature_k": 100.0,
             "model": "dpb",
+            "parameterization": "explicit_potential_v1",
             "parameters": {
               "A": 40000.0,
               "B": 1.0,
               "F": 1000.0,
               "G": 1.0,
-              "band_gap": 1000.0,
-              "fermi_energy": -100.0,
-              "m_eff": 1.01
+              "band_offset_k": 1000.0,
+              "m1": 1.0,
+              "mass_ratio": 1.01,
+              "mu_300_k": 372.6
             },
             "points": 5,
             "scattering": "acPh"
@@ -16953,18 +16958,18 @@
                   "core_version": "0.5.0",
                   "curves": {
                     "resistivity_ohm_m": [
-                      3.6627e-05,
-                      8.4229e-05,
-                      6.7638e-05,
-                      4.9129e-05,
-                      3.9895e-05
+                      3.7045e-05,
+                      8.4962e-05,
+                      6.7745e-05,
+                      4.9145e-05,
+                      3.9899e-05
                     ],
                     "seebeck_v_per_k": [
-                      0.00020573,
-                      0.00022818,
-                      8.8928e-05,
-                      3.7589e-05,
-                      2.0745e-05
+                      0.0002067,
+                      0.00022794,
+                      8.8044e-05,
+                      3.7177e-05,
+                      2.0525e-05
                     ]
                   },
                   "known_issues": [],
@@ -16983,7 +16988,7 @@
                   "rmse": {
                     "seebeck": {
                       "unit": "%",
-                      "value": 2.799
+                      "value": 2.757
                     }
                   },
                   "temperature_k": [
@@ -17257,6 +17262,9 @@
         "description": "What to calculate.\n\n`parameters` holds every parameter of the mode in core units, including those of other\nscattering types. C and D are required only for mixed transport.\nValues outside a control's range are allowed, as a fit can end there. `points`\ndefaults to the model's. `measurements` gives an RMSE for each quantity, and should hold only\npoints in the fit range. `extrapolated` says that interpolation made up some of these points.\n\n`kind` chooses the curves, and `GET /api/models` lists which a mode offers. `measurements` need\nthe `measured` kind, because the known issues of a response are those of its curves, and an RMSE\nof other curves would not carry its own.",
         "examples": [
           {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
+            "band_configuration": "vb_cb",
             "fit_mode": "dpb_s_rho",
             "max_temperature_k": 500.0,
             "measurements": {
@@ -17275,14 +17283,16 @@
             },
             "min_temperature_k": 100.0,
             "model": "dpb",
+            "parameterization": "explicit_potential_v1",
             "parameters": {
               "A": 40000.0,
               "B": 1.0,
               "F": 1000.0,
               "G": 1.0,
-              "band_gap": 1000.0,
-              "fermi_energy": -100.0,
-              "m_eff": 1.01
+              "band_offset_k": 1000.0,
+              "m1": 1.0,
+              "mass_ratio": 1.01,
+              "mu_300_k": 372.6
             },
             "points": 5,
             "scattering": "acPh"
@@ -17371,18 +17381,18 @@
             "core_version": "0.5.0",
             "curves": {
               "resistivity_ohm_m": [
-                3.6627e-05,
-                8.4229e-05,
-                6.7638e-05,
-                4.9129e-05,
-                3.9895e-05
+                3.7045e-05,
+                8.4962e-05,
+                6.7745e-05,
+                4.9145e-05,
+                3.9899e-05
               ],
               "seebeck_v_per_k": [
-                0.00020573,
-                0.00022818,
-                8.8928e-05,
-                3.7589e-05,
-                2.0745e-05
+                0.0002067,
+                0.00022794,
+                8.8044e-05,
+                3.7177e-05,
+                2.0525e-05
               ]
             },
             "known_issues": [],
@@ -17401,7 +17411,7 @@
             "rmse": {
               "seebeck": {
                 "unit": "%",
-                "value": 2.799
+                "value": 2.757
               }
             },
             "temperature_k": [
@@ -18024,7 +18034,7 @@
           "noise"
         ],
         "title": "DemoResponse",
-        "description": "A parsed file, as from `POST /api/parse`, that is not a measurement of any material.\n\nA client must say so, by showing `message_key` through i18n wherever the data appear.\n`known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and\n`scattering` say what generated them. `true_parameters` holds values of that model, in core\nunits, and its other parameters were at the defaults of `GET /api/models`."
+        "description": "A parsed file, as from `POST /api/parse`, that is not a measurement of any material.\n\nA client must say so, by showing `message_key` through i18n wherever the data appear.\n`known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and\n`scattering` say what generated them. `true_parameters` holds values of that model, in core\nunits, and its other parameters were at the defaults of `GET /api/models`. They are a historical\nDPB point filled by E_F: `POST /api/dpb/migrate` turns it into one that `POST /api/calc` takes."
       },
       "DopingSweepRequest": {
         "properties": {
@@ -18180,23 +18190,25 @@
           "temperature_k"
         ],
         "title": "DopingSweepRequest",
-        "description": "The model at one temperature as in `POST /api/calc`, with the doping swept.\n\n`parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K\nFermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed\ndensity or by the chemical potential at 300 K their net electron density, on a grid the core\nchooses.\n`measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between\nthe nearest measured temperatures.",
+        "description": "The model at one temperature as in `POST /api/calc`, with the doping swept.\n\n`parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K\nFermi energy, or for DPB the net electron density, on a grid the core chooses.\n`measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between\nthe nearest measured temperatures.",
         "examples": [
           {
+            "band_1_degeneracy": 1.0,
+            "band_2_degeneracy": 1.0,
             "band_configuration": "vb_cb",
             "carrier_type": "p",
             "fit_mode": "dpb_s_rho_rh",
             "model": "dpb",
-            "parameterization": "explicit_fermi_v1",
+            "parameterization": "explicit_potential_v1",
             "parameters": {
               "A": 44000.0,
               "B": 10.0,
               "F": 1000.0,
               "G": 1.0,
               "band_offset_k": 1160.0,
-              "fermi_energy": -190.0,
               "m1": 1.25,
-              "mass_ratio": 4.0
+              "mass_ratio": 4.0,
+              "mu_300_k": -90.0
             },
             "scattering": "acPh",
             "temperature_k": 300.0
@@ -19170,7 +19182,7 @@
               "fit-engine-v1"
             ],
             "title": "Algorithm",
-            "default": "verified-sequential-v2"
+            "default": "fit-engine-v1"
           },
           "error_scales": {
             "anyOf": [
@@ -19304,23 +19316,24 @@
           "measurements"
         ],
         "title": "FitApiRequest",
-        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nSPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy\nDPB with the first only, and DPB filled by the chemical potential at 300 K\n(`explicit_potential_v1`) with `fit-engine-v1` only, as is every\nmodel filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with\n`fit-engine-v1` only. The engine solves one bounded\nleast-squares problem over every quantity of the mode, each residual divided by the stated error\nof its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of\nthe model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest\n|R_H|, and 1 % of the largest magnitude times ε); a quantity left out takes its default. These\nerrors are treated as independent on every point. With interpolated data, `measured_points`\ngives each quantity's measured point count in the range, and the fit counts the quantity as that\nmany points; `verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +\nρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band\nparameters with every band scattering alike, and their statuses, errors and profiles come from\nthat step; then all quantities set the rest with those held. The band parameters are E_F (SPB),\nm₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the\nband offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and\nE_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized\nimpurities keep the start's weights, held weights keep their value, and where the bounds exclude\nan equal weight the S step takes the nearest allowed one. Band masses that only\nset n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1\nalone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural\nstart net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one\nwith the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its\n`diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band\noffsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the\nband that is not the anchor (the band of the majority type), with E_K as requested\n(`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With\nE_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,\nand `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left\nto fit, `joint`. `joint`, the default, fits every quantity at once,\nand is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms\ntake none of these but `measured_points`.",
+        "description": "What to fit.\n\n`start` holds every parameter of the mode in core units, including those of other scattering\ntypes. C and D are required only for mixed transport.\n`bounds` holds the bounds the researcher accepted for every fitted parameter that is not held,\nin core units. A request must name them all, even where they equal the description's\n`fit_bounds`, so that no fit runs on bounds nobody chose; a bound the description does not let\nchange must be sent as it stands there. `band_1_degeneracy` and `band_2_degeneracy`, the valley\nmultiplicities N1 and N2, are required by a mode with `degeneracy` for the same reason, and a\nmode without one takes only 1 or none. Accepting them says what the fit assumes, not that the\nmodel describes the sample.\n`measurements` holds each quantity of the mode, and only points from `min_temperature_k` to\n`max_temperature_k`, inclusive, enter the fit. `extrapolated` says that interpolation made up\nsome of these points, so that the result says so too.\n\n`held` names fitted parameters to keep at their start values: the fit finds only the others.\nA name the mode does not fit, for the scattering type, or every fitted parameter, is refused.\n\nEvery model fits with `fit-engine-v1`, the default. Explicit DPB with a fixed n − p also takes\n`verified-sequential-v2`, which does not fit `mu_300_k`. The engine solves one bounded\nleast-squares problem over every quantity of the mode, each residual divided by the stated error\nof its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of\nthe model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest\n|R_H|, and 1 % of the largest magnitude times ε); a quantity left out takes its default. These\nerrors are treated as independent on every point. With interpolated data, `measured_points`\ngives each quantity's measured point count in the range, and the fit counts the quantity as that\nmany points; `verified-sequential-v2` takes it too, for its identifiability check and\n`diagnostics.stated_errors`. `error_scales` instead gives absolute errors in SI units, for every\nquantity of the mode. The engine refines the researcher's start and `starts` Latin-hypercube\npoints (default 8, seed `seed`, default 1) within one time budget of `budget_s` seconds (default\n150), and reports `budget_reached` with the best point reached when it runs out. `accepted`\nrecords the error model, budget, starts and seed; `diagnostics.engine` holds χ², χ²/dof,\nresidual runs per quantity, the start counts, other minima within the stated Δχ², and for each\nband offset that is not fully identified the range of values within that Δχ² from its χ²\nprofile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +\nρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band\nparameters with every band scattering alike, and their statuses, errors and profiles come from\nthat step; then all quantities set the rest with those held. The band parameters are the filling\n(SPB), m₂/m₁, the band offset and the filling (explicit DPB, with B = G = 1 and C = D in the S\nstep), the filling, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), the\nfilling and the Kane gap (SKB), and the filling, the offset, the mass ratio\nand the Kane gap (Kane + parabolic, with b₂ = 1); ionized\nimpurities keep the start's weights, held weights keep their value, and where the bounds exclude\nan equal weight the S step takes the nearest allowed one. Band masses that only\nset n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1\nalone with band 2 far away, then runs the two-step fit from each band 2 layout that the neural\nstart net proposes from the curves (`neural_band_fit`), refines the best, and keeps the one\nwith the lowest χ² of S and R_H, or the one-band fit when band 2 does not pay for itself; its\n`diagnostics.engine.nested.search` is `net`. TPB S + ρ (+ R_H) does the same on a grid of band\noffsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the\nband that is not the anchor (the band of the majority type), with E_K as requested\n(`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With\nthe filling held it searches no layouts, as they would move it: it fits and streams as\n`seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band\nparameter left to fit, `joint`. `joint`, the default, fits every quantity at once,\nand is the only choice for other fits (S-only, other algorithms). Other algorithms\ntake none of these but `measured_points`.",
         "examples": [
           {
             "band_1_degeneracy": 1.0,
             "band_2_degeneracy": 1.0,
+            "band_configuration": "vb_cb",
             "bounds": {
-              "band_gap": {
+              "band_offset_k": {
                 "lower": 0.0,
                 "upper": 4000.0
               },
-              "fermi_energy": {
-                "lower": -3000.0,
-                "upper": 3000.0
+              "mass_ratio": {
+                "lower": 0.1,
+                "upper": 10.0
               },
-              "m_eff": {
-                "lower": -3.0,
-                "upper": 3.0
+              "mu_300_k": {
+                "lower": -23209.0,
+                "upper": 23209.0
               }
             },
             "fit_mode": "dpb_s",
@@ -19345,10 +19358,12 @@
             },
             "min_temperature_k": 100.0,
             "model": "dpb",
+            "parameterization": "explicit_potential_v1",
             "start": {
-              "band_gap": 1000.0,
-              "fermi_energy": -100.0,
-              "m_eff": 1.01
+              "band_offset_k": 1000.0,
+              "m1": 1.0,
+              "mass_ratio": 1.01,
+              "mu_300_k": 372.6
             }
           }
         ]
@@ -19910,7 +19925,7 @@
               }
             ],
             "title": "Derived Mu 0 K",
-            "description": "The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F."
+            "description": "The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit and one with a slope of the band offset."
           }
         },
         "type": "object",
@@ -19924,23 +19939,26 @@
           "parameter_status"
         ],
         "title": "FitResponse",
-        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `not_determined` comes only from `fit-engine-v1`: the\nsolver converged, but a parameter is not determined (a flat direction near the result, a\nrelative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a\ngap), with message \"Parameters not uniquely determined\". `budget_reached`, also only from\n`fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns\nthe start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\n`parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as\n`not_assessed`, and does not manufacture zero errors for profiled or unidentified parameters.\nFor `fit-engine-v1` it holds the local standard error of each assessed parameter of a\nconverged fit, under the stated errors scaled up by the residuals where those are larger.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
+        "description": "The outcome of a fit, in core units.\n\n`converged` means numerical termination, not physical adequacy or identification.\n`stalled` is a usable endpoint that did not converge. `iteration_limit`\nis not a converged result. `not_determined` comes only from `fit-engine-v1`: the\nsolver converged, but a parameter is not determined (a flat direction near the result, a\nrelative error above 100 %, another minimum within Δχ² that puts it elsewhere, or the\n0 K level in a gap), with message \"Parameters not uniquely determined\".\n`budget_reached`, also only from `fit-engine-v1`, returns the best point reached when the\ntime budget ran out. `failed` returns the start values, with fixed text in `message`.\n`iterations` is left out for a single-pass mode. A value that is not finite is null.\n\n`parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as\n`not_assessed`, and does not manufacture zero errors for profiled or unidentified parameters.\nFor `fit-engine-v1` it holds the local standard error of each assessed parameter of a\nconverged fit, under the stated errors scaled up by the residuals where those are larger.\n`at_bounds` names fitted parameters that ended at a bound, which may be what set them.\n`known_issues` names known errors that apply, as in `GET /api/models`. `held` names the\nparameters the request held, which come back as sent, with no error and no at-bound mark; the\nerrors of the others hold the held values exact. A held value outside its bounds fails as a\nstart would. Holding m1, or the SPB Hall mass, skips the R_H stage.\n\n`parameter_status` says how the fit found each parameter in `parameters`, the first that\napplies of: `held`; `fixed`, not fitted in this mode or scattering; `not_assessed`, a failed\nfit or a stage it never reached; `at_bound`; `not_assessed`, a stage with no more points than\nparameters; `not_determined`, the data do not depend on\nit, or a converged fit's identifiability assessment found a rank-deficient direction or a\nrelative standard error above 100 %; `not_assessed`, any other of a fit that did not converge;\n`did_not_move`, within 1e-9 relative of its start; `weakly_identified`, a relative standard\nerror above 10 %, one above half the bound width, or |correlation| above 0.99; and\n`estimated`, which means only that no signal said otherwise. None says that a value is right.\n`diagnostics.identifiability` holds that assessment for a converged verified fit: the joint\nJacobian's singular values, local Gauss–Newton standard errors under a noise level estimated\nfrom each quantity's residuals, and correlations, conditional on parameters at a bound or\nheld. These are not confidence intervals.\n`uncertainty` is `not_assessed` for every fit until confidence intervals exist (#182).\n\n`accepted` holds the bounds and valley multiplicities the request accepted.",
         "examples": [
           {
+            "algorithm": "fit-engine-v1",
             "at_bounds": [],
             "core_version": "0.5.0",
             "held": [],
             "known_issues": [],
             "parameter_errors": {},
             "parameter_status": {
-              "band_gap": "estimated",
-              "fermi_energy": "estimated",
-              "m_eff": "estimated"
+              "band_offset_k": "estimated",
+              "m1": "fixed",
+              "mass_ratio": "estimated",
+              "mu_300_k": "estimated"
             },
             "parameters": {
-              "band_gap": 910.0,
-              "fermi_energy": -35.0,
-              "m_eff": 0.57
+              "band_offset_k": 910.0,
+              "m1": 1.0,
+              "mass_ratio": 0.57,
+              "mu_300_k": 95.0
             },
             "status": "converged",
             "uncertainty": "not_assessed"
@@ -22062,7 +22080,7 @@
               "fit-engine-v1"
             ],
             "title": "Algorithm",
-            "default": "verified-sequential-v2"
+            "default": "fit-engine-v1"
           },
           "error_scales": {
             "anyOf": [
@@ -22211,18 +22229,19 @@
           {
             "band_1_degeneracy": 1.0,
             "band_2_degeneracy": 1.0,
+            "band_configuration": "vb_cb",
             "bounds": {
-              "band_gap": {
+              "band_offset_k": {
                 "lower": 0.0,
                 "upper": 4000.0
               },
-              "fermi_energy": {
-                "lower": -3000.0,
-                "upper": 3000.0
+              "mass_ratio": {
+                "lower": 0.1,
+                "upper": 10.0
               },
-              "m_eff": {
-                "lower": -3.0,
-                "upper": 3.0
+              "mu_300_k": {
+                "lower": -23209.0,
+                "upper": 23209.0
               }
             },
             "fit_mode": "dpb_s",
@@ -22247,10 +22266,12 @@
             },
             "min_temperature_k": 100.0,
             "model": "dpb",
+            "parameterization": "explicit_potential_v1",
             "start": {
-              "band_gap": 1000.0,
-              "fermi_energy": -100.0,
-              "m_eff": 1.01
+              "band_offset_k": 1000.0,
+              "m1": 1.0,
+              "mass_ratio": 1.01,
+              "mu_300_k": 372.6
             }
           }
         ]
@@ -22342,7 +22363,7 @@
             "source": "prefit",
             "values": {
               "band_mass": -1.01,
-              "fermi_energy": -420.0
+              "mu_300_k": -196.0
             }
           }
         ]

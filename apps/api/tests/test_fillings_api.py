@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from seeband_api.app.main import create_app
+from seeband_core.model_catalog import registry
+from seeband_core.model_interface import BandStructure, CurveRequest, ExplicitBands
 from seeband_core.model_scales import BOLTZMANN_EV_PER_K
 
 LIMIT_K = 2 / BOLTZMANN_EV_PER_K
@@ -113,6 +115,29 @@ def _curves(client: TestClient, body: dict[str, Any]) -> dict[str, Any]:
     return response.json()["curves"]
 
 
+def _curves_by_fermi_energy(point: dict[str, Any]) -> dict[str, Any]:
+    """The core's curves of a point filled by E_F at 0 K, which the API does not calculate."""
+    configuration, bands = point.get("band_configuration"), point.get("bands")
+    request = CurveRequest(
+        point["fit_mode"],
+        point["parameters"],
+        GRID["min_temperature_k"],
+        GRID["max_temperature_k"],
+        int(GRID["points"]),
+        point["scattering"],
+        band_1_degeneracy=point.get("band_1_degeneracy", 1.0),
+        band_2_degeneracy=point.get("band_2_degeneracy", 1.0),
+        explicit_bands=ExplicitBands(configuration) if configuration else None,
+        band_structure=BandStructure(
+            *(tuple(band[key] for band in bands) for key in ("type", "valleys", "shape"))
+        )
+        if bands
+        else None,
+    )
+    curves = registry.get(point["model"]).calculate(request).curves
+    return {name: values.tolist() for name, values in curves.items()}
+
+
 MODELS = ("spb", "skb", "dpb", "kpb", "tpb")
 
 
@@ -121,7 +146,7 @@ def test_a_converted_point_keeps_its_curves(client: TestClient, name: str) -> No
     point = _point(client, name)
     converted = _by_potential(point, _convert(client, point)["mu_300_k"])
 
-    before, after = _curves(client, point), _curves(client, converted)
+    before, after = _curves_by_fermi_energy(point), _curves(client, converted)
 
     assert before.keys() == after.keys()
     for curve, values in before.items():
@@ -134,7 +159,7 @@ def test_a_compensated_point_keeps_its_curves(client: TestClient, name: str) -> 
     point = point | {"parameters": point["parameters"] | {"fermi_energy": 300.0}}
     converted = _by_potential(point, _convert(client, point)["mu_300_k"])
 
-    before, after = _curves(client, point), _curves(client, converted)
+    before, after = _curves_by_fermi_energy(point), _curves(client, converted)
 
     for curve, values in before.items():
         # S of a compensated sample can pass through 0, so its error is absolute, in V/K.
@@ -157,19 +182,38 @@ def test_the_diagram_and_the_sweep_take_the_converted_point(client: TestClient, 
     assert sweep.status_code == 200, sweep.text
 
 
-@pytest.mark.parametrize("name", ["spb", "skb", "kpb", "tpb"])
-def test_a_request_names_one_filling(client: TestClient, name: str) -> None:
+@pytest.mark.parametrize("path", ["/api/calc", "/api/doping-sweep", "/api/band-diagram"])
+@pytest.mark.parametrize("name", MODELS)
+@pytest.mark.parametrize("extra", [{}, {"mu_300_k": 100.0}])
+def test_a_fermi_energy_is_refused(
+    client: TestClient, name: str, path: str, extra: dict[str, float]
+) -> None:
     point = _point(client, name)
-    both = point | {"parameters": point["parameters"] | {"mu_300_k": 100.0}}
+    if path == "/api/calc":
+        point = point | GRID
+    elif path == "/api/doping-sweep":
+        point = point | {"temperature_k": 300.0}
+    else:
+        point = {key: value for key, value in point.items() if key != "scattering"}
 
-    response = client.post("/api/calc", json=both | GRID)
+    response = client.post(path, json=point | {"parameters": point["parameters"] | extra})
 
     assert response.status_code == 422
-    detail = response.json()["details"][0]
+    (detail,) = response.json()["details"]
     assert (detail["code"], detail["location"]) == (
-        "two_fillings",
-        ["body", "parameters", "mu_300_k"],
+        "fermi_energy_input",
+        ["body", "parameters", "fermi_energy"],
     )
+
+
+def test_a_conversion_takes_one_filling(client: TestClient) -> None:
+    both = {key: value for key, value in SPB.items() if key != "scattering"}
+    both["parameters"] = SPB["parameters"] | {"mu_300_k": 100.0}
+
+    response = client.post("/api/fermi-energy/convert", json=both)
+
+    assert response.status_code == 422
+    assert response.json()["details"][0]["code"] == "two_fillings"
 
 
 def test_the_descriptions_name_the_filling_asked_for(client: TestClient) -> None:
@@ -190,7 +234,7 @@ def _fit_body(client: TestClient, name: str) -> dict[str, Any]:
     """A fit of μ and A to the point's own curves, from 150 K beside its μ."""
     point = _point(client, name)
     mu = _convert(client, point)["mu_300_k"]
-    curves = _curves(client, point)
+    curves = _curves_by_fermi_energy(point)
     start = _by_potential(point, mu + 150.0)
     free = {"mu_300_k", "A"}
     parameterization = start.get("parameterization", "legacy_fermi")
@@ -240,13 +284,13 @@ def test_a_fit_finds_the_potential_and_reports_the_level_at_0_k(
     assert result["derived_mu_0_k"] == pytest.approx(point["parameters"]["fermi_energy"], abs=0.1)
 
 
-def test_a_fit_names_one_filling(client: TestClient) -> None:
+def test_a_fit_and_a_start_refuse_a_fermi_energy(client: TestClient) -> None:
     body = _fit_body(client, "spb")
     both = body | {"start": body["start"] | {"fermi_energy": 100.0}}
     for path in ("/api/fit", "/api/start"):
         detail = client.post(path, json=both).json()["details"][0]
-        assert detail["code"] == "two_fillings"
-        assert detail["location"] == ["body", "start", "mu_300_k"]
+        assert detail["code"] == "fermi_energy_input"
+        assert detail["location"] == ["body", "start", "fermi_energy"]
 
 
 def test_only_the_engine_fits_the_potential(client: TestClient) -> None:
@@ -271,7 +315,7 @@ def test_the_spb_estimate_gives_the_filling_asked_for(client: TestClient) -> Non
     data = {
         "model": "spb",
         "temperature_k": np.linspace(100.0, 800.0, 15).tolist(),
-        "seebeck_v_per_k": _curves(client, SPB)["seebeck_v_per_k"],
+        "seebeck_v_per_k": _curves_by_fermi_energy(SPB)["seebeck_v_per_k"],
         "filling": "chemical_potential",
     }
 

@@ -69,8 +69,8 @@ def exit_with_a_value(value: str, send: Callable[[int], None]) -> None:
 
 
 FAKE_ITERATIONS = [
-    IterationUpdate(1, {"m_eff": 1.5, "band_gap": 900.0, "fermi_energy": -50.0}),
-    IterationUpdate(2, {"m_eff": 1.25, "band_gap": 850.0, "fermi_energy": -40.0}),
+    IterationUpdate(1, {"mass_ratio": 1.5, "band_offset_k": 900.0, "mu_300_k": -50.0}),
+    IterationUpdate(2, {"mass_ratio": 1.25, "band_offset_k": 850.0, "mu_300_k": -40.0}),
 ]
 
 
@@ -102,8 +102,8 @@ def fake_raise(_: str, __: Any, send: Callable[[IterationUpdate], None]) -> None
 
 
 def fake_not_finite(_: str, __: Any, send: Callable[[IterationUpdate], None]) -> FitResult:
-    send(IterationUpdate(1, {"m_eff": math.nan, "band_gap": 900.0}))
-    return FitResult({"m_eff": math.inf, "band_gap": 900.0}, "converged", iterations=1)
+    send(IterationUpdate(1, {"mass_ratio": math.nan, "band_offset_k": 900.0}))
+    return FitResult({"mass_ratio": math.inf, "band_offset_k": 900.0}, "converged", iterations=1)
 
 
 def loaded_modules(names: list[str], send: Callable[[IterationUpdate], None]) -> list[str]:
