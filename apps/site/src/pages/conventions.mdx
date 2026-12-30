@@ -1358,8 +1358,25 @@ In explicit DPB with S and ρ, another neural net proposes where band 2 lies fro
 measured curves, and each proposal starts the same two-step fit. The net only chooses
 the starts: the fit, its χ² and whether band 2 is kept are the model's own. No other
 search runs behind it, so a second layout that fits as well is seen only if a proposal
-lands near it; Δ and m₂/m₁ are then not determined. Where the bounds
+or the check below lands near it; Δ and m₂/m₁ are then not determined. Where the bounds
 reach far beyond the proposals, a few evenly spaced starts are added.
+
+Where band 2 is kept, the fit then checks how far Δ and m₂/m₁ can move while S (and $R_H$)
+fits as well, that is within Δχ² ≤ 4·max(1, χ²/ν). It holds each of them at values further and
+further from the answer, up and down separately, refits everything else, also with B free, and
+narrows each end to 0.005 eV or 5 %. Results show the last values that still fit; an end without
+a limit, or one the check could not reach, is shown as open. The answer itself is not changed by
+the check. Named, with Δ and m₂/m₁ then not determined, are a layout found on the way that fits as
+well outside the range, and one that fits better by more than this limit, or better at all and
+further away than 0.05 eV or a factor of 1.4. They count as determined only if all ends close within 0.05 eV and a factor
+of 1.4 of the answer; that is a practical choice, not a confidence level, and for a gap below about
+0.1 eV a limit of 0.05 eV still leaves a large relative range. ρ does not decide: a value in the
+range can describe ρ worse than the answer does. The width follows the errors of the data, 5 % for S
+and 10 % for $R_H$ where none are entered; for smoother data it is wider than their scatter alone
+would give. An end is where the refits tried stop fitting, so the true range can be wider. The range
+holds for the chosen scattering law, valley numbers and held values, and for the entered slope of Δ
+with temperature: if the true gap changes with temperature otherwise, the true Δ can lie outside it. The check takes up to about 100 s more; Stop then keeps
+the values, without a range.
 
 ## Input data
 

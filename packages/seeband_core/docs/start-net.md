@@ -4,11 +4,11 @@
 `neural_band_fit` uses its proposals in place of the grid of band 2 layouts in the app's nested
 DPB fit (`band_parameters_from` "nested", S + ρ and S + ρ + R_H). The two-step fit, its χ² and the
 test that keeps band 2 are the core's own: the net only chooses where the fits start. Δ and m₂/m₁
-are estimated when their χ² profiles close inside the search range, no fit the search made is lower
-than the choice, and none as good (inside the χ² window) lies outside the range the profiles
-bracket. `NestedGrid.window` is then the profiles' range; otherwise it is the span of the fits as
-good as the choice, open at both ends. `NestedGrid.proposals` counts the net's layouts, 0 when it
-gave none. Where Δ or m₂/m₁ was free and is not determined, `NestedGrid.open_reason` says which of
+are estimated when their range (`band_2_range`) closes on every side inside the search range, within
+0.05 eV and a factor of 1.4 of the choice, no fit the search made is a better layout than the choice, and none
+as good (inside the χ² window) lies outside that range. `NestedGrid.window` is the range and
+`window_open` says which of its ends were not found. `NestedGrid.proposals` counts the net's
+layouts, 0 when it gave none. Where Δ or m₂/m₁ was free and is not determined, `NestedGrid.open_reason` says which of
 these conditions failed, where the search shows it.
 
 The same samples give the start on loading data (`smart_start.net_start`, `source` "net"): the one

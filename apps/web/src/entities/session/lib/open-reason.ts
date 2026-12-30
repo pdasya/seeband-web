@@ -85,6 +85,10 @@ const profileReason = (
     return openReasons.pastSteps(symbol, rangeText(mode, parameter, checked));
   }
 
+  if (reason === "range_wide") {
+    return openReasons.wide(symbol);
+  }
+
   return reason === "profile_fit_failed"
     ? openReasons.profileFailed(symbol)
     : null;
@@ -108,6 +112,8 @@ const reasonText = (mode: Mode, grid: NestedGrid): string | null => {
       return openReasons.boundsHoldBands(open.bands ?? []);
     case "range_not_checked":
       return openReasons.notChecked(free);
+    case "range_check_cut_short":
+      return openReasons.cutShort(free);
     case "lower_fit_found":
       return openReasons.lowerFit(layoutText(mode, open.layout ?? {}));
     case "equal_fit_elsewhere":

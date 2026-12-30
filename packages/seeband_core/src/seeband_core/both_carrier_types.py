@@ -33,7 +33,7 @@ from seeband_core.nested_grid import grid_score, points_of
 # The first fit's share of the time limit; the second has what is left, so that both stay within it.
 _FIRST_SHARE = 2 / 3
 # A nested fit limits each grid point, not the whole. Past this time in all, in s, the second one
-# is dropped, as the server ends a fit at 180 s and would lose both.
+# is dropped, as the server ends a fit at 300 s and would lose both.
 NESTED_LIMIT_S = 120.0
 _FINISHED: tuple[FitStatus, ...] = ("converged", "not_determined")
 
@@ -53,6 +53,15 @@ def sign_may_mislead(request: FitRequest) -> bool:
         and bands.band_offset_slope_ev_per_k > 0
         and request.algorithm == "fit-engine-v1"
         and "mu_300_k" not in request.held
+    )
+
+
+def type_is_fitted_twice(request: FitRequest) -> bool:
+    """Whether this may be one of the two fits of `fit_both_types`: the second names its type, as
+    does a request whose user chose one."""
+    bands = request.explicit_bands
+    return bands is not None and sign_may_mislead(
+        replace(request, explicit_bands=replace(bands, carrier_type=None))
     )
 
 
@@ -93,6 +102,10 @@ def _better(
         budget_s=request.budget_s if nested else max(budget - feed.elapsed(), 0.05 * budget),
     )
     limit = NESTED_LIMIT_S if nested and request.wall_clock_limits else None
+    if limit is not None:
+        # The first fit's check of its ranges, which has a limit of its own, takes no time from the
+        # second: it does not decide the type.
+        limit += feed.range_check_s()
     if limit is not None and feed.elapsed() > limit:
         return not_compared(first, other)
     try:
@@ -257,17 +270,19 @@ class _Feed:
         self.callback = callback
         self.began = time.monotonic()
         self.iteration = 0
+        self._range_check_began: float | None = None
 
     def step(self, limit_s: float | None = None) -> IterationCallback | None:
         """The callback for one fit, which ends that fit once both have taken `limit_s`."""
         callback, offset = self.callback, self.iteration
-        if callback is None and limit_s is None:
-            return None
+        self._range_check_began = None
 
         def forward(update: IterationUpdate) -> None:
             # A fit past its search is let finish: what it says of its progress there does not
             # decide whether the types are compared.
             searching = not (update.start or "").startswith(_PROGRESS_ONLY)
+            if (update.start or "").startswith("range ") and self._range_check_began is None:
+                self._range_check_began = time.monotonic()
             if limit_s is not None and searching and self.elapsed() > limit_s:
                 raise OutOfTimeError
             if callback is None or update.stage == "result":
@@ -282,6 +297,12 @@ class _Feed:
             )
 
         return forward
+
+    def range_check_s(self) -> float:
+        """How long the fit that has just ended checked its ranges, its last step."""
+        return (
+            0.0 if self._range_check_began is None else time.monotonic() - self._range_check_began
+        )
 
     def result(self, result: FitResult) -> None:
         if self.callback is None or result.status == "failed":

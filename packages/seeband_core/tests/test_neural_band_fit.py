@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import seeband_core.band_2_range as band_2_range
 import seeband_core.neural_band_fit as neural
 from seeband_core.fit_quality import CURVE_NAMES
 from seeband_core.model_catalog import registry
@@ -59,6 +60,12 @@ def _request(scattering: str = "acPh", truth: dict[str, float] = TRUTH, **change
         band_parameters_from="nested",
     )
     return dataclasses.replace(request, **changes)
+
+
+@pytest.fixture(autouse=True)
+def _short_range_check(monkeypatch):
+    """The range check is tested in test_band_2_range; whole it triples the time of a fit here."""
+    monkeypatch.setattr(band_2_range, "MAX_FITS", 20)
 
 
 def test_the_net_places_band_2_of_a_known_answer():
@@ -254,109 +261,28 @@ def _fake(offset_ev: float, ratio: float, chi2: float):
     )
 
 
-def _bowl_search(valleys):
-    """A search whose profile fits follow χ² = min over `valleys` of a bowl around each."""
-    from types import SimpleNamespace
-
-    search = object.__new__(neural._Search)
-    search.checks = 0
-    search.run = SimpleNamespace(report=lambda *_: None)
-    search.box = {
-        "band_offset_k": Bounds(0.0, 1.0 * K_PER_EV),
-        "mass_ratio": Bounds(0.01, 100.0),
-    }
-
-    def chi2(offset_ev, ratio):
-        return min(
-            q + 4000 * (offset_ev - o) ** 2 + 40 * np.log(ratio / r) ** 2 for o, r, q in valleys
-        )
-
-    def fit_free(start, boxes):
-        o, r = start["band_offset_k"] / K_PER_EV, start["mass_ratio"]
-        # The free parameter goes to the bottom of the nearest valley, as a local fit would.
-        free = next(iter(boxes))
-        o0, r0, _ = min(valleys, key=lambda v: abs(v[0] - o) + abs(np.log(v[1] / r)))
-        if free == "band_offset_k":
-            o = o0
-        else:
-            r = r0
-        return _fake(o, r, chi2(o, r))
-
-    search.fit_free = fit_free
-    return search
-
-
-def test_a_layout_as_good_in_another_valley_leaves_the_bands_not_determined():
-    valleys = [(0.37, 0.5, 54.4), (0.6, 5.0, 57.1)]
-    chosen = _fake(0.37, 0.5, 54.4)
-    other = _fake(0.6, 5.0, 57.1)
-    determined, (ranges, _), _ = _bowl_search(valleys[:1]).bracketed(chosen, 54.4, 30, [chosen])
-    assert determined and ranges["band_offset_k"][0] < chosen.parameters["band_offset_k"]
-    determined, (ranges, opened), reason = _bowl_search(valleys).bracketed(
-        chosen, 54.4, 30, [chosen, other]
-    )
-    # The span of the fits as good as the choice, open at both ends.
-    low, high = ranges["mass_ratio"]
-    assert not determined and low <= 0.5 and high == 5.0
-    assert reason.reason == "equal_fit_elsewhere"
-    assert reason.layout == other.parameters
-    assert opened["mass_ratio"] == (True, True)
-
-
-def test_a_profile_fit_lower_than_the_choice_leaves_the_bands_not_determined():
-    lower = [(0.37, 0.5, 54.4), (0.43, 0.5, 40.0)]
-    determined, _, reason = _bowl_search(lower).bracketed(_fake(0.37, 0.5, 54.4), 54.4, 30, [])
-    assert not determined
-    assert reason.reason == "lower_fit_found"
-    assert reason.layout["band_offset_k"] == pytest.approx(0.43 * K_PER_EV)
-
-
-def _open_reason(search, offset_ev=0.5):
-    determined, _, reason = search.bracketed(_fake(offset_ev, 0.5, 54.4), 54.4, 30, [])
-    assert not determined
-    return reason
-
-
-def test_a_profile_that_finds_no_end_says_why():
-    # One step (0.03 eV) towards the edge at 0 stays in the window, the next would pass it.
-    near_edge = _bowl_search([(0.04, 0.5, 54.4)])
-    reason = _open_reason(near_edge, 0.04)
-    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
-
-    # A choice on the edge is as good there; one less than a step off it shows nothing between.
-    reason = _open_reason(_bowl_search([(0.0, 0.5, 54.4)]), 0.0)
-    assert (reason.reason, reason.parameter) == ("range_to_search_edge", "band_offset_k")
-    assert _open_reason(_bowl_search([(0.02, 0.5, 54.4)]), 0.02) is None
-
-    flat = _bowl_search([(0.5, 0.5, 54.4)])
-    flat.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 54.4)
-    reason = _open_reason(flat)
-    assert (reason.reason, reason.parameter) == ("range_past_steps", "band_offset_k")
-    assert reason.checked == pytest.approx((0.26 * K_PER_EV, 0.5 * K_PER_EV))
-
-    failing = _bowl_search([(0.5, 0.5, 54.4)])
-    failing.fit_free = lambda start, boxes: None
-    reason = _open_reason(failing)
-    assert (reason.reason, reason.parameter) == ("profile_fit_failed", "band_offset_k")
-
-
-def test_a_lower_fit_is_the_reason_even_where_a_profile_found_no_end():
-    search = _bowl_search([(0.5, 0.5, 54.4)])
-    search.fit_free = lambda start, boxes: _fake(start["band_offset_k"] / K_PER_EV, 0.5, 40.0)
-    assert _open_reason(search).reason == "lower_fit_found"
+def test_a_joint_refit_runs_where_the_bounds_are_wider_than_the_defaults():
+    # A held value was checked against the mode's default bounds, m2/m1 from 0.1 to 10.
+    bounds = BOUNDS | {"mass_ratio": Bounds(0.001, 1000.0)}
+    request = _request(bounds=bounds, held=frozenset({"m1"}))
+    run = neural._NestedDpbRun(request, VB_CB, registry.get("dpb").fit, None)
+    result = neural._Search(run).fit_joint(TRUTH | {"mass_ratio": 20.0}, "mass_ratio")
+    assert result is not None and result.status != "failed"
+    assert result.parameters["mass_ratio"] == 20.0
 
 
 @pytest.mark.parametrize(
-    "mode, held, statuses, open_reason",
+    "mode, held, open_reason",
     [
-        ("dpb_s_rho_rh", frozenset({"m1"}), "estimated", None),
-        # S and ρ alone: a profile stays in the χ² window as far as it is followed.
-        ("dpb_s_rho", frozenset(), "not_determined", "range_past_steps"),
+        # Exact curves, but gaps of 0.12 to 0.29 eV give them within the errors assumed.
+        ("dpb_s_rho_rh", frozenset({"m1"}), "range_wide"),
+        ("dpb_s_rho", frozenset(), "range_to_search_edge"),
     ],
 )
-def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
+def test_the_net_fit_result_is_pinned(mode, held, open_reason, monkeypatch):
     # Pinned results of this path, regenerated with the net or the search: the net's draws are
     # seeded and the fit has no wall-clock limits, so the result depends on the code alone.
+    monkeypatch.setattr(band_2_range, "MAX_FITS", 200)
     request = _request(fit_mode=mode, held=held, wall_clock_limits=False)
     if mode == "dpb_s_rho":
         data = {q: m for q, m in request.measurements.items() if q != "hall"}
@@ -364,8 +290,8 @@ def test_the_net_fit_result_is_pinned(mode, held, statuses, open_reason):
     result = registry.get("dpb").fit(request)
     for name in ("band_offset_k", "mass_ratio", "fermi_energy", "A", "B"):
         assert result.parameters[name] == pytest.approx(TRUTH[name], rel=1e-6), name
-    assert result.parameter_status["band_offset_k"] == statuses
-    assert result.parameter_status["mass_ratio"] == statuses
+    assert result.parameter_status["band_offset_k"] == "not_determined"
+    assert result.parameter_status["mass_ratio"] == "not_determined"
     reason = result.diagnostics.engine.nested.open_reason
     assert (reason and reason.reason) == open_reason
     # 33 from the start and the net, the rest spread over the bounds.

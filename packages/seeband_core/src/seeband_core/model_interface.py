@@ -819,15 +819,18 @@ class NestedOpenReason:
     neural net, for every reason; TPB and Kane + parabolic give `bounds_hold_band` only.
 
     `band_2_not_needed`: one band alone fits S (+ R_H) as well as the best layout of band 2.
-    `range_not_checked`: the choice is a layout as proposed, which no refinement improved, so no χ²
-    profile was run. The next three stop at the first profile that gives no end of the range, that
-    of `parameter`: `range_to_search_edge` stayed inside the χ² window to the last step before the
-    edge of the search range, or the choice is on that edge; `range_past_steps` stayed inside it
-    for every step allowed, over `checked` (in core units, from the choice); `profile_fit_failed`
-    had a fit without a result.
-    `lower_fit_found`: a profile fit has a lower χ² than the choice; `equal_fit_elsewhere`: a fit
-    inside the χ² window lies outside the ranges the profiles bracket. `layout` is that fit's band
-    offset (K) and mass ratio.
+    `range_not_checked`: only in results of earlier versions, which did not check the range of every
+    choice. The next three name the first `parameter` whose range has an open end; `window_open`
+    says which ends are open. `range_to_search_edge`: the χ² stays inside its window up to the
+    edge of the search range; `range_past_steps`: the check used up its refits or its time, with the
+    χ² inside its window over `checked` (in core units); `profile_fit_failed`: a refit on the way
+    had no result. `range_wide`: every end closes, but that of `parameter` lies further from the
+    answer than 0.05 eV or a factor of 1.4. `range_check_cut_short`: the check used up its refits or
+    its time before it had looked at every side, or past the ends it found.
+    `lower_fit_found`: a refit has a lower χ² than the choice, by more than the window or at a
+    layout further away than a determined one may lie; `equal_fit_elsewhere`: a fit
+    inside the χ² window lies outside the closed ranges. `layout` is that fit's band offset (K) and
+    mass ratio.
     `bounds_hold_band`: the data do not need `bands` (from 1), but the bounds keep them close enough
     to change the curves.
     """
@@ -838,6 +841,8 @@ class NestedOpenReason:
         "range_not_checked",
         "range_to_search_edge",
         "range_past_steps",
+        "range_wide",
+        "range_check_cut_short",
         "profile_fit_failed",
         "lower_fit_found",
         "equal_fit_elsewhere",
@@ -885,13 +890,13 @@ class NestedGrid:
     settled: bool = True
     # "net": explicit DPB placed band 2 from the neural net's proposals instead of a grid
     # (`neural_band_fit`). `points` then counts the layouts fitted (the start and `proposals` of
-    # the net), and `window` is the χ² profiles' range where Δ and m2/m1 are determined, else the
-    # span of the fits inside the χ² window, open on both ends.
+    # the net), and `window` is the range of the χ² window (`band_2_range`), between the
+    # last values inside it, open where no end was found.
     search: Literal["grid", "net"] = "grid"
     proposals: int = 0
     # Set by the "net" search only, where Δ or m2/m1 was free and is not determined. None there
     # too where no reason above holds: bounds force band 2 in, Δ is held and m2/m1 = 1 fits as
-    # well, no layout could be fitted, or the choice lies off an edge by less than a profile step.
+    # well, or no layout could be fitted.
     open_reason: NestedOpenReason | None = None
 
 

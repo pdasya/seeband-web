@@ -323,6 +323,30 @@ def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
     assert result.message is not None and "did not finish" in result.message
 
 
+def test_the_range_check_of_the_first_fit_takes_no_time_from_the_second(
+    request_with_misleading_sign: FitRequest,
+    solution: FitResult,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(both_carrier_types, "NESTED_LIMIT_S", 0.3)
+    asked: list[FitRequest] = []
+
+    def fit(request: FitRequest, callback: IterationCallback | None = None) -> FitResult:
+        asked.append(request)
+        assert callback is not None
+        if len(asked) == 1:
+            callback(IterationUpdate(1, {}, start="range 1"))
+            time.sleep(0.4)
+            callback(IterationUpdate(2, {}, start="range 2"))
+        else:
+            callback(IterationUpdate(1, {}))
+        return solution
+
+    nested = dataclasses.replace(request_with_misleading_sign, band_parameters_from="nested")
+    fit_both_types(nested, fit, None)
+    assert len(asked) == 2
+
+
 def test_bounds_of_an_impossible_type_do_not_fail_the_fit(
     request_with_misleading_sign: FitRequest,
 ) -> None:
