@@ -124,7 +124,7 @@ Kane + parabolic bands with a slope take the filling as follows:
 
 - A curve takes μ at 300 K, or D itself (`net_electron_density_per_m3`).
 - A fit takes μ at 300 K, free or held, and refuses a given D. D is the same at every temperature of one
-  trial set of parameters, but differs between trial sets.
+  trial set of parameters, but can differ between trial sets.
 - A doping sweep sets D at each of its points and refuses a given one.
 - E_F(0) is refused, and no μ(0 K) is reported: the linear law Δ(T) need not hold down to 0 K.
 
