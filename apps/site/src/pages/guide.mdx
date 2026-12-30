@@ -112,11 +112,10 @@ each. The curves follow every change, before any fit, and the Result block
 gives their RMSE against the data.
 
 - The **padlock** holds a parameter at its value in a fit.
-- The filling of the bands is $E_F$, the Fermi energy at 0 K. DPB takes μ, the
-  chemical potential at 300 K, in its place: μ and the band offset Δ are then
-  the values at 300 K, both from band 1's edge.
-- The **gear** sets the bounds a fit may search. With more than one band,
-  $E_F$ or μ and the band offsets span ±3 eV by default. For DPB it also takes
+- The filling of the bands is μ, the chemical potential at 300 K, measured from
+  the edge of band 1. Results also gives μ(0 K), where that level lies at 0 K.
+- The **gear** sets the bounds a fit may search. By default μ spans ±2 eV and
+  the band offsets ±3 eV. For DPB it also takes
   dΔ/dT, how fast Δ changes with temperature, 0 by default. Enter a published
   value; a fit never changes it, and the other parameters depend on it
   ([Conventions](/conventions/#temperature-slope-of-the-band-offset)).
@@ -160,10 +159,10 @@ curves against the data, and in parameters at their bounds.
 </figure>
 
 Keep one band, a conduction band (CB), as S is negative, and the fit mode S.
-With one parabolic band, S depends only on $E_F$; the size of the mass does not
+With one parabolic band, S depends only on μ; the size of the mass does not
 change it, so it is not fitted. Set the fit range to 5–240 K: at higher
 temperatures more bands take part, which one band cannot describe. The fit
-gives $E_F$ ≈ 0,05 eV, inside the conduction band, with an RMSE of
+gives μ(0 K) ≈ 0,05 eV, inside the conduction band, with an RMSE of
 10 %. The RMSE is a percent of each measured value, so the coldest points,
 where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 K the curve leaves the data, as expected.
 
@@ -186,9 +185,8 @@ where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 
 
 With a valence band 1 and a conduction band 2 (DPB), the fit mode
 S + ρ + $R_H$, acoustic phonons, 50–800 K and $m_1$ free to fit, the fit ends
-**Numerically settled**. This run gave the filling as the Fermi energy at 0 K,
-where the app now shows μ at 300 K. Band 2 lies 0,05 eV above band 1 and
-$E_F$ = 0,11 eV, inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
+**Numerically settled**. Band 2 lies 0,05 eV above band 1 and
+μ(0 K) = 0,11 eV, inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
 sets $m_1$, and the model misses $R_H$, so $m_1$ holds only as far as this model
 does. S + ρ + $R_H$ fits $m_1$ by default and S and S + ρ hold it; a value at
 its bound is not a mass, and Results then leaves out the DOS mass derived
@@ -209,7 +207,7 @@ scattering mechanisms on this sample.
 
 ### Hall data, even one point
 
-S and ρ do not set the size of a mass: one band's S depends only on $E_F$ and
+S and ρ do not set the size of a mass: one band's S depends only on μ and
 the scattering law, and ρ's prefactor takes up the mass. $R_H$ sets it, and
 with it the carrier density. So measure $R_H$ if you can, even only at room
 temperature: with S (and ρ) fixing the rest, one point of $R_H$ is enough to

@@ -51,7 +51,7 @@ const DONE: FitState = { status: "done", result: RESULT };
 const AT_BOUND: Schema<"FitResponse"> = {
   ...RESULT,
   at_bounds: ["band_gap"],
-  parameter_status: { band_gap: "at_bound", fermi_energy: "not_determined" },
+  parameter_status: { band_gap: "at_bound", mu_300_k: "not_determined" },
 };
 const SELECTION = {
   model: "dpb",
@@ -359,7 +359,7 @@ describe("the parameters file", () => {
       header: [],
       mode: modeOf("dpb_s_rho"),
       selection: SELECTION,
-      saved: { band_gap: 900, fermi_energy: -50 },
+      saved: { band_gap: 900, mu_300_k: -50 },
       fit: { status: "done", result: AT_BOUND },
     });
     const lines = file.split("\n").slice(0, -1);
@@ -371,7 +371,7 @@ describe("the parameters file", () => {
     expect(lines).toContain(
       "E_g (position of band 2) [eV]\t0.07755599935930661\tat bound",
     );
-    expect(lines.find((line) => line.startsWith("E_F"))).toMatch(
+    expect(lines.find((line) => line.startsWith("μ"))).toMatch(
       /\t-0\.004308666631072589\tnot determined by the data$/,
     );
     expect(lines.at(-1)).toBe("N1, N2 (band degeneracies)\t1, 2\tfixed");
@@ -691,7 +691,7 @@ test("explicit parameter CSV carries typed density identity, and SPB exports omi
   const explicitMode = {
     ...base,
     parameters: base.parameters
-      .filter((parameter) => parameter.name !== "fermi_energy")
+      .filter((parameter) => parameter.name !== "mu_300_k")
       .map((parameter) => ({
         ...parameter,
         name:
@@ -751,34 +751,34 @@ test("every header names a slope of the band offset that is not 0", () => {
   expect(header(0)).not.toContain("dΔ/dT");
 });
 
-test("Fermi exports keep E_F without a carrier-sign constraint", () => {
+test("Fermi exports keep μ without a carrier-sign constraint", () => {
   const selection = {
     ...SELECTION,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
     bandConfiguration: "vb_cb" as const,
   };
   const csv = parametersCsv({
     header: [],
     mode: modeOf("dpb_s_rho"),
     selection,
-    saved: { fermi_energy: -140 },
+    saved: { mu_300_k: -140 },
     fit: { status: "idle" },
   });
   expect(csv).toContain(
-    "parameterization,parameterization,Representation,,explicit_fermi_v1,fixed",
+    "parameterization,parameterization,Representation,,explicit_potential_v1,fixed",
   );
   expect(csv).not.toContain("carrier_type");
-  expect(csv).toContain("fermi_energy,E_F");
+  expect(csv).toContain("mu_300_k,μ");
   expect(csv).not.toContain("net_electron_density_per_m3");
   expect(exportHeader({ ...CONTEXT, selection }).join("\n")).toContain(
-    "Parameterization: explicit_fermi_v1; configuration: vb_cb",
+    "Parameterization: explicit_potential_v1; configuration: vb_cb",
   );
 });
 
 test("Fermi parameter exports use the same virgin start as live curves", () => {
   const selection = {
     ...SELECTION,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
     bandConfiguration: "vb_cb" as const,
   };
   const csv = parametersCsv({
@@ -790,13 +790,13 @@ test("Fermi parameter exports use the same virgin start as live curves", () => {
       status: "idle",
     },
   });
-  expect(csv).toMatch(/fermi_energy,E_F,[^\n]*,-0\.008617333262145178,/);
+  expect(csv).toMatch(/mu_300_k,μ,[^\n]*,-0\.008617333262145178,/);
 });
 
 test("Fermi exports retain an explicitly stored legacy carrier sign", () => {
   const selection = {
     ...SELECTION,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
     bandConfiguration: "vb_cb" as const,
     carrierType: "n" as const,
   };
@@ -831,7 +831,7 @@ const ABSOLUTE_MASS_MODE: Schema<"FitModeResponse"> = {
 test("explicit parameter files record the effective prefit absolute-mass hold", () => {
   const selection = {
     ...SELECTION,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
   };
   expect(
     parametersCsv({
@@ -856,7 +856,7 @@ test("explicit parameter files record the effective prefit absolute-mass hold", 
 test("completed parameter exports use result holds and preserve a free absolute mass", () => {
   const selection = {
     ...SELECTION,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
   };
   expect(
     parametersCsv({

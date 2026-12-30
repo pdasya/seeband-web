@@ -40,14 +40,14 @@ const PARSED = (quantity: string) => ({
 
 const RESULT = {
   algorithm: "verified-sequential-v2",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   iterations: 5,
   parameter_errors: {},
   parameter_status: {
     m_eff: "estimated",
     band_gap: "estimated",
-    fermi_energy: "estimated",
+    mu_300_k: "estimated",
     A: "estimated",
     B: "estimated",
   },
@@ -84,7 +84,7 @@ const openFit = async (
   await stub(page);
   await more(page);
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -242,7 +242,7 @@ const ENGINE = {
       parameters: {
         m_eff: 0.9,
         band_gap: 900,
-        fermi_energy: 120,
+        mu_300_k: 120,
         A: 3e4,
         B: 2e4,
       },
@@ -254,7 +254,7 @@ const ENGINE = {
       parameters: {
         m_eff: 0.51,
         band_gap: 903,
-        fermi_energy: -48,
+        mu_300_k: -48,
         A: 3.1e4,
         B: 2e4,
       },
@@ -263,8 +263,8 @@ const ENGINE = {
       start: "lhs[2]",
     },
   ],
-  varies_between_minima: ["m_eff", "fermi_energy"],
-  span_between_minima: { m_eff: [0.5, 0.9], fermi_energy: [-50, 120] },
+  varies_between_minima: ["m_eff", "mu_300_k"],
+  span_between_minima: { m_eff: [0.5, 0.9], mu_300_k: [-50, 120] },
   error_floors: { seebeck: 1e-6 },
   sigma_from: "model",
   multistart_incomplete: false,
@@ -273,12 +273,12 @@ const ENGINE = {
 const ENGINE_RESULT = {
   algorithm: "fit-engine-v1",
   status: "not_determined",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 3e4, B: 2e4 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50, A: 3e4, B: 2e4 },
   parameter_errors: { band_gap: 12.5, A: 1500 },
   parameter_status: {
     m_eff: "not_determined",
     band_gap: "weakly_identified",
-    fermi_energy: "not_determined",
+    mu_300_k: "not_determined",
     A: "weakly_identified",
     B: "not_determined",
   },
@@ -485,7 +485,7 @@ test("each parameter shows how the fit found it, and none in green", async ({
     parameter_status: {
       m_eff: "did_not_move",
       band_gap: "estimated",
-      fermi_energy: "not_determined",
+      mu_300_k: "not_determined",
       A: "not_assessed",
       B: "at_bound",
     },
@@ -496,7 +496,7 @@ test("each parameter shows how the fit found it, and none in green", async ({
     "did not move from its start",
   );
   await expect(statusOf(page, "Eg")).toHaveText("estimated");
-  await expect(statusOf(page, "EF")).toHaveText("not determined by the data");
+  await expect(statusOf(page, "μ")).toHaveText("not determined by the data");
   await expect(statusOf(page, "A")).toHaveText("not assessed");
   await expect(statusOf(page, "B")).toHaveText("at bound");
   await expect(statusOf(page, "N₁, N₂")).toHaveText("fixed");
@@ -522,7 +522,7 @@ test("the fit screen shows the warnings beside the values, as the results do", a
   await finishWith(page, {
     parameter_status: {
       ...RESULT.parameter_status,
-      fermi_energy: "not_determined",
+      mu_300_k: "not_determined",
     },
   });
 
@@ -563,7 +563,7 @@ test("two fits with other scattering compare side by side after a value changed"
   await openFit(page, serveCurves);
   await finishWith(page, {
     core_version: "0.3.0",
-    parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
+    parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50, A: 4e4, B: 1 },
   });
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page
@@ -571,11 +571,11 @@ test("two fits with other scattering compare side by side after a value changed"
     .click();
   await finishWith(page, {
     core_version: "0.3.1",
-    parameters: { m_eff: 0.7, band_gap: 800, fermi_energy: -40, F: 3e4, G: 1 },
+    parameters: { m_eff: 0.7, band_gap: 800, mu_300_k: -40, F: 3e4, G: 1 },
   });
   // A value changed: the current result ends, and the runs stay.
-  await page.getByRole("textbox", { name: "EF", exact: true }).fill("-0,001");
-  await page.getByRole("textbox", { name: "EF", exact: true }).press("Enter");
+  await page.getByRole("textbox", { name: "μ", exact: true }).fill("-0,001");
+  await page.getByRole("textbox", { name: "μ", exact: true }).press("Enter");
   await toResults(page);
 
   // The page names no result for the values now in use, and the runs apart from it.
@@ -708,7 +708,7 @@ test("a start estimated from the data says so", async ({ page }) => {
 
       return route.fulfill({
         json: {
-          values: { ...body.start, fermi_energy: -700 },
+          values: { ...body.start, mu_300_k: -700 },
           source: "prefit",
           carrier_type: "p",
           carrier_type_from_s: true,
@@ -1289,7 +1289,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
   const other = await page.context().newPage();
   await stub(other);
   await other.goto("/fit");
-  await expect(other.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(other.getByRole("slider", { name: "μ" })).toBeVisible();
   await openSession(other, {
     name: "seeband-session.json",
     mimeType: "application/json",
@@ -1305,7 +1305,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
       .locator('[data-slot="badge"]')
       .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
-  for (const name of ["m₂/m₁", "Eg", "EF"]) {
+  for (const name of ["m₂/m₁", "Eg", "μ"]) {
     await expect(other.getByRole("textbox", { name, exact: true })).toHaveValue(
       await page.getByRole("textbox", { name, exact: true }).inputValue(),
     );

@@ -35,6 +35,7 @@ export {
   twoStepNote,
   uncertainties,
 } from "./lib/engine-summary";
+export { withoutFermiEnergies } from "./lib/fermi-energy";
 export {
   assumptionsKey,
   type FitAssumptions,
@@ -100,6 +101,7 @@ export {
   type ChartTab,
   createSessionStore,
   currentGuess,
+  type FermiEnergyNotes,
   type FitRun,
   type FitState,
   type GuessOutcome,

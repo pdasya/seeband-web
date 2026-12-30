@@ -27,12 +27,12 @@ import {
  * Nothing is stored on the server: the user keeps this file. Loading it gives the same session
  * back, and a fit it holds is shown as it was, never run again by a newer model. Versions 1 and 2
  * remain readable. Version 4 marks explicit DPB sessions with user B inputs, so older clients
- * reject them rather than reinterpret their physical inputs. Version 5 marks bands filled by μ at
- * 300 K, which older clients do not know.
+ * reject them rather than reinterpret their physical inputs. Version 5 marks DPB filled by μ at
+ * 300 K, which older clients do not know. Version 6 fills the bands of every model by μ and none by
+ * E_F; every session is saved in it, and `lib/fermi-energy.ts` converts the older ones.
  */
 const SESSION_FORMAT = "seeband-session";
-// Version 3 is reserved for composition sessions.
-export const SESSION_VERSION = 5;
+export const SESSION_VERSION = 6;
 /** Room for three 2 MB data files, their tables and a fit, in bytes and characters alike. */
 export const MAX_SESSION_BYTES = 50_000_000;
 /** The most points of one quantity, far above the API's own limit, so a file cannot freeze the page. */
@@ -72,10 +72,10 @@ export interface SessionContent {
   runs?: readonly FitRun[];
 }
 
-/** Version 3 holds three bands by composition; versions 2 and 4 require explicit DPB identity. */
+/** Up to 5 the version tells the bands: 3 by composition, 2, 4 and 5 explicit DPB. */
 export interface SessionFile {
   format: typeof SESSION_FORMAT;
-  version: 1 | 2 | 3 | 4 | 5;
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   saved: string;
   appVersion: string;
   apiVersion: string | null;
@@ -166,11 +166,7 @@ const savedContent = (
   done: FitResult | null,
   request: Schema<"FitApiRequest"> | null,
 ): SessionContent => ({
-  // Three bands come from this build, so DPB inputs they keep for a way back are of it too.
-  ...(state.selection.parameterization === undefined &&
-  !isComposition(state.selection)
-    ? {}
-    : { ionizedBInputs: true }),
+  ionizedBInputs: true,
   sOnlyWeightInputs: true,
   dataMode: state.dataMode,
   data: state.data,
@@ -206,17 +202,6 @@ const savedContent = (
       }),
 });
 
-const savedVersion = (
-  selection: SessionState["selection"],
-): SessionFile["version"] =>
-  isComposition(selection)
-    ? 3
-    : selection.parameterization === "explicit_potential_v1"
-      ? 5
-      : selection.parameterization !== undefined
-        ? 4
-        : 1;
-
 /** Without the async checksum, as a page about to go must write the tab's copy at once. */
 export const uncheckedSessionFile = (
   state: SessionState,
@@ -228,7 +213,7 @@ export const uncheckedSessionFile = (
 
   return {
     format: SESSION_FORMAT,
-    version: savedVersion(state.selection),
+    version: SESSION_VERSION,
     saved: versions.saved,
     appVersion: versions.appVersion,
     apiVersion: versions.apiVersion,
@@ -378,6 +363,7 @@ const isSelection = shape({
   netElectronDensityPerM3: optional(isNumber),
   fitAbsoluteMass: optional(isBoolean),
   legacySource: optional(isString),
+  fermiEnergySource: optional(isString),
   // Files saved before the legacy method was removed may name a method.
   algorithm: optional(
     oneOf(
@@ -547,7 +533,7 @@ const parsedSessionFile = (
     return { problem: "newer_version" };
   }
 
-  if (![1, 2, 3, 4, 5].includes(file.version as number)) {
+  if ((file.version as number) < 1) {
     return { problem: "invalid" };
   }
 
@@ -576,6 +562,13 @@ const explicitVersionAgrees = (
 ): boolean => {
   const explicit = selected.parameterization !== undefined;
 
+  if (version === 6) {
+    return (
+      selected.parameterization !== "explicit_fermi_v1" &&
+      (selected.model !== "dpb" || explicit)
+    );
+  }
+
   if (version === 5) {
     return selected.parameterization === "explicit_potential_v1";
   }
@@ -588,7 +581,7 @@ const explicitVersionAgrees = (
   );
 };
 
-/** What each version may hold: ionized B inputs from 3 on, explicit DPB in 2, 4 and 5 only. */
+/** What each version may hold: ionized B inputs from 3 on, explicit DPB from 2 on. */
 const versionAgrees = (session: SessionFile): boolean => {
   if (session.version >= 3 !== (session.content.ionizedBInputs === true)) {
     return false;
@@ -685,14 +678,14 @@ const compositionFitAgrees = (
   );
 };
 
-/** Only version 3 holds a band composition, with valid valley counts and a fit of those bands. */
+/** Versions 3 and 6 hold a band composition, with valid valley counts and a fit of those bands. */
 const threeBandsAgree = (session: SessionFile): boolean => {
   const { selection, fit } = session.content;
   // Older files name the method with the selection.
   const { algorithm } = selection as { algorithm?: string };
   const composition = isComposition(selection);
 
-  if ((session.version === 3) !== composition) {
+  if (session.version < 6 && (session.version === 3) !== composition) {
     return false;
   }
 

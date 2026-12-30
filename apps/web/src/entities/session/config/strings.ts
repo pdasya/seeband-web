@@ -62,10 +62,10 @@ export const SESSION_STRINGS = {
       band_1_energy_k: "Band 1",
       band_2_energy_k: "Band 2",
       band_3_energy_k: "Band 3",
-      fermi_energy_k: "E_F",
+      fermi_energy_k: "μ(0 K)",
       mu_300_k: "μ at 300 K",
-      fermi_energy_lower_k: "E_F lower endpoint",
-      fermi_energy_upper_k: "E_F upper endpoint",
+      fermi_energy_lower_k: "μ(0 K) lower endpoint",
+      fermi_energy_upper_k: "μ(0 K) upper endpoint",
     },
     wavevectorAxis: "k",
     diagramDescription: "Local parabolic band energies against wavevector",
@@ -255,9 +255,9 @@ export const SESSION_STRINGS = {
       chemical_potential_zero_mass:
         "The calculation needs a nonzero band mass in SPB or a nonzero mass ratio m₂/m₁ in DPB.",
       chemical_potential_spb_fermi_energy:
-        "At T = 0 this band has no carriers with these values. Set E_F above 0 for m > 0 or below 0 for m < 0.",
+        "At T = 0 this band has no carriers with these values.",
       chemical_potential_dpb_fermi_energy:
-        "At T = 0 neither valence band has hole carriers with these values. Set E_F below the higher band edge, max(0, E_g).",
+        "At T = 0 neither valence band has hole carriers with these values.",
       no_chemical_potential:
         "The model has no finite chemical potential for these band parameters.",
     },
@@ -370,15 +370,15 @@ export const SESSION_STRINGS = {
           correlation_above_0_99: "|correlation| above 0.99",
           no_derivative: "no derivative within the bounds",
           band_unseen:
-            "band too far from E_F for the data to see: moving it further out changes no curve beyond the noise",
+            "band too far from μ for the data to see: moving it further out changes no curve beyond the noise",
           band_probe_failed:
-            "band far from E_F, and moving it further out could not be calculated",
+            "band far from μ, and moving it further out could not be calculated",
           partner_at_bound:
             "only its ratio with a crossover at its bound is fitted: the bound, not the data, sets it",
           partner_loose_at_bound:
             "moving it 10 % together with a crossover at its bound changes no curve beyond the noise: no error is shown, since it would depend on that bound",
           doping_sign_undetermined:
-            "within its error the carriers could be electrons or holes: E_F at 0 K jumps across the gap there",
+            "within its error the carriers could be electrons or holes: μ(0 K) jumps across the gap there",
           doping_level_undetermined:
             "within its error the net doping could be zero",
           depends_on_undetermined:
@@ -509,7 +509,7 @@ export const SESSION_STRINGS = {
       "The fit ended outside the bounds or changed a held value, so its values are not shown":
         "The fit ended outside its bounds or changed a held value, so its values are not shown. Your start values stay.",
       "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so the values are not shown":
-        "E_F ended outside its bounds, which limit μ(300 K) during the fit. Widen them, or use μ(300 K) as the parameter. Your start values stay.",
+        "The fit ended outside its bounds, so its values are not shown. Your start values stay.",
       "The start values do not fit the bounds.":
         "The start values do not fit the bounds.",
       "The model gave values that are not finite during the fit.":
@@ -519,9 +519,9 @@ export const SESSION_STRINGS = {
       "The fit started from a zero band mass, which has no finite chemical potential.":
         "The start band mass is 0, which has no finite chemical potential. Start from a nonzero mass.",
       "The fit started from a Fermi energy outside the band selected by the mass sign, which has no finite chemical potential.":
-        "At T = 0 the band has no carriers with the start values. Start from E_F above 0 for m > 0, or below 0 for m < 0.",
+        "At T = 0 the band has no carriers with the start values.",
       "The fit started from a Fermi energy at or above the higher edge of two valence bands, which has no finite chemical potential.":
-        "At T = 0 neither valence band has hole carriers with the start values. Start from E_F below the higher band edge, max(0, E_g).",
+        "At T = 0 neither valence band has hole carriers with the start values.",
       "The chemical-potential balance could not be verified during the fit.":
         "The fit could not verify the chemical-potential balance to numerical precision.",
       "The fit reached its limit of function evaluations.":
@@ -590,9 +590,9 @@ export const SESSION_STRINGS = {
       "known_issue.collapsed_m_eff":
         "With m₂/m₁ near 0, the fit can be poorly conditioned. The data may not determine the band parameters separately, and results can differ between machines.",
       "known_issue.fermi_energy_in_gap":
-        "The 0 K Fermi energy is in the DPB gap or at one of its edges. The transport data cannot determine where E_F is within this gap: with the other parameters fixed, every value in the gap gives the same S, ρ and R_H.",
+        "The chemical potential at 0 K is in the DPB gap or at one of its edges. The transport data cannot determine where it is within this gap: with the other parameters fixed, every value in the gap gives the same S, ρ and R_H.",
       "known_issue.no_chemical_potential":
-        "When E_F is at the band edge or outside the band, SPB has zero carrier density at T = 0 and cannot calculate a curve.",
+        "When the chemical potential at 0 K is at the band edge or outside the band, SPB has zero carrier density at T = 0 and cannot calculate a curve.",
       "known_issue.hall_dis_no_reference":
         "This fit fails on the desktop, and runs here with other bounds of G, so there is no desktop result to compare with.",
       "known_issue.dpb_ionized_acoustic_weight":
@@ -600,7 +600,7 @@ export const SESSION_STRINGS = {
       "known_issue.interpolation_extrapolates":
         "Interpolation made up points beyond the data, and they count in the RMSE and in a fit.",
       "known_issue.three_band_fermi_energy_in_gap":
-        "The bands are of both types and the 0 K Fermi energy fills none of them. The transport data cannot determine where E_F is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
+        "The bands are of both types and the chemical potential at 0 K fills none of them. The transport data cannot determine where it is in this gap: with the other parameters fixed, every value in it gives the same S, ρ and R_H.",
       "known_issue.kane_parabolic_weight_unconfirmed":
         "The Kane band and the parabolic band are weighed by one constant b₂, as in DPB. This holds while the masses, E_K and the ratio of deformation potentials do not change with temperature. For p-PbSe, Chasapis et al. had to change the band ratio with temperature. A physicist has not confirmed the constant b₂.",
       "known_issue.kane_gap_below_bipolar_limit":

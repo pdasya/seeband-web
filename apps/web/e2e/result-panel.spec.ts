@@ -39,7 +39,7 @@ const PARSED = (quantity: string) => ({
 
 const RESULT = {
   algorithm: "verified-sequential-v2",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   iterations: 5,
   parameter_errors: {},
@@ -70,7 +70,7 @@ const open = async (
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -229,14 +229,14 @@ test("an in-gap Fermi energy explains what the data cannot determine", async ({
   await expect(warning).toHaveCount(0);
 
   await finishWith(page, {
-    parameters: { ...RESULT.parameters, fermi_energy: 400 },
+    parameters: { ...RESULT.parameters, mu_300_k: 400 },
     known_issues: ["fermi_energy_in_gap"],
-    parameter_status: { fermi_energy: "at_bound" },
-    at_bounds: ["fermi_energy"],
+    parameter_status: { mu_300_k: "at_bound" },
+    at_bounds: ["mu_300_k"],
   });
 
   await expect(warning).toBeVisible();
-  await expect(row(page, "EF")).toContainText("at bound");
+  await expect(row(page, "μ")).toContainText("at bound");
 });
 
 test("a fit at its iteration limit says it did not converge", async ({

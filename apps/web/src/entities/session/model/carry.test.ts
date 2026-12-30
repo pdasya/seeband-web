@@ -35,24 +35,24 @@ const mode = (
   }) as unknown as Schema<"FitModeResponse">;
 
 // As SPB: the mass is fixed in S and S + ρ, the modes start from other values, only S + ρ has A,
-// and the user cannot bound E_F or A.
+// and the user cannot bound μ or A.
 const S = mode("spb_s", {
   band_mass: { value: 1.01, role: "fixed" },
-  fermi_energy: { value: 100, editable: false },
+  mu_300_k: { value: 100, editable: false },
 });
 const S_RHO = mode("spb_s_rho", {
   band_mass: { value: -1, role: "fixed" },
-  fermi_energy: { value: -100, editable: false },
+  mu_300_k: { value: -100, editable: false },
   A: { value: 4e4, editable: false },
 });
-// As DPB, whose E_F and A the user can bound, and whose A ends at 10⁶.
+// As DPB, whose μ and A the user can bound, and whose A ends at 10⁶.
 const DPB = mode("dpb_s_rho", {
   m_eff: 1.01,
   band_gap: 1000,
-  fermi_energy: -100,
+  mu_300_k: -100,
   A: 4e4,
 });
-const DPB_S = mode("dpb_s", { band_gap: 1000, fermi_energy: -100 });
+const DPB_S = mode("dpb_s", { band_gap: 1000, mu_300_k: -100 });
 
 const EMPTY = {
   parameters: {},
@@ -64,16 +64,16 @@ const EMPTY = {
 describe("carryParameters", () => {
   test("takes the shown value of each shared parameter, set or default", () => {
     const carried = carryParameters(
-      { ...EMPTY, parameters: { spb_s: { fermi_energy: 250 } } },
+      { ...EMPTY, parameters: { spb_s: { mu_300_k: 250 } } },
       S,
       S_RHO,
     );
 
     expect(carried.parameters.spb_s_rho).toEqual({
       band_mass: 1.01,
-      fermi_energy: 250,
+      mu_300_k: 250,
     });
-    expect(carried.parameters.spb_s).toEqual({ fermi_energy: 250 });
+    expect(carried.parameters.spb_s).toEqual({ mu_300_k: 250 });
     // A carried default is no one's choice, so an automatic guess may replace it.
     expect(carried.guessedParameters.spb_s_rho).toEqual({ band_mass: 1.01 });
   });
@@ -136,24 +136,24 @@ describe("carryParameters", () => {
     const carried = carryParameters(
       {
         ...EMPTY,
-        parameters: { dpb_s_rho: { fermi_energy: 300 } },
+        parameters: { dpb_s_rho: { mu_300_k: 300 } },
         customBounds: {
-          dpb_s_rho: { fermi_energy: { lower: 0, upper: 500 } },
+          dpb_s_rho: { mu_300_k: { lower: 0, upper: 500 } },
         },
-        held: { dpb_s_rho: ["fermi_energy"] },
+        held: { dpb_s_rho: ["mu_300_k"] },
       },
       DPB,
       S_RHO,
     );
 
-    expect(carried.parameters.spb_s_rho).toMatchObject({ fermi_energy: 300 });
+    expect(carried.parameters.spb_s_rho).toMatchObject({ mu_300_k: 300 });
     expect(carried.customBounds.spb_s_rho).toBeUndefined();
-    // E_F is fitted in SPB S + ρ, so its hold follows.
-    expect(carried.held.spb_s_rho).toEqual(["fermi_energy"]);
+    // μ is fitted in SPB S + ρ, so its hold follows.
+    expect(carried.held.spb_s_rho).toEqual(["mu_300_k"]);
   });
 
   test("holds no parameter the new mode does not fit", () => {
-    const S_RHO_RH = mode("spb_s_rho_rh", { band_mass: 1, fermi_energy: 100 });
+    const S_RHO_RH = mode("spb_s_rho_rh", { band_mass: 1, mu_300_k: 100 });
     const carried = carryParameters(
       { ...EMPTY, held: { spb_s_rho_rh: ["band_mass"] } },
       S_RHO_RH,
@@ -165,27 +165,27 @@ describe("carryParameters", () => {
 
   test("leaves behind a value outside the new mode's range", () => {
     const carried = carryParameters(
-      { ...EMPTY, parameters: { spb_s_rho_rh: { A: 3e6, fermi_energy: 50 } } },
+      { ...EMPTY, parameters: { spb_s_rho_rh: { A: 3e6, mu_300_k: 50 } } },
       mode("spb_s_rho_rh", {
-        fermi_energy: 100,
+        mu_300_k: 100,
         A: { value: 4e4, maximum: 1e7 },
       }),
       DPB,
     );
 
-    expect(carried.parameters.dpb_s_rho).toEqual({ fermi_energy: 50 });
+    expect(carried.parameters.dpb_s_rho).toEqual({ mu_300_k: 50 });
   });
 
   test("keeps every object when nothing changes, so a recorded guess still holds", () => {
     const state = {
       ...EMPTY,
       parameters: {
-        dpb_s: { band_gap: 800, fermi_energy: -50 },
-        dpb_s_rho: { band_gap: 800, fermi_energy: -50, A: 5e4 },
+        dpb_s: { band_gap: 800, mu_300_k: -50 },
+        dpb_s_rho: { band_gap: 800, mu_300_k: -50, A: 5e4 },
       },
       guessedParameters: {
-        dpb_s: { band_gap: 800, fermi_energy: -50 },
-        dpb_s_rho: { band_gap: 800, fermi_energy: -50 },
+        dpb_s: { band_gap: 800, mu_300_k: -50 },
+        dpb_s_rho: { band_gap: 800, mu_300_k: -50 },
       },
     };
     const carried = carryParameters(state, DPB_S, DPB);
@@ -197,14 +197,14 @@ describe("carryParameters", () => {
   });
 
   test("changes nothing for the same mode", () => {
-    const state = { ...EMPTY, parameters: { spb_s: { fermi_energy: 1 } } };
+    const state = { ...EMPTY, parameters: { spb_s: { mu_300_k: 1 } } };
     expect(carryParameters(state, S, S)).toBe(state);
   });
 });
 
 describe("carriedNames", () => {
   test("names what a change of model takes along", () => {
-    expect(carriedNames(EMPTY, S_RHO, DPB)).toEqual(["fermi_energy", "A"]);
+    expect(carriedNames(EMPTY, S_RHO, DPB)).toEqual(["mu_300_k", "A"]);
     expect(carriedNames(EMPTY, S, S)).toEqual([]);
   });
 });
@@ -291,7 +291,7 @@ test("explicit ionized B carries with its override range, also from S-only", () 
       band2Degeneracy: 1,
       minTemperatureK: 100,
       maxTemperatureK: 800,
-      parameterization: "explicit_fermi_v1" as const,
+      parameterization: "explicit_potential_v1" as const,
       scattering: "ionized",
     },
     parameters: { dpb_s: { B: 5 } },
@@ -330,14 +330,14 @@ describe("holds and bounds across a mode that sets the parameter", () => {
     editable: false,
   });
   const sOnly = mode("dpb_s", {
-    fermi_energy: -100,
+    mu_300_k: -100,
     B: fixed(1),
     C: fixed(0),
     D: fixed(0),
     m1: fixed(1),
   });
   const rho = mode("dpb_s_rho", {
-    fermi_energy: -100,
+    mu_300_k: -100,
     A: 4e4,
     B: 1,
     C: 0,
@@ -345,7 +345,7 @@ describe("holds and bounds across a mode that sets the parameter", () => {
     m1: fixed(1),
   });
   const hall = mode("dpb_s_rho_rh", {
-    fermi_energy: -100,
+    mu_300_k: -100,
     A: 4e4,
     B: 1,
     C: 0,
@@ -395,7 +395,7 @@ describe("holds and bounds across a mode that sets the parameter", () => {
   test("survive SPB S + ρ + R_H → S + ρ → S + ρ + R_H for the mass S + ρ sets", () => {
     const hallSpb = mode("spb_s_rho_rh", {
       band_mass: 1,
-      fermi_energy: -100,
+      mu_300_k: -100,
       A: 4e4,
     });
     const state = { ...EMPTY, held: { spb_s_rho_rh: ["band_mass", "A"] } };

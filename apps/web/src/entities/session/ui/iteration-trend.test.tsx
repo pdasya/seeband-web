@@ -20,7 +20,7 @@ const point = (
   stage,
   start: "start",
   elapsedS: iteration / 10,
-  parameters: { fermi_energy: fermiEnergy },
+  parameters: { mu_300_k: fermiEnergy },
 });
 
 const QUICK = [point(1, 9, "quick", 100), point(2, 0.067, "quick", 200)];
@@ -53,7 +53,7 @@ test("the log gives each move in its display unit", () => {
   const mode = {
     parameters: [
       {
-        name: "fermi_energy",
+        name: "mu_300_k",
         display_scale: 1,
         fit_scale: 1,
         display_factor: 1 / 11604.518,

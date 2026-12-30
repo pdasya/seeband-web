@@ -42,7 +42,7 @@ const NO_FLAGS = { fit: [], measured: [], derived: [] };
 const ESTIMATED: Schema<"FitResponse">["parameter_status"] = {
   m_eff: "estimated",
   band_gap: "estimated",
-  fermi_energy: "estimated",
+  mu_300_k: "estimated",
   A: "estimated",
   B: "estimated",
   F: "estimated",
@@ -170,9 +170,9 @@ describe("parameterRows", () => {
     const row = parameterRows({
       mode: modeOf("spb_s"),
       scattering: "ionized",
-      saved: { fermi_energy: 1000 },
+      saved: { mu_300_k: 1000 },
       fit: { status: "idle" },
-    }).find(({ name }) => name === "fermi_energy");
+    }).find(({ name }) => name === "mu_300_k");
     expect(row).toMatchObject({ value: "0,086 eV", bounds: "-0,259 … 0,259" });
   });
 
@@ -187,7 +187,7 @@ describe("parameterRows", () => {
     expect(rows.find(({ name }) => name === "band_gap")?.bounds).toBe(
       "0,043 … 0,129",
     );
-    expect(rows.find(({ name }) => name === "fermi_energy")?.bounds).toBe(
+    expect(rows.find(({ name }) => name === "mu_300_k")?.bounds).toBe(
       "-0,3 … 0,3",
     );
   });
@@ -515,7 +515,7 @@ describe("resultRows", () => {
     expect(statuses(rows)).toEqual({
       m_eff: "estimated",
       band_gap: "estimated",
-      fermi_energy: "estimated",
+      mu_300_k: "estimated",
       A: "estimated",
       B: "estimated",
       degeneracy: "fixed",
@@ -580,7 +580,7 @@ describe("resultRows", () => {
     expect(statuses(rowsOf("dpb", "dpb_s", null))).toEqual({
       m_eff: "estimated",
       band_gap: "estimated",
-      fermi_energy: "estimated",
+      mu_300_k: "estimated",
       degeneracy: "fixed",
       m1: "needs resistivity,hall",
     });
@@ -601,7 +601,7 @@ describe("resultRows", () => {
         parameter_status: {
           m_eff: "at_bound",
           band_gap: "did_not_move",
-          fermi_energy: "not_determined",
+          mu_300_k: "not_determined",
           A: "estimated",
         },
       }),
@@ -609,7 +609,7 @@ describe("resultRows", () => {
     expect(statuses(rows)).toMatchObject({
       m_eff: "at_bound",
       band_gap: "did_not_move",
-      fermi_energy: "not_determined",
+      mu_300_k: "not_determined",
       A: "estimated",
       // One the server left out is not assessed, rather than taken for estimated.
       B: "not_assessed",
@@ -699,14 +699,14 @@ test("virgin Fermi result rows show the default start without rewriting custom b
     scattering: "acPh",
     saved: undefined,
     fit: { status: "idle" },
-    custom: { fermi_energy: { lower: -500, upper: 2000 } },
+    custom: { mu_300_k: { lower: -500, upper: 2000 } },
     held: [],
     selection: {
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
       bandConfiguration: "vb_cb",
     },
   });
-  expect(rows.find(({ name }) => name === "fermi_energy")).toMatchObject({
+  expect(rows.find(({ name }) => name === "mu_300_k")).toMatchObject({
     value: "-0,009 eV",
     bounds: "-0,043 … 0,172",
   });

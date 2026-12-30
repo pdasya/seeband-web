@@ -118,7 +118,7 @@ const open = async (
     });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   return { bodies, guesses };
 };

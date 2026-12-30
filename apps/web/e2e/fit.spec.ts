@@ -40,7 +40,7 @@ const open = async (page: Page) => {
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 };
 
 /** Fills the next empty slot, as a filled one has no file input, and waits for it to count. */
@@ -90,7 +90,7 @@ const badge = (page: Page, text: string) =>
 
 const RESULT = {
   algorithm: "verified-sequential-v2",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   iterations: 5,
   parameter_errors: {},
@@ -199,7 +199,7 @@ test("with every fitted parameter held, Run says to release one", async ({
 }) => {
   await openWithData(page);
 
-  for (const name of ["m₂/m₁", "Eg", "EF", "A", "B"]) {
+  for (const name of ["m₂/m₁", "Eg", "μ", "A", "B"]) {
     await hold(page, name).click();
   }
 
@@ -349,7 +349,7 @@ test("the curves follow the fit, and end on its values", async ({ page }) => {
     page.locator('[data-slot="badge"]').getByText("Numerically settled"),
   ).toBeVisible();
   await expect.poll(() => bodies.at(-1)?.parameters.m_eff).toBe(0.5);
-  await expect(field(page, "EF")).toHaveValue("-0,004");
+  await expect(field(page, "μ")).toHaveValue("-0,004");
   await expect(run(page)).toBeEnabled();
 });
 
@@ -567,14 +567,14 @@ test("Reset goes back to the defaults, and to manual", async ({ page }) => {
   await openWithData(page);
   await field(page, "Eg").fill("0,05");
   await field(page, "Eg").blur();
-  await field(page, "EF").fill("9999");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("9999");
+  await field(page, "μ").blur();
   await expect(page.getByRole("alert")).toBeVisible();
 
   await reset(page).click();
 
   await expect(field(page, "Eg")).toHaveValue("0,086");
-  await expect(field(page, "EF")).toHaveValue("-0,009");
+  await expect(field(page, "μ")).toHaveValue("-0,009");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(fitBadges(page)).toHaveCount(0);
 });

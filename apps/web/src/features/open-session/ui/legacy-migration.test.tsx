@@ -85,6 +85,8 @@ test.each([
       throw new Error("Missing saved Hall fit");
     }
     saved.content.fit.request = request;
+    saved.version = 1;
+    delete saved.content.ionizedBInputs;
     const file = new File([], "historical-hall.json", {
       type: "application/json",
     });

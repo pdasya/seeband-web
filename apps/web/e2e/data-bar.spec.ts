@@ -39,7 +39,7 @@ const open = async (page: Page) => {
     });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 };
 
 const load = async (page: Page, quantity: string, name: string) => {

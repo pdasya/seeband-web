@@ -26,7 +26,7 @@ const DPB = answerFor(
   {
     band_1_energy_k: [-1768.52, 0, -1768.52],
     band_2_energy_k: [2768.52, 1000, 2768.52],
-    fermi_energy_k: [-100, -100, -100],
+    mu_300_k: [-100, -100, -100],
   },
   true,
   [-1200, 2100],
@@ -34,7 +34,7 @@ const DPB = answerFor(
 const SPB = answerFor(
   {
     band_1_energy_k: [1751.01, 0, 1751.01],
-    fermi_energy_k: [100, 100, 100],
+    mu_300_k: [100, 100, 100],
   },
   false,
   [-1160.45, 1260.45],
@@ -71,7 +71,7 @@ const open = async (
     return answer(route, body);
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   return bodies;
 };
@@ -113,7 +113,7 @@ test("it draws each band and EF over a k axis with no values, without fit range 
   await open(page);
 
   await expect(traces(page)).toHaveCount(3);
-  await expect(legend(page)).toHaveText(["Band 1", "Band 2", "EF"]);
+  await expect(legend(page)).toHaveText(["Band 1", "Band 2", "μ at 300 K"]);
   await expect(diagram(page).locator(".xtitle")).toHaveText("k");
   await expect(diagram(page).locator(".ytitle")).toHaveText("E, eV");
   await expect(diagram(page).locator(".xtick text")).toHaveCount(0);
@@ -176,7 +176,7 @@ test("SPB draws what its answer holds, and an old mode's bands do not stay", asy
   await expect(legend(page)).toHaveCount(0);
 
   gate.release();
-  await expect(legend(page)).toHaveText(["Band 1", "EF"]);
+  await expect(legend(page)).toHaveText(["Band 1", "μ at 300 K"]);
   await expect(traces(page)).toHaveCount(2);
   await expect(
     diagram(page).getByText(/so it is assumed to be mₑ/),
@@ -222,7 +222,7 @@ test("a band with no finite values leaves a gap, and the rest stay", async ({
   const curves = { ...DPB.curves, band_2_energy_k: [null, null, null] };
   await open(page, (route) => route.fulfill({ json: { ...DPB, curves } }));
 
-  await expect(legend(page)).toHaveText(["Band 1", "Band 2", "EF"]);
+  await expect(legend(page)).toHaveText(["Band 1", "Band 2", "μ at 300 K"]);
   await expect(diagram(page).getByRole("alert")).toHaveCount(0);
   // Polled: the legend is React's, while the chart draws in a later frame (frame-draw.ts), so
   // a single read on a slow CI runner could find an earlier drawing.
@@ -353,8 +353,8 @@ test("the repaired SPB Hall mode requests its band diagram", async ({
     state.setSelection({ model: "spb", fitMode: "spb_s_rho_rh" });
   });
   const asked = bodies.length;
-  await field(page, "EF").fill("0,05");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("0,05");
+  await field(page, "μ").blur();
   await page.waitForTimeout(400);
 
   await expect.poll(() => bodies.length).toBeGreaterThan(asked);

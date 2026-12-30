@@ -6,11 +6,22 @@ import {
   createSessionStore,
   readSessionFile,
   restoredSession,
-  sessionFile,
+  type SessionFile,
+  sessionFile as currentFile,
 } from "@entities/session";
 import type { Schema } from "@shared/api";
 
 import { convertedSession, legacyVector } from "./legacy-dpb";
+
+/** A file as the app wrote it with the old two-band model. */
+const sessionFile = async (
+  ...args: Parameters<typeof currentFile>
+): Promise<SessionFile> => {
+  const file = await currentFile(...args);
+  delete file.content.ionizedBInputs;
+
+  return { ...file, version: 1 };
+};
 
 test("conversion keeps historical bounds and results as provenance, with fresh explicit fit controls", async () => {
   const store = createSessionStore();
@@ -124,7 +135,6 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     },
     band1: 2,
     band2: 6,
-    fermiEnergyK: 80,
     hallMassConvention: "single_valley",
   });
   expect("algorithm" in converted.selection).toBe(false);
@@ -145,7 +155,7 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     serverCoreVersion: null,
   });
   const reopened = await readSessionFile(
-    JSON.stringify(await sessionFile(store.getState(), file, () => null)),
+    JSON.stringify(await currentFile(store.getState(), file, () => null)),
   );
 
   if ("problem" in reopened) {
@@ -162,14 +172,14 @@ test("conversion keeps historical bounds and results as provenance, with fresh e
     band1Degeneracy: 2,
     band2Degeneracy: 6,
   });
-  expect(converted.selection.parameterization).toBe("explicit_fermi_v1");
+  expect(converted.selection.parameterization).toBe("explicit_potential_v1");
   expect(converted.selection.netElectronDensityPerM3).toBeUndefined();
   expect(converted.selection.carrierType).toBeUndefined();
   expect(converted.parameters.dpb_s_rho_rh).toEqual({
     mass_ratio: 2,
     band_offset_k: 600,
     m1: 1.7,
-    fermi_energy: 80,
+    mu_300_k: -61,
   });
 });
 
@@ -204,7 +214,6 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
     point,
     band1: 1,
     band2: 1,
-    fermiEnergyK: -175,
   });
   expect(converted.parameters.dpb_s_rho?.B).toBe(1.04);
   expect(converted.customBounds.dpb_s_rho?.B).toEqual({
@@ -223,7 +232,6 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
       point,
       band1: 1,
       band2: 1,
-      fermiEnergyK: -175,
     }).customBounds.dpb_s_rho?.B,
   ).toEqual({ lower: 0.9, upper: 1.1 });
   expect(
@@ -232,7 +240,6 @@ test("ionized conversion preserves rho B holds and historical bounds", async () 
       point,
       band1: 1,
       band2: 1,
-      fermiEnergyK: -175,
     }).held.dpb_s_rho,
   ).toBeUndefined();
 });
@@ -269,8 +276,6 @@ test.each(["ionized", "acPh"])(
       { appVersion: "old", apiVersion: "old", saved: "2026-11-20" },
       () => null,
     );
-    file.version = 1;
-    delete file.content.ionizedBInputs;
     const converted = convertedSession({
       session: file,
       point: {
@@ -282,7 +287,6 @@ test.each(["ionized", "acPh"])(
       },
       band1: 1,
       band2: 1,
-      fermiEnergyK: -175,
     });
     store.getState().restoreSession(restoredSession(converted), {
       saved: file.saved,
@@ -327,7 +331,7 @@ test.each(["ionized", "acPh"])(
       band_offset_k: 600,
       m1: 1,
       B: 1.02,
-      fermi_energy: -175,
+      mu_300_k: -61,
     });
     store.getState().setSelection({ legacySource: "" });
     store
@@ -388,7 +392,6 @@ test.each(["acPh", "dis", "ionized", "acPhDis"])(
       },
       band1: 1,
       band2: 1,
-      fermiEnergyK: -175,
     });
     expect(converted.selection.scattering).toBe(scattering);
     expect(converted.parameters.dpb_s?.B).toBe(

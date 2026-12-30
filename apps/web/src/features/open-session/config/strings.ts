@@ -19,6 +19,8 @@ export const OPEN_SESSION_STRINGS = {
       checksum:
         "The contents of this session file do not match the checksum stored with them, so it is damaged or was edited, and was not opened.",
       read_failed: "This file could not be read.",
+      server_failed:
+        "The server did not answer, so the session was not opened. Try again.",
     },
     restored: (saved: string, app: string) =>
       `Opened from a session file saved ${saved} with SeeBand Web ${app}.`,
@@ -28,6 +30,16 @@ export const OPEN_SESSION_STRINGS = {
       `This server runs core ${core}, which draws the curves. Run the fit again to compare.`,
     coreUnknown:
       "The server did not say which core it runs, so whether it draws the curves with the fit's own is not known.",
+    fermiEnergy: {
+      converted:
+        "This session had E_F at 0 K. It now has the chemical potential at 300 K, μ, with the same curves.",
+      held: (models: string) =>
+        `${models}: E_F was held, now μ is. This is another condition, so a new fit can end elsewhere.`,
+      bounds: (models: string) =>
+        `${models}: your bounds of E_F have no counterpart in μ. μ has the default bounds, ±2 eV.`,
+      empty: (models: string) =>
+        `${models}: with its E_F the bands had no carriers at 0 K. μ has the default start value.`,
+    },
     stale:
       "The fit in the file used other inputs than this server gives now, as it can interpolate otherwise or no longer offer the mode, so it is not shown. Run the fit again.",
   },

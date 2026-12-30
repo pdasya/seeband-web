@@ -253,7 +253,7 @@ const plan = (state: CarryState, from: Mode, to: Mode) => {
 };
 
 /**
- * A shared name has one core unit and scale in every mode, so values need no conversion; E_F keeps
+ * A shared name has one core unit and scale in every mode, so values need no conversion; μ keeps
  * its number although SPB counts it from the band edge and DPB from the top of band 1. Unchanged
  * maps keep their object, so a recorded guess still holds.
  */

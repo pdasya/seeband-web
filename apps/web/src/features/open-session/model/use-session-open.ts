@@ -9,8 +9,9 @@ import {
   type SessionFileProblem,
   useModels,
   useSessionStore,
+  withoutFermiEnergies,
 } from "@entities/session";
-import { apiClient, type Schema, unwrap } from "@shared/api";
+import { apiClient, FILLING, type Schema, unwrap } from "@shared/api";
 
 import {
   convertedSession,
@@ -24,10 +25,11 @@ import {
 } from "../lib/session-content";
 
 const EXPLICIT_DPB = {
-  params: { query: { parameterization: NEW_DPB } },
+  params: { query: { parameterization: NEW_DPB, filling: FILLING } },
 };
 
-export type Problem = SessionFileProblem | "read_failed" | "migration_failed";
+export type Problem =
+  SessionFileProblem | "read_failed" | "server_failed" | "migration_failed";
 
 type Catalog = Schema<"ModelsResponse"> | undefined;
 
@@ -77,16 +79,10 @@ const migratedSession = async ({
   if (!description) {
     throw new Error("Legacy mode unavailable");
   }
-  const vector = legacyVector(content, description);
-  const fermiEnergyK = vector.fermi_energy;
-
-  if (fermiEnergyK === undefined) {
-    throw new Error("Legacy EF unavailable");
-  }
   const converted = await unwrap(
     apiClient.POST("/api/dpb/migrate", {
       body: {
-        parameters: vector,
+        parameters: legacyVector(content, description),
         m1,
         band_1_degeneracy: band1,
         band_2_degeneracy: band2,
@@ -94,20 +90,19 @@ const migratedSession = async ({
     }),
   );
   const serverCore = await serverCoreVersion();
+  // The other models' settings in the file still have E_F.
+  const { content: restored, notes } = await withoutFermiEnergies({
+    ...pending,
+    content: convertedSession({
+      session: pending,
+      point: converted,
+      band1,
+      band2,
+      hallMassConvention: convention,
+    }),
+  });
 
-  return {
-    restored: restoredSession(
-      convertedSession({
-        session: pending,
-        point: converted,
-        band1,
-        band2,
-        fermiEnergyK,
-        hallMassConvention: convention,
-      }),
-    ),
-    serverCore,
-  };
+  return { restored: restoredSession(restored), notes, serverCore };
 };
 
 const fileVersions = (session: SessionFile, serverCore: string | null) => ({
@@ -134,11 +129,16 @@ export const useSessionOpen = () => {
     }
     const dormantDpb =
       holdsDormantDpb(session) && (await offersExplicit(catalog));
-    const content = dormantDpb ? withoutDormantDpb(session) : session.content;
+    const { content, notes } = await withoutFermiEnergies(
+      dormantDpb
+        ? { ...session, content: withoutDormantDpb(session) }
+        : session,
+    );
     setArchivedDpb(dormantDpb);
     restore(
       restoredSession(content),
       fileVersions(session, await serverCoreVersion()),
+      notes,
     );
   };
 
@@ -147,7 +147,7 @@ export const useSessionOpen = () => {
     setProblem(null);
     setArchivedDpb(false);
     try {
-      const read = await readSession(file);
+      const read = await readSession(file).catch(() => "read_failed" as const);
 
       if (typeof read === "string") {
         setProblem(read);
@@ -156,7 +156,8 @@ export const useSessionOpen = () => {
       }
       await openSession(read);
     } catch {
-      setProblem("read_failed");
+      // The file is sound; the server, which reads its bands, did not answer.
+      setProblem("server_failed");
     } finally {
       setBusy(false);
     }
@@ -173,17 +174,18 @@ export const useSessionOpen = () => {
     }
     setBusy(true);
     try {
-      const { restored, serverCore } = await migratedSession({
+      const { restored, notes, serverCore } = await migratedSession({
         pending,
         m1,
         band1,
         band2,
         convention,
       });
-      restore(restored, {
-        ...fileVersions(pending, serverCore),
-        fitCoreVersion: null,
-      });
+      restore(
+        restored,
+        { ...fileVersions(pending, serverCore), fitCoreVersion: null },
+        notes,
+      );
       setPending(null);
     } catch {
       setProblem("migration_failed");

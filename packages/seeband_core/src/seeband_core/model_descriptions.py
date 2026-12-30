@@ -307,6 +307,9 @@ def load_desktop_descriptions() -> dict[str, ModelDescription]:
 # fit there ends at its bound, which Result marks. Bounds stay editable. A physicist has not
 # confirmed this range.
 ENERGY_LIMIT_K = 3 * _EV_IN_K
+# The default range of μ(300 K) in every model, ±2 eV from band 1's edge: a numerical search range,
+# editable.
+POTENTIAL_LIMIT_K = 2 * _EV_IN_K
 EXPLICIT_OFFSET_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_FERMI_ENERGY_LIMIT_K = ENERGY_LIMIT_K
 EXPLICIT_SCATTERING_RATIO_BOUNDS = Bounds(1e-3, 1e3)
@@ -366,10 +369,13 @@ def _explicit_parameter(p: ParameterSpec, fermi_energy: bool) -> ParameterSpec |
 
 
 def _reference_potential(p: ParameterSpec) -> ParameterSpec:
-    """μ at 300 K in place of the explicit E_F(0) `p`, with its range: a fit in E_F(0) already
-    searches μ(300 K) within these bounds (`spb_dpb_engine`)."""
+    """μ at 300 K in place of the explicit E_F(0) `p`, with the range it has in every model."""
     return replace(
-        p, name="mu_300_k", meaning="Chemical potential at 300 K relative to band 1's edge"
+        p,
+        name="mu_300_k",
+        meaning="Chemical potential at 300 K relative to band 1's edge",
+        value_range=replace(p.value_range, minimum=-POTENTIAL_LIMIT_K, maximum=POTENTIAL_LIMIT_K),
+        fit_bounds=Bounds(-POTENTIAL_LIMIT_K, POTENTIAL_LIMIT_K),
     )
 
 

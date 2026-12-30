@@ -53,9 +53,9 @@ const typeOf = (page: Page, band: number) =>
     .getByRole("radiogroup", { name: `Band ${String(band)} type` })
     .getByRole("radio", { checked: true });
 
-// VB₁ at 0, CB₂ 1000 K above, VB₃ 1400 K below; E_F 200 K above band 1's edge.
+// VB₁ at 0, CB₂ 1000 K above, VB₃ 1400 K below; μ 200 K above band 1's edge.
 const THREE = {
-  fermi_energy: 200,
+  mu_300_k: 200,
   "b1.mass_me": 0.5,
   "b2.edge_offset_k": 1000,
   "b2.mass_ratio": 2,
@@ -211,7 +211,7 @@ test("either of two bands can be the Kane band, with finite curves, and three ba
     ]);
   await expectCurves(page);
 
-  // Two CB bands: E_F moves into band 1, so the curves stay.
+  // Two CB bands: the same μ keeps the curves finite.
   for (const band of ["Band 1 type", "Band 2 type"]) {
     await page
       .getByRole("radiogroup", { name: band })

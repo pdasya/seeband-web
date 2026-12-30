@@ -74,7 +74,7 @@ const open = async (page: Page) => {
     return route.fulfill({ json: parsedFor(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   return bodies;
 };
@@ -739,8 +739,8 @@ test("on μ, an answer about S does not redraw the chart", async ({ page }) => {
   });
   await countRedraws(page);
 
-  // E_F does not reach this tab's lines, unlike E_g.
-  await page.getByRole("slider", { name: "EF" }).press("ArrowRight");
+  // μ does not reach this tab's lines, unlike E_g.
+  await page.getByRole("slider", { name: "μ" }).press("ArrowRight");
 
   await expect(page.getByText("333 µV/K", { exact: true })).toBeVisible();
   expect(await redraws(page)).toBe(0);

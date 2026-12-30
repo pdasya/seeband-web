@@ -2,6 +2,7 @@ import type { StateCreator } from "zustand";
 
 import type { SessionTracker } from "./tracker";
 import {
+  type FermiEnergyNotes,
   INITIAL_INTERPOLATION,
   type Restored,
   type RestoredFrom,
@@ -11,8 +12,14 @@ import {
 
 export interface RestoreSlice {
   restored: Restored | null;
+  /** What the change from E_F to μ altered in the restored session, until a new fit. */
+  fermiEnergyNotes: FermiEnergyNotes | null;
 
-  restoreSession: (session: RestoredSession, from: RestoredFrom) => void;
+  restoreSession: (
+    session: RestoredSession,
+    from: RestoredFrom,
+    notes?: FermiEnergyNotes | null,
+  ) => void;
   restoredFitStale: () => void;
 }
 
@@ -32,6 +39,7 @@ const restoredState = (
   state: SessionState,
   session: RestoredSession,
   from: RestoredFrom,
+  notes: FermiEnergyNotes | null,
 ): Partial<SessionState> => ({
   data: session.data,
   dataMode: session.dataMode,
@@ -70,6 +78,7 @@ const restoredState = (
   parameterResets: state.parameterResets + 1,
   parameterEdits: state.parameterEdits + 1,
   carryNotice: null,
+  fermiEnergyNotes: notes,
   restored: {
     ...from,
     result: session.result,
@@ -83,12 +92,13 @@ export const createRestoreSlice =
   (tracker: SessionTracker): StateCreator<SessionState, [], [], RestoreSlice> =>
   (set) => ({
     restored: null,
+    fermiEnergyNotes: null,
 
     // Replaces the fields of every slice in one set(), so subscribers see one change.
-    restoreSession: (session, from) => {
+    restoreSession: (session, from, notes = null) => {
       tracker.run += 1;
       tracker.fitMode = null;
-      set((state) => restoredState(state, session, from));
+      set((state) => restoredState(state, session, from, notes));
     },
     restoredFitStale: () => {
       set((state) =>

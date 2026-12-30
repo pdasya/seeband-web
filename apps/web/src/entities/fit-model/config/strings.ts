@@ -1,17 +1,10 @@
 export const FIT_MODEL_STRINGS = {
   explicitDpb: {
-    unoccupiedBands:
-      "For VB + VB, set E_F below the higher valence-band edge. For CB + CB, set E_F above the lower conduction-band edge.",
-    carrierMismatch:
-      "The chosen E_F gives the opposite carrier excess to the session's carrier type. Adjust E_F.",
     potentialUnoccupiedBands:
       "The chosen μ leaves the bands without carriers at 300 K. Set it nearer to a band edge.",
     potentialCarrierMismatch:
       "The chosen μ gives the opposite carrier excess to the session's carrier type. Adjust μ.",
-    fermiRepresentation: "Explicit bands · Fermi energy",
     carrierType: "Carrier type",
-    fermiHint:
-      "Set E_F relative to Band 1 in Parameters. For VB + CB, E_F may lie inside the band gap.",
     levelIdentity: (
       parameterization: string,
       configuration: string,
@@ -83,7 +76,8 @@ export const FIT_MODEL_STRINGS = {
       band_offset_k: "Δ",
       m_eff: "m₂/m₁",
       band_gap: "E_g",
-      fermi_energy: "E_F",
+      // E_F of sessions saved with it, in the record of their fits.
+      fermi_energy: "μ(0 K)",
       mu_300_k: "μ",
       kane_gap_ev: "E_K",
       m1: "m₁",
@@ -109,12 +103,12 @@ export const FIT_MODEL_STRINGS = {
     hints: {
       byModel: {
         spb: {
-          fermi_energy:
-            "Fermi energy at T = 0 from the band edge; also known as the chemical potential at T = 0; in eV",
+          mu_300_k:
+            "Chemical potential from the band edge; the value at 300 K; also known as the Fermi level; in eV",
         },
         skb: {
-          fermi_energy:
-            "Fermi energy at T = 0 from the band edge; also known as the chemical potential at T = 0; in eV",
+          mu_300_k:
+            "Chemical potential from the band edge; the value at 300 K; also known as the Fermi level; in eV",
           A: "Acoustic-phonon conductivity coefficient; also known as the transport coefficient σ_E0 (parabolic limit); in S/m",
         },
         kpb: {
@@ -180,8 +174,6 @@ export const FIT_MODEL_STRINGS = {
           "Edge of band 2 from band 1; also known as the band offset ΔE, or the band gap for VB + CB; in eV",
         "b3.edge_offset_k":
           "Edge of band 3 from band 1; also known as the band offset ΔE, or the band gap for VB + CB; in eV",
-        fermi_energy:
-          "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
         mu_300_k:
           "Chemical potential from the edge of band 1; the value at 300 K; also known as the Fermi level; in eV",
         kane_gap_ev:
@@ -223,7 +215,7 @@ export const FIT_MODEL_STRINGS = {
     defaultBounds: "Default bounds",
     explorationBounds: "Wide exploration bounds",
     explorationHint:
-      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, E_F or μ ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the defaults.",
+      "Wide exploration bounds are numerical allowances for a first look: band-edge separation ±5 eV, μ ±8 eV, masses 0,005 to 100 mₑ on the sign of their start, |m₂/m₁| 0,001 to 1000, A 0,1 to 10⁷ S/m, F 3·10⁻⁴ to 10⁵ S/(m·K), B and G 10⁻⁴ to 10⁴. They say nothing of your sample: whether a parabolic band applies, which bounds suit it and how many valleys it has stay your judgment. Far from the defaults, deep Fermi-integral tails and the chemical-potential solve can fail or be unreliable. Start values, holds and N₁, N₂ stay as they are, and Default bounds restores the defaults.",
     boundsHint:
       "What a fit of this mode may reach. Values do not move with them, and each slider follows.",
     boundLowerTitle: "Lower",

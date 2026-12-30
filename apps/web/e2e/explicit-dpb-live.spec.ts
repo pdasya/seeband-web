@@ -186,9 +186,9 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   await expect(
     page.getByRole("radiogroup", { name: "Carrier excess polarity" }),
   ).toHaveCount(0);
-  // A converted session keeps its filling, E_F at 0 K.
-  const fermi = page.getByRole("textbox", { name: "EF", exact: true });
-  await expect(fermi).toHaveValue("0,01");
+  // Its E_F at 0 K has become the chemical potential at 300 K.
+  const level = page.getByRole("textbox", { name: "μ", exact: true });
+  await expect(level).toHaveValue("0,01");
   await expect(
     page.getByText(
       "Original historical session and fit (legacy parameterization)",
@@ -213,8 +213,8 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
       held: object;
     };
   };
-  expect(file.version).toBe(4);
-  expect(file.content.selection.parameterization).toBe("explicit_fermi_v1");
+  expect(file.version).toBe(6);
+  expect(file.content.selection.parameterization).toBe("explicit_potential_v1");
   expect(file.content.selection.netElectronDensityPerM3).toBeUndefined();
   expect(file.content.selection.carrierType).toBeUndefined();
   expect(file.content.parameters.dpb_s_rho?.fermi_energy).toBe(80);
@@ -226,7 +226,7 @@ test("explicit CB+CB curves and confirmed historical conversion round-trip", asy
   expect(file.content.selection.legacySource).not.toContain('"data":');
   await openSession(page, saved);
   await expect(dialog).not.toBeVisible();
-  await expect(fermi).toHaveValue("0,01");
+  await expect(level).toHaveValue("0,01");
   await page.getByRole("radio", { name: "S + ρ + RH", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "B", exact: true }),
@@ -420,7 +420,7 @@ test("old ionized S-only sessions replay unit B and a newly entered B survives e
   ]);
   const saved = readFileSync(await download.path());
   expect(JSON.parse(saved.toString())).toMatchObject({
-    version: 4,
+    version: 6,
     content: { parameters: { dpb_s: { B: 4 } } },
   });
   await openSession(page, saved);

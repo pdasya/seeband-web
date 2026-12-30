@@ -55,7 +55,7 @@ const open = async (
     await page.route("**/api/calc", calc);
   }
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   // The model previews before data load. Its answer is in once the line is drawn, so a request
   // that collect() sees later is never that preview, whatever the runner's speed.
@@ -156,7 +156,7 @@ test("loaded data ask for a whole request, and draw the curve", async ({
   });
   // Every parameter of the mode, also those of other scattering types.
   expect(Object.keys(bodies[0]?.parameters ?? {}).sort()).toEqual(
-    ["A", "B", "C", "D", "F", "G", "band_gap", "fermi_energy", "m_eff"].sort(),
+    ["A", "B", "C", "D", "F", "G", "band_gap", "mu_300_k", "m_eff"].sort(),
   );
   // Only points in the fit range, in V/K.
   expect(bodies[0]?.measurements).toEqual({

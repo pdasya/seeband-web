@@ -29,7 +29,7 @@ const hint = (model: string, name: string, law: string | null) =>
 const SERVED: Record<string, Record<string, string[]>> = {
   spb: {
     band_mass: LAWS,
-    fermi_energy: LAWS,
+    mu_300_k: LAWS,
     A: ["acPh", "acPhDis", "ionized", "acPhGB", "acPhDisGB"],
     F: ["dis", "disGB"],
     C: ["acPhDis", "acPhDisGB"],
@@ -42,7 +42,7 @@ const SERVED: Record<string, Record<string, string[]>> = {
     mass_ratio: LAWS,
     band_gap: ["acPh", "dis", "acPhDis", "ionized"],
     band_offset_k: LAWS,
-    fermi_energy: LAWS,
+    mu_300_k: LAWS,
     A: ["acPh", "acPhDis", "ionized", "acPhGB", "acPhDisGB"],
     B: ["acPh", "acPhDis", "ionized", "acPhGB", "acPhDisGB"],
     C: ["acPhDis", "acPhDisGB"],
@@ -53,7 +53,7 @@ const SERVED: Record<string, Record<string, string[]>> = {
     gb_barrier_k: ["acPhGB", "disGB", "acPhDisGB"],
   },
   tpb: {
-    fermi_energy: LAWS,
+    mu_300_k: LAWS,
     "b1.mass_me": LAWS,
     "b2.mass_ratio": LAWS,
     "b3.mass_ratio": LAWS,
@@ -71,12 +71,12 @@ const SERVED: Record<string, Record<string, string[]>> = {
   },
   skb: {
     band_mass: ["acPh"],
-    fermi_energy: ["acPh"],
+    mu_300_k: ["acPh"],
     kane_gap_ev: ["acPh"],
     A: ["acPh"],
   },
   kpb: {
-    fermi_energy: ["acPh", "acPhGB"],
+    mu_300_k: ["acPh", "acPhGB"],
     "b1.mass_me": ["acPh", "acPhGB"],
     "b2.mass_ratio": ["acPh", "acPhGB"],
     "b2.edge_offset_k": ["acPh", "acPhGB"],
@@ -124,13 +124,13 @@ describe("short parameter hints", () => {
   it("takes a model's own text over the law's", () => {
     expect(hint("skb", "A", "acPh")).toContain("parabolic limit");
     expect(hint("kpb", "b2.weight", "acPh")).toContain("empirical");
-    expect(hint("spb", "fermi_energy", "acPh")).toContain("band edge");
+    expect(hint("spb", "mu_300_k", "acPh")).toContain("band edge");
   });
 
   it("without a law, keeps the law-free texts and falls back for the rest", () => {
     const free = (name: string) =>
       parameterHint(described(name), "spb", null, []);
-    expect(free("fermi_energy")).toContain("band edge");
+    expect(free("mu_300_k")).toContain("band edge");
     expect(free("A")).toBe("server meaning, in eV");
   });
 

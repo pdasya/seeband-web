@@ -10,6 +10,7 @@ export {
   compositionModelsQuery,
   createQueryClient,
   demoQuery,
+  FILLING,
   joinModels,
   modelsQuery,
 } from "./query-client";

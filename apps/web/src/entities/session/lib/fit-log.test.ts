@@ -47,7 +47,7 @@ describe("fitLog", () => {
       },
       {
         title: "Fit to S",
-        text: "Finds m₂/m₁, E_g, E_F, in each of 3 iterations",
+        text: "Finds m₂/m₁, E_g, μ, in each of 3 iterations",
       },
       { title: "Fit to ρ", text: "Finds A, B, in each of 3 iterations" },
       { title: "Fit to R_H", text: "Finds m₁" },
@@ -82,7 +82,7 @@ describe("fitLog", () => {
       held: ["band_gap", "m1"],
     });
     expect(steps.map(({ text }) => text)).toContain(
-      "Finds m₂/m₁, E_F, in each of 3 iterations",
+      "Finds m₂/m₁, μ, in each of 3 iterations",
     );
     expect(steps.some(({ title }) => title === "Fit to R_H")).toBe(false);
   });
@@ -96,7 +96,7 @@ describe("fitLog", () => {
         startNet: null,
       }).slice(1),
     ).toEqual([
-      { title: "Fit to S", text: "Finds E_F" },
+      { title: "Fit to S", text: "Finds μ" },
       { title: "Fit to ρ", text: "Finds A" },
       {
         title: "Numerically settled",
@@ -117,7 +117,7 @@ describe("fitLog", () => {
       "Fit to S",
       "Numerically settled",
     ]);
-    expect(steps[1]?.text).toBe("Finds E_F");
+    expect(steps[1]?.text).toBe("Finds μ");
   });
 
   test("the iteration limit says so, with the limit", () => {
@@ -149,7 +149,7 @@ describe("fitLog", () => {
         .slice(1)
         .map(({ title, text }) => `${title}: ${text}`),
     ).toEqual([
-      "Fit to S: Finds m₂/m₁, E_g, E_F, in each of 4 iterations",
+      "Fit to S: Finds m₂/m₁, E_g, μ, in each of 4 iterations",
       "Fit to ρ: Finds A, B, in each of 4 iterations",
       "Stopped: Stopped by the user after iteration 4.",
     ]);
@@ -163,7 +163,7 @@ describe("fitLog", () => {
         fit: done({ iterations: 1 }),
         startNet: null,
       })[1]?.text,
-    ).toBe("Finds m₂/m₁, E_g, E_F, in each of 1 iteration");
+    ).toBe("Finds m₂/m₁, E_g, μ, in each of 1 iteration");
   });
 });
 
@@ -236,7 +236,7 @@ test("an engine fit logs its starts and one joint fit, not the stages", () => {
   );
   expect(steps[1]).toEqual({
     title: "Fit to S, ρ together",
-    text: "Finds E_F, A",
+    text: "Finds μ, A",
   });
   expect(steps).toHaveLength(3);
 });
@@ -253,16 +253,16 @@ test("an engine log shows the two steps of a fit whose bands come from S", () =>
           ...ENGINE,
           errors: { seebeck: 0.05, resistivity: 0.05 },
           band_parameters_from: "seebeck",
-          conditional_on: ["fermi_energy"],
+          conditional_on: ["mu_300_k"],
         },
       } as unknown as NonNullable<Schema<"FitResponse">["diagnostics"]>,
     }),
     startNet: null,
   });
 
-  expect(steps[1]).toEqual({ title: "Fit to S", text: "Finds E_F" });
+  expect(steps[1]).toEqual({ title: "Fit to S", text: "Finds μ" });
   expect(steps[2]?.title).toBe("Fit to S, ρ together");
-  expect(steps[2]?.text).not.toContain("E_F");
+  expect(steps[2]?.text).not.toContain("μ");
 });
 
 test("an engine log says that held values kept the bands off their search", () => {
@@ -283,7 +283,7 @@ test("an engine log says that held values kept the bands off their search", () =
 
   expect(
     titles(
-      "E_F(0) is held, so the bands were not searched on a grid: a two-step fit",
+      "μ(0) is held, so the bands were not searched on a grid: a two-step fit",
     ),
   ).toContain("Band places not searched");
   expect(titles(null)).not.toContain("Band places not searched");

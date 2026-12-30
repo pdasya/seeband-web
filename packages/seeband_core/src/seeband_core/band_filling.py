@@ -24,7 +24,7 @@ from scipy.optimize import brentq
 
 from seeband_core import kane_band
 from seeband_core.fermi_integrals import scaled_fermi_integral
-from seeband_core.model_descriptions import with_exploration
+from seeband_core.model_descriptions import POTENTIAL_LIMIT_K, with_exploration
 from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
     Bounds,
@@ -33,7 +33,7 @@ from seeband_core.model_interface import (
     ModelDescription,
     ParameterSpec,
 )
-from seeband_core.model_scales import BOLTZMANN_EV_PER_K, core_range
+from seeband_core.model_scales import core_range
 
 FERMI_ENERGY = "fermi_energy"
 POTENTIAL = "mu_300_k"
@@ -42,8 +42,6 @@ FERMI_ENERGY_IN_GAP = "three_band_fermi_energy_in_gap"
 ONE_BAND_MODELS = frozenset({"spb", "skb"})
 # Explicit DPB names its filling in `ExplicitBands` instead.
 FILLED_BY_NAME = ONE_BAND_MODELS | {"kpb", "tpb"}
-# The default range of μ(300 K), ±2 eV from the edge: a numerical search range, editable.
-POTENTIAL_LIMIT_K = 2 / BOLTZMANN_EV_PER_K
 
 
 def _log_filling(eta: float, eps: float) -> float:

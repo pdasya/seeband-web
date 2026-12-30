@@ -399,10 +399,7 @@ const explicitDpbInputsFromRequest = (
     | Schema<"BandDiagramRequest">
     | Schema<"DopingSweepRequest">,
 ) => {
-  if (
-    request.parameterization === "explicit_fermi_v1" ||
-    request.parameterization === "explicit_potential_v1"
-  ) {
+  if (request.parameterization === "explicit_potential_v1") {
     return {
       parameterization: request.parameterization,
       band_configuration: request.band_configuration,

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Web and core: every model takes the filling of the bands as the chemical potential at 300 K, μ, with
+  default bounds of ±2 eV; in DPB they were ±3 eV. E_F is no longer an input: a fit reports it as
+  μ(0 K), with its error, on Results and in the exports. Sessions are saved in format 6. Opening an
+  older one converts its E_F to the μ with the same carriers, so the curves stay the same; the session
+  keeps the original numbers. With more than one band, bounds of E_F give way to the default ones of μ
+  and a held E_F becomes a held μ, and the app says so. In the models that took E_F until now, a fit
+  searches another variable and can end elsewhere than before.
+
 - API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +
   parabolic bands, and the SPB estimate, accept the chemical potential at 300 K, `mu_300_k`, instead
   of E_F. A request with both is refused. `GET /api/models?filling=chemical_potential` describes the

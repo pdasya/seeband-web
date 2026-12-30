@@ -285,9 +285,9 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
   await bandRow(page, 1)
     .getByRole("radio", { name: "CB", exact: true })
     .click();
-  const fermi = page.getByRole("textbox", { name: "EF", exact: true });
-  await fermi.fill("0,02");
-  await fermi.blur();
+  const level = page.getByRole("textbox", { name: "μ", exact: true });
+  await level.fill("0,02");
+  await level.blur();
   const calculated = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/calc") &&

@@ -6,8 +6,8 @@ import { failureText } from "./chart-grid";
 
 test.each([
   ["chemical_potential_zero_mass", "nonzero mass ratio m₂/m₁"],
-  ["chemical_potential_spb_fermi_energy", "E_F above 0 for m > 0 or below 0"],
-  ["chemical_potential_dpb_fermi_energy", "the higher band edge, max(0, E_g)"],
+  ["chemical_potential_spb_fermi_energy", "this band has no carriers"],
+  ["chemical_potential_dpb_fermi_energy", "neither valence band has hole carriers"],
 ])("explains calculation detail %s", (code, advice) => {
   const failure = new ApiError(
     422,

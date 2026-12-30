@@ -9,6 +9,7 @@ import {
   uncheckedSessionFile,
   useModels,
   useSessionStore,
+  withoutFermiEnergies,
 } from "@entities/session";
 import { APP_VERSION } from "@shared/lib/version";
 
@@ -125,13 +126,14 @@ const keptText = (saved: Kept): string | null => {
   return file === null ? null : JSON.stringify(file);
 };
 
-const restoreSaved = async (saved: Kept): Promise<void> => {
+/** False if the server could not convert a copy with E_F: it stays as it is for the next load. */
+const restoreSaved = async (saved: Kept): Promise<boolean> => {
   const text = keptText(saved);
 
   if (text === null) {
     forget();
 
-    return;
+    return true;
   }
   const opened = await readSessionFile(text, {
     verifyChecksum: false,
@@ -140,20 +142,29 @@ const restoreSaved = async (saved: Kept): Promise<void> => {
   if (!("session" in opened)) {
     forget();
 
-    return;
+    return true;
+  }
+  const { session } = opened;
+  const converted = await withoutFermiEnergies(session).catch(() => null);
+
+  if (converted === null) {
+    return false;
   }
 
   // A file loaded in the moment the copy was read wins over it.
   if (holdsFiles(useSessionStore.getState())) {
-    return;
+    return true;
   }
-  const { session } = opened;
-  useSessionStore.getState().restoreSession(restoredSession(session.content), {
-    saved: session.saved,
-    appVersion: session.appVersion,
-    fitCoreVersion: session.content.fit?.result.core_version ?? null,
-    serverCoreVersion: null,
-  });
+  useSessionStore.getState().restoreSession(
+    restoredSession(converted.content),
+    {
+      saved: session.saved,
+      appVersion: session.appVersion,
+      fitCoreVersion: session.content.fit?.result.core_version ?? null,
+      serverCoreVersion: null,
+    },
+    converted.notes,
+  );
   const state = useSessionStore.getState();
   useSessionStore.setState({
     restored:
@@ -167,6 +178,8 @@ const restoreSaved = async (saved: Kept): Promise<void> => {
                 : null,
           },
   });
+
+  return true;
 };
 
 const useRestore = (
@@ -181,11 +194,13 @@ const useRestore = (
     }
     started.current = true;
     void (async () => {
-      try {
-        await restoreSaved(saved);
-      } catch {
+      const settled = await restoreSaved(saved).catch(() => {
         forget();
-      } finally {
+
+        return true;
+      });
+
+      if (settled) {
         setReady(true);
       }
     })();
@@ -307,9 +322,10 @@ export const useTabSession = (): boolean => {
 
   // Not before the descriptions are in, as a fit's request is built from them.
   useSaveLoop(ready && models !== undefined, saveRef, setKept);
-  // Without them nothing is kept, so files loaded meanwhile would go with a reload.
+  // Nothing is kept without them, or while an older copy waits for the server, so files loaded
+  // meanwhile would go with a reload.
   const unsaved = useSessionStore(
-    (state) => models === undefined && holdsFiles(state),
+    (state) => (models === undefined || !ready) && holdsFiles(state),
   );
 
   return kept && !unsaved;

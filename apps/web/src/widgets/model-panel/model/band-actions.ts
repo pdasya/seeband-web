@@ -95,7 +95,7 @@ const currentModeValues = (models: Models) => {
       };
 };
 
-/** Mass and E_F flip sign together and their custom bounds mirror, keeping the start inside. */
+/** Mass and μ flip sign together and their custom bounds mirror, keeping the start inside. */
 const applySingleType = (models: Models, type: BandType | null) => {
   if (type === null) {
     return;
@@ -113,58 +113,6 @@ const applySingleType = (models: Models, type: BandType | null) => {
     if (bounds !== undefined) {
       state.setCustomBounds(mode.id, name, mirroredBounds(bounds), modes);
     }
-  }
-};
-
-/** E_F fills a CB above its lower edge, and a VB below its upper one. */
-const fillsBand = (
-  type: BandType,
-  values: Readonly<Record<string, number>>,
-) => {
-  const fermi = values.fermi_energy;
-
-  if (fermi === undefined || fermi === 0) {
-    return true;
-  }
-  const offset = values["b2.edge_offset_k"] ?? 0;
-
-  return type === "cb"
-    ? fermi > Math.min(0, offset)
-    : fermi < Math.max(0, offset);
-};
-
-/** With bands of one type, E_F and its bounds move inside band 1, or there are no carriers. */
-const fillOneType = (models: Models, next: readonly CompositionBand[]) => {
-  const [first, second] = next;
-
-  if (
-    first === undefined ||
-    second === undefined ||
-    first.type !== second.type
-  ) {
-    return;
-  }
-  const current = currentModeValues(models);
-
-  if (current === undefined || fillsBand(first.type, current.values)) {
-    return;
-  }
-  const { state, mode, modes, values } = current;
-  state.setParameter(
-    mode.id,
-    "fermi_energy",
-    -(values.fermi_energy ?? 0),
-    modes,
-  );
-  const bounds = state.customBounds[mode.id]?.fermi_energy;
-
-  if (bounds !== undefined) {
-    state.setCustomBounds(
-      mode.id,
-      "fermi_energy",
-      mirroredBounds(bounds),
-      modes,
-    );
   }
 };
 
@@ -197,10 +145,6 @@ export const setBandType = (
       at === index ? { ...band, type } : band,
     );
     setSelection({ bands: next });
-
-    if (kane) {
-      fillOneType(models, next);
-    }
   }
 };
 
