@@ -45,6 +45,7 @@ class DopingSweepRequest(BandInputs):
                         "m1": 1.25,
                     },
                     "temperature_k": 300.0,
+                    "points": 31,
                     "band_1_degeneracy": 1.0,
                     "band_2_degeneracy": 1.0,
                 }

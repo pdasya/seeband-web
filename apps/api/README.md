@@ -127,7 +127,7 @@ The contract holds the real response as its example, so `pnpm mock` serves real 
 
 - **Algorithm:** `algorithm` is `fit-engine-v1` by default, the shared fit engine, which fits every model. Explicit DPB with a fixed n − p also takes `verified-sequential-v2`; with `mu_300_k` it is 422 `unsupported_algorithm`. The legacy method, `legacy-sequential-v1`, was removed, and so was `joint-least-squares-v1`, which three bands used until the engine replaced it: a request for either gets 422. The response records the method that ran, and saved results of a retired method stay readable.
 - **Status:** verified `converged` requires final-vector conditional-stage checks; it does not establish physical adequacy or identifiability. `stalled` retains an endpoint without a convergence certificate; `iteration_limit` reports a budget limit. `failed` is a 200, including invalid starts or unresolved numerical failures. Check `message`, `diagnostics`, `at_bounds` and `known_issues`. Diagnostics include per-quantity input-grid residuals, numerical consistency and detected unidentified parameters; for the verified method, residual adequacy and uncertainty remain `not_assessed` and fits supply no parameter error bars; `fit-engine-v1` (three bands) returns local standard errors in `parameter_errors` and `diagnostics.engine`. See [the numerical contract](../../packages/seeband_core/docs/verified-sequential-fit.md).
-- **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or of the engine, below. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182. 
+- **Parameter status:** `parameter_status` says how the fit found each parameter, the first that applies of `held`, `fixed`, `not_assessed` (a failed fit, or a stage never reached, as m1 in a stopped Hall fit), `at_bound`, `not_assessed` (a stage with no more points than parameters to fit), `not_determined`, `not_assessed` (any other parameter of a fit that is stopped, at its iteration limit, stalled or `budget_reached`), `did_not_move` (within 1e-9 relative of its start) and `estimated`. `not_determined` comes from an unidentified parameter of the verified method, or of the engine, below. `estimated` means only that no signal said otherwise. `uncertainty` is `not_assessed` for every verified fit until #182.
 - **Derived values:** `derived.dos_mass_1_me` is the DOS mass of all N₁ equivalent valleys of Band 1, m_DOS,1 = N₁^(2/3) m_b,1 in mₑ, from the result's single-valley mass (`m1` of DPB, `b1.mass_me` of three bands) and the request's N₁ (TDD §15.5). It is never fitted, and is left out of a result without that mass, as in SPB.
 - **Data:** send each quantity of the mode. Only points inside the fit range enter the fit, and a quantity with none gets a 422 `no_points_in_range`.
 - **Bounds** are in core units, and the request must name those of every fitted parameter it does not hold (P30, #260), even where they equal the description's: the server supplies none of its own, so no fit runs on bounds nobody chose, and a missing one is `missing_bounds`. A parameter with `bounds_editable: false` takes only its description's bounds, as on the desktop, and other bounds are `bounds_not_editable`; one that this scattering type does not use is `parameter_not_fitted`. Each parameter's `exploration_bounds` in `GET /api/models` is a wide preset a client may offer as bounds (#261), a numerical allowance that says nothing of a sample; with `exploration_by_branch` it bounds the magnitude of a signed mass on its start's branch. SPB A and F take bounds since #261, and a negative lower bound of theirs is `negative_bound`.
@@ -192,7 +192,7 @@ Historical legacy timing before P19 for each fit of the 3 desktop examples, in a
 
 A `failed` fit's `message` is English text with no code, so a client cannot translate it by code.
 
-A start with no finite chemical potential (P15, #106) gets a fixed `message` that names the same domain as the calculation detail codes: a zero band mass, an SPB Fermi energy outside the band selected by the mass sign, or a Fermi energy at or above the higher edge of two valence bands. Optimizer trials in these domains are rejected rather than reported. A zero start mass in the verified fit selects no carrier branch and fails with `The start values do not fit the bounds.`.
+A start with no finite chemical potential (P15, #106) gets a fixed `message` that names the same domain as the calculation detail codes: a zero band mass. Optimizer trials in these domains are rejected rather than reported. A zero start mass in the verified fit selects no carrier branch and fails with `The start values do not fit the bounds.`.
 
 ## Reading data
 
@@ -282,12 +282,13 @@ Each fit ends with the same status and number of iterations as before. The verif
 
 For `POST /api/band-diagram`, `wavevector_nm_inv` gives k in nm⁻¹ and
 each energy curve gives E/k_B in K. The Fermi level is constant across k.
-The response sets `reference_mass_assumed` in modes without Hall data, SPB or
-DPB, where no data set the size of a mass, so band 1's curvature takes a mass
-magnitude of one electron mass, keeping its sign. With Hall data the curvature
+The response sets `reference_mass_assumed` in SPB modes without Hall
+data, where no data set the size of the mass, so the curvature takes a mass
+magnitude of one electron mass, keeping its sign. DPB takes the `m1` it is
+given, which S and ρ do not determine either. With Hall data the curvature
 follows the current masses, which the data set only once a fit has run.
 `energy_window_k` is the energy span in K to draw the curves in, which run past
-it: the band edges and E_F with their spread, at least 0.1 eV, on each side
+it: the band edges and the filling level sent, μ(300 K), with their spread, at least 0.1 eV, on each side
 (`seeband_core/diagram_window.py`).
 
 ## Several kinds at once
@@ -445,21 +446,25 @@ conductivity prefactor is (N₂/N₁)B/M. Omitting the fixed S-only input
 replays old requests with unit weight.
 
 In every model the filling of the bands is `mu_300_k`, the chemical potential at 300 K, in kelvin
-from the edge of the band, or of band 1. DPB takes it as `parameterization:
+from the edge of the band, or of band 1, on the electron energy axis: μ < 0 lies inside a valence
+band 1, and μ outside every band is allowed. DPB takes it as `parameterization:
 "explicit_potential_v1"`, with the band configuration and both positive integer valley counts on
 calculation, fit and diagram requests, or a fixed n − p instead (`explicit_density_v1`, below).
 Both take `band_offset_slope_ev_per_k`, the change of the band offset E₂ − E₁ with temperature, 0 by
 default and at most 0.002 eV/K in size. `band_offset_k` is then the offset at 300 K. A fit holds the
 slope. With a slope, the chemical-potential kind also returns the curve `band_2_edge_k`. A
-`carrier_type` keeps its constraint on the sign of the carrier excess.
+`carrier_type` constrains the sign of n − p, not of S: a filling of the other sign is refused with
+`chemical_potential_carrier_mismatch`, and n = p satisfies either type. Two bands of one type with
+no carriers at all are refused with `chemical_potential_unoccupied_bands`.
 `GET /api/models?filling=chemical_potential` describes SPB, SKB, TPB and Kane + parabolic bands with
 `mu_300_k`, with fit bounds of ±2 eV; DPB has the filling of its `parameterization`. Only
 `fit-engine-v1` fits `mu_300_k`. A fit with it returns `derived_mu_0_k`, the chemical potential at
-0 K: E_F, or the middle of the gap where n = p.
+0 K: E_F, or the middle of the gap where n = p. It is left out with a slope of the band offset.
 
 E_F at 0 K, `fermi_energy`, is not an input. Calculations, fits, start values, band diagrams and
 doping sweeps filled by it, which `explicit_fermi_v1` and DPB without a discriminator always are,
-get a 422 with the detail code `fermi_energy_input`. The descriptions of `GET /api/models` with
+get a 422 with the detail code `fermi_energy_input`, which names the converter. DPB that sends
+`mu_300_k` without its `parameterization` gets `missing_band_types`. The descriptions of `GET /api/models` with
 `fermi_energy`, its default filling, remain for points saved with it, to convert.
 
 `POST /api/fermi-energy/convert` gives the `mu_300_k` of a point filled by E_F, of any model; DPB
@@ -536,11 +541,7 @@ status `not_determined` and the message "Parameters not uniquely
 determined". There is no initial guess for three
 bands yet. A result may carry `three_band_near_coincident_edges`, a caution
 when all bands are of one type and their edges lie within the highest
-temperature's energy scale. It may also carry `three_band_fermi_energy_in_gap`,
-a caution when the bands are of both types and the 0 K Fermi energy fills none
-of them, edges included: every such E_F gives the same curves, so a fit with
-E_F free there marks E_F `not_determined` whatever its status, as DPB does,
-and a converged one also ends `not_determined`. A
+temperature's energy scale. A
 joint fit whose points, all quantities together, are no more than its free
 parameters marks every free parameter `not_assessed`.
 
@@ -548,6 +549,6 @@ parameters marks every free parameter `not_assessed`.
 `parameters`, the absolute `m1` and both multiplicities; the reply supplies
 the explicit vector, configuration and carrier excess. Old fit bounds must
 be chosen again in the new coordinates. The physical band diagram returns
-wavevector in nm⁻¹. For a supplied Fermi energy the diagram draws one Fermi
-line. A historical density-only intrinsic sample with a positive gap returns
+wavevector in nm⁻¹. For a supplied `mu_300_k` the diagram draws one
+line at it. A historical density-only intrinsic sample with a positive gap returns
 the two endpoints of its admissible zero-temperature interval.

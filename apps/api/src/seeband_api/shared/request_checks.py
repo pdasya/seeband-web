@@ -122,8 +122,10 @@ class BandInputs(BaseModel):
     the offset at 300 K. A fit never changes the slope.
 
     A filling by `fermi_energy`, E_F at 0 K, which `legacy_fermi` DPB and `explicit_fermi_v1` have,
-    is refused with `fermi_energy_input`. `POST /api/fermi-energy/convert` turns such a point into
-    one with `mu_300_k`."""
+    is refused with `fermi_energy_input`. `POST /api/fermi-energy/convert`, or
+    `POST /api/dpb/migrate` for `legacy_fermi`, turns such a point into one with `mu_300_k`.
+    Energies are on the electron axis, so μ < 0 lies inside a valence band 1; μ outside every band
+    is allowed."""
 
     requires_carriers: ClassVar[bool] = True
     # Only the conversion to μ(300 K) takes points filled by E_F.
@@ -310,12 +312,32 @@ def parameter_values(inputs: BandInputs) -> tuple[str, Mapping[str, float]]:
     return "parameters", {}
 
 
-def _filled_by_fermi_energy(inputs: BandInputs, values: Mapping[str, float]) -> bool:
-    return (
-        band_filling.FERMI_ENERGY in values
+def _filling_refusal(
+    inputs: BandInputs, field: str, values: Mapping[str, float]
+) -> ErrorDetail | None:
+    """Why the request does not give the filling as μ(300 K) or n − p, and what gives it."""
+    if inputs.takes_fermi_energy:
+        return None
+    historical = inputs.model == "dpb" and inputs.parameterization == "legacy_fermi"
+    if historical and band_filling.POTENTIAL in values and band_filling.FERMI_ENERGY not in values:
+        return invalid(
+            "missing_band_types",
+            "DPB takes mu_300_k with the parameterization explicit_potential_v1",
+            ["parameterization"],
+        )
+    if (
+        historical
+        or band_filling.FERMI_ENERGY in values
         or inputs.parameterization == "explicit_fermi_v1"
-        or (inputs.model == "dpb" and inputs.parameterization == "legacy_fermi")
-    )
+    ):
+        converter = "/api/dpb/migrate" if historical else "/api/fermi-energy/convert"
+        return invalid(
+            "fermi_energy_input",
+            "Give the chemical potential at 300 K, mu_300_k. "
+            f"POST {converter} turns a Fermi energy at 0 K into it",
+            [field, band_filling.FERMI_ENERGY],
+        )
+    return None
 
 
 def find_mode(
@@ -330,14 +352,9 @@ def find_mode(
         raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
     explicit = inputs.explicit_settings()
     field, values = parameter_values(inputs)
-    if not inputs.takes_fermi_energy and _filled_by_fermi_energy(inputs, values):
-        detail = invalid(
-            "fermi_energy_input",
-            "Give the chemical potential at 300 K, mu_300_k. "
-            "POST /api/fermi-energy/convert turns a Fermi energy at 0 K into it",
-            [field, band_filling.FERMI_ENERGY],
-        )
-        raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [detail])
+    refusal = _filling_refusal(inputs, field, values)
+    if refusal is not None:
+        raise ApiError(HTTPStatus.UNPROCESSABLE_CONTENT, error_code, error_message, [refusal])
     if explicit is not None:
         description = explicit_mode_description(explicit)
     elif description.id in band_filling.FILLED_BY_NAME:

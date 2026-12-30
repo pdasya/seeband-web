@@ -1151,6 +1151,7 @@ export interface components {
          *         "mass_ratio": 4,
          *         "mu_300_k": 88.87
          *       },
+         *       "points": 31,
          *       "scattering": "acPh",
          *       "temperature_k": 300
          *     }
@@ -1956,8 +1957,8 @@ export interface components {
          *     `stalled` is a usable endpoint that did not converge. `iteration_limit`
          *     is not a converged result. `not_determined` comes only from `fit-engine-v1`: the
          *     solver converged, but a parameter is not determined (a flat direction near the result, a
-         *     relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or the
-         *     0 K level in a gap), with message "Parameters not uniquely determined".
+         *     relative error above 100 %, or another minimum within Δχ² that
+         *     puts it elsewhere), with message "Parameters not uniquely determined".
          *     `budget_reached`, also only from `fit-engine-v1`, returns the best point reached when the
          *     time budget ran out. `failed` returns the start values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.

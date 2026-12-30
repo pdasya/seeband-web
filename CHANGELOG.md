@@ -23,6 +23,8 @@
   `POST /api/fermi-energy/convert` and `POST /api/dpb/migrate` still turn saved points into the
   chemical potential at 300 K. A fit request that names no `algorithm` uses `fit-engine-v1`; until
   now it used `verified-sequential-v2`, which does not fit the chemical potential.
+  A DPB fit with a fixed carrier excess that names no algorithm therefore gives somewhat different
+  values, now with standard errors; send `verified-sequential-v2` to repeat an earlier result.
   Valley counts of DPB are positive integers in every request.
 
 - API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +

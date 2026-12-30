@@ -373,3 +373,29 @@ def test_a_point_with_no_explicit_density_answers_a_fixed_message(client):
     failures = [r for r in records if r.getMessage() == "calculation_failed"]
     assert len(failures) == 1
     assert "1e+308" not in str(vars(failures[0]))
+
+
+def test_a_temperature_with_no_carriers_costs_only_its_own_points(client):
+    body = dict(
+        model="dpb",
+        fit_mode="dpb_s_rho_rh",
+        scattering="acPh",
+        parameterization="explicit_potential_v1",
+        band_configuration="vb_cb",
+        band_1_degeneracy=1,
+        band_2_degeneracy=1,
+        min_temperature_k=100,
+        max_temperature_k=500,
+        points=3,
+        parameters=dict(
+            m1=1, mass_ratio=1, band_offset_k=250000, mu_300_k=125000, A=40000, B=1, F=4000, G=1
+        ),
+    )
+    response = client.post("/api/calc", json=body)
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    for quantity in ("resistivity_ohm_m", "hall_m3_per_c"):
+        values = answer["curves"][quantity]
+        assert values[0] is None
+        assert None not in values[1:]
+    assert {issue["code"] for issue in answer["issues"]} == {"no_carriers"}

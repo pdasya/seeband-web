@@ -189,6 +189,8 @@ def test_mixed_gap_plateau_and_overlap_with_either_carrier_sign(api, monkeypatch
     left = calculated(api, "vb_cb", mode, law, 450, 0, *args)
     right = calculated(api, "vb_cb", mode, law, 450, 450, *args)
     np.testing.assert_array_equal(left, right)
+    intrinsic = np.array([reference("vb_cb", law, 450, 200, *args, t) for t in TEMPERATURES]).T
+    np.testing.assert_allclose(left, intrinsic, rtol=1e-6, atol=0)
     for ef, sign in ((-420, -1), (-30, 1)):
         bands = [
             REFERENCE["Band"](s, edge, mass, n, 1)

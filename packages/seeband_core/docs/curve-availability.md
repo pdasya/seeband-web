@@ -6,19 +6,19 @@ conductivity amplitude still need resistivity data. See [ionized transport](ioni
 
 Which curves each mode offers through `POST /api/calc`, from the desktop's additional graphs windows. Availability does not depend on scattering, except that the mobilities take only acPh, dis and acPhDis (footnote 1). SPB S + ρ + R_H and its curves are enabled after the [P4/P12 correction](spb-hall-fit.md).
 
-| Kind                              | SPB S               | SPB S + ρ, S + ρ + R_H | DPB S               | DPB S + ρ     | DPB S + ρ + R_H |
-| --------------------------------- | ------------------- | ---------------------- | ------------------- | ------------- | --------------- |
-| `measured`                        | yes                 | yes                    | yes                 | yes           | yes             |
-| `seebeck`                         | `same_as_measured`  | `same_as_measured`     | `same_as_measured`  | yes           | yes             |
-| `seebeck_by_band`                 | `single_band`       | `single_band`          | yes                 | yes           | yes             |
-| `chemical_potential`              | yes                 | yes                    | yes                 | yes           | yes             |
-| `electrical_conductivity`         | `needs_resistivity` | yes                    | `needs_resistivity` | yes           | yes             |
-| `electrical_conductivity_by_band` | `single_band`       | `single_band`          | `needs_resistivity` | yes           | yes             |
-| `thermal_conductivity`            | `needs_resistivity` | yes                    | `needs_resistivity` | yes           | yes             |
-| `carrier_concentration_by_band`   | `not_on_desktop`    | `not_on_desktop`       | yes, relative       | yes, relative | yes, absolute   |
-| `power_factor`                    | `needs_resistivity` | yes                    | `needs_resistivity` | yes           | yes             |
-| `hall_mobility`                   | `needs_hall`        | S + ρ + R_H only¹      | `needs_hall`        | `needs_hall`  | yes¹            |
-| `weighted_mobility`               | `needs_resistivity` | yes¹                   | `needs_resistivity` | yes¹ ²        | yes¹ ²          |
+| Kind                              | SPB S               | SPB S + ρ, S + ρ + R_H | DPB S                | DPB S + ρ            | DPB S + ρ + R_H |
+| --------------------------------- | ------------------- | ---------------------- | -------------------- | -------------------- | --------------- |
+| `measured`                        | yes                 | yes                    | yes                  | yes                  | yes             |
+| `seebeck`                         | `same_as_measured`  | `same_as_measured`     | `same_as_measured`   | yes                  | yes             |
+| `seebeck_by_band`                 | `single_band`       | `single_band`          | yes                  | yes                  | yes             |
+| `chemical_potential`              | yes                 | yes                    | yes                  | yes                  | yes             |
+| `electrical_conductivity`         | `needs_resistivity` | yes                    | `needs_resistivity`  | yes                  | yes             |
+| `electrical_conductivity_by_band` | `single_band`       | `single_band`          | `needs_resistivity`  | yes                  | yes             |
+| `thermal_conductivity`            | `needs_resistivity` | yes                    | `needs_resistivity`  | yes                  | yes             |
+| `carrier_concentration_by_band`   | `not_on_desktop`    | `not_on_desktop`       | yes, at the given m1 | yes, at the given m1 | yes, absolute   |
+| `power_factor`                    | `needs_resistivity` | yes                    | `needs_resistivity`  | yes                  | yes             |
+| `hall_mobility`                   | `needs_hall`        | S + ρ + R_H only¹      | `needs_hall`         | `needs_hall`         | yes¹            |
+| `weighted_mobility`               | `needs_resistivity` | yes¹                   | `needs_resistivity`  | yes¹ ²               | yes¹ ²          |
 
 ¹ For acPh, dis and acPhDis only: these laws share τ ∝ ε^(-1/2), so σ_E0 and Matthiessen's split hold exactly. Under ionized impurities or grain boundaries the calculation fails with `calculation_failed`.
 ² With explicit band types, the only ones the API calculates. The core's legacy DPB answers `needs_band_types`, a choice of scope.
@@ -37,7 +37,8 @@ In DPB S + ρ + R_H, n uses the m1 it is given, and the mode reports it as **abs
 
 P2 (#81) corrects the DPB Hall prefactor. At fixed R_H and unchanged band/scattering parameters, the inferred m₁ increases by 2^(2/3) and its carrier density doubles, unless bounds limit the fit.
 
-With explicit band types every mode takes m1, so its n is **absolute** at that mass.
+With explicit band types every mode takes m1 and is flagged absolute: n is that of the m1 given. In S
+and S + ρ no data determine m1, so there the size of n still rests on that assumption.
 
 ## The sign of n
 

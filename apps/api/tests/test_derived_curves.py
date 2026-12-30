@@ -313,7 +313,7 @@ def test_spb_hall_mode_lists_and_serves_its_curves(
 
 
 @pytest.mark.parametrize("fit_mode_id", ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"])
-def test_carrier_concentration_is_absolute_as_the_mass_is_given(
+def test_carrier_concentration_is_that_of_the_mass_given(
     modes: dict[str, dict[str, Any]], fit_mode_id: str
 ) -> None:
     curves = {curve["kind"]: curve["relative"] for curve in modes[fit_mode_id]["curves"]}

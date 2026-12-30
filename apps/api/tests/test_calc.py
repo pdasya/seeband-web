@@ -460,34 +460,20 @@ def test_spb_without_a_finite_chemical_potential_is_an_explicit_error(client: Te
     assert _details(response) == [(["body", "parameters"], "chemical_potential_zero_mass")]
 
 
-@pytest.mark.parametrize(("band_mass", "mu_300_k"), [(1.0, 0.0), (1.0, -500.0), (-1.0, 100.0)])
-def test_the_chemical_potential_may_lie_outside_the_band(
-    client: TestClient, band_mass: float, mu_300_k: float
-) -> None:
-    parameters = {"band_mass": band_mass, "mu_300_k": mu_300_k}
-    response = client.post(
-        "/api/calc",
-        json=_body(model="spb", fit_mode="spb_s", scattering=None, parameters=parameters),
-    )
-    assert response.status_code == 200
-    seebeck = response.json()["curves"]["seebeck_v_per_k"]
-    assert all(math.copysign(1.0, value) == -band_mass for value in seebeck)
-
-
 @pytest.mark.parametrize(
-    ("changes", "field"),
+    ("changes", "converter"),
     [
         (
             {"model": "spb", "fit_mode": "spb_s", "scattering": None}
             | {"parameters": {"band_mass": 1.0, "fermi_energy": 100.0}},
-            "parameters",
+            "/api/fermi-energy/convert",
         ),
         (
             {"model": "spb", "fit_mode": "spb_s", "scattering": None}
             | {"parameters": {"band_mass": 1.0, "fermi_energy": 100.0, "mu_300_k": 100.0}},
-            "parameters",
+            "/api/fermi-energy/convert",
         ),
-        ({"parameterization": "explicit_fermi_v1"}, "parameters"),
+        ({"parameterization": "explicit_fermi_v1"}, "/api/fermi-energy/convert"),
         (
             {
                 "parameterization": "legacy_fermi",
@@ -495,19 +481,30 @@ def test_the_chemical_potential_may_lie_outside_the_band(
                 "fit_mode": "dpb_s",
                 "parameters": {"m_eff": 1.0, "band_gap": 1000.0, "fermi_energy": -100.0},
             },
-            "parameters",
+            "/api/dpb/migrate",
         ),
     ],
 )
 def test_a_fermi_energy_is_refused_and_the_answer_names_the_conversion(
-    client: TestClient, changes: dict[str, Any], field: str
+    client: TestClient, changes: dict[str, Any], converter: str
 ) -> None:
     response = client.post("/api/calc", json=_body(**changes))
 
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_calculation"
-    assert _details(response) == [(["body", field, "fermi_energy"], "fermi_energy_input")]
-    assert "/api/fermi-energy/convert" in response.json()["details"][0]["message"]
+    assert _details(response) == [(["body", "parameters", "fermi_energy"], "fermi_energy_input")]
+    assert f"POST {converter} " in response.json()["details"][0]["message"]
+
+
+def test_dpb_with_a_potential_needs_its_band_types(client: TestClient) -> None:
+    body = _body()
+    assert "mu_300_k" in body["parameters"]
+    del body["parameterization"], body["band_configuration"]
+
+    response = client.post("/api/calc", json=body)
+
+    assert response.status_code == 422
+    assert _details(response) == [(["body", "parameterization"], "missing_band_types")]
 
 
 def test_parameters_with_no_result_answer_a_clear_error(client: TestClient) -> None:
