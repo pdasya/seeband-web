@@ -2,7 +2,8 @@
 the bands, masses and scattering held at their values and only the doping changed.
 
 The doping coordinate is each model's 0 K Fermi energy `fermi_energy`, or the net electron
-density n − p of explicit DPB bands with a fixed density or with μ at 300 K. For μ at 300 K the
+density n − p of explicit DPB bands with a fixed density or with μ at 300 K, and of Kane + parabolic
+bands with a slope of the band offset. For μ at 300 K the
 points are placed by μ at the sweep's own temperature around the edges there, and each held at the
 n − p it gives, so that a band offset slope moves the points with the bands. The 0 K density of a
 band goes as the depth of E_F in it to the power 3/2, so E_F is placed at depths spaced evenly on a
@@ -99,6 +100,31 @@ def _density_grid_from_potential(
     return np.unique(np.array(densities, dtype=float))
 
 
+def _sloped_composition(request: CurveRequest) -> bool:
+    structure = request.band_structure
+    return structure is not None and structure.band_offset_slope_ev_per_k != 0
+
+
+def _composition_density_grid(
+    model: Model, request: CurveRequest, temperature_k: float, points: int
+) -> np.ndarray:
+    """`_density_grid_from_potential` of Kane + parabolic bands with an offset slope."""
+    from seeband_core.band_composition import excess_at_potential
+    from seeband_core.derived_curves import band_composition_of
+
+    composition = band_composition_of(model.describe().id, request)
+    edges = composition.edges_at(np.array([temperature_k]))[0]
+    densities = [0.0] if composition.mixed else []
+    for mu in _grid_around([float(edge) for edge in edges], temperature_k, points):
+        try:
+            density = excess_at_potential(composition, float(mu), temperature_k)
+        except (ArithmeticError, ValueError):
+            continue
+        if density != 0:
+            densities.append(density)
+    return np.unique(np.array(densities, dtype=float))
+
+
 def _density_grid(request: CurveRequest, points: int) -> np.ndarray:
     """The net density on a log grid, ascending: of both signs with a valence and a conduction
     band, of the only sign that two bands of one type allow otherwise."""
@@ -121,6 +147,14 @@ def _at(request: CurveRequest, temperature_k: float, value: float, density: bool
         max_temperature_k=temperature_k,
         points=1,
     )
+    if density and request.explicit_bands is None:
+        assert request.band_structure is not None
+        level = (band_filling.POTENTIAL, band_filling.FERMI_ENERGY)
+        return dataclasses.replace(
+            single,
+            parameters={k: v for k, v in request.parameters.items() if k not in level},
+            band_structure=request.band_structure.with_density(value),
+        )
     if density:
         assert request.explicit_bands is not None
         bands = request.explicit_bands.with_density(value)
@@ -170,8 +204,11 @@ def doping_sweep(
     if not (np.isfinite(temperature_k) and temperature_k > 0):
         raise ValueError("The temperature must be finite and positive")
     explicit = request.explicit_bands
-    density = explicit is not None and not explicit.uses_fermi_energy
-    if explicit is not None and explicit.uses_chemical_potential:
+    sloped = _sloped_composition(request)
+    density = sloped or (explicit is not None and not explicit.uses_fermi_energy)
+    if sloped:
+        grid = _composition_density_grid(model, request, temperature_k, points)
+    elif explicit is not None and explicit.uses_chemical_potential:
         grid = _density_grid_from_potential(request, temperature_k, points)
     elif density:
         grid = _density_grid(request, points)

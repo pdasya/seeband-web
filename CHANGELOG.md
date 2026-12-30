@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Core, experimental: Kane + parabolic bands take a held temperature slope of the band offset,
+  Δ(T) = Δ₃₀₀ + α·(T − 300 K), as explicit DPB does (`BandStructure.band_offset_slope_ev_per_k`,
+  within ±0.002 eV/K). It needs the chemical potential at 300 K. A fit never changes the slope and
+  reports it with the result; an error in it passes into m₂/m₁. The default is 0, which changes no
+  number. TPB refuses a slope. The API and the site do not take it for these bands yet.
+
 - Web and core: every model takes the filling of the bands as the chemical potential at 300 K, μ, with
   default bounds of ±2 eV; in DPB they were ±3 eV. E_F is no longer an input: a fit reports it as
   μ(0 K) on Results and in the exports, without an error. Sessions are saved in format 6. Opening an

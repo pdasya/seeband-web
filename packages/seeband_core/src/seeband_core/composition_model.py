@@ -35,6 +35,7 @@ from seeband_core.derived_curves import DERIVED_KINDS
 from seeband_core.engine_result import ALGORITHM as ENGINE_ALGORITHM
 from seeband_core.engine_result import CallbackFailed, EngineFit, check_engine_options
 from seeband_core.engine_search import OutsideDomain
+from seeband_core.explicit_transport import BAND_2_EDGE_CURVE
 from seeband_core.model_interface import (
     BandDiagramRequest,
     BandDiagramResult,
@@ -85,7 +86,11 @@ def select_curves(
             for i, band in enumerate(ids)
         }
     if kind == "chemical_potential":
-        return {"chemical_potential_k": curves["chemical_potential_k"]}
+        level = {"chemical_potential_k": curves["chemical_potential_k"]}
+        if composition.sloped:
+            # Only with a slope: otherwise the edge is the parameter itself.
+            level[BAND_2_EDGE_CURVE] = composition.edges_at(t)[:, 1]
+        return level
     if kind == "carrier_concentration_by_band":
         return {
             f"carrier_concentration_band_{i + 1}_per_cm3": composition.signs[i]

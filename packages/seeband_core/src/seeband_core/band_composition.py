@@ -8,6 +8,9 @@ Core units: energies E/k_B in K, masses in m_e, SI elsewhere.
 - One level, relative to edge 1, fixes the excess D = n − p: E_F through the states filled at
   T = 0, or μ at 300 K through the populations it gives there. One chemical potential μ(T)
   solves Σᵢ sᵢCᵢ(T, μ) = D at every temperature, and ηᵢ = sᵢ(μ − Eᵢ)/T.
+- Band 2's edge may move with temperature by a held slope, Eᵢ(T) = Eᵢ(300 K) + (α/k_B)(T − 300 K),
+  for a filling by μ at 300 K or by D itself. D, the masses and E_K do not change with T. Every
+  curve at T is then that of constant edges Eᵢ(T) at the same D.
 - σᵢ = a(T)·(Nᵢ/N₁)(bᵢ/Mᵢ)·F_λ(ηᵢ), with a(T) = A (acPh), F·T (dis) or A(T/300 K)³ (ionized).
   The weight (Nᵢ/N₁)bᵢ/Mᵢ is an empirical relative channel factor, not a measured conductivity
   ratio (TDD §4, §11).
@@ -31,8 +34,8 @@ independent three-channel Boltzmann calculation (TDD §11, `tests/test_three_ban
 
 import contextlib
 import contextvars
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from math import exp, gamma, isfinite, lgamma, log, pi, sqrt
 from typing import Literal
 
@@ -81,6 +84,8 @@ class ParabolicBand:
     crossover_ratio: float = 0.0
     # The Kane gap E_K in eV of a Kane band; 0 is a parabolic band.
     kane_gap_ev: float = 0.0
+    # α/k_B, by which the edge moves from its value at 300 K, in K per K.
+    edge_slope: float = 0.0
 
     @property
     def sign(self) -> int:
@@ -105,6 +110,8 @@ def _check_band(band: ParabolicBand) -> None:
         raise ValueError(f"Band {band.id} needs a positive valley count")
     if not isfinite(band.edge_offset_k):
         raise ValueError(f"Band {band.id} needs a finite edge offset")
+    if not isfinite(band.edge_slope):
+        raise ValueError(f"Band {band.id} needs a finite edge slope")
     if not (isfinite(band.mass_ratio) and band.mass_ratio > 0):
         raise ValueError(f"Band {band.id} needs a finite positive mass ratio")
     if not (isfinite(band.relative_weight) and band.relative_weight >= 0):
@@ -118,7 +125,7 @@ def _check_band(band: ParabolicBand) -> None:
 @dataclass(frozen=True)
 class BandComposition:
     bands: tuple[ParabolicBand, ...]
-    # The 0 K Fermi energy; None where `mu_300_k` sets the filling.
+    # The 0 K Fermi energy; None where `mu_300_k` or `excess_per_m3` sets the filling.
     fermi_energy_k: float | None
     reference_mass_me: float
     # Grain boundaries (acPhGB, acPhDisGB): G = μ₀/μ_GB of band 1 at 300 K, and E_b in K. They set
@@ -127,6 +134,29 @@ class BandComposition:
     gb_barrier_k: float = 0.0
     # μ at 300 K, in place of the Fermi energy.
     mu_300_k: float | None = None
+    # n − p in m⁻³, in place of either level.
+    excess_per_m3: float | None = None
+
+    def _check_filling(self) -> None:
+        given = (self.fermi_energy_k, self.mu_300_k, self.excess_per_m3)
+        if sum(value is not None for value in given) != 1:
+            raise ValueError(
+                "Give either the Fermi energy or the chemical potential at 300 K, or n − p instead"
+            )
+        if self.excess_per_m3 is not None:
+            if not isfinite(self.excess_per_m3):
+                raise ValueError("The carrier excess n − p must be finite")
+        elif not isfinite(self.level_k):
+            raise ValueError(
+                "The Fermi energy must be finite"
+                if self.mu_300_k is None
+                else "The chemical potential at 300 K must be finite"
+            )
+        if self.sloped and self.fermi_energy_k is not None:
+            # E_F is measured from the edges at 0 K, where a linear law does not hold.
+            raise ValueError(
+                "A band offset slope needs the chemical potential at 300 K or n − p, not E_F(0)"
+            )
 
     def __post_init__(self) -> None:
         bands = self.bands
@@ -146,14 +176,9 @@ class BandComposition:
         first = bands[0]
         if first.edge_offset_k != 0 or first.mass_ratio != 1 or first.relative_weight != 1:
             raise ValueError("Band 1 is the reference: offset 0 K, mass ratio 1 and weight 1")
-        if (self.fermi_energy_k is None) == (self.mu_300_k is None):
-            raise ValueError("Give either the Fermi energy or the chemical potential at 300 K")
-        if not isfinite(self.level_k):
-            raise ValueError(
-                "The Fermi energy must be finite"
-                if self.mu_300_k is None
-                else "The chemical potential at 300 K must be finite"
-            )
+        if first.edge_slope != 0:
+            raise ValueError("Band 1 is the reference: its edge does not move")
+        self._check_filling()
         if not (isfinite(self.reference_mass_me) and self.reference_mass_me > 0):
             raise ValueError("The reference mass must be finite and positive")
         gb.check_parameters(self.gb_ratio, self.gb_barrier_k)
@@ -171,7 +196,18 @@ class BandComposition:
 
     @property
     def edges_k(self) -> np.ndarray:
+        """The band edges, at 300 K where one moves with temperature (`edges_at`)."""
         return np.array([band.edge_offset_k for band in self.bands], dtype=float)
+
+    @property
+    def sloped(self) -> bool:
+        return any(band.edge_slope != 0 for band in self.bands)
+
+    def edges_at(self, temperatures_k: np.ndarray) -> np.ndarray:
+        """The band edges in K, one row per temperature."""
+        slopes = np.array([band.edge_slope for band in self.bands])
+        shift = np.asarray(temperatures_k, dtype=float) - REFERENCE_TEMPERATURE_K
+        return np.asarray(self.edges_k + shift[:, None] * slopes)
 
     @property
     def masses_me(self) -> np.ndarray:
@@ -202,18 +238,20 @@ class ChemicalPotentials:
 
 
 def potential_key(composition: BandComposition) -> tuple[object, ...]:
-    """What μ(T) depends on: each band's type, valleys, edge and mass, the filling and m₁.
+    """What μ(T) depends on: each band's type, valleys, edge with its slope and mass, the filling
+    and m₁.
 
     The relative weights and crossovers set only the transport sums, so compositions with the same
     key have the same `chemical_potentials` to the bit, at the same temperatures.
     """
     return (
         tuple(
-            (b.type, b.valleys, b.edge_offset_k, b.mass_ratio, b.kane_gap_ev)
+            (b.type, b.valleys, b.edge_offset_k, b.mass_ratio, b.kane_gap_ev, b.edge_slope)
             for b in composition.bands
         ),
         composition.fermi_energy_k,
         composition.mu_300_k,
+        composition.excess_per_m3,
         composition.reference_mass_me,
     )
 
@@ -281,24 +319,25 @@ def _resolved_excess(
 
 def net_excess(composition: BandComposition) -> float:
     """The signed excess D = n − p in m⁻³ that the filling gives, the same at every temperature."""
+    if composition.excess_per_m3 is not None:
+        return composition.excess_per_m3
     if composition.mu_300_k is None:
         return zero_temperature_excess(composition)
-    solver = ChargeBalance(
-        composition,
-        np.array([REFERENCE_TEMPERATURE_K]),
-        _log_prefactors(composition),
-        0.0,
-        -np.inf,
-        False,
-        composition.mu_300_k,
-    )
-    offsets = composition.mu_300_k - composition.edges_k
+    return excess_at_potential(composition, composition.mu_300_k, REFERENCE_TEMPERATURE_K)
+
+
+def excess_at_potential(composition: BandComposition, mu_k: float, temperature_k: float) -> float:
+    """n − p in m⁻³ that the bands hold with the chemical potential `mu_k`, in K from edge 1, at
+    `temperature_k`, whatever their own filling."""
+    t = np.array([temperature_k])
+    solver = ChargeBalance(composition, t, _log_prefactors(composition), 0.0, -np.inf, False, mu_k)
+    offsets = mu_k - composition.edges_at(t)[0]
     logs = solver.log_populations(offsets[None, :], np.array([0]))[0]
     with np.errstate(over="ignore"):
         populations = np.exp(logs)
     result = float(np.dot(composition.signs, populations))
     if not isfinite(result):
-        raise ValueError("Density overflow at 300 K")
+        raise ValueError(f"Density overflow at {temperature_k:g} K")
     return _resolved_excess(composition, result, populations, logs)
 
 
@@ -308,7 +347,7 @@ def compensated_potential(composition: BandComposition) -> float:
         raise ValueError("Bands of one type are never compensated")
 
     def charge(level_k: float) -> float:
-        excess = net_excess(replace(composition, fermi_energy_k=None, mu_300_k=level_k))
+        excess = excess_at_potential(composition, level_k, REFERENCE_TEMPERATURE_K)
         # Populations span many decades; the small power keeps their difference well scaled.
         return float(np.sign(excess) * abs(excess) ** 0.1)
 
@@ -335,7 +374,10 @@ def _filling_of_one_band(composition: BandComposition, band: int, density: float
 
 def zero_kelvin_potential(composition: BandComposition) -> float:
     """μ at T → 0, in K from edge 1, of the composition's n − p: its 0 K Fermi energy. Where a
-    whole gap gives n = p, its middle, which μ tends to."""
+    whole gap gives n = p, its middle, which μ tends to. Edges that move with temperature are not
+    known at 0 K."""
+    if composition.sloped:
+        raise ValueError("Bands with an offset slope have no known edges at 0 K")
     signs, edges = composition.signs, composition.edges_k
     excess = net_excess(composition)
     if excess == 0 and composition.mixed:
@@ -404,13 +446,65 @@ def chemical_potentials(
         # on the exact midpoint and their S and R_H cancel exactly.
         center = float((edges[signs < 0].max() + edges[signs > 0].min()) / 2)
     else:
-        center = composition.level_k
+        center = 0.0 if composition.excess_per_m3 is not None else composition.level_k
+    if composition.sloped and t.size:
+        return _sloped_potentials(
+            composition, t, prefactors, excess, target_log, center, fast=fast, guess_k=guess_k
+        )
     solver = ChargeBalance(composition, t, prefactors, excess, target_log, intrinsic, center)
     if fast:
         solved = solver.solve_newton(guess_k)
         if solved is not None:
             return solved
     return solver.solve()
+
+
+def _sloped_potentials(
+    composition: BandComposition,
+    t: np.ndarray,
+    prefactors: np.ndarray,
+    excess: float,
+    target_log: float,
+    level_k: float,
+    *,
+    fast: bool,
+    guess_k: np.ndarray | None,
+) -> ChemicalPotentials:
+    """`chemical_potentials` of edges that move with temperature: the exact solve takes one set of
+    edges, so it solves each temperature alone."""
+    signs, rows = composition.signs, composition.edges_at(t)
+    intrinsic = excess == 0
+    centers = (
+        (rows[:, signs < 0].max(axis=1) + rows[:, signs > 0].min(axis=1)) / 2
+        if intrinsic
+        else np.full(len(t), level_k)
+    )
+    if fast:
+        solver = ChargeBalance(
+            composition, t, prefactors, excess, target_log, intrinsic, centers, rows
+        )
+        solved = solver.solve_newton(guess_k)
+        if solved is not None:
+            return solved
+    parts = [
+        ChargeBalance(
+            composition,
+            t[i : i + 1],
+            prefactors,
+            excess,
+            target_log,
+            intrinsic,
+            float(centers[i]),
+            rows[i],
+        ).solve()
+        for i in range(len(t))
+    ]
+    return ChemicalPotentials(
+        np.concatenate([part.mu_k for part in parts]),
+        np.concatenate([part.offsets_k for part in parts]),
+        np.concatenate([part.populations_per_m3 for part in parts]),
+        excess,
+    )
 
 
 # μ(T) solved within the current `reuse_composition_potentials` scope, or None outside one.
@@ -451,13 +545,16 @@ def _exact_potential_key(composition: BandComposition, t: np.ndarray) -> tuple[o
             _exact(b.edge_offset_k),
             _exact(b.mass_ratio),
             _exact(b.kane_gap_ev),
+            _exact(b.edge_slope),
         )
         for b in composition.bands
     )
+    level = composition.excess_per_m3
     return (
         bands,
         composition.mu_300_k is None,
-        _exact(composition.level_k),
+        level is None,
+        _exact(composition.level_k if level is None else level),
         _exact(composition.reference_mass_me),
         t.shape,
         t.tobytes(),
@@ -575,10 +672,12 @@ class ChargeBalance:
         target_log: float,
         intrinsic: bool,
         center: float | np.ndarray,
+        edges_k: np.ndarray | None = None,
     ) -> None:
         self.composition = composition
         self.temperatures = temperatures
-        self.signs, self.edges = composition.signs, composition.edges_k
+        self.signs = composition.signs
+        self.edges = composition.edges_k if edges_k is None else edges_k
         self.prefactors = prefactors
         self.log_temperature = 1.5 * np.array([log(float(value)) for value in temperatures])
         self.excess = excess
@@ -703,8 +802,8 @@ class ChargeBalance:
         The balance is strictly increasing in μ, with d log nᵢ/dμ = sᵢ F₋½(ηᵢ) / (2 T F½(ηᵢ)).
         Each temperature keeps a bracket from the signs met and bisects when a step leaves it.
         None (any temperature unconverged, or a result `solve` would reject) means: use `solve`.
-        Here the edges may hold one row, and the center one value, per temperature (explicit DPB
-        with a band offset slope); `solve` takes one set of edges for all of them.
+        Here the edges may hold one row, and the center one value, per temperature (a band offset
+        slope); `solve` takes one set of edges for all of them.
         """
         t = self.temperatures
         count = len(t)
@@ -1257,6 +1356,41 @@ def lone_band_starts(
             filled = level_is_potential or filling > 0
             kept = level - s2 * filling if filled else edge_offset_k + level - level_k
             found[2] = (level, clamp(kept, offset_bounds_k))
+    return found
+
+
+def out_of_reach_at_every_temperature(
+    signs: tuple[float, float],
+    starts: Mapping[int, tuple[float, float]],
+    shift_k: np.ndarray,
+    level_bounds_k: tuple[float, float] | None,
+    offset_bounds_k: tuple[float, float],
+    temperature_k: float,
+) -> dict[int, tuple[float, float]]:
+    """`lone_band_starts` for a band offset that moves by `shift_k` over the data up to
+    `temperature_k`: the band left out goes further out by as much as that brings the bands
+    together, or as far as the bounds allow. A band that could then still come within
+    `DISTANT_BAND_REACH`·T is missing."""
+
+    def room(value: float, side: float, bounds: tuple[float, float]) -> float:
+        return max(0.0, bounds[1] - value if side > 0 else value - bounds[0])
+
+    s1, s2 = signs
+    reach = DISTANT_BAND_REACH * temperature_k
+    found: dict[int, tuple[float, float]] = {}
+    if 1 in starts:
+        level, edge = starts[1]
+        closer = max(0.0, float(np.max(-s2 * shift_k)))
+        out = min(closer, room(edge, s2, offset_bounds_k))
+        if s2 * (edge - level) + out - closer >= reach:
+            found[1] = (level, edge + s2 * out)
+    if 2 in starts and level_bounds_k is not None:
+        # Band 1 is the zero of both energies: it goes out as both move the other way.
+        level, edge = starts[2]
+        closer = max(0.0, float(np.max(s1 * shift_k)))
+        out = min(closer, room(level, -s1, level_bounds_k), room(edge, -s1, offset_bounds_k))
+        if -s1 * level + out - closer >= reach:
+            found[2] = (level - s1 * out, edge - s1 * out)
     return found
 
 
