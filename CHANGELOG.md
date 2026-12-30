@@ -7,6 +7,9 @@
   within ±0.002 eV/K). It needs the chemical potential at 300 K. A fit never changes the slope and
   reports it with the result; an error in it passes into m₂/m₁. The default is 0, which changes no
   number. TPB refuses a slope. The API and the site do not take it for these bands yet.
+- Core: a DPB fit with two bands of one type takes about half the time it took since μ is
+  limited to ±2 eV. It spent up to 40 s on each trial place of band 2 more than 0.4 eV past what μ
+  can reach. Such a place is still tried, but no longer refined if it fits worse than one band.
 
 - Web and core: every model takes the filling of the bands as the chemical potential at 300 K, μ, with
   default bounds of ±2 eV; in DPB they were ±3 eV. E_F is no longer an input: a fit reports it as
