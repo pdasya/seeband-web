@@ -9,6 +9,7 @@ import {
   type SessionState,
   useSessionStore,
 } from "@entities/session";
+import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
 
 import { OPEN_SESSION_STRINGS } from "../config/strings";
@@ -85,15 +86,29 @@ const FermiEnergyNote = ({ notes }: { notes: FermiEnergyNotes }) => {
 
   return (
     <div role="status" className="text-xs text-muted-foreground">
-      <p className="m-0">{text.fermiEnergy.converted}</p>
+      <p className="m-0">
+        <Subscripted
+          text={
+            empty.length > 0
+              ? text.fermiEnergy.convertedSome
+              : text.fermiEnergy.converted
+          }
+        />
+      </p>
       {held.length > 0 && (
-        <p className="m-0">{text.fermiEnergy.held(listed(held))}</p>
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.held(listed(held))} />
+        </p>
       )}
       {bounds.length > 0 && (
-        <p className="m-0">{text.fermiEnergy.bounds(listed(bounds))}</p>
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.bounds(listed(bounds))} />
+        </p>
       )}
       {empty.length > 0 && (
-        <p className="m-0">{text.fermiEnergy.empty(listed(empty))}</p>
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.empty(listed(empty))} />
+        </p>
       )}
     </div>
   );

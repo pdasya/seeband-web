@@ -70,7 +70,7 @@ holds the quantity.
     <img
       src="/guide/model.png"
       width="294"
-      height="520"
+      height="601"
       loading="lazy"
       alt="The Model block with two band cards, band 1 a valence band and band 2 a conduction band, both parabolic with one valley, the fit mode S + ρ + RH, acoustic phonon scattering and a fit range of 50 to 800 K."
     />
@@ -150,7 +150,7 @@ curves against the data, and in parameters at their bounds.
       width="1440"
       height="624"
       loading="lazy"
-      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K and leaves it above, and the parameters show EF = 0,05 eV with the mass not fitted."
+      alt="The fit screen after an SPB fit of S on 5 to 240 K: the model follows the measured S below 240 K and leaves it above, and the parameters show μ = 0,041 eV at 300 K with the mass not fitted."
     />
   </a>
   <figcaption>
@@ -162,7 +162,7 @@ Keep one band, a conduction band (CB), as S is negative, and the fit mode S.
 With one parabolic band, S depends only on μ; the size of the mass does not
 change it, so it is not fitted. Set the fit range to 5–240 K: at higher
 temperatures more bands take part, which one band cannot describe. The fit
-gives μ(0 K) ≈ 0,05 eV, inside the conduction band, with an RMSE of
+gives μ = 0,041 eV at 300 K and μ(0 K) = 0,054 eV, inside the conduction band, with an RMSE of
 10 %. The RMSE is a percent of each measured value, so the coldest points,
 where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 K the curve leaves the data, as expected.
 
@@ -173,7 +173,7 @@ where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 
     <img
       src="/guide/dpb-fit.png"
       width="1440"
-      height="1421"
+      height="1511"
       loading="lazy"
       alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons on 50 to 800 K: S is followed closely, ρ deviates at low temperatures, RH misses its size and its rise, and the Result block marks ρ and RH with cautions."
     />
@@ -196,9 +196,7 @@ from it.
 - **ρ** misses its temperature trend (RMSE 10 %): with acoustic phonons
   alone, ρ goes to 0 as T → 0, while the data keep a residual ρ.
 - **$R_H$** misses its size at low temperature and its rise (RMSE 90 %).
-- χ²/dof is 7,6: the residuals are larger than the stated errors. This run took
-  them from the curves before the last refinement; with those of the final
-  curves, as the app now shows, it is 6,2.
+- χ²/dof is 6,2: the residuals are larger than the stated errors.
 
 So this model, with this scattering, does not describe these data within
 their errors, and the app says so with a caution on ρ and $R_H$. That is a
@@ -224,9 +222,9 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
     <img
       src="/guide/results.png"
       width="1440"
-      height="830"
+      height="981"
       loading="lazy"
-      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 7,6, the fit parameters with their ± or range, bounds and status, and the fit log."
+      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 6,2, the fit parameters with their ± or range, bounds and status, and the fit log."
     />
   </a>
   <figcaption>The results of the DPB fit.</figcaption>
@@ -259,9 +257,9 @@ Calculated from the values in use, for what the fit mode allows.
     <img
       src="/guide/additional-graphs.png"
       width="1392"
-      height="1030"
+      height="2002"
       loading="lazy"
-      alt="Six additional graphs of the DPB fit: chemical potential, band contributions to S, carrier concentration by band on a log axis, Lorenz number, electronic thermal conductivity and bipolar thermal conductivity."
+      alt="The additional graphs of the DPB fit: chemical potential, band contributions to S, carrier concentration by band on a log axis, Lorenz number, electronic and bipolar thermal conductivity, power factor, Hall and weighted mobility, Pisarenko and Jonker."
     />
   </a>
   <figcaption>Additional graphs of the DPB fit above.</figcaption>
@@ -285,7 +283,8 @@ Calculated from the values in use, for what the fit mode allows.
 
 - **Data to file**: the data, the start curve and the fit curve, as text, a
   CSV table or a ZIP with the additional graphs and the session.
-- **Parameters to file**: each parameter with its meaning, unit and status.
+- **Parameters to file**: each parameter with its meaning, unit and status, and
+  μ(0 K) of a fit.
 - **Session to file**: the data, the settings, the last fit and the earlier
   runs, as one file; **Open session** loads it back.
 - **Report (PDF)**, on the results page, prints the results.

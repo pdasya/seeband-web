@@ -155,7 +155,11 @@ const restoreSaved = async (saved: Kept): Promise<boolean> => {
     return true;
   }
 
-  if (converted === null) {
+  // The answer of a file still being read would be lost, so the copy waits for it.
+  if (
+    converted === null ||
+    useSessionStore.getState().slotsReading.length > 0
+  ) {
     return false;
   }
   useSessionStore.getState().restoreSession(

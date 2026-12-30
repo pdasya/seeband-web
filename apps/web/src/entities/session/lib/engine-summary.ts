@@ -131,6 +131,8 @@ const engineChi2 = (engine: EngineReport): ReturnType<typeof reducedChi2> => {
   };
 };
 
+const LEVEL_AT_0_K = "derived_mu_0_k";
+
 interface Uncertainty {
   text: string;
   varies: boolean;
@@ -263,6 +265,14 @@ export const uncertainties = (
     if (entry !== null) {
       found.set(parameter.name, entry);
     }
+  }
+  const level = mode.parameters.find(({ name }) => name === "mu_300_k");
+  // Only a fit of a file saved with E_F, which was the level at 0 K, gives its error.
+  const entry =
+    level && spanOrErrorUncertainty({ ...level, name: LEVEL_AT_0_K }, sources);
+
+  if (entry != null) {
+    found.set(LEVEL_AT_0_K, entry);
   }
 
   return found;

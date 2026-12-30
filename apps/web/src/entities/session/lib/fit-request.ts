@@ -318,19 +318,20 @@ export const bandsFromSeebeck = (
 /**
  * Separate from the request, as a fit moves values: with N2/N1 ≠ 1 they can read past the bounds
  * (D12), which must not look like a change of what is fitted. A start outside the description's
- * bounds is the API's to report, except with explicit bands.
+ * bounds is the API's to report, except with explicit bands and for μ, which a session converted
+ * from E_F can have past them.
  */
 export const startsOutsideBounds = (
   request: Schema<"FitApiRequest">,
   custom: Readonly<Record<string, Schema<"BoundsInput">>> = {},
 ): string[] => {
-  const explicit = request.band_configuration != null;
+  const explicit = request.band_configuration != null || request.bands != null;
 
   return Object.entries(request.bounds ?? {}).flatMap(
     ([name, { lower, upper }]) => {
       const value = request.start[name];
 
-      return (explicit || name in custom) &&
+      return (explicit || name === "mu_300_k" || name in custom) &&
         value !== undefined &&
         (value < lower || value > upper)
         ? [name]

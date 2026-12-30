@@ -377,6 +377,26 @@ describe("the parameters file", () => {
     expect(lines.at(-1)).toBe("N1, N2 (band degeneracies)\t1, 2\tfixed");
   });
 
+  test("a fit's μ at 0 K goes along as derived, in the text and the CSV", () => {
+    const file = {
+      header: [],
+      mode: modeOf("dpb_s_rho"),
+      selection: SELECTION,
+      saved: undefined,
+    };
+    const fit: FitState = {
+      status: "done",
+      result: { ...RESULT, derived_mu_0_k: -50 },
+    };
+    expect(parametersFile({ ...file, fit }).split("\n")).toContain(
+      "μ(0 K) (chemical potential at 0 K, derived from the fit) [eV]\t-0.004308666631072589\tderived, not fitted",
+    );
+    expect(parametersCsv({ ...file, fit })).toMatch(
+      /^derived_mu_0_k,μ\(0 K\),.*,eV,-0\.004308666631072589,/m,
+    );
+    expect(parametersCsv({ ...file, fit: DONE })).not.toContain("derived_mu");
+  });
+
   test("with no fit, a value the mode fits is not called fitted", () => {
     const lines = parametersFile({
       header: [],

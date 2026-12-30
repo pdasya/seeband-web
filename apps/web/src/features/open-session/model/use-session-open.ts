@@ -13,7 +13,14 @@ import {
   useSessionStore,
   withoutFermiEnergies,
 } from "@entities/session";
-import { apiClient, FILLING, type Schema, unwrap } from "@shared/api";
+import {
+  apiClient,
+  ApiError,
+  FILLING,
+  NETWORK_ERROR,
+  type Schema,
+  unwrap,
+} from "@shared/api";
 
 import {
   convertedSession,
@@ -33,6 +40,7 @@ const EXPLICIT_DPB = {
 export type Problem =
   | SessionFileProblem
   | "read_failed"
+  | "no_answer"
   | "server_failed"
   | "session_changed"
   | "migration_failed";
@@ -111,13 +119,28 @@ const migratedSession = async ({
   return { restored: restoredSession(restored), notes, serverCore };
 };
 
+const mayAnswerLater = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.code === NETWORK_ERROR || error.status === 429 || error.status >= 502);
+
+/** What opening a file replaces. */
+const REPLACED = [
+  "data",
+  "singleFile",
+  "slotsReading",
+  "selection",
+  "parameterEdits",
+  "customBounds",
+  "held",
+] as const;
+
 /** Work done while the server converted a file, which opening it would throw away. */
 const changedSince = (before: SessionState): boolean => {
   const now = useSessionStore.getState();
 
   return (
-    now.data !== before.data ||
-    now.parameterEdits !== before.parameterEdits ||
+    REPLACED.some((field) => now[field] !== before[field]) ||
+    now.interpolation.enabled !== before.interpolation.enabled ||
     (now.fit !== before.fit && isFitActive(now.fit))
   );
 };
@@ -176,9 +199,9 @@ export const useSessionOpen = () => {
         return;
       }
       await openSession(read);
-    } catch {
-      // The file is sound; the server, which reads its bands, did not answer.
-      setProblem("server_failed");
+    } catch (error) {
+      // The file is sound; the server, which reads its bands, did not answer or refused them.
+      setProblem(mayAnswerLater(error) ? "no_answer" : "server_failed");
     } finally {
       setBusy(false);
     }

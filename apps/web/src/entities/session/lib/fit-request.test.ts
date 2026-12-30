@@ -347,6 +347,19 @@ describe("bounds of the user's", () => {
     );
   });
 
+  test("check μ against its default bounds, which a converted session can be past", () => {
+    const request: Schema<"FitApiRequest"> = {
+      model: "tpb",
+      fit_mode: "tpb_s",
+      start: { mu_300_k: 30_000 },
+      bounds: { mu_300_k: { lower: -23_209, upper: 23_209 } },
+      min_temperature_k: 50,
+      max_temperature_k: 800,
+      measurements: {},
+    };
+    expect(startsOutsideBounds(request)).toEqual(["mu_300_k"]);
+  });
+
   test("a start outside them leaves the same inputs, for a fit that runs", () => {
     const key = (parameters: object) => {
       const answer = withBounds(

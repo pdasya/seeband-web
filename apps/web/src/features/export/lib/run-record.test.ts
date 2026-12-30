@@ -315,3 +315,17 @@ test("an explicit Hall prefit can leave absolute mass free", () => {
   );
   expect(lines.join("\n")).not.toContain("Held at their values: m₁");
 });
+
+test("a fit names the bounds it ran within, and none of μ where it had none", () => {
+  const state = session();
+  const band_gap = { lower: 100, upper: 200 };
+  state.fit = {
+    status: "done",
+    result: { ...RESULT, accepted: { bounds: { band_gap } } },
+  };
+  const bounds = runLines(state, MODE, null, true).find((line) =>
+    line.startsWith("Bounds: "),
+  );
+  expect(bounds).toContain("E_g 0.00861733326215 eV to 0.0172346665243 eV");
+  expect(bounds).not.toContain("μ ");
+});

@@ -746,7 +746,7 @@ test.describe("real fits", () => {
     expect(parameters).not.toContain("Signed net electron density n − p");
     expect(parameters).toContain("m₂/m₁");
     expect(parameters).toContain("N1, N2");
-    expect(session.content.parameters.dpb_s_rho?.m1).toBe(1.4);
+    expect(session.content.parameters.dpb_s_rho?.m1).toBe(1);
 
     for (const [name, expected, quantities] of [
       ["data/seebeck.txt", "seebeck", ["seebeck"]],

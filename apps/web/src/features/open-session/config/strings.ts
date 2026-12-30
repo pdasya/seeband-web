@@ -19,6 +19,8 @@ export const OPEN_SESSION_STRINGS = {
       checksum:
         "The contents of this session file do not match the checksum stored with them, so it is damaged or was edited, and was not opened.",
       read_failed: "This file could not be read.",
+      no_answer:
+        "The server did not answer, so the session was not opened. Try again.",
       server_failed:
         "The server could not read the bands of this session, so it was not opened. Try again.",
       session_changed:
@@ -35,6 +37,8 @@ export const OPEN_SESSION_STRINGS = {
     fermiEnergy: {
       converted:
         "This session had E_F at 0 K. It now has the chemical potential at 300 K, μ, with the same curves.",
+      convertedSome:
+        "This session had E_F at 0 K. It now has the chemical potential at 300 K, μ.",
       held: (models: string) =>
         `${models}: E_F was held, now μ is. This is another condition, so a new fit can end elsewhere.`,
       bounds: (models: string) =>

@@ -312,7 +312,9 @@ test.each(["plain-spb", "values", "bounds-only", "settings-only"])(
     expect(posts.mock.calls.map(([path]) => path)).not.toContain(
       "/api/dpb/migrate",
     );
-    expect(screen.getByText(/This session had E_F at 0 K/)).toBeTruthy();
+    expect(
+      screen.getByText(/chemical potential at 300 K, μ, with the same curves/),
+    ).toBeTruthy();
 
     if (dormant) {
       expect(useSessionStore.getState().parameters.dpb_s_rho).toBeUndefined();

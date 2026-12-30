@@ -562,6 +562,8 @@ export const SESSION_STRINGS = {
     dosMassMeaning: (valleys: string | null) =>
       `DOS mass of all ${valleys ?? "N₁"} equivalent valleys of band 1, N₁^(2/3)|m₁|, derived from m₁`,
     levelSymbol: "μ(0 K)",
+    /** In place of bounds, which a derived value has none of. */
+    derived: "derived",
     levelMeaning: "chemical potential at 0 K, derived from the fit",
     degeneracyMeaning: "band degeneracies",
     degeneracyOf: (band: 1 | 2) =>
@@ -812,6 +814,7 @@ export const SESSION_STRINGS = {
       },
       fixed: "fixed",
       held: "held at its value",
+      derived: "derived, not fitted",
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
     },

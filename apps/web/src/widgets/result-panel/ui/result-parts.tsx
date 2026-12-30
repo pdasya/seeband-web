@@ -201,7 +201,7 @@ const ParameterTableRow = ({ row }: { row: ParameterRow }) => (
     </TableCell>
     <TableCell className="text-right font-mono">{row.value}</TableCell>
     <TableCell className="text-right font-mono text-muted-foreground">
-      {row.bounds}
+      {row.status.kind === "derived" ? fit.derived : row.bounds}
     </TableCell>
   </TableRow>
 );

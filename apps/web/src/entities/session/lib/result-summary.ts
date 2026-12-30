@@ -311,19 +311,13 @@ const levelRow = (
   if (level === undefined || level === null || parameter === undefined) {
     return null;
   }
-  const inUnit = (value: number) =>
-    shownValue(parameter, coreToDisplay(parameter, value));
-  // Only a fit of a file saved with E_F, which was this level, gives its error.
-  const error =
-    fit.status === "done" ? fit.result.parameter_errors[LEVEL_AT_0_K] : null;
 
   return {
     name: LEVEL_AT_0_K,
     symbol: text.levelSymbol,
     value: withUnit(
-      inUnit(level),
+      shownValue(parameter, coreToDisplay(parameter, level)),
       parameter.display_unit,
-      error == null ? undefined : inUnit(error),
     ),
     bounds: "",
     atBound: false,
