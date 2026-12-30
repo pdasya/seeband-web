@@ -231,8 +231,8 @@ class RangeCheck:
                 both = self._inside(found)
             if not self._inside(found):
                 found = self._along_the_other(name, beyond, near)
-            if not self._inside(found):
-                kind: EndKind = "closed" if found is not None else "failed"
+            if found is None or not self._inside(found):
+                kind: EndKind = "failed" if found is None else "closed"
                 return inside, near, "stopped" if self._exhausted() else kind
             inside, near = beyond, found
         return inside, near, None
