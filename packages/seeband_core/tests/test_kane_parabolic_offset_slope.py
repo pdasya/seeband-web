@@ -279,20 +279,32 @@ def test_the_diagram_is_at_300_k():
         assert np.array_equal(curve, drawn[1][name])
 
 
-@pytest.mark.parametrize("slope, near", [(0.0, False), (-6e-4, True), (6e-4, False)])
-def test_the_partner_caution_takes_the_gap_at_the_highest_temperature(slope, near):
-    # 6 k_B·800 K is 0.41 eV; the offset is 0.6 eV at 300 K.
-    values = parameters(0.6, mu_300_k=-0.02 * EV)
-    issues = MODEL.calculate(_request(structure("vb_cb", slope=slope), values)).known_issues
+@pytest.mark.parametrize("types", ["vb_cb", "cb_vb"])
+@pytest.mark.parametrize(
+    "gap_ev, offset_ev, slope, t_min, near",
+    [
+        # Opens: near at 300 K, 0.6 eV off at 800 K, where 6 k_B·T is 0.41 eV.
+        (0.3, 0.30, 6e-4, 300.0, False),
+        # Closes: near at 800 K, but 0.32 eV off at 500 K, where 6 k_B·T is 0.26 eV.
+        (0.2, 0.36, -2e-4, 500.0, False),
+        # The same bands from 700 K on: 0.28 eV off, where 6 k_B·T is 0.36 eV.
+        (0.2, 0.36, -2e-4, 700.0, True),
+        # Closes from 0.36 eV at 300 K, where E_K = 0.35 eV is not yet small, to 0.21 eV.
+        (0.35, 0.36, -3e-4, 300.0, True),
+        # Fixed edges are judged at the highest temperature alone.
+        (0.2, 0.36, 0.0, 300.0, True),
+        (0.2, 0.45, 0.0, 300.0, False),
+    ],
+)
+def test_a_moving_partner_must_be_near_wherever_the_kane_gap_is_small(
+    types, gap_ev, offset_ev, slope, t_min, near
+):
+    side = 1.0 if types == "vb_cb" else -1.0
+    values = parameters(side * offset_ev, mu_300_k=-side * 0.02 * EV) | {"kane_gap_ev": gap_ev}
+    request = _request(structure(types, slope=side * slope), values, t=(t_min, 800.0, 11))
+    issues = MODEL.calculate(request).known_issues
     assert (PARABOLIC_PARTNER in issues) == near
     assert (GAP_BELOW_BIPOLAR_LIMIT in issues) != near
-
-
-def test_a_partner_that_moves_away_is_no_partner():
-    # Near at 300 K, but 0.6 eV off at 800 K, where the carriers across E_K = 0.3 eV matter.
-    values = parameters(0.3, mu_300_k=-0.02 * EV) | {"kane_gap_ev": 0.3}
-    issues = MODEL.calculate(_request(structure("vb_cb", slope=6e-4), values)).known_issues
-    assert GAP_BELOW_BIPOLAR_LIMIT in issues and PARABOLIC_PARTNER not in issues
 
 
 @pytest.mark.parametrize("types, sign", [("vb_cb", 0), ("vb_vb", -1), ("cb_cb", 1)])

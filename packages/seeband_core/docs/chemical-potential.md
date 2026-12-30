@@ -118,8 +118,17 @@ The filling gives D at 300 K, D stays the same at every temperature, and μ(T) s
 the edges of that temperature. Each point of a curve is therefore the point of a constant offset Δ(T)
 at the same D. S follows from the conductivity-weighted mean of E − μ(T), with the edges at T. Whether
 the part of an edge's shift that comes from lattice vibrations adds to S is left open; it is not
-included. The masses and E_K stay constant, although in PbTe and PbSe both grow with T. E_F(0) as the
-filling refuses a slope, as the linear law Δ(T) need not hold down to 0 K.
+included. The masses and E_K stay constant, although in PbTe and PbSe both grow with T.
+
+Kane + parabolic bands with a slope take the filling as follows:
+
+- A curve takes μ at 300 K, or D itself (`net_electron_density_per_m3`).
+- A fit takes μ at 300 K, free or held, and refuses a given D. D is the same at every temperature of one
+  trial set of parameters, but differs between trial sets.
+- A doping sweep sets D at each of its points and refuses a given one.
+- E_F(0) is refused, and no μ(0 K) is reported: the linear law Δ(T) need not hold down to 0 K.
+
+TPB takes no slope.
 
 A fit never changes α, and its χ² hardly shows an error of 10⁻⁴ eV/K in it. This was tried on 150
 synthetic pairs of valence bands with α of 1 to 5·10⁻⁴ eV/K, acoustic phonons and noise of 2 and 5 %,
@@ -127,7 +136,9 @@ with curves made by the Kane + parabolic model itself and E_K known. A fit of S 
 when it kept band 2 with Δ₃₀₀ within 0.05 eV and m₂/m₁ within a factor of 1.4. That held for 55 % of the
 pairs with the true slope, 23 % with a slope wrong by 10⁻⁴ eV/K and 5 % with no slope. In 50 pairs with
 α = 0, a needless slope of 10⁻⁴ eV/K lowered that share from 32 % to 10 %. Leave α at 0 unless a source
-gives it.
+gives it, and check there which band is band 2, the sign, the temperature range and whether the quantity
+is this difference of edges. The limit of ±0.002 eV/K only catches wrong units; it says nothing about a
+material.
 
 ## μ at 0 K as a result
 
