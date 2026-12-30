@@ -63,6 +63,16 @@ QUANTITY_KEYS: dict[Quantity, str] = {
 POTENTIALS_KEPT = 8
 
 
+def _level_curves(
+    curves: Mapping[str, np.ndarray], composition: BandComposition, t: np.ndarray
+) -> dict[str, np.ndarray]:
+    level = {"chemical_potential_k": curves["chemical_potential_k"]}
+    if composition.sloped:
+        # Only with a slope: otherwise the edge is the parameter itself.
+        level[BAND_2_EDGE_CURVE] = composition.edges_at(t)[:, 1]
+    return level
+
+
 def select_curves(
     kind: CurveKind,
     fit_mode: FitMode,
@@ -86,11 +96,7 @@ def select_curves(
             for i, band in enumerate(ids)
         }
     if kind == "chemical_potential":
-        level = {"chemical_potential_k": curves["chemical_potential_k"]}
-        if composition.sloped:
-            # Only with a slope: otherwise the edge is the parameter itself.
-            level[BAND_2_EDGE_CURVE] = composition.edges_at(t)[:, 1]
-        return level
+        return _level_curves(curves, composition, t)
     if kind == "carrier_concentration_by_band":
         return {
             f"carrier_concentration_band_{i + 1}_per_cm3": composition.signs[i]
