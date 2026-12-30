@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Core: a DPB fit with two bands of one type takes about half the time it took since μ is
+  limited to ±2 eV. It spent up to 40 s on each trial place of band 2 more than 0.4 eV past what μ
+  can reach. Such a place is still tried, but no longer refined if it fits worse than one band.
+
 - Web and core: every model takes the filling of the bands as the chemical potential at 300 K, μ, with
   default bounds of ±2 eV; in DPB they were ±3 eV. E_F is no longer an input: a fit reports it as
   μ(0 K) on Results and in the exports, without an error. Sessions are saved in format 6. Opening an
