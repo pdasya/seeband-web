@@ -18,6 +18,11 @@ WIDTH = 4 * BEST / DOF
 CURVATURE_EV, CURVATURE_LOG = 40000.0, 400.0
 
 
+@pytest.fixture
+def short_range_check():
+    """The check is tested whole here."""
+
+
 def _result(offset_ev, ratio, chi2):
     return SimpleNamespace(
         status="converged",

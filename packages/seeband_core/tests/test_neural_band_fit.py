@@ -62,12 +62,6 @@ def _request(scattering: str = "acPh", truth: dict[str, float] = TRUTH, **change
     return dataclasses.replace(request, **changes)
 
 
-@pytest.fixture(autouse=True)
-def _short_range_check(monkeypatch):
-    """The range check is tested in test_band_2_range; whole it triples the time of a fit here."""
-    monkeypatch.setattr(band_2_range, "MAX_FITS", 20)
-
-
 def test_the_net_places_band_2_of_a_known_answer():
     result = registry.get("dpb").fit(_request())
     search = result.diagnostics.engine.nested

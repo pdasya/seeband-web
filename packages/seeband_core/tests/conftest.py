@@ -33,6 +33,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def short_range_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The range check of a DPB fit is tested in test_band_2_range; whole it triples the time."""
+    monkeypatch.setattr("seeband_core.band_2_range.MAX_FITS", 20)
+
+
 @pytest.fixture(scope="session")
 def numpy_is_libm() -> bool:
     """Whether numpy's array exp, log, log1p and pow give libm's bits, as compiled loops do.
