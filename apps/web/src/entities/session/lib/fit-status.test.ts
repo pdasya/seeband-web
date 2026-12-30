@@ -138,11 +138,11 @@ describe("fitFailureText", () => {
     ],
     [
       "The fit started from a Fermi energy outside the band selected by the mass sign, which has no finite chemical potential.",
-      "Start from E_F above 0 for m > 0, or below 0 for m < 0",
+      "the band has no carriers with the start values",
     ],
     [
       "The fit started from a Fermi energy at or above the higher edge of two valence bands, which has no finite chemical potential.",
-      "Start from E_F below the higher band edge, max(0, E_g)",
+      "neither valence band has hole carriers",
     ],
     [
       "The fit ended outside the bounds or changed a held value, so its values are not shown",
@@ -150,7 +150,7 @@ describe("fitFailureText", () => {
     ],
     [
       "E_F ended outside its bounds, which limit the chemical potential at 300 K during the fit, so the values are not shown",
-      "Widen them, or use μ(300 K)",
+      "ended outside its bounds",
     ],
     [
       "The bands that the data do not need could not be fitted inside their bounds: the values are the fit without them, with these bands put on their bounds, not fitted there",
@@ -188,25 +188,6 @@ describe("fitFailureText", () => {
       "The fit failed on the server. Try again.",
     );
     expect(fitFailureText(failed("anything"))).not.toContain("SECRET");
-  });
-
-  test("a rejected Fermi energy gives the carrier-specific reason for a failed fit", () => {
-    expect(
-      fitFailureText({
-        status: "failed",
-        failure: {
-          code: "validation_error",
-          message: "Invalid request",
-          details: [
-            {
-              location: ["body"],
-              code: "fermi_energy_carrier_mismatch",
-              message: "details from server",
-            },
-          ],
-        },
-      }),
-    ).toContain("Adjust E_F.");
   });
 
   test("a fit that ended with no result gives the API's fixed reason, and nothing else", () => {

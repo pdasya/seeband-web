@@ -285,9 +285,9 @@ test("the SPB Hall mode is selectable and draws its calculated coefficient", asy
   await bandRow(page, 1)
     .getByRole("radio", { name: "CB", exact: true })
     .click();
-  const fermi = page.getByRole("textbox", { name: "EF", exact: true });
-  await fermi.fill("0,02");
-  await fermi.blur();
+  const level = page.getByRole("textbox", { name: "μ", exact: true });
+  await level.fill("0,02");
+  await level.blur();
   const calculated = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/calc") &&
@@ -483,7 +483,7 @@ test("02_SiP has no net for its span, and keeps the desktop's values", async ({
   await expect(slots(page).getByText(/^\d+ points/)).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Eg", exact: true }),
-  ).toHaveValue("0,09");
+  ).toHaveValue("0,086");
 });
 
 test("the real API draws physical explicit bands and follows the signed offset", async ({
@@ -614,14 +614,15 @@ test.describe("real fits", () => {
     const badge = (text: RegExp) =>
       page.locator('[data-slot="badge"]').filter({ hasText: text });
 
-    // Explicit starts remain manual when data arrive.
-    await expect(gap).toHaveValue("0,09");
+    // The start is estimated as the data arrive.
+    await expect(gap).not.toHaveValue("0,086");
+    const start = await gap.inputValue();
 
     // Stop before the first iteration updates the initial values.
     await clickRun(page);
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(badge(/^Stopped/)).toBeVisible();
-    await expect(gap).toHaveValue("0,09");
+    await expect(gap).toHaveValue(start);
 
     const expectFittedGap = async (gapK: number | null | undefined) => {
       if (gapK == null) {
@@ -646,11 +647,11 @@ test.describe("real fits", () => {
     ).toContainText(OFFSET_BOUNDS_EV);
 
     await page.getByRole("button", { name: "Reset" }).click();
-    await expect(gap).toHaveValue("0,09");
+    await expect(gap).toHaveValue("0,086");
 
     // Nor does the S-only fit.
     await page.getByRole("radio", { name: "S", exact: true }).click();
-    await expect(gap).toHaveValue("0,09");
+    await expect(gap).toHaveValue("0,086");
     const single = await runEngineFit(page);
     await expectFittedGap(single.parameters.band_offset_k);
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -730,7 +731,7 @@ test.describe("real fits", () => {
         parameters: Record<string, Record<string, number>>;
       };
     };
-    expect(session.version).toBe(5);
+    expect(session.version).toBe(6);
     expect(session.content.selection).toMatchObject({
       parameterization: "explicit_potential_v1",
       bandConfiguration: "vb_cb",
@@ -745,7 +746,7 @@ test.describe("real fits", () => {
     expect(parameters).not.toContain("Signed net electron density n − p");
     expect(parameters).toContain("m₂/m₁");
     expect(parameters).toContain("N1, N2");
-    expect(session.content.parameters.dpb_s_rho?.m1).toBe(1.4);
+    expect(session.content.parameters.dpb_s_rho?.m1).toBe(1);
 
     for (const [name, expected, quantities] of [
       ["data/seebeck.txt", "seebeck", ["seebeck"]],

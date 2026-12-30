@@ -8,6 +8,7 @@ import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   DEMO,
+  EXPLICIT_MODELS,
   MODELS_WITH_SEEBECK_ISSUE,
   serveModels,
   SYNTHETIC_SEEBECK_ISSUE,
@@ -40,14 +41,14 @@ const PARSED = (quantity: string) => ({
 
 const RESULT = {
   algorithm: "verified-sequential-v2",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   iterations: 5,
   parameter_errors: {},
   parameter_status: {
     m_eff: "estimated",
     band_gap: "estimated",
-    fermi_energy: "estimated",
+    mu_300_k: "estimated",
     A: "estimated",
     B: "estimated",
   },
@@ -84,7 +85,7 @@ const openFit = async (
   await stub(page);
   await more(page);
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -242,7 +243,7 @@ const ENGINE = {
       parameters: {
         m_eff: 0.9,
         band_gap: 900,
-        fermi_energy: 120,
+        mu_300_k: 120,
         A: 3e4,
         B: 2e4,
       },
@@ -254,7 +255,7 @@ const ENGINE = {
       parameters: {
         m_eff: 0.51,
         band_gap: 903,
-        fermi_energy: -48,
+        mu_300_k: -48,
         A: 3.1e4,
         B: 2e4,
       },
@@ -263,8 +264,8 @@ const ENGINE = {
       start: "lhs[2]",
     },
   ],
-  varies_between_minima: ["m_eff", "fermi_energy"],
-  span_between_minima: { m_eff: [0.5, 0.9], fermi_energy: [-50, 120] },
+  varies_between_minima: ["m_eff", "mu_300_k"],
+  span_between_minima: { m_eff: [0.5, 0.9], mu_300_k: [-50, 120] },
   error_floors: { seebeck: 1e-6 },
   sigma_from: "model",
   multistart_incomplete: false,
@@ -273,12 +274,12 @@ const ENGINE = {
 const ENGINE_RESULT = {
   algorithm: "fit-engine-v1",
   status: "not_determined",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 3e4, B: 2e4 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50, A: 3e4, B: 2e4 },
   parameter_errors: { band_gap: 12.5, A: 1500 },
   parameter_status: {
     m_eff: "not_determined",
     band_gap: "weakly_identified",
-    fermi_energy: "not_determined",
+    mu_300_k: "not_determined",
     A: "weakly_identified",
     B: "not_determined",
   },
@@ -393,7 +394,7 @@ test("a failed Results curve explains the admissible Fermi energy", async ({
     page
       .getByRole("region", { name: "Additional graphs" })
       .getByRole("alert")
-      .filter({ hasText: "Set EF below the higher band edge, max(0, Eg)." })
+      .filter({ hasText: "neither valence band has hole carriers" })
       .first(),
   ).toBeVisible();
 });
@@ -485,7 +486,7 @@ test("each parameter shows how the fit found it, and none in green", async ({
     parameter_status: {
       m_eff: "did_not_move",
       band_gap: "estimated",
-      fermi_energy: "not_determined",
+      mu_300_k: "not_determined",
       A: "not_assessed",
       B: "at_bound",
     },
@@ -496,7 +497,7 @@ test("each parameter shows how the fit found it, and none in green", async ({
     "did not move from its start",
   );
   await expect(statusOf(page, "Eg")).toHaveText("estimated");
-  await expect(statusOf(page, "EF")).toHaveText("not determined by the data");
+  await expect(statusOf(page, "μ")).toHaveText("not determined by the data");
   await expect(statusOf(page, "A")).toHaveText("not assessed");
   await expect(statusOf(page, "B")).toHaveText("at bound");
   await expect(statusOf(page, "N₁, N₂")).toHaveText("fixed");
@@ -522,14 +523,14 @@ test("the fit screen shows the warnings beside the values, as the results do", a
   await finishWith(page, {
     parameter_status: {
       ...RESULT.parameter_status,
-      fermi_energy: "not_determined",
+      mu_300_k: "not_determined",
     },
   });
 
   const panel = page.getByRole("table", { name: "Parameters in use" });
   await expect(
     panel
-      .getByRole("row", { name: /EF/ })
+      .getByRole("row", { name: /μ/ })
       .getByText("not determined by the data"),
   ).toBeVisible();
   // An estimated value gets no badge there, as the panel is narrow.
@@ -563,7 +564,7 @@ test("two fits with other scattering compare side by side after a value changed"
   await openFit(page, serveCurves);
   await finishWith(page, {
     core_version: "0.3.0",
-    parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
+    parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50, A: 4e4, B: 1 },
   });
   await page.getByRole("combobox", { name: "Scattering" }).click();
   await page
@@ -571,11 +572,11 @@ test("two fits with other scattering compare side by side after a value changed"
     .click();
   await finishWith(page, {
     core_version: "0.3.1",
-    parameters: { m_eff: 0.7, band_gap: 800, fermi_energy: -40, F: 3e4, G: 1 },
+    parameters: { m_eff: 0.7, band_gap: 800, mu_300_k: -40, F: 3e4, G: 1 },
   });
   // A value changed: the current result ends, and the runs stay.
-  await page.getByRole("textbox", { name: "EF", exact: true }).fill("-0,001");
-  await page.getByRole("textbox", { name: "EF", exact: true }).press("Enter");
+  await page.getByRole("textbox", { name: "μ", exact: true }).fill("-0,001");
+  await page.getByRole("textbox", { name: "μ", exact: true }).press("Enter");
   await toResults(page);
 
   // The page names no result for the values now in use, and the runs apart from it.
@@ -676,7 +677,7 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
 
   await expect(logSteps(page)).toHaveText([
     /^\dStart values\s*The values on the fit screen$/,
-    /^\dFit to S\s*Finds m₂\/m₁, Eg, EF, in each of 3 iterations$/,
+    /^\dFit to S\s*Finds m₂\/m₁, Eg, μ, in each of 3 iterations$/,
     /^\dFit to ρ\s*Finds A, B, in each of 3 iterations$/,
     /^\dNumerically settled\s*The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed\.$/,
   ]);
@@ -708,7 +709,7 @@ test("a start estimated from the data says so", async ({ page }) => {
 
       return route.fulfill({
         json: {
-          values: { ...body.start, fermi_energy: -700 },
+          values: { ...body.start, mu_300_k: -700 },
           source: "prefit",
           carrier_type: "p",
           carrier_type_from_s: true,
@@ -1262,16 +1263,19 @@ const openSession = async (
 test("a session saved to file opens in a new tab as it was, and fits again with the same inputs", async ({
   page,
 }) => {
-  await openFit(page);
+  // Only DPB with its band order goes into a file, as a server describes it.
+  await openFit(page, (tab) => serveModels(tab, EXPLICIT_MODELS));
   await page.getByRole("button", { name: "Edit bounds" }).click();
   await page
-    .getByRole("textbox", { name: "Eg, lower bound", exact: true })
+    .getByRole("textbox", { name: "Δ, lower bound", exact: true })
     .fill("0,05");
   await page
-    .getByRole("textbox", { name: "Eg, upper bound", exact: true })
+    .getByRole("textbox", { name: "Δ, upper bound", exact: true })
     .fill("0,12");
   await page.getByRole("button", { name: "Done" }).click();
-  await finishWith(page);
+  await finishWith(page, {
+    parameters: { mass_ratio: 0.5, band_offset_k: 900, mu_300_k: -50 },
+  });
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -1288,8 +1292,9 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
 
   const other = await page.context().newPage();
   await stub(other);
+  await serveModels(other, EXPLICIT_MODELS);
   await other.goto("/fit");
-  await expect(other.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(other.getByRole("slider", { name: "μ" })).toBeVisible();
   await openSession(other, {
     name: "seeband-session.json",
     mimeType: "application/json",
@@ -1305,7 +1310,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
       .locator('[data-slot="badge"]')
       .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
-  for (const name of ["m₂/m₁", "Eg", "EF"]) {
+  for (const name of ["m₂/m₁", "Δ", "μ"]) {
     await expect(other.getByRole("textbox", { name, exact: true })).toHaveValue(
       await page.getByRole("textbox", { name, exact: true }).inputValue(),
     );
@@ -1320,9 +1325,11 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
     expect(again[key], key).toEqual(first[key]);
   }
   // The bounds the user set, in core units: 0,05 to 0,12 eV.
-  const bounds = again.bounds as { band_gap: { lower: number; upper: number } };
-  expect(bounds.band_gap.lower * 8.617333262e-5).toBeCloseTo(0.05, 10);
-  expect(bounds.band_gap.upper * 8.617333262e-5).toBeCloseTo(0.12, 10);
+  const bounds = again.bounds as {
+    band_offset_k: { lower: number; upper: number };
+  };
+  expect(bounds.band_offset_k.lower * 8.617333262e-5).toBeCloseTo(0.05, 10);
+  expect(bounds.band_offset_k.upper * 8.617333262e-5).toBeCloseTo(0.12, 10);
 });
 
 test("a session cannot be opened while a fit runs", async ({ page }) => {

@@ -372,7 +372,7 @@ test("the chart says its points are demo data", async ({ page }) => {
 
 test("a fit screen with no link asks for no demo", async ({ page }) => {
   const demos = await open(page, "/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   await page.waitForTimeout(200);
 

@@ -43,7 +43,7 @@ const open = async (page: Page) => {
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 };
 
 const load = async (page: Page, filled: number) => {
@@ -130,7 +130,7 @@ test("accepting the defaults sends every bound and N₁ = N₂ = 1, and a start 
 
   const [body] = await fitBodies(page);
   expect(Object.keys(body?.bounds ?? {}).sort()).toEqual(
-    ["A", "B", "band_gap", "fermi_energy", "m_eff"].sort(),
+    ["A", "B", "band_gap", "mu_300_k", "m_eff"].sort(),
   );
   expect(body).toMatchObject({
     bounds: { band_gap: { lower: -12000, upper: 12000 } },
@@ -206,7 +206,7 @@ test("an SPB fit shows no valley multiplicities and sends none", async ({
   await accept(page).click();
 
   const [body] = await fitBodies(page);
-  expect(Object.keys(body?.bounds ?? {})).toEqual(["fermi_energy"]);
+  expect(Object.keys(body?.bounds ?? {})).toEqual(["mu_300_k"]);
   expect(body).not.toHaveProperty("band_1_degeneracy");
   expect(body).not.toHaveProperty("band_2_degeneracy");
 });

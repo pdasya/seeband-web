@@ -39,18 +39,35 @@ const contract = JSON.parse(
   };
 };
 
-/** The real descriptions, as the contract's example holds them. */
-export const MODELS = Object.values(
+/** The real descriptions with E_F, as the contract's example holds them. */
+export const FERMI_ENERGY_MODELS = Object.values(
   contract.paths["/api/models"].get.responses["200"].content["application/json"]
     .examples,
 )[0]?.value as { models: object[] };
 
+/**
+ * With the level named μ at 300 K, as the app asks for it. Its numbers stay those of E_F, and DPB
+ * the signed-mass one: the tests need the names, and the API tests check the numbers.
+ */
+const withPotential = (models: { models: object[] }): { models: object[] } =>
+  JSON.parse(
+    JSON.stringify(models).replaceAll('"fermi_energy"', '"mu_300_k"'),
+  ) as { models: object[] };
+
+export const MODELS = withPotential(FERMI_ENERGY_MODELS);
+
+/** With DPB as the app gets it from a server: a positive mass ratio and a signed offset. */
+export const EXPLICIT_MODELS = JSON.parse(
+  JSON.stringify(MODELS)
+    .replaceAll('"m_eff"', '"mass_ratio"')
+    .replaceAll('"band_gap"', '"band_offset_k"'),
+) as { models: object[] };
+
 /** Three bands, which `parameterization=band_composition_v1` lists, as the contract's example holds them. */
-export const THREE_BAND_MODELS = contract.paths["/api/models"].get.responses[
-  "200"
-].content["application/json"].examples.band_composition?.value as {
-  models: object[];
-};
+export const THREE_BAND_MODELS = withPotential(
+  contract.paths["/api/models"].get.responses["200"].content["application/json"]
+    .examples.band_composition?.value as { models: object[] },
+);
 
 /** Synthetic S-only warning for generic UI scope tests, independent of fixed physics issues. */
 export const SYNTHETIC_SEEBECK_ISSUE = {
@@ -100,7 +117,7 @@ const BAND_DIAGRAM = {
   curves: {
     band_1_energy_k: [-1768.52, 0, -1768.52],
     band_2_energy_k: [2768.52, 1000, 2768.52],
-    fermi_energy_k: [-100, -100, -100],
+    mu_300_k: [-100, -100, -100],
   },
   known_issues: [],
   reference_mass_assumed: true,

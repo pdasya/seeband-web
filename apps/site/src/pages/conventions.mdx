@@ -19,12 +19,10 @@ defines zero energy, and the offset is the second edge minus the first.
 Changing the sign of the offset preserves the band labels. In VB+CB, a
 positive offset opens a gap and a negative offset gives band overlap.
 
-The band types and Fermi energy determine the carrier excess; no separate
+The band types and the filling determine the carrier excess; no separate
 p/n choice is needed. Earlier explicitly signed requests can still supply
-**p** or **n**, and retain their carrier-sign checks. The app takes the filling as
-the chemical potential at 300 K, μ(300 K), relative to the first band edge.
-Sessions saved with the zero-temperature Fermi energy $E_F$ keep it and give the
-same curves. Enter the filling, the
+**p** or **n**, and retain their carrier-sign checks. The filling is
+[the chemical potential at 300 K](#filling-the-bands-μ300-k). Enter it, the
 single-valley mass of band 1 in electron masses, the positive mass ratio
 and both positive integer valley multiplicities (excluding spin). The model counts the
 occupied states to determine the excess $n-p$ at that trial point. It then
@@ -99,6 +97,36 @@ the edges at 300 K, so n − p does not depend on α. A fit reports the n − p 
 doping that can turn the sign of S at low temperature. Without $R_H$ this n − p is
 no measured concentration: it scales as $m_1^{3/2}$ of the mass held.
 
+### Filling the bands: μ(300 K)
+
+In every model the app takes the filling as the chemical potential at 300 K,
+μ(300 K) (`mu_300_k`), from the edge of the band, or of band 1. A fit searches it
+within ±2 eV unless you change its bounds. The number of carriers it stands for
+at 300 K stays the same at every temperature. The level these carriers reach at
+T = 0 is a result, μ(0 K), shown on Results after a fit without a temperature
+slope of the band offset. In the formulas below $E_F$ is this
+μ(0 K).
+
+Sessions saved before the app took μ(300 K) hold $E_F$ as the filling. Opening
+one converts it to the μ(300 K) with the same carriers, so the curves stay the
+same to rounding. The fit is not run again: its $E_F$ becomes μ(0 K), with its
+error.
+
+- **One band.** μ(300 K) depends on $E_F$ and, in the single Kane band, on
+  $E_K$. SPB, and SKB with $E_K$ held, therefore keep bounds you set and the error
+  of the filling, both converted. The error is first order; the bounds hold for
+  the sign the mass has. A bound that left the band empty becomes ±2 eV.
+- **More bands.** μ(300 K) also depends on the other edges and masses, so in TPB and
+  Kane + parabolic, and in SKB with $E_K$ free, bounds of $E_F$ have no
+  counterpart and give way to ±2 eV. In explicit DPB a fit already searched
+  μ(300 K) within the bounds of $E_F$, so bounds you set stay as they are where
+  they contain the converted μ(300 K). μ(300 K) has no error and is not assessed
+  until the next fit. A held $E_F$ becomes a held μ(300 K): the curves stay, but
+  this is another condition, as the carrier excess then follows the bands during
+  a fit. The app says so when it opens the session.
+- **Start outside ±2 eV.** A converted μ(300 K) can lie past the default bounds, as
+  with a gap above 2 eV. The curves are drawn; widen the bounds before a fit.
+
 ## Units and signs
 
 - Energies ($E_F$, $E_g$, μ) are in kelvin in the core, that is $E/k_B$. The app
@@ -110,8 +138,8 @@ no measured concentration: it scales as $m_1^{3/2}$ of the mass held.
 - In legacy DPB, band 1 is a valence band with its top at zero, so
   $\eta_1 = -\mu/T$. Band 2 starts at $E_g$, and the sign of m₂/m₁ sets its type:
   $\eta_2 = \operatorname{sign}(R)\,(\mu - E_g)/T$.
-- $E_F$ sets the carrier density at T = 0. The chemical potential μ(T) is
-  solved from it at each temperature.
+- $E_F$ is the chemical potential at T = 0, μ(0 K). It stands for the same
+  carriers as μ(300 K), and μ(T) is solved from them at each temperature.
 
 ## Fermi integrals
 
@@ -584,10 +612,9 @@ refinements, so the result is not guaranteed to be at or below the subset's
 χ², and a two-band description from bands 2 and 3 alone has no subset start.
 On 8 SnTe and Na-doped PbSe samples the Latin-hypercube starts alone ended
 worse than explicit DPB on 5; with the subset starts, at or below it on 7 and
-within 0.6 % on the 8th. $E_F$ is measured from band 1 and bounded to
-±3 eV (about ±34813 K), as in explicit DPB, the same range as the offsets;
-±3000 K had held degenerate SnTe, with $E_F$ about 0.5 eV into the valence
-band, at its bound. Because $E_F$ can now lie far from band 1, the fit also
+within 0.6 % on the 8th. μ(300 K) is measured from band 1 and bounded to
+±2 eV (about ±23209 K), as in every model, and the offsets to ±3 eV (about
+±34813 K). Because the level can lie far from band 1, the fit also
 moves band 1 further out (E*F and both offsets together): if the curves do not
 see that, everything measured from band 1 ($E_F$, the offsets, $m_1$, the mass
 ratios, the weights and the amplitude) is reported not determined, as explicit
@@ -876,14 +903,12 @@ is the valence band at 0, so an n-type sample, with $E_F$ at or above the gap,
 fits only with a gap below about 0.3 eV unless $E_F$'s bounds are widened too. A
 legacy band 2 the data do not see is reported as not determined by the far-band
 probe (see Fitting methods), with interpolated data counted as their measured
-points. In explicit DPB, E_F is measured from band 1 and bounded,
-like the band offset, to ±3 eV (about ±34813 K, D36). An n-type sample with a
-gap above 0.26 eV can then place E_F at its conduction band, which ±3000 K did
-not allow; with a gap above about 2.74 eV, E_F reaches less than 0.26 eV into
-the band, and a fit there may end at the bound, which Result marks. The
-project owner chose ±3 eV for the slider, the bounds dialog and the fit alike,
-narrowing the earlier ±38000 K (D34); a physicist has not confirmed it. Bounds
-stay editable. Its C and D, each band's
+points. In explicit DPB the band offset is bounded to ±3 eV (about ±34813 K,
+D36) and μ(300 K), measured from band 1, to ±2 eV (about ±23209 K) as in every
+model. An n-type sample whose conduction band lies more than about 2 eV above
+band 1 may therefore end at the bound of μ(300 K), which Result marks; widen it then. The project owner chose both ranges for the
+slider, the bounds dialog and the fit alike; a physicist has not confirmed them.
+Bounds stay editable. Its C and D, each band's
 τ_ac/τ_dis at 300 K (disorder rate over acoustic rate), are bounded to
 10⁻³–10³ and searched in their logarithm by the fit engine, so a band may be scattered by
 acoustic phonons alone (C or D at 10⁻³, disorder only below 0.3 K) or by
@@ -1068,11 +1093,11 @@ nearest measurements.
 
 ## Which data fit which parameters
 
-| Fit mode      | SPB                                                  | Legacy DPB                                                        |
-| ------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| S             | $E_F$                                                | m₂/m₁, $E_g$, $E_F$                                               |
-| S + ρ         | $E_F$, then A (or F for alloy disorder), in one pass | m₂/m₁, $E_g$, $E_F$ and A, B (or F, G), repeated until they agree |
-| S + ρ + $R_H$ | the same, then the band mass m                       | the same, then m₁                                                 |
+| Fit mode      | SPB                                        | Legacy DPB                                                        |
+| ------------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| S             | μ(300 K)                                   | m₂/m₁, $E_g$, $E_F$                                               |
+| S + ρ         | μ(300 K), then A (or F for alloy disorder) | m₂/m₁, $E_g$, $E_F$ and A, B (or F, G), repeated until they agree |
+| S + ρ + $R_H$ | the same, then the band mass m             | the same, then m₁                                                 |
 
 For mixed scattering in either resistivity mode, the resistivity stage uses A and C for SPB and A, B, C and D for DPB.
 
@@ -1081,10 +1106,10 @@ Whether the data pin a parameter down is shown for each fit; a fit that
 converges does not show that the model suits the sample.
 
 For a new explicit DPB sample the S stage fits the positive mass ratio, signed
-offset and Fermi energy within the selected bounds.
+offset and μ(300 K) within the selected bounds.
 The ρ stage adds A and B (F and G for disorder). With Hall data, the user can
 release the absolute mass. Each trial computes its carrier excess from the
-trial energy and band parameters. Historical fixed-density sessions use the
+trial μ(300 K) and band parameters. Historical fixed-density sessions use the
 saved excess throughout the fit. When the Hall mass or relative scattering weight couples the stages, a bounded search can seed
 them with a vector that improves their residuals together. The solver
 checks the separate stage objectives at the returned vector.
@@ -1095,16 +1120,15 @@ A held value stays exactly as entered, and a fitted value ends inside its
 bounds; a fit that would break either fails with a message and keeps the start
 values. An unlocked start value is only a start, and the fit can leave it.
 
-Some held values keep the search from moving the bands: a held $E_F$ or $\mu$, and in TPB and
+Some held values keep the search from moving the bands: a held μ(300 K), and in TPB and
 Kane + parabolic a held offset or mass ratio while band 1 is not of the majority type. In DPB
-so do bounds of $\mu$ or $E_F$ that exclude the majority type. The fit then starts from the
+so do bounds of μ(300 K) that exclude the majority type. The fit then starts from the
 values entered, and the fit log says so.
 
 In SPB and the single Kane band the mass keeps the sign of its start, which sets the
-carrier type, whatever its bounds, and $E_F$ keeps to the side of the band edge where that
-type has carriers. Where the bounds reach 0, the mass stays at 0.01 $m_e$ or above and
-$|E_F|$ at 0.1 K or above, or at the start value if that is nearer 0, as the model has no
-solution at 0.
+carrier type, whatever its bounds. Where the bounds reach 0, the mass stays at 0.01 $m_e$
+or above, or at the start value if that is nearer 0, as the model has no solution at 0.
+Every μ(300 K) gives such a band some carriers, however few.
 
 The band offsets and mass ratios of DPB, TPB and Kane + parabolic are searched
 up to their bounds in Parameters, so "at bound" means a bound set there. The
@@ -1121,7 +1145,7 @@ them where it can be ruled out.
 To ask whether S (and $R_H$) need a band, the DPB, TPB and Kane + parabolic fits
 compare with the same bands and this one 2 eV away, out of sight. A band that is
 not needed is then put as far away as the bounds of its offset, its mass ratio
-and the filling level ($\mu$ or $E_F$) allow, and its place is reported not
+and μ(300 K) allow, and its place is reported not
 determined. Two such bands share the room: the nearer one goes as far as it can.
 If the fit of S (and $R_H$) then gets worse by more than a band must gain to be
 kept, or the band holds more than about $e^{-5}$ of the majority carriers at the
@@ -1252,8 +1276,8 @@ percent. Legacy DPB stays on the verified
 method: its relabelling is not derived, and a request for the engine is
 refused.
 
-Explicit DPB with $E_F$ searches the chemical potential at 300 K, μ(300 K), in
-place of $E_F$ and reports $E_F$ (the 0 K Fermi energy) as before; each μ(300 K)
+A fit searches the chemical potential at 300 K, μ(300 K), and reports $E_F$,
+the chemical potential at 0 K, with it, without an error; each μ(300 K)
 gives one carrier excess and so one $E_F$, and the same curves. With a valence
 and a conduction band, $E_F$ jumps across the gap where the excess changes
 sign, at the intrinsic μ(300 K); there the excess 0 is reported as midgap (with
@@ -1265,10 +1289,9 @@ curves of a nearly compensated fit; the model has no freeze-out either. A lightl
 sample's $E_F$ lies within a fraction of a kelvin of a band edge: for n-Si with
 4.8·10²⁰ m⁻³ (Agrawal et al. 2024 data) χ² of S is 38 at 0.03 meV above the edge
 and 4400 at 0.2 meV, while $E_F$ in the gap gives no carriers and a flat χ², so
-no start of a search over ±3 eV lands there. The same curves have a valley
-about 50 meV wide at μ(300 K) = −0.28 eV below the edge. The $E_F$ bounds
-bound μ(300 K), so "at bound" means μ(300 K) at its bound, and a fit whose
-$E_F$ ends past them fails and says so: widen them, or fit μ(300 K) itself. The standard error of $E_F$ is that of μ(300 K) carried
+no start of a search of $E_F$ over several eV lands there. The same curves have a valley
+about 50 meV wide at μ(300 K) = −0.28 eV below the edge. For an API request that gives explicit DPB by
+$E_F$, the standard error of $E_F$ is that of μ(300 K) carried
 over every assessed parameter $E_F$ depends on (delta method, $g^\top\Sigma g$),
 judged on the distance from $E_F$ to the nearest band edge, at least
 $T_{\max}$, and minima are compared in $E_F$. $E_F$ is _not determined_ when
@@ -1439,7 +1462,7 @@ the size of an effect in the cases tested, not a bound for every sample.
 
 ### SPB
 
-- From S alone SPB determines only $E_F$; the absolute mass comes from $R_H$. It
+- From S alone SPB determines only μ(300 K); the absolute mass comes from $R_H$. It
   is the density-of-states mass of all valleys, $N^{2/3}m_b$; the valley count
   is not a parameter. SPB often holds only over a narrow temperature range.
 - Ionized impurities, $m=m_e$, one valley, 300 K: the constant logarithm

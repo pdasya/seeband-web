@@ -40,7 +40,7 @@ const SEEBECK: SessionData = {
 };
 
 const RESULT: Schema<"FitResponse"> = {
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   core_version: "0.3.0",
   algorithm: "verified-sequential-v2",
@@ -78,18 +78,20 @@ const session = (): SessionState => {
     selection: {
       ...store.getState().selection,
       model: "dpb",
+      parameterization: "explicit_potential_v1",
+      bandConfiguration: "vb_cb",
       fitMode: "dpb_s",
       scattering: null,
       band2Degeneracy: 3,
       minTemperatureK: 50,
       maxTemperatureK: 800,
     },
-    parameters: { dpb_s: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 } },
+    parameters: { dpb_s: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 } },
     customBounds: { dpb_s: { band_gap: { lower: 500, upper: 1500 } } },
-    held: { dpb_s: ["fermi_energy"] },
+    held: { dpb_s: ["mu_300_k"] },
     interpolation: { ...store.getState().interpolation, enabled: true },
     fit: { status: "done", result: RESULT },
-    fitStartValues: { m_eff: 1, band_gap: 1000, fermi_energy: -50 },
+    fitStartValues: { m_eff: 1, band_gap: 1000, mu_300_k: -50 },
     fitStartNet: { min_temperature_k: 300, max_temperature_k: 800 },
   });
 
@@ -104,6 +106,21 @@ const VERSIONS = {
 
 const saved = async (state = session()): Promise<string> =>
   JSON.stringify(await sessionFile(state, VERSIONS, () => REQUEST));
+
+/** The file as an app that wrote `version` left it. */
+const asVersion = async (
+  file: SessionFile,
+  version: SessionFile["version"],
+): Promise<SessionFile> => {
+  const copy = structuredClone({ ...file, version });
+
+  if (version < 3) {
+    delete copy.content.ionizedBInputs;
+  }
+  copy.checksum = await checksum(copy.content);
+
+  return copy;
+};
 
 const opened = async (text: string): Promise<SessionFile> => {
   const read = await readSessionFile(text);
@@ -157,10 +174,10 @@ test("every run of the session is saved and opens again, to compare on Results",
     number,
     finishedAt: `2026-12-13T10:0${String(number)}:00.000Z`,
     selection: base.selection,
-    parameters: { m_eff: 0.5, band_gap: gap, fermi_energy: -50 },
-    start: { m_eff: 1, band_gap: 1000, fermi_energy: -50 },
+    parameters: { m_eff: 0.5, band_gap: gap, mu_300_k: -50 },
+    start: { m_eff: 1, band_gap: 1000, mu_300_k: -50 },
     customBounds: { band_gap: { lower: 500, upper: 1500 } },
-    held: ["fermi_energy"],
+    held: ["mu_300_k"],
     data: { seebeck: SEEBECK },
     interpolation: { ...base.interpolation, loading: true },
     result: { ...RESULT, parameters: { ...RESULT.parameters, band_gap: gap } },
@@ -187,7 +204,7 @@ test("runs fitted to the loaded data, or to the same data, share them again when
     number,
     finishedAt: "2026-12-13T10:00:00.000Z",
     selection: base.selection,
-    parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+    parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
     start: null,
     customBounds: {},
     held: [],
@@ -280,7 +297,7 @@ test("the request of a new fit is that of its start values", async () => {
   expect(seen[0]?.parameters.dpb_s).toEqual({
     m_eff: 1,
     band_gap: 1000,
-    fermi_energy: -50,
+    mu_300_k: -50,
   });
 });
 
@@ -435,18 +452,19 @@ test("version 2 requires a coherent explicit representation and rejects v1 expli
     { appVersion: "test", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
     () => null,
   );
-  expect(file.version).toBe(4);
   expect(
-    await readSessionFile(JSON.stringify({ ...file, version: 1 })),
+    await readSessionFile(JSON.stringify(await asVersion(file, 1))),
   ).toEqual({ problem: "invalid" });
-  delete file.content.selection.bandConfiguration;
-  file.checksum = await checksum(file.content);
-  expect(await readSessionFile(JSON.stringify(file))).toEqual({
+  const old = await asVersion(file, 2);
+  expect("session" in (await readSessionFile(JSON.stringify(old)))).toBe(true);
+  delete old.content.selection.bandConfiguration;
+  old.checksum = await checksum(old.content);
+  expect(await readSessionFile(JSON.stringify(old))).toEqual({
     problem: "invalid",
   });
 });
 
-test("DPB filled by μ at 300 K saves as version 5, with its slope", async () => {
+test("DPB saves with the slope of its band offset", async () => {
   const state = session();
   state.selection = {
     ...state.selection,
@@ -456,7 +474,7 @@ test("DPB filled by μ at 300 K saves as version 5, with its slope", async () =>
   };
   state.parameters = { dpb_s: { mu_300_k: -61, band_offset_k: -900 } };
   const file = await opened(await saved(state));
-  expect(file.version).toBe(5);
+  expect(file.version).toBe(6);
   const { selection, parameters } = restoredInto(file).getState();
   expect(selection).toMatchObject({
     parameterization: "explicit_potential_v1",
@@ -465,20 +483,47 @@ test("DPB filled by μ at 300 K saves as version 5, with its slope", async () =>
   expect(parameters.dpb_s).toEqual({ mu_300_k: -61, band_offset_k: -900 });
 });
 
-test("an older session filled by E_F keeps E_F at 0 K when it opens", async () => {
+test("version 6 has no bands filled by E_F, and no DPB without its band order", async () => {
   const state = session();
-  state.selection = {
-    ...state.selection,
-    parameterization: "explicit_fermi_v1",
-    bandConfiguration: "vb_cb",
-  };
-  state.parameters = { dpb_s: { fermi_energy: -50, band_offset_k: 900 } };
-  const file = await opened(await saved(state));
-  expect(file.version).toBe(4);
-  const { selection, parameters } = restoredInto(file).getState();
-  expect(selection.parameterization).toBe("explicit_fermi_v1");
-  expect(selection.bandOffsetSlopeEvPerK).toBeUndefined();
-  expect(parameters.dpb_s).toEqual({ fermi_energy: -50, band_offset_k: 900 });
+  const refused = async (selection: SessionState["selection"]) =>
+    readSessionFile(await saved({ ...state, selection }));
+  expect(
+    await refused({
+      ...state.selection,
+      parameterization: "explicit_fermi_v1",
+    }),
+  ).toEqual({ problem: "invalid" });
+  const signedMass = { ...state.selection };
+  delete signedMass.parameterization;
+  expect(await refused(signedMass)).toEqual({ problem: "invalid" });
+});
+
+test("versions 4 and 5 still open, each with the filling it had", async () => {
+  const file = await sessionFile(session(), VERSIONS, () => REQUEST);
+  const potential = await asVersion(file, 5);
+  expect("session" in (await readSessionFile(JSON.stringify(potential)))).toBe(
+    true,
+  );
+  file.content.selection.parameterization = "explicit_fermi_v1";
+  file.content.parameters = { dpb_s: { fermi_energy: -50 } };
+  const fermi = await asVersion(file, 4);
+  const read = await readSessionFile(JSON.stringify(fermi));
+
+  if (!("session" in read)) {
+    throw new Error(read.problem);
+  }
+  expect(read.session.content.parameters).toEqual({
+    dpb_s: { fermi_energy: -50 },
+  });
+  // Neither is the other's version.
+  for (const [wrong, version] of [
+    [file, 5],
+    [potential, 4],
+  ] as const) {
+    expect(
+      await readSessionFile(JSON.stringify(await asVersion(wrong, version))),
+    ).toEqual({ problem: "invalid" });
+  }
 });
 
 test("a slope past what the server takes is refused", async () => {
@@ -510,7 +555,7 @@ test("explicit DPB identity survives saving while SPB is selected", async () => 
     { appVersion: "test", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
     () => null,
   );
-  expect(file.version).toBe(4);
+  expect(file.version).toBe(6);
   const read = await readSessionFile(JSON.stringify(file));
 
   if (!("session" in read)) {
@@ -523,49 +568,6 @@ test("explicit DPB identity survives saving while SPB is selected", async () => 
   });
   expect(read.session.content.selection.bandConfiguration).toBe("cb_cb");
 });
-
-test.each([undefined, "p" as const])(
-  "Fermi session round-trip retains E_F, bounds, holds and optional legacy sign %s",
-  async (carrierType) => {
-    const state = session();
-    state.selection = {
-      ...state.selection,
-      parameterization: "explicit_fermi_v1",
-      bandConfiguration: "vb_cb",
-      ...(carrierType === undefined ? {} : { carrierType }),
-    };
-    state.parameters.dpb_s_rho = { fermi_energy: -140 };
-    state.customBounds.dpb_s_rho = {
-      fermi_energy: { lower: -500, upper: 200 },
-    };
-    state.held.dpb_s_rho = ["fermi_energy"];
-    const file = await sessionFile(
-      state,
-      { appVersion: "test", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
-      () => null,
-    );
-    expect(file.version).toBe(4);
-    const read = await readSessionFile(JSON.stringify(file));
-
-    if (!("session" in read)) {
-      throw new Error("Fermi session rejected");
-    }
-    const restored = restoredSession(read.session.content);
-    expect(restored.selection).toEqual(state.selection);
-    expect(restored.parameters.dpb_s_rho).toEqual({ fermi_energy: -140 });
-    expect(restored.customBounds.dpb_s_rho).toEqual(
-      state.customBounds.dpb_s_rho,
-    );
-    expect(restored.held.dpb_s_rho).toEqual(["fermi_energy"]);
-    expect(restored.selection).not.toHaveProperty("netElectronDensityPerM3");
-
-    if (carrierType === undefined) {
-      expect(restored.selection).not.toHaveProperty("carrierType");
-    } else {
-      expect(restored.selection.carrierType).toBe(carrierType);
-    }
-  },
-);
 
 test("historical ionized controls preserve rho bounds and holds and ignore dormant S-only B", async () => {
   const state = session();
@@ -583,6 +585,12 @@ test("historical ionized controls preserve rho bounds and holds and ignore dorma
     { appVersion: "old", apiVersion: "old", saved: "2026-11-20" },
     () => null,
   );
+  delete file.content.selection.parameterization;
+  delete file.content.selection.bandConfiguration;
+  delete file.content.ionizedBInputs;
+  delete file.content.sOnlyWeightInputs;
+  file.version = 1;
+  file.checksum = await checksum(file.content);
   const oldContent = JSON.stringify(file.content);
   const loaded = await readSessionFile(JSON.stringify(file));
   expect("session" in loaded).toBe(true);
@@ -622,7 +630,7 @@ test("new explicit sessions retain user S-only B and wide rho defaults on reopen
     { appVersion: "new", apiVersion: "new", saved: "2026-11-20" },
     () => null,
   );
-  expect(file.version).toBe(4);
+  expect(file.version).toBe(6);
   const loaded = await readSessionFile(JSON.stringify(file));
 
   if (!("session" in loaded)) {
@@ -642,7 +650,7 @@ test("S-only band weights are inputs in new files and 1, 1, 0, 0 in older ones",
   state.selection = {
     ...state.selection,
     model: "dpb",
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     bandConfiguration: "vb_cb",
     scattering: "acPhDis",
     fitMode: "dpb_s",
@@ -695,13 +703,13 @@ test("S-only band weights are inputs in new files and 1, 1, 0, 0 in older ones",
   expect(restoredSession(file.content).parameters.dpb_s?.B).toBe(3);
 });
 
-test("three bands save as version 3, with their bands, and reopen", async () => {
+test("three bands save with their bands, and reopen", async () => {
   const state = session();
   state.selection = {
     ...state.selection,
     model: "tpb",
     // DPB's own settings, kept for a way back.
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     bandConfiguration: "vb_cb",
     bands: [
       { type: "vb", valleys: 2 },
@@ -729,7 +737,7 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
     { appVersion: "new", apiVersion: "new", saved: "2026-12-01" },
     () => null,
   );
-  expect(file.version).toBe(3);
+  expect(file.version).toBe(6);
   expect(file.content.ionizedBInputs).toBe(true);
   const loaded = await readSessionFile(JSON.stringify(file));
 
@@ -749,7 +757,7 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
 
     return readSessionFile(JSON.stringify(copy));
   };
-  // Another version, three bands not three, a band with no valid count, or a fit of other bands.
+  // Another version, not three bands, a band with no valid count, or a fit of other bands.
   for (const edit of [
     (copy: typeof file) => {
       copy.version = 4;
@@ -794,12 +802,12 @@ test("three bands save as version 3, with their bands, and reopen", async () => 
   }
 });
 
-test("Kane + parabolic saves as version 3, with one Kane band, and reopens", async () => {
+test("Kane + parabolic saves with one Kane band, and reopens", async () => {
   const state = session();
   state.selection = {
     ...state.selection,
     model: "kpb",
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     bandConfiguration: "vb_cb",
     bands: [
       { type: "cb", valleys: 4, shape: "parabolic" },
@@ -815,7 +823,7 @@ test("Kane + parabolic saves as version 3, with one Kane band, and reopens", asy
     { appVersion: "new", apiVersion: "new", saved: "2026-12-11" },
     () => null,
   );
-  expect(file.version).toBe(3);
+  expect(file.version).toBe(6);
   const loaded = await readSessionFile(JSON.stringify(file));
 
   if (!("session" in loaded)) {
@@ -1098,7 +1106,9 @@ test.each(["joint-least-squares-v1", "fit-engine-v1"] as const)(
   "a legacy two-band file whose fit used %s is refused",
   async (algorithm) => {
     const file = await sessionFile(session(), VERSIONS, () => REQUEST);
-    const copy = structuredClone(file);
+    delete file.content.selection.parameterization;
+    delete file.content.selection.bandConfiguration;
+    const copy = await asVersion(file, 1);
     copy.content.fit = {
       request: REQUEST,
       result: { ...RESULT, algorithm },

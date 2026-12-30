@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Web and core: every model takes the filling of the bands as the chemical potential at 300 K, μ, with
+  default bounds of ±2 eV; in DPB they were ±3 eV. E_F is no longer an input: a fit reports it as
+  μ(0 K) on Results and in the exports, without an error. Sessions are saved in format 6. Opening an
+  older one converts its E_F to the μ with the same carriers, so the curves stay the same; the session
+  keeps the original numbers. In TPB, Kane + parabolic and the single Kane band with a free E_K,
+  bounds of E_F give way to the default ones of μ. With more than one band a held E_F becomes a held μ.
+  The app says so. In the models that took E_F until now, a fit searches another variable and can end
+  elsewhere than before.
+
 - Core: with relative errors, the fit engine merges starts that end in one minimum when it
   recomputes the errors from the model. Until now only the best of them was refined with the new
   errors; the others kept their old parameters and could be listed as another solution, depending
@@ -13,19 +22,17 @@
   of E_F. A request with both is refused. `GET /api/models?filling=chemical_potential` describes the
   models with it, and a fit with it returns the chemical potential at 0 K. The new
   `POST /api/fermi-energy/convert` turns E_F of a saved point into the chemical potential at
-  300 K with the same curves, for these models and explicit DPB. The site still uses E_F for these models, and no result
-  there changes.
+  300 K with the same curves, for these models and explicit DPB.
 
 - Core: TPB and Kane + parabolic curves, fits, band diagrams, doping sweeps and start values accept
   the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the same
   doping. Where electrons or holes could be the majority carriers, a nested fit tries both and says
   if the data cannot tell them apart or if the second search did not finish in 120 s. A fit with
-  `mu_300_k`, in any model, also reports the chemical potential at 0 K, which is E_F. The site and
-  the API still use E_F for these models, and no result there changes.
+  `mu_300_k`, in any model, also reports the chemical potential at 0 K, which is E_F.
 
 - Core: SPB and SKB curves, fits, band diagrams, doping sweeps, start values and the SPB estimate
   accept the chemical potential at 300 K, `mu_300_k`, instead of E_F, with the same curves for the
-  same band. The site and the API still use E_F, and no result there changes.
+  same band.
 
 - Core: an explicit DPB fit refines the neural net's best proposals again, whatever the starts it
   adds to fill the bounds of Parameters give. Those with band 2 far away could take all the places,

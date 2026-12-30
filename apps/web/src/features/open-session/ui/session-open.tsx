@@ -1,13 +1,15 @@
 import { FolderOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { FIT_MODEL_STRINGS } from "@entities/fit-model";
+import { FIT_MODEL_STRINGS, modelLabel } from "@entities/fit-model";
 import {
+  type FermiEnergyNotes,
   isFitActive,
   readsFiles,
   type SessionState,
   useSessionStore,
 } from "@entities/session";
+import { Subscripted } from "@shared/lib/subscripts";
 import { Button } from "@shared/ui/button";
 
 import { OPEN_SESSION_STRINGS } from "../config/strings";
@@ -76,6 +78,42 @@ const RestoredNote = ({
   </p>
 );
 
+/** Shown once at opening, and gone with the next fit. */
+const FermiEnergyNote = ({ notes }: { notes: FermiEnergyNotes }) => {
+  const listed = (models: readonly string[]) =>
+    models.map((id) => modelLabel(id)).join(", ");
+  const { held, bounds, empty } = notes;
+
+  return (
+    <div role="status" className="text-xs text-muted-foreground">
+      <p className="m-0">
+        <Subscripted
+          text={
+            empty.length > 0
+              ? text.fermiEnergy.convertedSome
+              : text.fermiEnergy.converted
+          }
+        />
+      </p>
+      {held.length > 0 && (
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.held(listed(held))} />
+        </p>
+      )}
+      {bounds.length > 0 && (
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.bounds(listed(bounds))} />
+        </p>
+      )}
+      {empty.length > 0 && (
+        <p className="m-0">
+          <Subscripted text={text.fermiEnergy.empty(listed(empty))} />
+        </p>
+      )}
+    </div>
+  );
+};
+
 const SessionDetails = ({
   session,
   restored,
@@ -86,6 +124,7 @@ const SessionDetails = ({
   shown: boolean;
 }) => {
   const { busy, problem, pending, cancel, convert, archivedDpb } = session;
+  const notes = useSessionStore((state) => state.fermiEnergyNotes);
 
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
@@ -108,6 +147,7 @@ const SessionDetails = ({
         </p>
       )}
       {restored !== null && <RestoredNote restored={restored} shown={shown} />}
+      {notes !== null && <FermiEnergyNote notes={notes} />}
     </div>
   );
 };

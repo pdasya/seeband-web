@@ -3,25 +3,23 @@ import type { ApiErrorDetail } from "@shared/api";
 import { FIT_MODEL_STRINGS } from "../config/strings";
 import type { Selection } from "./selection-state";
 
-/** What new explicit DPB uses. The other two stay for the sessions saved with them. */
+/** What explicit DPB uses. A fixed n − p stays for the sessions saved with it. */
 export const NEW_DPB = "explicit_potential_v1" as const;
 
 /** The core refuses a larger slope, which catches one typed in meV/K. */
 export const MAX_OFFSET_SLOPE_EV_PER_K = 2e-3;
 
-/** Filled by a level the user sets and a fit moves, E_F or μ, and not by a fixed n − p. */
+/** Filled by a level the user sets and a fit moves, and not by a fixed n − p. */
 export const fillsByLevel = (
   parameterization: Selection["parameterization"],
-): boolean =>
-  parameterization === "explicit_fermi_v1" ||
-  parameterization === "explicit_potential_v1";
+): boolean => parameterization === "explicit_potential_v1";
 
 export const isExplicitDpb = (
   selection: Pick<Selection, "model" | "parameterization">,
 ): boolean =>
   selection.model === "dpb" && selection.parameterization !== undefined;
 
-/** A linear Δ(T) does not hold down to 0 K, so bands filled by E_F there take no slope. */
+/** Bands filled by a fixed n − p take no slope. */
 export const takesOffsetSlope = (
   selection: Pick<Selection, "model" | "parameterization">,
 ): boolean =>
@@ -89,7 +87,7 @@ export const isValidCarrierDensity = (selection: Selection): boolean => {
 };
 
 /**
- * Held in S and S + ρ. In S + ρ + R_H with E_F or μ as the parameter, m₁ moves only n and so R_H, and is
+ * Held in S and S + ρ. In S + ρ + R_H with μ as the parameter, m₁ moves only n and so R_H, and is
  * fitted unless the padlock holds it; an archived fixed-density session, where m₁ also moves μ(T),
  * keeps it held unless released.
  */
@@ -113,8 +111,6 @@ export const heldForFit = (
 const { explicitDpb: text } = FIT_MODEL_STRINGS;
 
 const CARRIER_MESSAGES: Readonly<Record<string, string | undefined>> = {
-  fermi_energy_unoccupied_bands: text.unoccupiedBands,
-  fermi_energy_carrier_mismatch: text.carrierMismatch,
   chemical_potential_unoccupied_bands: text.potentialUnoccupiedBands,
   chemical_potential_carrier_mismatch: text.potentialCarrierMismatch,
 };

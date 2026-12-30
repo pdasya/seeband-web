@@ -99,7 +99,7 @@ export const STRINGS = {
           quantity: "S(T)",
           unit: "V/K",
           determines:
-            "band parameters: E_F; with more bands, each band's edge and mass relative to band 1; the Kane gap E_K of a Kane band",
+            "band parameters: the chemical potential at 300 K; with more bands, each band's edge and mass relative to band 1; the Kane gap E_K of a Kane band",
         },
         {
           quantity: "ρ(T) or σ(T)",

@@ -56,7 +56,7 @@ describe("fitAssumptions", () => {
 
     expect(
       assumptions.bounds.map(({ parameter }) => parameter.name).sort(),
-    ).toEqual(["A", "B", "band_gap", "fermi_energy", "m_eff"].sort());
+    ).toEqual(["A", "B", "band_gap", "mu_300_k", "m_eff"].sort());
     expect(assumptions.bounds.every(({ custom }) => !custom)).toBe(true);
     expect(assumptions.degeneracy).toEqual({ band1: 1, band2: 1 });
   });
@@ -90,7 +90,7 @@ describe("fitAssumptions", () => {
 
     expect(assumptions.degeneracy).toBeNull();
     expect(assumptions.bounds.map(({ parameter }) => parameter.name)).toEqual([
-      "fermi_energy",
+      "mu_300_k",
     ]);
   });
 });

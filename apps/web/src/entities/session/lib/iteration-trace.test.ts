@@ -22,17 +22,17 @@ const point = (
 });
 
 const TRACE: IterationPoint[] = [
-  point(1, 1000, "quick", { fermi_energy: 100, A: 1 }),
-  point(3, 100, "quick", { fermi_energy: 200, A: 1 }),
-  point(12, 300, "all", { fermi_energy: 200, A: 1.5 }),
-  point(14, 250, "all", { fermi_energy: 210, A: 1.5 }),
-  point(20, 240, "final", { fermi_energy: 210, A: 1.6 }),
+  point(1, 1000, "quick", { mu_300_k: 100, A: 1 }),
+  point(3, 100, "quick", { mu_300_k: 200, A: 1 }),
+  point(12, 300, "all", { mu_300_k: 200, A: 1.5 }),
+  point(14, 250, "all", { mu_300_k: 210, A: 1.5 }),
+  point(20, 240, "final", { mu_300_k: 210, A: 1.6 }),
 ];
 
 const MODE = {
   parameters: [
     {
-      name: "fermi_energy",
+      name: "mu_300_k",
       display_scale: 1,
       fit_scale: 1,
       display_factor: 1 / 11604.518,
@@ -67,10 +67,10 @@ describe("the iteration trace", () => {
 
   test("a new start breaks the line and the log, as a jump between minima is not a step", () => {
     const trace = [
-      point(1, 500, "all", { fermi_energy: 100, A: 1 }, "start"),
-      point(2, 400, "all", { fermi_energy: 110, A: 1 }, "start"),
-      point(9, 300, "all", { fermi_energy: 900, A: 5 }, "lhs[2]"),
-      point(9, 310, "result", { fermi_energy: 900, A: 5 }, "lhs[2]"),
+      point(1, 500, "all", { mu_300_k: 100, A: 1 }, "start"),
+      point(2, 400, "all", { mu_300_k: 110, A: 1 }, "start"),
+      point(9, 300, "all", { mu_300_k: 900, A: 5 }, "lhs[2]"),
+      point(9, 310, "result", { mu_300_k: 900, A: 5 }, "lhs[2]"),
     ];
     expect(trendLines(trace, 56, 18)?.segments).toHaveLength(1);
     expect(lastDrop(trace.slice(0, 3))).toBeNull();
@@ -91,7 +91,7 @@ describe("the iteration trace", () => {
       null,
       null,
     ]);
-    // A 1 → 1.5 is 50 %, E_F did not move; E_F 100 → 200 K is shown in eV.
+    // A 1 → 1.5 is 50 %, μ did not move; μ 100 → 200 K is shown in eV.
     expect(rows[2]?.moved?.change).toBeCloseTo(0.5);
     expect(rows[3]?.moved?.change).toBeCloseTo(100 / 11604.518);
     expect(rows[4]?.moved).toBeNull();

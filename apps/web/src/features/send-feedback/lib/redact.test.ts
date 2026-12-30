@@ -7,7 +7,7 @@ describe("a body in a report", () => {
     const body = {
       model: "dpb",
       fit_mode: "dpb_s",
-      parameters: { m_eff: 0.5, fermi_energy: -50 },
+      parameters: { m_eff: 0.5, mu_300_k: -50 },
       measurements: {
         seebeck: { temperature_k: [100, 200, 300], values: [1e-4, null, 2e-4] },
       },
@@ -18,7 +18,7 @@ describe("a body in a report", () => {
     expect(JSON.parse(redactBody(JSON.stringify(body)))).toEqual({
       model: "dpb",
       fit_mode: "dpb_s",
-      parameters: { m_eff: 0.5, fermi_energy: -50 },
+      parameters: { m_eff: 0.5, mu_300_k: -50 },
       measurements: {
         seebeck: {
           temperature_k: "[3 values omitted]",

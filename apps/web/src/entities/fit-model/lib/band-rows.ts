@@ -67,7 +67,7 @@ export const singleBandType = (mass: number | undefined): BandType | null => {
   return mass > 0 ? "cb" : "vb";
 };
 
-/** Mass and E_F: SPB and SKB need sign(m)·E_F > 0 for a chemical potential to exist. */
+/** Mass and μ: from its own edge the band of the other type then holds as many carriers. */
 export const flippedForType = (
   values: Readonly<Record<string, number>>,
   type: BandType,
@@ -81,10 +81,10 @@ export const flippedForType = (
   const flipped: Record<string, number> = {
     band_mass: sign * Math.abs(mass),
   };
-  const fermi = values.fermi_energy;
+  const level = values.mu_300_k;
 
-  if (fermi !== undefined && fermi !== 0) {
-    flipped.fermi_energy = sign * Math.abs(fermi);
+  if (level !== undefined && level !== 0) {
+    flipped.mu_300_k = -level;
   }
 
   return flipped;

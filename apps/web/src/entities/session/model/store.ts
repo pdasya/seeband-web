@@ -18,6 +18,7 @@ export {
 } from "./store/helpers";
 export {
   type ChartTab,
+  type FermiEnergyNotes,
   type FitData,
   type FitRun,
   type FitState,

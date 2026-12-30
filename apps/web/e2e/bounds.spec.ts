@@ -66,7 +66,7 @@ const open = async (page: Page) => {
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -194,7 +194,7 @@ test("Escape closes the dialog, and drops what was being typed", async ({
 const DEFAULTS = {
   m_eff: { lower: -3, upper: 3 },
   band_gap: { lower: -12000, upper: 12000 },
-  fermi_energy: { lower: -3481.35, upper: 3481.35 },
+  mu_300_k: { lower: -3481.35, upper: 3481.35 },
   A: { lower: 0.1, upper: 10000000 },
   B: { lower: 0.1, upper: 10 },
 };
@@ -469,7 +469,7 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
 }) => {
   await open(page);
   await bands(page, 1);
-  await setBounds(page, "EF", "0,1", "0,2");
+  await setBounds(page, "μ", "0,1", "0,2");
   await page.route("**/api/start", (route) => {
     const body = route.request().postDataJSON() as {
       start: Record<string, number>;
@@ -477,7 +477,7 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
 
     return route.fulfill({
       json: {
-        values: { ...body.start, band_mass: -1, fermi_energy: -700 },
+        values: { ...body.start, band_mass: -1, mu_300_k: -700 },
         source: "prefit",
         carrier_type: "p",
         carrier_type_from_s: true,
@@ -491,11 +491,11 @@ test("a guess outside the bounds shows, and stops Run as any value would", async
   await page.getByRole("button", { name: "Initial guess" }).click();
 
   // −700 K.
-  await expect(value(page, "EF")).toHaveValue("-0,06");
-  await expect(row(page, "EF")).toContainText("0,1 … 0,2");
+  await expect(value(page, "μ")).toHaveValue("-0,06");
+  await expect(row(page, "μ")).toContainText("0,1 … 0,2");
   await expect(run(page)).toBeDisabled();
   await expect(
-    page.getByText("A fit cannot start outside its bounds: EF."),
+    page.getByText("A fit cannot start outside its bounds: μ."),
   ).toBeVisible();
 });
 
@@ -681,7 +681,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
 }) => {
   await open(page);
   await page
-    .getByRole("button", { name: "Hold EF at its value in a fit" })
+    .getByRole("button", { name: "Hold μ at its value in a fit" })
     .click();
   await value(page, "m₂/m₁").fill("-0,5");
   await value(page, "m₂/m₁").blur();
@@ -691,7 +691,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
   await page.getByRole("button", { name: "Wide exploration bounds" }).click();
   await expect(lower(page, "Eg")).toHaveValue("-5");
   await expect(upper(page, "Eg")).toHaveValue("5");
-  await expect(lower(page, "EF")).toHaveValue("-8");
+  await expect(lower(page, "μ")).toHaveValue("-8");
   // On the branch of the negative start.
   await expect(lower(page, "m₂/m₁")).toHaveValue("-1000");
   await expect(upper(page, "m₂/m₁")).toHaveValue("-0,001");
@@ -718,7 +718,7 @@ test("wide exploration bounds take a 3 eV gap to the curves and the fit, and kee
   const [body] = await fitBodies(page);
   expect(body?.start.band_gap).toBeCloseTo(34813.554, 2);
   expect(body?.start.m_eff).toBe(-0.5);
-  expect(body?.held).toEqual(["fermi_energy"]);
+  expect(body?.held).toEqual(["mu_300_k"]);
   expect(body?.band_1_degeneracy).toBe(1);
   expect(body?.bounds?.band_gap?.upper).toBeCloseTo(58022.59, 1);
   expect(body?.bounds?.m_eff).toEqual({ lower: -1000, upper: -0.001 });
@@ -773,7 +773,7 @@ test("with no editable bounds, there is no button", async ({ page }) => {
     route.fulfill({ json: models }),
   );
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Edit bounds" })).toHaveCount(
     0,
@@ -808,7 +808,7 @@ test("bounds convert to core units, where the scales of a parameter differ", asy
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   await openEditor(page);
   await expect(lower(page, "B")).toHaveValue("0,9");

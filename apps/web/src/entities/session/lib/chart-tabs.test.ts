@@ -502,13 +502,13 @@ describe("the band diagram", () => {
       diagram,
     );
 
-  test("draws each curve by its name over k, with E_F dashed", () => {
+  test("draws each curve by its name over k, with μ(0 K) dashed", () => {
     const { curves, xAxis, yAxisTitle, measurements, empty } = view(DIAGRAM);
 
     expect(curves.map(({ label }) => label)).toEqual([
       "Band 1",
       "something_new_k",
-      "E_F",
+      "μ(0 K)",
     ]);
     expect(curves.map(({ dashed }) => dashed)).toEqual([false, false, true]);
     expect(curves[0]?.temperatureK).toEqual([-2, 0, 2]);
@@ -564,12 +564,12 @@ describe("the band diagram", () => {
     expect(
       curves.slice(1).map(({ label, dashed }) => ({ label, dashed })),
     ).toEqual([
-      { label: "E_F lower endpoint", dashed: true },
-      { label: "E_F upper endpoint", dashed: true },
+      { label: "μ(0 K) lower endpoint", dashed: true },
+      { label: "μ(0 K) upper endpoint", dashed: true },
     ]);
   });
 
-  test("explicit Fermi diagram uses a shared schematic k axis and one supplied E_F line", () => {
+  test("a diagram filled by μ at 300 K uses a schematic k axis and draws that μ", () => {
     const { curves, xAxis } = chartTabView(
       "band_diagram",
       mode("dpb_s"),
@@ -578,7 +578,7 @@ describe("the band diagram", () => {
         interpolation: NO_INTERPOLATION,
         energy: KELVIN,
         bandConfiguration: "vb_cb",
-        parameterization: "explicit_fermi_v1",
+        parameterization: "explicit_potential_v1",
       },
       null,
       null,
@@ -587,9 +587,7 @@ describe("the band diagram", () => {
         curves: {
           band_1_energy_k: [-1, 0, -1],
           band_2_energy_k: [101, 100, 101],
-          fermi_energy_k: [40, 40, 40],
-          fermi_energy_lower_k: [0, 0, 0],
-          fermi_energy_upper_k: [100, 100, 100],
+          mu_300_k: [40, 40, 40],
         },
       },
     );
@@ -597,7 +595,7 @@ describe("the band diagram", () => {
     expect(curves.map(({ label }) => label)).toEqual([
       "Band 1 (VB)",
       "Band 2 (CB)",
-      "E_F",
+      "μ at 300 K",
     ]);
     expect(curves.map(({ temperatureK }) => temperatureK)).toEqual([
       [-2, 0, 2],

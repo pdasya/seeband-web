@@ -15,7 +15,7 @@ const band = (
 // VB₁ at 0, CB₂ 1000 K above it, VB₃ 1400 K below it.
 const THREE = [band("vb", 2), band("cb", 1), band("vb", 4)];
 const THREE_VALUES = {
-  fermi_energy: 200,
+  mu_300_k: 200,
   "b1.mass_me": 0.5,
   "b2.edge_offset_k": 1000,
   "b2.mass_ratio": 2,
@@ -99,7 +99,7 @@ describe("removeBand", () => {
     expect(edit?.newReference).toBe(2);
     expect(edit?.bands).toEqual([band("vb", 1), band("cb", 3)]);
     expect(edit?.values).toEqual({
-      // E_F and band 3's edge from band 2's edge, 1000 K above band 1's.
+      // μ and band 3's edge from band 2's edge, 1000 K above band 1's.
       mu_300_k: 200 - 1000,
       band_offset_k: -1400 - 1000,
       // Band 2's own mass, 2 × 0,5, and band 3's over it.
@@ -140,7 +140,7 @@ describe("removeBand", () => {
       model: "dpb",
       bands: [band("vb", 1), band("cb", 8)],
       values: {
-        fermi_energy: -50,
+        mu_300_k: -50,
         m1: 0.5,
         mass_ratio: 2,
         band_offset_k: 900,
@@ -151,15 +151,15 @@ describe("removeBand", () => {
     });
     expect(edit?.model).toBe("spb");
     expect(edit?.newReference).toBe(2);
-    // 950 K below the CB left there are no carriers at 0 K, so E_F starts just inside it.
-    expect(edit?.values.fermi_energy).toBe(100);
+    // The same level, measured from the CB left, 900 K above the VB.
+    expect(edit?.values.mu_300_k).toBe(-950);
     // m₂ = 1 mₑ, with N₂ = 8 valleys: 8^(2/3) = 4.
     expect(edit?.values.band_mass).toBeCloseTo(4, 12);
     const valence = removeBand({
       model: "dpb",
       bands: [band("vb", 1), band("cb", 1)],
       values: {
-        fermi_energy: -50,
+        mu_300_k: -50,
         m1: 0.5,
         mass_ratio: 2,
         band_offset_k: 900,
@@ -168,7 +168,7 @@ describe("removeBand", () => {
       scattering: "acPh",
       index: 1,
     });
-    expect(valence?.values).toEqual({ fermi_energy: -50, band_mass: -0.5 });
+    expect(valence?.values).toEqual({ mu_300_k: -50, band_mass: -0.5 });
   });
 
   test("without the Kane band, Kane + parabolic becomes one parabolic band", () => {
@@ -176,7 +176,7 @@ describe("removeBand", () => {
       model: "kpb",
       bands: [band("vb", 1, "kane"), band("vb", 1)],
       values: {
-        fermi_energy: -100,
+        mu_300_k: -100,
         "b1.mass_me": 0.3,
         "b2.mass_ratio": 2,
         "b2.edge_offset_k": -200,
@@ -186,11 +186,11 @@ describe("removeBand", () => {
       index: 0,
     });
     expect(edit?.model).toBe("spb");
-    // 100 K above the VB left, E_F would leave it without carriers.
-    expect(edit?.values).toEqual({ fermi_energy: -100, band_mass: -0.6 });
+    // The same level, measured from the VB left, 200 K below the Kane band.
+    expect(edit?.values).toEqual({ mu_300_k: 100, band_mass: -0.6 });
   });
 
-  test("DPB filled by μ at 300 K hands it on as E_F", () => {
+  test("DPB filled by μ at 300 K hands it on as μ", () => {
     const edit = removeBand({
       model: "dpb",
       bands: [band("vb"), band("cb")],
@@ -198,7 +198,7 @@ describe("removeBand", () => {
       scattering: "acPh",
       index: 1,
     });
-    expect(edit?.values).toEqual({ fermi_energy: -70, band_mass: -0.5 });
+    expect(edit?.values).toEqual({ mu_300_k: -70, band_mass: -0.5 });
   });
 
   test("the last band cannot go", () => {
@@ -219,7 +219,7 @@ describe("addBand", () => {
     const edit = addBand(
       "spb",
       [band("vb")],
-      { band_mass: -0.7, fermi_energy: -30, C: 2 },
+      { band_mass: -0.7, mu_300_k: -30, C: 2 },
       "acPhDis",
     );
     expect(edit).toEqual({
@@ -243,7 +243,7 @@ describe("addBand", () => {
       "kpb",
       [band("vb", 1, "kane"), band("cb", 2)],
       {
-        fermi_energy: 10,
+        mu_300_k: 10,
         "b1.mass_me": 0.3,
         "b2.edge_offset_k": 500,
         kane_gap_ev: 0.4,
@@ -253,7 +253,7 @@ describe("addBand", () => {
     expect(edit?.model).toBe("tpb");
     expect(edit?.bands).toEqual([band("vb"), band("cb", 2), band("vb")]);
     expect(edit?.values).toEqual({
-      fermi_energy: 10,
+      mu_300_k: 10,
       "b1.mass_me": 0.3,
       "b2.edge_offset_k": 500,
     });

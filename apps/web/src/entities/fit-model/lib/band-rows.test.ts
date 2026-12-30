@@ -32,14 +32,14 @@ test("two bands map to explicit DPB's configurations, VB before CB", () => {
   expect(configurationTypes("cb_cb")).toEqual(["cb", "cb"]);
 });
 
-test("a single band's type is its mass sign, and the Kane E_F follows it", () => {
+test("a single band's type is its mass sign, and the Kane μ follows it", () => {
   expect(singleBandType(0.3)).toBe("cb");
   expect(singleBandType(-0.3)).toBe("vb");
   expect(singleBandType(0)).toBeNull();
-  // SPB and SKB both need sign(m)·E_F > 0 for a chemical potential.
-  expect(flippedForType({ band_mass: 0.3, fermi_energy: 50 }, "vb")).toEqual({
+  // SPB and SKB both need sign(m)·μ > 0 for a chemical potential.
+  expect(flippedForType({ band_mass: 0.3, mu_300_k: 50 }, "vb")).toEqual({
     band_mass: -0.3,
-    fermi_energy: -50,
+    mu_300_k: -50,
   });
   expect(flippedForType({ band_mass: 0.3 }, "cb")).toEqual({});
   expect(mirroredBounds({ lower: 0.01, upper: 100 })).toEqual({

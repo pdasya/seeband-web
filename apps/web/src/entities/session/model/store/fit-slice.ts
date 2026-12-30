@@ -54,6 +54,7 @@ export const createFitSlice =
         fit: isFitActive(state.fit) ? state.fit : { status: "idle" },
         runs: [],
         restored: null,
+        fermiEnergyNotes: null,
       }));
     },
     fitRequested: (request) => {

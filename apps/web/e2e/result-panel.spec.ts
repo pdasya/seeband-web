@@ -39,7 +39,7 @@ const PARSED = (quantity: string) => ({
 
 const RESULT = {
   algorithm: "verified-sequential-v2",
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50 },
   status: "converged",
   iterations: 5,
   parameter_errors: {},
@@ -70,7 +70,7 @@ const open = async (
     return route.fulfill({ json: PARSED(expected) });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   for (const filled of [0, 1]) {
     await page
       .locator('input[type="file"]')
@@ -206,7 +206,7 @@ test("an edit ends what was said about the fit", async ({ page }) => {
     iterations: 5,
   });
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toBeVisible();
 
   await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
@@ -214,7 +214,7 @@ test("an edit ends what was said about the fit", async ({ page }) => {
   await expect(table(page).getByText("at bound")).toHaveCount(0);
   await expect(page.getByText(/may have been set/)).toHaveCount(0);
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toHaveCount(0);
   await expect(iterations(page)).toContainText("—");
 });
@@ -224,19 +224,19 @@ test("an in-gap Fermi energy explains what the data cannot determine", async ({
 }) => {
   await open(page);
   const warning = page.getByText(
-    /The transport data cannot determine where EF is within this gap/,
+    /The transport data cannot determine where it is within this gap/,
   );
   await expect(warning).toHaveCount(0);
 
   await finishWith(page, {
-    parameters: { ...RESULT.parameters, fermi_energy: 400 },
+    parameters: { ...RESULT.parameters, mu_300_k: 400 },
     known_issues: ["fermi_energy_in_gap"],
-    parameter_status: { fermi_energy: "at_bound" },
-    at_bounds: ["fermi_energy"],
+    parameter_status: { mu_300_k: "at_bound" },
+    at_bounds: ["mu_300_k"],
   });
 
   await expect(warning).toBeVisible();
-  await expect(row(page, "EF")).toContainText("at bound");
+  await expect(row(page, "μ")).toContainText("at bound");
 });
 
 test("a fit at its iteration limit says it did not converge", async ({
@@ -343,7 +343,7 @@ test("a fit the server ended early keeps its marks and flags", async ({
   await expect(page.getByText(/these are its last values/)).toBeVisible();
   await expect(row(page, "Eg").getByText("at bound")).toBeVisible();
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toBeVisible();
 });
 
@@ -368,13 +368,13 @@ for (const [name, change] of [
       known_issues: ["fermi_energy_in_gap"],
     });
     await expect(
-      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+      page.getByText(/The chemical potential at 0 K is in the DPB gap/),
     ).toBeVisible();
 
     await change(page);
 
     await expect(
-      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+      page.getByText(/The chemical potential at 0 K is in the DPB gap/),
     ).toHaveCount(0);
     await expect(table(page).getByText("at bound")).toHaveCount(0);
     await expect(page.getByText(/may have been set/)).toHaveCount(0);

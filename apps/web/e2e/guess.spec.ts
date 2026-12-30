@@ -44,7 +44,7 @@ const SEEBECK = [1e-4, 1.5e-4, 2e-4];
 
 const turned = (body: StartBody) => ({
   ...keptStart(body),
-  values: { ...body.start, band_mass: -1, fermi_energy: -700 },
+  values: { ...body.start, band_mass: -1, mu_300_k: -700 },
   source: "prefit",
   carrier_type: "p",
   carrier_type_from_s: true,
@@ -79,7 +79,7 @@ const open = async (
     });
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 
   if (spb) {
     await bands(page, 1);
@@ -121,7 +121,7 @@ test("a new file of S applies start values from the data", async ({ page }) => {
 
   await load(page);
 
-  await expect(field(page, "EF")).toHaveValue("-0,06");
+  await expect(field(page, "μ")).toHaveValue("-0,06");
   await expect(badge(page, "Initial guess · from the data")).toBeVisible();
   expect(bodies).toHaveLength(1);
   expect(bodies[0]).toMatchObject({
@@ -144,7 +144,7 @@ test("the curve follows the values it applies", async ({ page }) => {
 
   await load(page);
 
-  await expect.poll(() => calcs.at(-1)?.parameters.fermi_energy).toBe(-700);
+  await expect.poll(() => calcs.at(-1)?.parameters.mu_300_k).toBe(-700);
 });
 
 test("an automatic estimate holds a value the user typed, and keeps it", async ({
@@ -167,7 +167,7 @@ test("an automatic estimate holds a value the user typed, and keeps it", async (
   await expect.poll(() => bodies.at(-1)?.fit_mode).toBe("spb_s_rho");
   expect(bodies.at(-1)?.held).toContain("A");
   await expect(button(page)).toBeEnabled();
-  await expect(field(page, "EF")).toHaveValue("-0,06");
+  await expect(field(page, "μ")).toHaveValue("-0,06");
   await expect(field(page, "A")).toHaveValue("50000");
 });
 
@@ -176,15 +176,15 @@ test("the button estimates again, and replaces what the user typed", async ({
 }) => {
   const bodies = await open(page);
   await load(page);
-  await expect(field(page, "EF")).toHaveValue("-0,06");
-  await field(page, "EF").fill("0,2");
-  await field(page, "EF").blur();
+  await expect(field(page, "μ")).toHaveValue("-0,06");
+  await field(page, "μ").fill("0,2");
+  await field(page, "μ").blur();
 
   await button(page).click();
 
-  await expect(field(page, "EF")).toHaveValue("-0,06");
+  await expect(field(page, "μ")).toHaveValue("-0,06");
   expect(bodies).toHaveLength(2);
-  expect(bodies[1]?.held ?? []).not.toContain("fermi_energy");
+  expect(bodies[1]?.held ?? []).not.toContain("mu_300_k");
 });
 
 test("edits after the file are kept, if the answer comes later", async ({
@@ -197,12 +197,12 @@ test("edits after the file are kept, if the answer comes later", async ({
   });
   await load(page);
 
-  await field(page, "EF").fill("0,2");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("0,2");
+  await field(page, "μ").blur();
   gate.release();
 
   await expect(button(page)).toBeEnabled();
-  await expect(field(page, "EF")).toHaveValue("0,2");
+  await expect(field(page, "μ")).toHaveValue("0,2");
   await expect(badge(page, "Initial guess")).toHaveCount(0);
 });
 
@@ -233,13 +233,13 @@ test("a failure keeps the values and says so, without the server's text", async 
       },
     }),
   );
-  const before = await field(page, "EF").inputValue();
+  const before = await field(page, "μ").inputValue();
 
   await load(page);
 
   await expect(page.getByText("could not be calculated")).toBeVisible();
   await expect(page.getByText("SECRET-VALUE")).toHaveCount(0);
-  await expect(field(page, "EF")).toHaveValue(before);
+  await expect(field(page, "μ")).toHaveValue(before);
   await expect(button(page)).toBeEnabled();
 });
 
@@ -250,12 +250,12 @@ test("a limit keeps the values and says so", async ({ page }) => {
       json: { code: "rate_limited", message: "SECRET-VALUE", details: [] },
     }),
   );
-  const before = await field(page, "EF").inputValue();
+  const before = await field(page, "μ").inputValue();
 
   await load(page);
 
   await expect(page.getByText("Too many initial guesses")).toBeVisible();
-  await expect(field(page, "EF")).toHaveValue(before);
+  await expect(field(page, "μ")).toHaveValue(before);
 });
 
 test("a fit started while the answer is on its way keeps its values", async ({
@@ -270,7 +270,7 @@ test("a fit started while the answer is on its way keeps its values", async ({
   });
   // Never answers, so that the fit stays at its start.
   await page.route("**/api/fit", () => new Promise<void>(() => undefined));
-  const before = await field(page, "EF").inputValue();
+  const before = await field(page, "μ").inputValue();
   await load(page);
   await choose(page, "S");
   await clickRun(page);
@@ -280,7 +280,7 @@ test("a fit started while the answer is on its way keeps its values", async ({
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Stop" }).click();
 
-  await expect(field(page, "EF")).toHaveValue(before);
+  await expect(field(page, "μ")).toHaveValue(before);
   await expect(badge(page, "Initial guess")).toHaveCount(0);
 });
 
@@ -288,13 +288,13 @@ test("Reset goes back to the defaults, not to the estimate", async ({
   page,
 }) => {
   await open(page);
-  const before = await field(page, "EF").inputValue();
+  const before = await field(page, "μ").inputValue();
   await load(page);
-  await expect(field(page, "EF")).toHaveValue("-0,06");
+  await expect(field(page, "μ")).toHaveValue("-0,06");
 
   await page.getByRole("button", { name: "Reset" }).click();
 
-  await expect(field(page, "EF")).toHaveValue(before);
+  await expect(field(page, "μ")).toHaveValue(before);
   await expect(badge(page, "Initial guess")).toHaveCount(0);
 });
 

@@ -568,7 +568,7 @@ describe("a fit's values", () => {
 
   test("go to its fit mode, and one that is not finite leaves the last", () => {
     state().setParameter("dpb_s", "band_gap", 900, []);
-    state().setParameter("spb_s", "fermi_energy", 5, []);
+    state().setParameter("spb_s", "mu_300_k", 5, []);
     const run = state().fitRequested({ fitMode: "dpb_s", modes: [] });
     state().fitEvent(run, { type: "started" });
 
@@ -576,7 +576,7 @@ describe("a fit's values", () => {
 
     expect(state().parameters).toEqual({
       dpb_s: { band_gap: 900, m_eff: 2 },
-      spb_s: { fermi_energy: 5 },
+      spb_s: { mu_300_k: 5 },
     });
   });
 
@@ -623,7 +623,7 @@ describe("a guess", () => {
 
   test("writes to each mode it names, and keeps the rest", () => {
     state().setParameter("dpb_s", "A", 7, []);
-    state().setParameter("spb_s", "fermi_energy", 5, []);
+    state().setParameter("spb_s", "mu_300_k", 5, []);
 
     state().guessApplied(
       [
@@ -638,7 +638,7 @@ describe("a guess", () => {
     expect(state().parameters).toEqual({
       dpb_s: { A: 7, m_eff: 2 },
       dpb_s_rho: { m_eff: 2 },
-      spb_s: { fermi_energy: 5 },
+      spb_s: { mu_300_k: 5 },
     });
   });
 
@@ -690,19 +690,19 @@ describe("bounds of the user's", () => {
   test("belong to one mode, and null ends one of them", () => {
     state().setCustomBounds("dpb_s", "band_gap", GAP, []);
     state().setCustomBounds("dpb_s", "B", { lower: 0.95, upper: 1.05 }, []);
-    state().setCustomBounds("spb_s", "fermi_energy", GAP, []);
+    state().setCustomBounds("spb_s", "mu_300_k", GAP, []);
 
     state().setCustomBounds("dpb_s", "B", null, []);
 
     expect(state().customBounds).toEqual({
       dpb_s: { band_gap: GAP },
-      spb_s: { fermi_energy: GAP },
+      spb_s: { mu_300_k: GAP },
     });
   });
 
   test("clearing and a reset end those of that mode alone", () => {
     state().setCustomBounds("dpb_s", "band_gap", GAP, []);
-    state().setCustomBounds("spb_s", "fermi_energy", GAP, []);
+    state().setCustomBounds("spb_s", "mu_300_k", GAP, []);
     state().setCustomBounds("dpb_s_rho", "band_gap", GAP, []);
 
     state().clearCustomBounds("dpb_s", []);
@@ -735,13 +735,13 @@ describe("bounds of the user's", () => {
 describe("resetting parameters", () => {
   test("clears only that fit mode, and an old result, and counts", () => {
     state().setParameter("dpb_s", "m_eff", 2, []);
-    state().setParameter("spb_s", "fermi_energy", 5, []);
+    state().setParameter("spb_s", "mu_300_k", 5, []);
     state().fitEvent(state().fitRequested(), { type: "done", result: RESULT });
     const before = state().parameterResets;
 
     state().resetParameters("dpb_s", []);
 
-    expect(state().parameters).toEqual({ spb_s: { fermi_energy: 5 } });
+    expect(state().parameters).toEqual({ spb_s: { mu_300_k: 5 } });
     expect(state().fit.status).toBe("idle");
     expect(state().parameterResets).toBe(before + 1);
   });
@@ -883,7 +883,7 @@ describe("the start of a fit", () => {
     state().setData("seebeck", DATA);
     state().chooseModel("spb", SETTINGS);
     state().guessApplied(
-      [{ fitMode: "spb_s", values: { band_mass: -1.7, fermi_energy: -700 } }],
+      [{ fitMode: "spb_s", values: { band_mass: -1.7, mu_300_k: -700 } }],
       { kind: "applied", warnings: [] },
       "spb",
       DATA.measurement,
@@ -1224,7 +1224,7 @@ test("mixed transport drafts and controls survive S-only and scattering switches
   };
   state().setSelection({
     model: "dpb",
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     scattering: "acPhDis",
     fitMode: rho.id,
   });
@@ -1262,17 +1262,12 @@ describe("setParameters", () => {
   test("values named replaceable stay open to an automatic estimate, the rest count as typed", () => {
     state().setParameters(
       "spb_s",
-      { band_mass: 1, fermi_energy: -100 },
+      { band_mass: 1, mu_300_k: -100 },
       ["band_mass"],
       [],
     );
     expect(state().guessedParameters.spb_s).toEqual({ band_mass: 1 });
-    state().setParameters(
-      "spb_s",
-      { band_mass: 1, fermi_energy: -100 },
-      [],
-      [],
-    );
+    state().setParameters("spb_s", { band_mass: 1, mu_300_k: -100 }, [], []);
     expect(state().guessedParameters.spb_s).toBeUndefined();
   });
 });
@@ -1340,9 +1335,9 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
     }) as unknown as Schema<"FitModeResponse">;
   const fixed = (value: number): Spec => ({ value, role: "fixed" });
   // As explicit DPB: S-only (B) sets C and has no A; S + ρ (A) and S + ρ + R_H (H) fit both.
-  const B = mode("dpb_s", { fermi_energy: -100, C: fixed(0) });
-  const A = mode("dpb_s_rho", { fermi_energy: -100, A: 4e4, C: 0 });
-  const H = mode("dpb_s_rho_rh", { fermi_energy: -100, A: 4e4, C: 0 });
+  const B = mode("dpb_s", { mu_300_k: -100, C: fixed(0) });
+  const A = mode("dpb_s_rho", { mu_300_k: -100, A: 4e4, C: 0 });
+  const H = mode("dpb_s_rho_rh", { mu_300_k: -100, A: 4e4, C: 0 });
   const MODES = [B, A, H];
   const go = (
     from: Schema<"FitModeResponse">,
@@ -1406,7 +1401,7 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
 
   // As H, but A only up to 10⁴.
   const narrowH = mode("dpb_s_rho_rh", {
-    fermi_energy: -100,
+    mu_300_k: -100,
     A: { value: 4e3, range: [0, 1e4] },
     C: 0,
   });
@@ -1433,7 +1428,7 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
 
     return run;
   };
-  const fitted = { fermi_energy: -80, A: 5e4, C: 1.2 };
+  const fitted = { mu_300_k: -80, A: 5e4, C: 1.2 };
 
   test("a fit's values stand in every mode that has them, also past a mode without one", () => {
     state().setParameter(A.id, "C", 0.5, MODES);
@@ -1445,11 +1440,11 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
     go(B, H);
 
     expect(state().parameters[H.id]).toMatchObject(fitted);
-    expect(state().parameters[B.id]).toEqual({ fermi_energy: -80, C: 1.2 });
+    expect(state().parameters[B.id]).toEqual({ mu_300_k: -80, C: 1.2 });
     // As in the fitted mode, the next estimate may replace them.
     expect(state().guessedParameters[H.id]).toEqual(fitted);
     expect(state().guessedParameters[B.id]).toEqual({
-      fermi_energy: -80,
+      mu_300_k: -80,
       C: 1.2,
     });
   });
@@ -1504,11 +1499,11 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
     expect(state().parameters[A.id]).toMatchObject({ A: 5e4 });
     expect(state().parameters[narrowH.id]).toEqual({
       A: 5e3,
-      fermi_energy: -80,
+      mu_300_k: -80,
       C: 1.2,
     });
     expect(state().guessedParameters[narrowH.id]).toEqual({
-      fermi_energy: -80,
+      mu_300_k: -80,
       C: 1.2,
     });
   });
@@ -1517,14 +1512,14 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
     state().setParameter(A.id, "C", 0.5, MODES);
     state().setParameters(
       A.id,
-      { ...state().parameters[A.id], fermi_energy: -60 },
-      ["fermi_energy"],
+      { ...state().parameters[A.id], mu_300_k: -60 },
+      ["mu_300_k"],
       MODES,
     );
 
-    expect(state().parameters[H.id]).toEqual({ C: 0.5, fermi_energy: -60 });
-    expect(state().guessedParameters[H.id]).toEqual({ fermi_energy: -60 });
-    expect(state().guessedParameters[A.id]).toEqual({ fermi_energy: -60 });
+    expect(state().parameters[H.id]).toEqual({ C: 0.5, mu_300_k: -60 });
+    expect(state().guessedParameters[H.id]).toEqual({ mu_300_k: -60 });
+    expect(state().guessedParameters[A.id]).toEqual({ mu_300_k: -60 });
   });
 
   test("Reset clears the parameters of its mode in the others too", () => {
@@ -1563,14 +1558,14 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
   test("a converted session keeps each DPB mode's own archived controls", () => {
     state().setSelection({
       legacySource: "desktop",
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
     });
     state().setHeld(A.id, "C", true, MODES);
     state().setParameter(A.id, "C", 1.5, MODES);
-    state().setParameter(A.id, "fermi_energy", -50, MODES);
+    state().setParameter(A.id, "mu_300_k", -50, MODES);
 
     expect(state().held[H.id]).toBeUndefined();
-    expect(state().parameters[H.id]).toEqual({ fermi_energy: -50 });
+    expect(state().parameters[H.id]).toEqual({ mu_300_k: -50 });
   });
 
   test("a saved and opened session goes on as it was", async () => {
@@ -1581,6 +1576,10 @@ describe("a parameter's value, bounds and hold follow the user across a model's 
     state().setParameter(A.id, "A", 5e4, MODES);
     go(A, H);
     state().setHeld(H.id, "C", false, MODES);
+    state().setSelection({
+      parameterization: "explicit_potential_v1",
+      bandConfiguration: "vb_cb",
+    });
     const saved = JSON.stringify(
       await sessionFile(
         state(),

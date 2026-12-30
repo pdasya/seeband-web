@@ -244,8 +244,14 @@ const boundText = (
   parameter: Schema<"FitModeResponse">["parameters"][number],
   chosen: Schema<"BoundsInput"> | undefined,
   restored: boolean,
+  used: BoundsByName | undefined,
 ): string[] => {
-  const range = chosen ?? parameter.fit_bounds;
+  // As the answer says it ran; a fit converted from E_F may have had no bounds of μ.
+  const range =
+    used?.[parameter.name] ??
+    (used !== undefined && parameter.name === "mu_300_k"
+      ? undefined
+      : (chosen ?? parameter.fit_bounds));
 
   if (range === undefined || range === null) {
     return [];
@@ -279,7 +285,12 @@ const boundLines = (
   const bounds = fitted
     .filter(({ name }) => !held.includes(name))
     .flatMap((parameter) =>
-      boundText(parameter, custom[parameter.name], restored),
+      boundText(
+        parameter,
+        custom[parameter.name],
+        restored,
+        result?.accepted?.bounds,
+      ),
     );
   // The API echoes what the request accepted; an older server's result has none.
   const accepted = result?.accepted;

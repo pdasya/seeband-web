@@ -58,7 +58,7 @@ const open = async (page: Page, answer: Answer) => {
     return answer(route, body, bodies.length - 1);
   });
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
   await show(page, "Chemical potential μ(T)", 2);
   await show(page, "Band contributions", 3);
 

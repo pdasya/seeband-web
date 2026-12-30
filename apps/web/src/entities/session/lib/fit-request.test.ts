@@ -76,24 +76,14 @@ describe("fitRequest", () => {
       extrapolated: false,
     });
     expect(Object.keys(answer.request.start).sort()).toEqual(
-      [
-        "A",
-        "B",
-        "C",
-        "D",
-        "F",
-        "G",
-        "band_gap",
-        "fermi_energy",
-        "m_eff",
-      ].sort(),
+      ["A", "B", "C", "D", "F", "G", "band_gap", "mu_300_k", "m_eff"].sort(),
     );
     expect(answer.request.measurements.seebeck?.temperature_k).toEqual([
       100, 900,
     ]);
     // Every bound the fit rests on goes with it, the description's too (#260).
     expect(Object.keys(answer.request.bounds ?? {}).sort()).toEqual(
-      ["A", "B", "band_gap", "fermi_energy", "m_eff"].sort(),
+      ["A", "B", "band_gap", "mu_300_k", "m_eff"].sort(),
     );
   });
 
@@ -123,7 +113,7 @@ describe("fitRequest", () => {
   });
 
   test("with every fitted parameter held, there is nothing to fit", () => {
-    const all = ["m_eff", "band_gap", "fermi_energy", "A", "B"];
+    const all = ["m_eff", "band_gap", "mu_300_k", "A", "B"];
 
     expect(blocked({ held: { dpb_s_rho: all } })).toEqual({
       blocked: { reason: "all_held" },
@@ -132,11 +122,11 @@ describe("fitRequest", () => {
 
   test("the order of the clicks does not change the request", () => {
     const one = fitRequest(
-      { ...STATE, held: { dpb_s_rho: ["fermi_energy", "band_gap"] } },
+      { ...STATE, held: { dpb_s_rho: ["mu_300_k", "band_gap"] } },
       models,
     );
     const other = fitRequest(
-      { ...STATE, held: { dpb_s_rho: ["band_gap", "fermi_energy"] } },
+      { ...STATE, held: { dpb_s_rho: ["band_gap", "mu_300_k"] } },
       models,
     );
 
@@ -144,7 +134,7 @@ describe("fitRequest", () => {
       throw new Error("blocked");
     }
 
-    expect(one.request.held).toEqual(["band_gap", "fermi_energy"]);
+    expect(one.request.held).toEqual(["band_gap", "mu_300_k"]);
     expect(fitInputsKey(one.request)).toBe(fitInputsKey(other.request));
   });
 
@@ -357,6 +347,32 @@ describe("bounds of the user's", () => {
     );
   });
 
+  test("check μ against its default bounds, which a converted session can be past", () => {
+    const request: Schema<"FitApiRequest"> = {
+      model: "tpb",
+      fit_mode: "tpb_s",
+      start: { mu_300_k: 30_000 },
+      bounds: { mu_300_k: { lower: -23_209, upper: 23_209 } },
+      min_temperature_k: 50,
+      max_temperature_k: 800,
+      measurements: {},
+    };
+    expect(startsOutsideBounds(request)).toEqual(["mu_300_k"]);
+    expect(
+      startsOutsideBounds({
+        ...request,
+        bands: [
+          { type: "vb", valleys: 1 },
+          { type: "cb", valleys: 1 },
+          { type: "vb", valleys: 1 },
+        ],
+        held: ["mu_300_k", "b2.weight"],
+        start: { ...request.start, "b2.weight": 15 },
+        bounds: { ...request.bounds, "b2.weight": { lower: 0.1, upper: 10 } },
+      }),
+    ).toEqual([]);
+  });
+
   test("a start outside them leaves the same inputs, for a fit that runs", () => {
     const key = (parameters: object) => {
       const answer = withBounds(
@@ -438,7 +454,7 @@ test("legacy DPB asks for the verified method, the rest for the engine", () => {
   expect(fitAlgorithm({ model: "tpb" })).toBe("fit-engine-v1");
   expect(fitAlgorithm({ model: "dpb" })).toBe("verified-sequential-v2");
   expect(
-    fitAlgorithm({ model: "dpb", parameterization: "explicit_fermi_v1" }),
+    fitAlgorithm({ model: "dpb", parameterization: "explicit_potential_v1" }),
   ).toBe("fit-engine-v1");
   expect(
     fitAlgorithm({ model: "dpb", parameterization: "explicit_density_v1" }),
@@ -503,7 +519,7 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
     ...base,
     parameters: [
       ...base.parameters
-        .filter((parameter) => parameter.name !== "fermi_energy")
+        .filter((parameter) => parameter.name !== "mu_300_k")
         .map((parameter) => ({
           ...parameter,
           name:
@@ -548,7 +564,7 @@ test("explicit fit, calculation and diagram agree on band identity, SI density a
     band_offset_k: -600,
     m1: 1.7,
   });
-  expect(built.request.start).not.toHaveProperty("fermi_energy");
+  expect(built.request.start).not.toHaveProperty("mu_300_k");
   for (const parameter of visibleParameters(mode, "acPh").filter(
     (parameter) => parameter.role === "fitted" && parameter.name !== "m1",
   )) {
@@ -595,7 +611,7 @@ test.each(["cb_cb", "vb_vb"] as const)(
 
 test("the slope of the band offset goes with every request of μ at 300 K, and with no other", () => {
   const of = (
-    parameterization: "explicit_potential_v1" | "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1" | "explicit_density_v1",
   ) => ({
     ...STATE,
     selection: {
@@ -603,6 +619,7 @@ test("the slope of the band offset goes with every request of μ at 300 K, and w
       parameterization,
       bandConfiguration: "vb_cb" as const,
       bandOffsetSlopeEvPerK: 2.2e-4,
+      netElectronDensityPerM3: 1e24,
     },
   });
   const slope = { band_offset_slope_ev_per_k: 2.2e-4 };
@@ -614,21 +631,21 @@ test("the slope of the band offset goes with every request of μ at 300 K, and w
   });
   expect(calcRequest(state, models)).toMatchObject(slope);
   expect(bandDiagramRequest(state, models)).toMatchObject(slope);
-  expect(calcRequest(of("explicit_fermi_v1"), models)).not.toHaveProperty(
+  expect(calcRequest(of("explicit_density_v1"), models)).not.toHaveProperty(
     "band_offset_slope_ev_per_k",
   );
 });
 
-test("Fermi fits and live curves retain E_F and bounds without a carrier-sign constraint", () => {
+test("Fermi fits and live curves retain μ and bounds without a carrier-sign constraint", () => {
   const state = {
     ...STATE,
     selection: {
       ...STATE.selection,
-      parameterization: "explicit_fermi_v1" as const,
+      parameterization: "explicit_potential_v1" as const,
       bandConfiguration: "vb_cb" as const,
     },
-    parameters: { dpb_s_rho: { fermi_energy: -140 } },
-    customBounds: { dpb_s_rho: { fermi_energy: { lower: -500, upper: 100 } } },
+    parameters: { dpb_s_rho: { mu_300_k: -140 } },
+    customBounds: { dpb_s_rho: { mu_300_k: { lower: -500, upper: 100 } } },
   };
   const built = fitRequest(state, models);
 
@@ -636,9 +653,9 @@ test("Fermi fits and live curves retain E_F and bounds without a carrier-sign co
     throw new Error("Fermi fit blocked");
   }
   expect(built.request).toMatchObject({
-    parameterization: "explicit_fermi_v1",
-    start: { fermi_energy: -140 },
-    bounds: { fermi_energy: { lower: -500, upper: 100 } },
+    parameterization: "explicit_potential_v1",
+    start: { mu_300_k: -140 },
+    bounds: { mu_300_k: { lower: -500, upper: 100 } },
   });
   expect(built.request).not.toHaveProperty("net_electron_density_per_m3");
   expect(built.request).not.toHaveProperty("carrier_type");
@@ -648,10 +665,10 @@ test("Fermi fits and live curves retain E_F and bounds without a carrier-sign co
     throw new Error("Fermi calc blocked");
   }
   expect(calc).toMatchObject({
-    parameters: { fermi_energy: -140 },
+    parameters: { mu_300_k: -140 },
   });
   expect(bandDiagramRequest(state, models)).toMatchObject({
-    parameters: { fermi_energy: -140 },
+    parameters: { mu_300_k: -140 },
   });
   expect(requestScope({ ...calc, carrier_type: "n" })).not.toBe(
     requestScope(calc),
@@ -663,24 +680,24 @@ test("virgin Fermi starts agree across fits, live curves and mode switches while
     ...STATE,
     selection: {
       ...STATE.selection,
-      parameterization: "explicit_fermi_v1" as const,
+      parameterization: "explicit_potential_v1" as const,
       bandConfiguration: "vb_cb" as const,
     },
     parameters: {},
-    customBounds: { dpb_s_rho: { fermi_energy: { lower: -500, upper: 2000 } } },
+    customBounds: { dpb_s_rho: { mu_300_k: { lower: -500, upper: 2000 } } },
   };
   const fit = fitRequest(base, models);
 
   if (!("request" in fit)) {
     throw new Error("Virgin fit blocked");
   }
-  expect(fit.request.start.fermi_energy).toBe(-100);
-  expect(fit.request.bounds?.fermi_energy).toEqual({
+  expect(fit.request.start.mu_300_k).toBe(-100);
+  expect(fit.request.bounds?.mu_300_k).toEqual({
     lower: -500,
     upper: 2000,
   });
-  expect(calcRequest(base, models)?.parameters.fermi_energy).toBe(-100);
-  expect(bandDiagramRequest(base, models)?.parameters.fermi_energy).toBe(-100);
+  expect(calcRequest(base, models)?.parameters.mu_300_k).toBe(-100);
+  expect(bandDiagramRequest(base, models)?.parameters.mu_300_k).toBe(-100);
   const full = {
     ...base,
     selection: {
@@ -689,7 +706,7 @@ test("virgin Fermi starts agree across fits, live curves and mode switches while
       bandConfiguration: "cb_cb" as const,
     },
   };
-  expect(bandDiagramRequest(full, models)?.parameters.fermi_energy).toBe(100);
+  expect(bandDiagramRequest(full, models)?.parameters.mu_300_k).toBe(100);
   const valence = {
     ...base,
     selection: {
@@ -697,16 +714,16 @@ test("virgin Fermi starts agree across fits, live curves and mode switches while
       bandConfiguration: "vb_vb" as const,
     },
   };
-  expect(calcRequest(valence, models)?.parameters.fermi_energy).toBe(900);
+  expect(calcRequest(valence, models)?.parameters.mu_300_k).toBe(900);
   expect(base.parameters).toEqual({});
-  const manual = { ...base, parameters: { dpb_s_rho: { fermi_energy: -140 } } };
+  const manual = { ...base, parameters: { dpb_s_rho: { mu_300_k: -140 } } };
   const request = fitRequest(manual, models);
 
   if (!("request" in request)) {
     throw new Error("Manual fit blocked");
   }
-  expect(request.request.start.fermi_energy).toBe(-140);
-  expect(request.request.bounds?.fermi_energy).toEqual({
+  expect(request.request.start.mu_300_k).toBe(-140);
+  expect(request.request.bounds?.mu_300_k).toEqual({
     lower: -500,
     upper: 2000,
   });
@@ -827,11 +844,11 @@ test("mixed S-only requests ignore dormant transport drafts and controls", () =>
   expect(Object.keys(built.request.start)).toEqual([
     "m_eff",
     "band_gap",
-    "fermi_energy",
+    "mu_300_k",
   ]);
   // Only those of what the fit finds, none of the dormant transport parameters.
   expect(Object.keys(built.request.bounds ?? {}).sort()).toEqual(
-    ["band_gap", "fermi_energy", "m_eff"].sort(),
+    ["band_gap", "mu_300_k", "m_eff"].sort(),
   );
   expect(built.request.held).toBeUndefined();
   expect(calcRequest(state, models)?.parameters).toEqual(built.request.start);
@@ -840,7 +857,7 @@ test("mixed S-only requests ignore dormant transport drafts and controls", () =>
 test("only a fit by the verified method counts iterations", () => {
   const explicit = {
     model: "dpb",
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
   } as const;
   const legacy = { model: "dpb" } as const;
   const idle = { status: "idle" } as const;
@@ -883,7 +900,7 @@ describe("bandsFromSeebeck", () => {
   test("takes bands from S alone in S + ρ and S + ρ + R_H on the engine", () => {
     const explicit = {
       model: "dpb",
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
     } as const;
     expect(bandsFromSeebeck(explicit, "dpb_s_rho")).toBe(true);
     expect(bandsFromSeebeck(explicit, "dpb_s_rho_rh")).toBe(true);
@@ -891,7 +908,7 @@ describe("bandsFromSeebeck", () => {
     for (const model of ["spb", "skb", "tpb", "kpb"] as const) {
       const selection = {
         model,
-        parameterization: "explicit_fermi_v1",
+        parameterization: "explicit_potential_v1",
       } as const;
       expect(bandsFromSeebeck(selection, `${model}_s_rho`)).toBe(true);
       expect(bandsFromSeebeck(selection, `${model}_s_rho_rh`)).toBe(true);
@@ -904,22 +921,28 @@ describe("bandsFromSeebeck", () => {
 
 test("explicit DPB, TPB and KPB take their bands from the nested grids, other models from S", () => {
   expect(
-    bandParametersFrom({ model: "dpb", parameterization: "explicit_fermi_v1" }),
+    bandParametersFrom({
+      model: "dpb",
+      parameterization: "explicit_potential_v1",
+    }),
   ).toBe("nested");
   expect(
     bandParametersFrom({
       model: "tpb",
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
     }),
   ).toBe("nested");
   expect(
     bandParametersFrom({
       model: "kpb",
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
     }),
   ).toBe("nested");
   expect(
-    bandParametersFrom({ model: "spb", parameterization: "explicit_fermi_v1" }),
+    bandParametersFrom({
+      model: "spb",
+      parameterization: "explicit_potential_v1",
+    }),
   ).toBe("seebeck");
   expect(
     bandParametersFrom({

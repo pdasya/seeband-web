@@ -85,14 +85,12 @@ export const convertedSession = ({
   point,
   band1,
   band2,
-  fermiEnergyK,
   hallMassConvention,
 }: {
   session: SessionFile;
   point: ConvertedPoint;
   band1: number;
   band2: number;
-  fermiEnergyK: number;
   hallMassConvention?: HallMassConvention | undefined;
 }): SessionContent => {
   const content = session.content;
@@ -110,7 +108,7 @@ export const convertedSession = ({
     ...content,
     selection: {
       ...selection,
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
       bandConfiguration: point.band_configuration,
       band1Degeneracy: band1,
       band2Degeneracy: band2,
@@ -126,7 +124,7 @@ export const convertedSession = ({
       [mode]: {
         ...parameters[mode],
         ...point.parameters,
-        fermi_energy: fermiEnergyK,
+        mu_300_k: point.mu_300_k,
         ...(restoreStructuralB ? { B: controls.parameters.dpb_s?.B ?? 1 } : {}),
       },
     },

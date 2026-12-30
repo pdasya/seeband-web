@@ -33,7 +33,7 @@ test("fixed-density sessions hold absolute mass unless released", () => {
 test("absolute mass is held without R_H and fitted by default with it", () => {
   const selection = {
     ...fixedDensity,
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
   };
   expect(heldForFit(selection, [])).toEqual(["m1"]);
   expect(
@@ -60,10 +60,10 @@ test("Fermi representation omits legacy carrier constraints", () => {
   expect(
     explicitDpbInputs({
       ...selection,
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
     }),
   ).toEqual({
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     band_configuration: "cb_cb",
   });
 });
@@ -72,7 +72,7 @@ test("stored legacy Fermi carrier constraints remain explicit", () => {
   expect(
     explicitDpbInputs({
       ...selection,
-      parameterization: "explicit_fermi_v1",
+      parameterization: "explicit_potential_v1",
       carrierType: "p",
     }),
   ).toHaveProperty("carrier_type", "p");

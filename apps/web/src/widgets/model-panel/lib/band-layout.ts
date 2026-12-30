@@ -177,7 +177,7 @@ export const bandLayout = ({
   const count = bandCount(modelId);
   const kane = modelId === KANE_PARABOLIC_MODEL;
   const values = modelValues({ models, modelId, selection, parameters });
-  // Explicit band types exist only for DPB filled by E_F or μ; archived and legacy DPB keep theirs.
+  // Explicit band types exist only for DPB filled by μ; archived and legacy DPB keep theirs.
   const fixedTypes =
     !kane && count === 2 && !fillsByLevel(selection.parameterization);
   const composition = compositionBands(selection);

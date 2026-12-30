@@ -4,11 +4,13 @@ import {
   fitRequest,
   holdsFiles,
   readSessionFile,
+  readsFiles,
   type Restored,
   restoredSession,
   uncheckedSessionFile,
   useModels,
   useSessionStore,
+  withoutFermiEnergies,
 } from "@entities/session";
 import { APP_VERSION } from "@shared/lib/version";
 
@@ -125,13 +127,17 @@ const keptText = (saved: Kept): string | null => {
   return file === null ? null : JSON.stringify(file);
 };
 
-const restoreSaved = async (saved: Kept): Promise<void> => {
+const FIRST_RETRY_MS = 2_000;
+const MAX_RETRY_MS = 60_000;
+
+/** False if the server could not convert a copy with E_F: the copy stays as it is. */
+const restoreSaved = async (saved: Kept): Promise<boolean> => {
   const text = keptText(saved);
 
   if (text === null) {
     forget();
 
-    return;
+    return true;
   }
   const opened = await readSessionFile(text, {
     verifyChecksum: false,
@@ -140,20 +146,30 @@ const restoreSaved = async (saved: Kept): Promise<void> => {
   if (!("session" in opened)) {
     forget();
 
-    return;
-  }
-
-  // A file loaded in the moment the copy was read wins over it.
-  if (holdsFiles(useSessionStore.getState())) {
-    return;
+    return true;
   }
   const { session } = opened;
-  useSessionStore.getState().restoreSession(restoredSession(session.content), {
-    saved: session.saved,
-    appVersion: session.appVersion,
-    fitCoreVersion: session.content.fit?.result.core_version ?? null,
-    serverCoreVersion: null,
-  });
+  const converted = await withoutFermiEnergies(session).catch(() => null);
+
+  // A file loaded while the copy was read wins over it.
+  if (holdsFiles(useSessionStore.getState())) {
+    return true;
+  }
+
+  // The answer of a file still being read would be lost, so the copy waits for it.
+  if (converted === null || readsFiles(useSessionStore.getState())) {
+    return false;
+  }
+  useSessionStore.getState().restoreSession(
+    restoredSession(converted.content),
+    {
+      saved: session.saved,
+      appVersion: session.appVersion,
+      fitCoreVersion: session.content.fit?.result.core_version ?? null,
+      serverCoreVersion: null,
+    },
+    converted.notes,
+  );
   const state = useSessionStore.getState();
   useSessionStore.setState({
     restored:
@@ -161,12 +177,17 @@ const restoreSaved = async (saved: Kept): Promise<void> => {
         ? null
         : {
             ...saved.restored,
-            result:
-              saved.restoredFitStands && state.fit.status === "done"
-                ? state.fit.result
-                : null,
+            ...(saved.restoredFitStands && state.fit.status === "done"
+              ? {
+                  result: state.fit.result,
+                  // As the copy had it, with μ in place of an E_F.
+                  request: state.restored?.request ?? null,
+                }
+              : { result: null }),
           },
   });
+
+  return true;
 };
 
 const useRestore = (
@@ -180,15 +201,23 @@ const useRestore = (
       return;
     }
     started.current = true;
-    void (async () => {
-      try {
-        await restoreSaved(saved);
-      } catch {
+    const attempt = async (wait: number): Promise<void> => {
+      const settled = await restoreSaved(saved).catch(() => {
         forget();
-      } finally {
+
+        return true;
+      });
+
+      if (settled) {
         setReady(true);
+      } else {
+        window.setTimeout(
+          () => void attempt(Math.min(2 * wait, MAX_RETRY_MS)),
+          wait,
+        );
       }
-    })();
+    };
+    void attempt(FIRST_RETRY_MS);
   }, [saved, setReady]);
 };
 
@@ -307,9 +336,10 @@ export const useTabSession = (): boolean => {
 
   // Not before the descriptions are in, as a fit's request is built from them.
   useSaveLoop(ready && models !== undefined, saveRef, setKept);
-  // Without them nothing is kept, so files loaded meanwhile would go with a reload.
+  // Nothing is kept without them, or while an older copy waits for the server, so files loaded
+  // meanwhile would go with a reload.
   const unsaved = useSessionStore(
-    (state) => models === undefined && holdsFiles(state),
+    (state) => (models === undefined || !ready) && holdsFiles(state),
   );
 
   return kept && !unsaved;

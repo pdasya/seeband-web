@@ -7,7 +7,7 @@ import { expect, test } from "./support/test";
 const open = async (page: Page) => {
   await serveModels(page);
   await page.goto("/fit");
-  await expect(page.getByRole("slider", { name: "EF" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "μ" })).toBeVisible();
 };
 
 const field = (page: Page, name: string) =>
@@ -48,21 +48,21 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
   // Energies show in eV: 1000 K and -100 K, to 0,001 eV.
   await expect(field(page, "Eg")).toHaveValue("0,086");
-  await expect(field(page, "EF")).toHaveValue("-0,009");
+  await expect(field(page, "μ")).toHaveValue("-0,009");
   await expect(field(page, "A")).toHaveValue("40000");
   await expect(field(page, "B")).toHaveValue("1");
-  // The legacy E_F fit bounds, ±0.3 eV (±3481.35 K), which the slider follows.
-  await expect(slider(page, "EF")).toHaveAttribute(
+  // The bounds of the example, ±0.3 eV (±3481.35 K), which the slider follows.
+  await expect(slider(page, "μ")).toHaveAttribute(
     "aria-valuemin",
     "-0.2999995315216912",
   );
-  await expect(slider(page, "EF")).toHaveAttribute(
+  await expect(slider(page, "μ")).toHaveAttribute(
     "aria-valuemax",
     "0.2999995315216912",
   );
   await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
-  await expect(field(page, "EF")).toHaveAccessibleDescription(
-    "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
+  await expect(field(page, "μ")).toHaveAccessibleDescription(
+    "Chemical potential from the edge of band 1; the value at 300 K; also known as the Fermi level; in eV",
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -108,7 +108,7 @@ test("parameters follow the scattering type and fit mode", async ({ page }) => {
   await expect(field(page, "m₁")).toBeVisible();
 
   await choose(page, "S");
-  await expect(slider(page, "EF")).toBeVisible();
+  await expect(slider(page, "μ")).toBeVisible();
   await expect(field(page, "A")).toHaveCount(0);
 });
 
@@ -226,11 +226,11 @@ test("numbers show a decimal comma, and take a comma or a point", async ({
 test("a message about a number is tied to its field", async ({ page }) => {
   await open(page);
 
-  await field(page, "EF").fill("9999");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("9999");
+  await field(page, "μ").blur();
 
-  await expect(field(page, "EF")).toHaveAccessibleDescription(
-    /Fermi energy.*enter a number from -0,3 to 0,3/,
+  await expect(field(page, "μ")).toHaveAccessibleDescription(
+    /Chemical potential.*enter a number from -0,3 to 0,3/,
   );
 });
 
@@ -333,26 +333,26 @@ test("values follow to another fit mode and model, by parameter", async ({
   await open(page);
   await bands(page, 1);
   await choose(page, "S");
-  await field(page, "EF").fill("0,06");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("0,06");
+  await field(page, "μ").blur();
 
-  // S + ρ takes the m and E_F shown in S.
+  // S + ρ takes the m and μ shown in S.
   await field(page, "m*/mₑ").fill("1,5");
   await field(page, "m*/mₑ").blur();
   await choose(page, "S + ρ");
-  await expect(field(page, "EF")).toHaveValue("0,06");
+  await expect(field(page, "μ")).toHaveValue("0,06");
   await expect(field(page, "m*/mₑ")).toHaveValue("1,5");
-  await field(page, "EF").fill("0,05");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("0,05");
+  await field(page, "μ").blur();
 
   await bands(page, 2);
-  await expect(field(page, "EF")).toHaveValue("0,05");
+  await expect(field(page, "μ")).toHaveValue("0,05");
   await expect(field(page, "m₂/m₁")).toHaveValue("1,01");
-  await field(page, "EF").fill("0,04");
-  await field(page, "EF").blur();
+  await field(page, "μ").fill("0,04");
+  await field(page, "μ").blur();
 
   await bands(page, 1);
-  await expect(field(page, "EF")).toHaveValue("0,04");
+  await expect(field(page, "μ")).toHaveValue("0,04");
 });
 
 test("a refused number does not follow to another fit mode", async ({

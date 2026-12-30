@@ -535,7 +535,7 @@ test("mixed scattering and ionized impurities are separate choices in both model
 const openWithThreeBands = async (page: Page) => {
   await serveModels(page);
   await page.route(
-    /\/api\/models\?parameterization=band_composition_v1$/,
+    /\/api\/models\?parameterization=band_composition_v1(?:&.*)?$/,
     (route) => route.fulfill({ json: THREE_BAND_MODELS }),
   );
   await page.goto("/fit");

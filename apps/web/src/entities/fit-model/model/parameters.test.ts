@@ -57,29 +57,29 @@ describe("visibleParameters", () => {
     expect(names("dpb_s_rho", "acPh")).toEqual([
       "m_eff",
       "band_gap",
-      "fermi_energy",
+      "mu_300_k",
       "A",
       "B",
     ]);
     expect(names("dpb_s_rho", "dis")).toEqual([
       "m_eff",
       "band_gap",
-      "fermi_energy",
+      "mu_300_k",
       "F",
       "G",
     ]);
     expect(names("dpb_s_rho", "ionized")).toEqual([
       "m_eff",
       "band_gap",
-      "fermi_energy",
+      "mu_300_k",
       "A",
       "B",
     ]);
   });
 
   test("a mode with no choice of scattering shows all its parameters", () => {
-    expect(names("spb_s", null)).toEqual(["band_mass", "fermi_energy"]);
-    expect(names("dpb_s", null)).toEqual(["m_eff", "band_gap", "fermi_energy"]);
+    expect(names("spb_s", null)).toEqual(["band_mass", "mu_300_k"]);
+    expect(names("dpb_s", null)).toEqual(["m_eff", "band_gap", "mu_300_k"]);
   });
 
   test("m1 is there only with R_H", () => {
@@ -94,7 +94,7 @@ describe("parameterValues", () => {
 
     expect(Object.keys(values)).toEqual([
       "band_mass",
-      "fermi_energy",
+      "mu_300_k",
       "A",
       "C",
       "F",
@@ -106,7 +106,7 @@ describe("parameterValues", () => {
     expect(parameterValues(mode("dpb_s"), { band_gap: 0 })).toEqual({
       m_eff: 1.01,
       band_gap: 0,
-      fermi_energy: -100,
+      mu_300_k: -100,
     });
   });
 });
@@ -302,7 +302,7 @@ describe("editableParameters", () => {
     expect(names("dpb_s_rho", "dis")).toEqual([
       "m_eff",
       "band_gap",
-      "fermi_energy",
+      "mu_300_k",
       "F",
       "G",
     ]);
@@ -310,8 +310,8 @@ describe("editableParameters", () => {
 
   test("leaves out what a fit does not change", () => {
     // SPB A and F take a researcher's bounds since #261.
-    expect(names("spb_s_rho", "acPh")).toEqual(["fermi_energy", "A"]);
-    expect(names("spb_s", null)).toEqual(["fermi_energy"]);
+    expect(names("spb_s_rho", "acPh")).toEqual(["mu_300_k", "A"]);
+    expect(names("spb_s", null)).toEqual(["mu_300_k"]);
   });
 
   test("gives the bounds of the description", () => {
@@ -359,44 +359,39 @@ const scaledParameter = () => {
 
 test("virgin Fermi starts follow configuration, offset and mode without becoming saved edits", () => {
   const selection = {
-    parameterization: "explicit_fermi_v1" as const,
+    parameterization: "explicit_potential_v1" as const,
     bandConfiguration: "vb_cb" as const,
   };
   for (const id of ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"]) {
     const description = mode(id);
     const saved = { band_gap: 700 };
-    expect(parameterValues(description, saved, selection).fermi_energy).toBe(
-      -100,
-    );
+    expect(parameterValues(description, saved, selection).mu_300_k).toBe(-100);
     expect(
       parameterValues(description, saved, {
         ...selection,
         bandConfiguration: "cb_cb",
-      }).fermi_energy,
+      }).mu_300_k,
     ).toBe(100);
     expect(
       parameterValues(description, saved, {
         ...selection,
         bandConfiguration: "vb_vb",
-      }).fermi_energy,
+      }).mu_300_k,
     ).toBe(600);
     expect(saved).toEqual({ band_gap: 700 });
   }
   expect(
-    parameterValues(mode("dpb_s"), { band_gap: -700 }, selection).fermi_energy,
+    parameterValues(mode("dpb_s"), { band_gap: -700 }, selection).mu_300_k,
   ).toBe(-800);
   expect(
-    parameterValues(
-      mode("dpb_s"),
-      { band_gap: -700, fermi_energy: -40 },
-      selection,
-    ).fermi_energy,
+    parameterValues(mode("dpb_s"), { band_gap: -700, mu_300_k: -40 }, selection)
+      .mu_300_k,
   ).toBe(-40);
   expect(
     parameterValues(mode("dpb_s"), undefined, {
       ...selection,
       parameterization: "explicit_density_v1",
-    }).fermi_energy,
+    }).mu_300_k,
   ).toBe(-100);
 });
 
@@ -474,7 +469,7 @@ describe("explorationBounds (#261)", () => {
       ({ parameter: p }) => [p.name, explorationBounds(p, 1)],
     );
     expect(Object.fromEntries(rows)).toEqual({
-      fermi_energy: expect.any(Object) as unknown,
+      mu_300_k: expect.any(Object) as unknown,
       A: { lower: 0.1, upper: 1e7 },
       C: null,
     });
@@ -528,7 +523,7 @@ describe("bandType", () => {
   });
 
   test("other parameters have no band label", () => {
-    expect(bandType(parameter("spb_s", "fermi_energy"), 1)).toBeNull();
+    expect(bandType(parameter("spb_s", "mu_300_k"), 1)).toBeNull();
     expect(bandType(parameter("dpb_s", "band_gap"), 1)).toBeNull();
   });
 });

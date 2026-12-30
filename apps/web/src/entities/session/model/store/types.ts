@@ -210,6 +210,16 @@ export interface RestoredSession {
   runs?: readonly FitRun[];
 }
 
+/** Models whose E_F could not become μ at 300 K in every respect, by their id. */
+export interface FermiEnergyNotes {
+  /** The hold of E_F now holds μ, which is another constraint. */
+  held: string[];
+  /** Bounds of E_F have no counterpart in μ, so the default ones stand. */
+  bounds: string[];
+  /** E_F left the bands empty at 0 K, so μ is the model's own start. */
+  empty: string[];
+}
+
 export interface RestoredFrom {
   saved: string;
   appVersion: string;

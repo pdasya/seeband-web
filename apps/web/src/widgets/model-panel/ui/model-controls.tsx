@@ -102,7 +102,7 @@ const GrainBoundarySwitch = ({
 };
 
 /**
- * Kane + parabolic counts E_F and band 2 from band 1, whichever is Kane, and DPB and one band from
+ * Kane + parabolic counts μ and band 2 from band 1, whichever is Kane, and DPB and one band from
  * their own references, so values of one name would mean another state: it keeps its own.
  */
 const carriedValues = ({

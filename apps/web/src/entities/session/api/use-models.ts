@@ -5,6 +5,7 @@ import { isComposition, NEW_DPB } from "@entities/fit-model/@x/session";
 import {
   apiClient,
   compositionModelsQuery,
+  FILLING,
   joinModels,
   modelsQuery,
   type Schema,
@@ -32,7 +33,7 @@ export const useModelsOf = (selection: ListedBy) => {
     queryFn: ({ signal }) =>
       unwrap(
         apiClient.GET("/api/models", {
-          params: { query: { parameterization } },
+          params: { query: { parameterization, filling: FILLING } },
           signal,
         }),
       ),

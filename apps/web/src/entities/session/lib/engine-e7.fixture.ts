@@ -11,9 +11,18 @@ const examples = contract.paths["/api/models"].get.responses["200"].content[
   string,
   { value: { models: Schema<"ModelResponse">[] } }
 >;
-export const mode = (examples.band_composition?.value.models ?? [])
+const listed = (examples.band_composition?.value.models ?? [])
   .flatMap(({ fit_modes }) => fit_modes)
   .find(({ id }) => id === "tpb_s_rho_rh") as Schema<"FitModeResponse">;
+/** The example has E_F; the app asks for μ at 300 K in its place. */
+export const mode: Schema<"FitModeResponse"> = {
+  ...listed,
+  parameters: listed.parameters.map((parameter) =>
+    parameter.name === "fermi_energy"
+      ? { ...parameter, name: "mu_300_k" }
+      : parameter,
+  ),
+};
 
 const FIXED = {
   F: 100,
@@ -23,7 +32,7 @@ const FIXED = {
 };
 // Blind set E7 of the TPB engine test: three minima within Δχ² of each other.
 const BEST = {
-  fermi_energy: -1434.92,
+  mu_300_k: -1434.92,
   "b2.edge_offset_k": 4400.85,
   "b3.edge_offset_k": -1193.94,
   "b1.mass_me": 0.891613,
@@ -78,7 +87,7 @@ export const ENGINE: EngineReport = {
     {
       parameters: {
         ...FIXED,
-        fermi_energy: -832.415,
+        mu_300_k: -832.415,
         "b2.edge_offset_k": 5826.24,
         "b3.edge_offset_k": -1763.31,
         "b1.mass_me": 1.81255,
@@ -95,7 +104,7 @@ export const ENGINE: EngineReport = {
     {
       parameters: {
         ...FIXED,
-        fermi_energy: 934.148,
+        mu_300_k: 934.148,
         "b2.edge_offset_k": 7500.52,
         "b3.edge_offset_k": 1766.46,
         "b1.mass_me": 2.92868,
@@ -110,9 +119,9 @@ export const ENGINE: EngineReport = {
       start: "lhs[2]",
     },
   ],
-  varies_between_minima: ["fermi_energy", "b3.edge_offset_k", "b1.mass_me"],
+  varies_between_minima: ["mu_300_k", "b3.edge_offset_k", "b1.mass_me"],
   span_between_minima: {
-    fermi_energy: [-1434.92, 934.148],
+    mu_300_k: [-1434.92, 934.148],
     "b3.edge_offset_k": [-1763.31, 1766.46],
     "b1.mass_me": [0.891613, 2.92868],
   },

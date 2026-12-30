@@ -90,7 +90,7 @@ describe("uncertainties", () => {
   test("gives the span between solutions where they differ, else one standard error", () => {
     const found = uncertainties(done, mode, "acPh");
     // In the units on screen: eV for the energies in K.
-    expect(found.get("fermi_energy")).toEqual({
+    expect(found.get("mu_300_k")).toEqual({
       text: "-0,1237 to 0,0805 eV",
       varies: true,
     });
@@ -246,7 +246,7 @@ describe("solutionTable", () => {
     expect(names).toContain("A");
     expect(names).not.toContain("F");
     expect(names).not.toContain("b1.crossover_ratio");
-    const energy = table?.rows.find(({ name }) => name === "fermi_energy");
+    const energy = table?.rows.find(({ name }) => name === "mu_300_k");
     expect(energy?.varies).toBe(true);
     expect(energy?.values).toEqual(["-0,1237", "-0,07173", "0,0805"]);
     expect(table?.rows.find(({ name }) => name === "A")?.varies).toBe(false);
@@ -495,7 +495,7 @@ test("χ² per quantity is not tested on interpolated data", () => {
 
 describe("twoStepNote", () => {
   const rows = [
-    { name: "fermi_energy", symbol: "E_F" },
+    { name: "mu_300_k", symbol: "μ" },
     { name: "band_offset_k", symbol: "Δ" },
     { name: "mass_ratio", symbol: "m_2/m_1" },
     { name: "A", symbol: "A" },
@@ -504,48 +504,48 @@ describe("twoStepNote", () => {
     const engine: EngineReport = {
       ...ENGINE,
       band_parameters_from: "seebeck",
-      conditional_on: ["mass_ratio", "band_offset_k", "fermi_energy"],
+      conditional_on: ["mass_ratio", "band_offset_k", "mu_300_k"],
     };
     expect(
       twoStepNote({ engine, rows, bands: 2, scattering: "acPh", held: [] }),
     ).toBe(
-      "E_F, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
+      "μ, Δ and m_2/m_1 come from S alone, assuming every band scatters alike; the other values and their ± take them as fixed.",
     );
   });
   test("one band, one parameter", () => {
     const engine: EngineReport = {
       ...ENGINE,
       band_parameters_from: "seebeck",
-      conditional_on: ["fermi_energy"],
+      conditional_on: ["mu_300_k"],
     };
     expect(
       twoStepNote({ engine, rows, bands: 1, scattering: "acPh", held: [] }),
     ).toBe(
-      "E_F comes from S alone; the other values and their ± take it as fixed.",
+      "μ comes from S alone; the other values and their ± take it as fixed.",
     );
   });
   test("ionized impurities keep the weights as started", () => {
     const engine: EngineReport = {
       ...ENGINE,
       band_parameters_from: "seebeck",
-      conditional_on: ["fermi_energy"],
+      conditional_on: ["mu_300_k"],
     };
     expect(
       twoStepNote({ engine, rows, bands: 3, scattering: "ionized", held: [] }),
     ).toBe(
-      "E_F comes from S alone, with the bands' channel factors as started; the other values and their ± take it as fixed.",
+      "μ comes from S alone, with the bands' channel factors as started; the other values and their ± take it as fixed.",
     );
   });
   test("held weights", () => {
     const engine: EngineReport = {
       ...ENGINE,
       band_parameters_from: "seebeck",
-      conditional_on: ["fermi_energy", "band_offset_k"],
+      conditional_on: ["mu_300_k", "band_offset_k"],
     };
     expect(
       twoStepNote({ engine, rows, bands: 2, scattering: "acPh", held: ["B"] }),
     ).toBe(
-      "E_F and Δ come from S alone, with the held weights kept and the others alike; the other values and their ± take them as fixed.",
+      "μ and Δ come from S alone, with the held weights kept and the others alike; the other values and their ± take them as fixed.",
     );
   });
   test("a generic note without the parameters", () => {

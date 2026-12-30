@@ -122,19 +122,24 @@ export interface ParameterRow {
   status: ParameterStatus;
 }
 
-const withUnit = (value: number, unit: string): string => {
+const withUnit = (value: number, unit: string, error?: number): string => {
   const units: Record<string, string> = text.valueUnits;
+  const number =
+    error === undefined
+      ? formatNumber(value)
+      : `${formatNumber(value)} ${SESSION_STRINGS.results.engine.plusMinus(formatNumber(error))}`;
   const shown = units[unit];
 
-  return shown === undefined
-    ? formatNumber(value)
-    : `${formatNumber(value)} ${shown}`;
+  return shown === undefined ? number : `${number} ${shown}`;
 };
 
 /** The row of dΔ/dT, which the user sets and no fit finds. */
 const OFFSET_SLOPE = "band_offset_slope";
 /** The row of the derived DOS mass of all N₁ valleys of band 1. */
 const DOS_MASS = "dos_mass_1";
+/** The row of the derived chemical potential at 0 K. */
+const LEVEL_AT_0_K = "derived_mu_0_k";
+const LEVEL = "mu_300_k";
 // The single-valley masses of band 1 the server derives it from, as `dos_mass.py` names them.
 const SINGLE_VALLEY_MASSES = ["m1", "b1.mass_me"];
 const NOT_FOUND: readonly FoundStatus[] = [
@@ -215,6 +220,13 @@ const rowStatus = (
   return held.includes(name) ? { kind: "held" } : foundStatus(fit, name);
 };
 
+/** A fit converted from E_F has no bounds of μ where E_F's have no counterpart. */
+const ranWithoutBounds = (name: string, { usedBounds, held }: RowContext) =>
+  name === LEVEL &&
+  usedBounds !== undefined &&
+  usedBounds[LEVEL] === undefined &&
+  !held.includes(LEVEL);
+
 const parameterRow = (
   parameter: ModeParameter,
   context: RowContext,
@@ -234,7 +246,9 @@ const parameterRow = (
       shownValue(parameter, coreToDisplay(parameter, value)),
       unit,
     ),
-    bounds: boundsText(parameter, bounds, context.held),
+    bounds: ranWithoutBounds(name, context)
+      ? "—"
+      : boundsText(parameter, bounds, context.held),
     atBound: context.atBounds.includes(name),
     status: rowStatus(parameter, context.fit, context.held),
   };
@@ -285,6 +299,32 @@ const dosMassRow = (
     : null;
 };
 
+// μ at 0 K of a fit filled by μ at 300 K. A held μ is the value entered, but the bands around it
+// were fitted, so the level is still a result.
+const levelRow = (
+  mode: Schema<"FitModeResponse">,
+  fit: FitState,
+): ParameterRow | null => {
+  const level = fit.status === "done" ? fit.result.derived_mu_0_k : undefined;
+  const parameter = mode.parameters.find(({ name }) => name === LEVEL);
+
+  if (level === undefined || level === null || parameter === undefined) {
+    return null;
+  }
+
+  return {
+    name: LEVEL_AT_0_K,
+    symbol: text.levelSymbol,
+    value: withUnit(
+      shownValue(parameter, coreToDisplay(parameter, level)),
+      parameter.display_unit,
+    ),
+    bounds: "",
+    atBound: false,
+    status: { kind: "derived" },
+  };
+};
+
 export const parameterRows = ({
   mode,
   scattering,
@@ -317,7 +357,11 @@ export const parameterRows = ({
   const rows = visibleParameters(mode, scattering).map((parameter) =>
     parameterRow(parameter, context),
   );
-  const more = [slopeRow(selection), dosMassRow(rows, fit, selection)];
+  const more = [
+    slopeRow(selection),
+    levelRow(mode, fit),
+    dosMassRow(rows, fit, selection),
+  ];
 
   return [...rows, ...more.filter((row) => row !== null)];
 };
@@ -480,6 +524,7 @@ export const resultRows = ({
       valleysOf === null ? null : formatNumber(valleysOf),
     ),
     [OFFSET_SLOPE]: slopeText.slopeMeaning,
+    [LEVEL_AT_0_K]: text.levelMeaning,
   };
   const rows: ResultRow[] = parameterRows({
     mode,

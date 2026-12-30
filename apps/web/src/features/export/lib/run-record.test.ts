@@ -49,7 +49,7 @@ const RESISTIVITY: SessionData = {
 };
 
 const RESULT: Schema<"FitResponse"> = {
-  parameters: { m_eff: 0.5, band_gap: 900, fermi_energy: -50, A: 4e4, B: 1 },
+  parameters: { m_eff: 0.5, band_gap: 900, mu_300_k: -50, A: 4e4, B: 1 },
   status: "converged",
   iterations: 3,
   algorithm: "verified-sequential-v2",
@@ -73,7 +73,7 @@ const session = (): SessionState => {
       maxTemperatureK: 800,
     },
     fit: { status: "done", result: RESULT },
-    fitStartValues: { m_eff: 1, band_gap: 1000, fermi_energy: -100 },
+    fitStartValues: { m_eff: 1, band_gap: 1000, mu_300_k: -100 },
     fitStartNet: { min_temperature_k: 300, max_temperature_k: 800 },
     customBounds: { dpb_s_rho: { band_gap: { lower: 500, upper: 1500 } } },
     held: { dpb_s_rho: ["B"] },
@@ -180,14 +180,14 @@ test("run records describe virgin Fermi starts consistently with the live reques
   const state = session();
   state.selection = {
     ...state.selection,
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     bandConfiguration: "vb_cb",
     carrierType: "n",
   };
   state.parameters = {};
   state.fit = { status: "idle" };
   expect(runLines(state, MODE, null, false).join("\n")).toContain(
-    "E_F = -0.00861733326215 eV",
+    "μ = -0.00861733326215 eV",
   );
 });
 
@@ -207,7 +207,7 @@ const EXPLICIT_MODE: Schema<"FitModeResponse"> = {
 test("explicit prefit records the automatically held absolute mass without its bounds", () => {
   const state = session();
   state.fit = { status: "idle" };
-  state.selection.parameterization = "explicit_fermi_v1";
+  state.selection.parameterization = "explicit_potential_v1";
   const lines = runLines(state, EXPLICIT_MODE, null, false);
   expect(lines).toContain("Held at their values: B, m₁");
   expect(lines.find((line) => line.startsWith("Bounds: "))).not.toMatch(
@@ -242,7 +242,7 @@ test("completed records use the submitted constraints even after settings change
 
 test("a completed free absolute-mass run overrides the current automatic hold", () => {
   const state = session();
-  state.selection.parameterization = "explicit_fermi_v1";
+  state.selection.parameterization = "explicit_potential_v1";
   const lines = runLines(state, EXPLICIT_MODE, null, true);
   expect(lines.find((line) => line.startsWith("Bounds: "))).toMatch(
     /(?:Bounds: |; )m₁ /,
@@ -301,7 +301,7 @@ test("an explicit Hall prefit can leave absolute mass free", () => {
   state.selection = {
     ...state.selection,
     fitMode: "dpb_s_rho_rh",
-    parameterization: "explicit_fermi_v1",
+    parameterization: "explicit_potential_v1",
     fitAbsoluteMass: true,
   };
   const lines = runLines(
@@ -314,4 +314,18 @@ test("an explicit Hall prefit can leave absolute mass free", () => {
     /(?:Bounds: |; )m₁ /,
   );
   expect(lines.join("\n")).not.toContain("Held at their values: m₁");
+});
+
+test("a fit names the bounds it ran within, and none of μ where it had none", () => {
+  const state = session();
+  const band_gap = { lower: 100, upper: 200 };
+  state.fit = {
+    status: "done",
+    result: { ...RESULT, accepted: { bounds: { band_gap } } },
+  };
+  const bounds = runLines(state, MODE, null, true).find((line) =>
+    line.startsWith("Bounds: "),
+  );
+  expect(bounds).toContain("E_g 0.00861733326215 eV to 0.0172346665243 eV");
+  expect(bounds).not.toContain("μ ");
 });

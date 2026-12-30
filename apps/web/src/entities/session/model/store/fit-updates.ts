@@ -35,6 +35,7 @@ export const requestedFit = (
 
   return {
     restored: null,
+    fermiEnergyNotes: null,
     fit: { status: "waiting" },
     fitStartValues: start ?? null,
     fitStartNumerical:

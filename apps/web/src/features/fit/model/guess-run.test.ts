@@ -38,7 +38,7 @@ describe("guessModel", () => {
     expect(
       guessModel(models, "dpb", {
         model: "dpb",
-        parameterization: "explicit_fermi_v1",
+        parameterization: "explicit_potential_v1",
       } as never)?.id,
     ).toBe("dpb");
     expect(guessModel(undefined)).toBeUndefined();
@@ -70,7 +70,7 @@ describe("runGuess", () => {
   const state = () => useSessionStore.getState();
   const S = rows(-1e-4, -1.2e-4, -1.4e-4, -1.5e-4, -1.6e-4);
   const ANSWER = {
-    values: { band_mass: 1.01, fermi_energy: 420.0 },
+    values: { band_mass: 1.01, mu_300_k: 420.0 },
     source: "prefit",
     carrier_type: "n",
     carrier_type_from_s: true,
@@ -107,7 +107,7 @@ describe("runGuess", () => {
       min_temperature_k: 300,
       max_temperature_k: 600,
     });
-    expect(state().parameters.spb_s?.fermi_energy).toBe(420);
+    expect(state().parameters.spb_s?.mu_300_k).toBe(420);
     expect(currentGuess(state())?.kind).toBe("applied");
   });
 
@@ -142,7 +142,7 @@ describe("runGuess", () => {
 
     await runGuess(spb, models, S);
 
-    expect(state().parameters.spb_s?.fermi_energy).toBeUndefined();
+    expect(state().parameters.spb_s?.mu_300_k).toBeUndefined();
     expect(currentGuess(state())?.kind).toBe("unchanged");
   });
 
@@ -164,7 +164,7 @@ describe("runGuess", () => {
     vi.spyOn(apiClient, "POST").mockReturnValue(
       answered({
         ...ANSWER,
-        values: { band_mass: -2.5, fermi_energy: -300 },
+        values: { band_mass: -2.5, mu_300_k: -300 },
       }),
     );
 
@@ -174,13 +174,13 @@ describe("runGuess", () => {
   });
 
   test("an automatic estimate holds what the user set and leaves it", async () => {
-    state().setParameter("spb_s", "fermi_energy", 777, []);
+    state().setParameter("spb_s", "mu_300_k", 777, []);
     const post = vi.spyOn(apiClient, "POST").mockReturnValue(answered(ANSWER));
 
     await runGuess(spb, models, S, "automatic");
 
     expect(post).not.toHaveBeenCalled();
-    expect(state().parameters.spb_s?.fermi_energy).toBe(777);
+    expect(state().parameters.spb_s?.mu_300_k).toBe(777);
   });
 
   test("a requested estimate replaces what the user set, but not what is held", async () => {
@@ -197,7 +197,7 @@ describe("runGuess", () => {
     const post = vi.spyOn(apiClient, "POST").mockReturnValue(
       answered({
         ...ANSWER,
-        values: { band_mass: 1.4, fermi_energy: 420, A: 9e4 },
+        values: { band_mass: 1.4, mu_300_k: 420, A: 9e4 },
       }),
     );
 
@@ -223,7 +223,7 @@ describe("runGuess", () => {
     answer({ data: ANSWER, response: new Response() });
     await run;
     expect(state().guessPending).toBe(false);
-    expect(state().parameters.spb_s?.fermi_energy).toBeUndefined();
+    expect(state().parameters.spb_s?.mu_300_k).toBeUndefined();
   });
 });
 
@@ -257,12 +257,10 @@ describe("startRequest", () => {
     useSessionStore.setState({ data: { seebeck: entry(S) } as never });
     useSessionStore
       .getState()
-      .setParameter("spb_s_rho_rh", "fermi_energy", 777, []);
+      .setParameter("spb_s_rho_rh", "mu_300_k", 777, []);
     const state = useSessionStore.getState();
-    expect(startRequest(state, models, "requested")?.start.fermi_energy).toBe(
-      777,
-    );
-    // E_F is all S fits with one band, so held there leaves nothing to estimate.
+    expect(startRequest(state, models, "requested")?.start.mu_300_k).toBe(777);
+    // μ is all S fits with one band, so held there leaves nothing to estimate.
     expect(startRequest(state, models, "automatic")).toBeNull();
   });
 

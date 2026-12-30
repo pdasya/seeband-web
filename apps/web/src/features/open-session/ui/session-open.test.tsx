@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
+  checksum,
   createSessionStore,
+  type SessionFile,
   sessionFile,
   useSessionStore,
 } from "@entities/session";
@@ -36,6 +38,30 @@ const answerGets = (
         answer(path, options?.params?.query?.parameterization),
       )) as never);
 
+/** Each request with a body, answered by its path; μ is E_F less 5 K. */
+const answerPosts = (migrated: unknown = null) =>
+  vi.spyOn(apiClient, "POST").mockImplementation(((
+    path: string,
+    { body }: { body: { parameters: Record<string, number> } },
+  ) =>
+    answered(
+      path === "/api/fermi-energy/convert"
+        ? {
+            mu_300_k: (body.parameters.fermi_energy ?? 0) - 5,
+            mu_300_k_per_fermi_energy: 1,
+          }
+        : migrated,
+    )) as never);
+
+/** The file as the app wrote it before E_F gave way to μ. */
+const asOldFile = async (file: SessionFile): Promise<SessionFile> => {
+  const old = structuredClone({ ...file, version: 1 as const });
+  delete old.content.ionizedBInputs;
+  old.checksum = await checksum(old.content);
+
+  return old;
+};
+
 const original = useSessionStore.getState();
 afterEach(() => {
   cleanup();
@@ -43,7 +69,7 @@ afterEach(() => {
   useSessionStore.setState(original, true);
 });
 
-test("signed-mass conversion keeps EF from the exact vector validated by migration", async () => {
+test("signed-mass conversion takes μ from the point the migration gives", async () => {
   const state = createSessionStore().getState();
   state.selection = {
     ...state.selection,
@@ -55,10 +81,12 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
   };
   // EF is supplied by the historical mode's default, not the saved drafts.
   state.parameters = { dpb_s_rho: { m_eff: -3, band_gap: 600 } };
-  const saved = await sessionFile(
-    state,
-    { appVersion: "legacy", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
-    () => null,
+  const saved = await asOldFile(
+    await sessionFile(
+      state,
+      { appVersion: "legacy", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
+      () => null,
+    ),
   );
   const file = new File([], "historical.json");
   Object.defineProperty(file, "text", {
@@ -102,14 +130,13 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
         ? historicalModels
         : explicitModels,
   );
-  const migrate = vi.spyOn(apiClient, "POST").mockReturnValue(
-    answered({
-      parameterization: "explicit_density_v1",
-      band_configuration: "vb_cb",
-      net_electron_density_per_m3: -2e24,
-      parameters: { mass_ratio: 3, band_offset_k: 600, m1: 1.7 },
-    }),
-  );
+  const migrate = answerPosts({
+    parameterization: "explicit_density_v1",
+    band_configuration: "vb_cb",
+    net_electron_density_per_m3: -2e24,
+    mu_300_k: -181.25,
+    parameters: { mass_ratio: 3, band_offset_k: 600, m1: 1.7 },
+  });
   const client = createQueryClient();
   client.setQueryData(modelsQuery.queryKey, explicitModels);
   render(
@@ -127,7 +154,7 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
   );
   await vi.waitFor(() =>
     expect(useSessionStore.getState().selection.parameterization).toBe(
-      "explicit_fermi_v1",
+      "explicit_potential_v1",
     ),
   );
   expect(migrate).toHaveBeenCalledWith("/api/dpb/migrate", {
@@ -142,7 +169,7 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
     mass_ratio: 3,
     band_offset_k: 600,
     m1: 1.7,
-    fermi_energy: -175,
+    mu_300_k: -181.25,
   });
   expect(
     useSessionStore.getState().selection.netElectronDensityPerM3,
@@ -155,16 +182,15 @@ test("signed-mass conversion keeps EF from the exact vector validated by migrati
   client.clear();
 });
 
-test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
+test.each(["plain-spb", "values", "bounds-only", "settings-only"])(
   "a historical session opens safely with dormant explicit DPB: %s",
   async (variant) => {
-    const spb = variant !== "legacy";
-    const dormant = spb && variant !== "plain-spb";
+    const dormant = variant !== "plain-spb";
     const state = createSessionStore().getState();
     state.selection = {
       ...state.selection,
-      model: spb ? "spb" : "dpb",
-      fitMode: spb ? "spb_s" : "dpb_s_rho",
+      model: "spb",
+      fitMode: "spb_s",
       scattering: "acPh",
       minTemperatureK: 50,
       maxTemperatureK: 800,
@@ -212,13 +238,17 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       state.savedModelSettings = {};
     }
 
-    if (spb) {
-      state.fit = { status: "done", result };
-    }
-    let saved = await sessionFile(
-      state,
-      { appVersion: "legacy", apiVersion: null, saved: "2026-11-20T00:00:00Z" },
-      () => null,
+    state.fit = { status: "done", result };
+    let saved = await asOldFile(
+      await sessionFile(
+        state,
+        {
+          appVersion: "legacy",
+          apiVersion: null,
+          saved: "2026-11-20T00:00:00Z",
+        },
+        () => null,
+      ),
     );
     const file = new File([], "historical.json", { type: "application/json" });
     Object.defineProperty(file, "text", {
@@ -238,9 +268,20 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
             {
               id: "dpb_s_rho",
               parameters: [
-                { name: dormant ? "mass_ratio" : "m_eff" },
+                { name: "mass_ratio" },
                 { name: "band_gap" },
                 { name: "fermi_energy" },
+              ],
+            },
+          ],
+        },
+        {
+          id: "spb",
+          fit_modes: [
+            {
+              id: "spb_s",
+              parameters: [
+                { name: "fermi_energy", core_range: { default: 30 } },
               ],
             },
           ],
@@ -252,7 +293,7 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
         ? ({ core_version: "legacy" } as Schema<"HealthResponse">)
         : models,
     );
-    const migrate = vi.spyOn(apiClient, "POST");
+    const posts = answerPosts();
     const client = createQueryClient();
     client.setQueryData(modelsQuery.queryKey, models);
     render(
@@ -268,7 +309,12 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       useSessionStore.getState().selection.parameterization,
     ).toBeUndefined();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(migrate).not.toHaveBeenCalled();
+    expect(posts.mock.calls.map(([path]) => path)).not.toContain(
+      "/api/dpb/migrate",
+    );
+    expect(
+      screen.getByText(/chemical potential at 300 K, μ, with the same curves/),
+    ).toBeTruthy();
 
     if (dormant) {
       expect(useSessionStore.getState().parameters.dpb_s_rho).toBeUndefined();
@@ -276,10 +322,14 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       expect(useSessionStore.getState().held.dpb_s_rho).toBeUndefined();
       expect(useSessionStore.getState().fit).toEqual({
         status: "done",
-        result,
+        result: {
+          ...result,
+          parameters: { mu_300_k: 25 },
+          derived_mu_0_k: 30,
+        },
       });
       expect(useSessionStore.getState().parameters.spb_s).toEqual({
-        fermi_energy: 30,
+        mu_300_k: 25,
       });
       expect(useSessionStore.getState().selection.legacySource).toContain(
         variant === "values" ? '"m_eff":-3' : '"band2Degeneracy":3',
@@ -290,29 +340,27 @@ test.each(["legacy", "plain-spb", "values", "bounds-only", "settings-only"])(
       ).toBeTruthy();
     }
 
-    if (spb) {
-      const archive = useSessionStore.getState().selection.legacySource;
+    const archive = useSessionStore.getState().selection.legacySource;
 
-      if (!dormant) {
-        expect(archive).toBeUndefined();
-      }
-      for (let n = 0; n < 3; n++) {
-        const version = String(n);
-        saved = await sessionFile(
-          useSessionStore.getState(),
-          {
-            appVersion: version,
-            apiVersion: null,
-            saved: "2026-11-20T00:00:00Z",
-          },
-          () => null,
-        );
-        fireEvent.click(screen.getByRole("button", { name: "Open session" }));
-        await vi.waitFor(() =>
-          expect(useSessionStore.getState().restored?.appVersion).toBe(version),
-        );
-        expect(useSessionStore.getState().selection.legacySource).toBe(archive);
-      }
+    if (!dormant) {
+      expect(archive).toBeUndefined();
+    }
+    for (let n = 0; n < 3; n++) {
+      const version = String(n);
+      saved = await sessionFile(
+        useSessionStore.getState(),
+        {
+          appVersion: version,
+          apiVersion: null,
+          saved: "2026-11-20T00:00:00Z",
+        },
+        () => null,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+      await vi.waitFor(() =>
+        expect(useSessionStore.getState().restored?.appVersion).toBe(version),
+      );
+      expect(useSessionStore.getState().selection.legacySource).toBe(archive);
     }
     client.clear();
   },

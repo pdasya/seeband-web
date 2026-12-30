@@ -96,7 +96,7 @@ const Y_LIMITS: Record<Quantity | "conductivity", YLimit> = {
  * - L: 0–5 × 10⁻⁸ W·Ω/K², past the nondegenerate limit for ionized impurities, 4(k_B/e)² ≈ 2.97.
  * - |n|: up to 10²⁷ cm⁻³, past a metal's 10²³ with the heaviest mass the bounds allow; no lower end,
  *   as a minority band can lie decades below 10⁸ (the log axis keeps 7 decades below its top).
- * - μ: ±15 eV, past the widest exploration bounds of E_F and the band offsets. E(k) uses it only
+ * - μ: ±15 eV, past the widest exploration bounds of μ and the band offsets. E(k) uses it only
  *   until the server's energy window for the diagram arrives.
  * - S²σ: 0–10⁴ µW/(cm·K²), about 50 times the largest power factors reported (~200 µW/(cm·K²)).
  * - μ_H, μ_d and μ_w: up to 10⁶ cm²/(V·s), past the largest bulk mobilities measured (pure Ge
@@ -1116,7 +1116,7 @@ const compositionBandLabel = (
       );
 };
 
-/** E_F at 0 K, or for bands filled by μ at 300 K that μ. */
+/** μ at 300 K, or E_F at 0 K for bands filled by a fixed n − p. */
 const isLevelCurve = (name: string): boolean =>
   name.startsWith("fermi_energy") || name === "mu_300_k";
 
@@ -1156,7 +1156,7 @@ const diagramNotes = (
   return notes;
 };
 
-// The server's window keeps the bands and E_F in view (diagram_window.py); curves past it are cut.
+// The server's window keeps the bands and μ in view (diagram_window.py); curves past it are cut.
 const diagramYLimit = (
   diagram: Schema<"BandDiagramResponse"> | null,
   energy: EnergyDisplay,
@@ -1195,21 +1195,14 @@ const diagramCurves = (
   diagram: Schema<"BandDiagramResponse"> | null,
   state: DiagramState,
 ): ChartCurve[] =>
-  Object.entries(diagram?.curves ?? {})
-    .filter(
-      ([name]) =>
-        state.parameterization !== "explicit_fermi_v1" ||
-        !name.startsWith("fermi_energy_") ||
-        name === "fermi_energy_k",
-    )
-    .map(([name, values]) => ({
-      id: name,
-      label: diagramCurveLabel(name, state),
-      temperatureK: diagram?.wavevector_nm_inv ?? [],
-      values: energies(values, state.energy),
-      dashed: isLevelCurve(name),
-      ...curveColorOf(name),
-    }));
+  Object.entries(diagram?.curves ?? {}).map(([name, values]) => ({
+    id: name,
+    label: diagramCurveLabel(name, state),
+    temperatureK: diagram?.wavevector_nm_inv ?? [],
+    values: energies(values, state.energy),
+    dashed: isLevelCurve(name),
+    ...curveColorOf(name),
+  }));
 
 /** What a tab shows, from the answers and session. It calculates nothing but units. */
 const bandDiagramView = (

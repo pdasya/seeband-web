@@ -28,12 +28,20 @@ export const createQueryClient = (): QueryClient =>
     },
   });
 
+/** Every model filled by μ at 300 K, as the app shows and fits them. */
+export const FILLING = "chemical_potential" as const;
+
 export const modelsQuery = queryOptions({
   queryKey: ["models", "explicit_potential_v1"],
   queryFn: ({ signal }) =>
     unwrap(
       apiClient.GET("/api/models", {
-        params: { query: { parameterization: "explicit_potential_v1" } },
+        params: {
+          query: {
+            parameterization: "explicit_potential_v1",
+            filling: FILLING,
+          },
+        },
         signal,
       }),
     ),
@@ -52,7 +60,9 @@ export const compositionModelsQuery = queryOptions({
   queryFn: ({ signal }) =>
     unwrap(
       apiClient.GET("/api/models", {
-        params: { query: { parameterization: "band_composition_v1" } },
+        params: {
+          query: { parameterization: "band_composition_v1", filling: FILLING },
+        },
         signal,
       }),
     ),

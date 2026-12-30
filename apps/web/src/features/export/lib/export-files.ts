@@ -673,6 +673,31 @@ const parameterRecords = (
   });
 };
 
+/** μ at 0 K of a fit filled by μ at 300 K, as Results shows it. */
+const levelRecord = (
+  mode: Schema<"FitModeResponse">,
+  fit: FitState,
+): ParameterRecord[] => {
+  const level = fit.status === "done" ? fit.result.derived_mu_0_k : null;
+  const parameter = mode.parameters.find(({ name }) => name === "mu_300_k");
+
+  if (level == null || parameter === undefined) {
+    return [];
+  }
+  const units: Record<string, string | undefined> = text.units;
+
+  return [
+    {
+      name: "derived_mu_0_k",
+      symbol: fitText.levelSymbol,
+      meaning: fitText.levelMeaning,
+      unit: units[parameter.display_unit] ?? parameter.display_unit,
+      value: coreToDisplay(parameter, level),
+      status: text.status.derived,
+    },
+  ];
+};
+
 type DegeneracySelection = Pick<
   Selection,
   "scattering" | "band1Degeneracy" | "band2Degeneracy"
@@ -766,11 +791,13 @@ const parameterTable = (
   parameters: ParametersOfFile,
 ): string[] => {
   const { selection } = parameters;
-  const lines = parameterRecords(mode, parameters).map(
-    ({ symbol, meaning, unit, value, status }) =>
-      [text.parameter(symbol, meaning, unit), numberText(value), status].join(
-        "\t",
-      ),
+  const lines = [
+    ...parameterRecords(mode, parameters),
+    ...levelRecord(mode, parameters.fit),
+  ].map(({ symbol, meaning, unit, value, status }) =>
+    [text.parameter(symbol, meaning, unit), numberText(value), status].join(
+      "\t",
+    ),
   );
   const degeneracy = hasDegeneracy(mode)
     ? [
@@ -858,6 +885,7 @@ export const parametersCsv = ({
 }): string => {
   const records = [
     ...parameterRecords(mode, { selection, saved, fit, held }),
+    ...levelRecord(mode, fit),
     ...(hasDegeneracy(mode)
       ? [
           {
