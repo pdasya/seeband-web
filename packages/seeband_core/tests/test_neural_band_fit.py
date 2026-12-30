@@ -1,6 +1,7 @@
 """Explicit DPB nested fit with band 2 placed from the neural net's proposals."""
 
 import dataclasses
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -641,3 +642,60 @@ def test_the_curve_chi2_of_a_nested_fit_is_that_of_its_returned_curves():
         expected = float(np.sum(((curves[q].values - measured.values) / sigma) ** 2))
         assert engine.curve_chi2.by_quantity[q] == pytest.approx(expected, rel=1e-8, abs=1e-10)
     assert engine.curve_chi2.chi2 > 1.0
+
+
+def _two_valence_bands() -> FitRequest:
+    """S and ρ of one valence band, fitted with two and the site's default bounds of Δ and μ."""
+    bands = ExplicitBands("vb_vb", uses_chemical_potential=True)
+    level = {"mu_300_k": 300.0, "mass_ratio": 1.0}
+    truth = {k: v for k, v in TRUTH.items() if k != "fermi_energy"} | level
+    truth["band_offset_k"] = -2.0 * K_PER_EV
+    calc = CurveRequest(
+        "dpb_s_rho", truth, float(T[0]), float(T[-1]), len(T), "acPh", explicit_bands=bands
+    )
+    curves = registry.get("dpb").calculate(calc).curves
+    data = {q: Measurement(T, curves[CURVE_NAMES[q]]) for q in ("seebeck", "resistivity")}
+    bounds = {k: v for k, v in BOUNDS.items() if k != "fermi_energy"}
+    return FitRequest(
+        "dpb_s_rho",
+        data,
+        truth | {"band_offset_k": -1000.0},
+        bounds
+        | {
+            "mass_ratio": Bounds(0.1, 10.0),
+            "mu_300_k": Bounds(-2.0 * K_PER_EV, 2.0 * K_PER_EV),
+        },
+        "acPh",
+        explicit_bands=bands,
+        algorithm="fit-engine-v1",
+        band_parameters_from="nested",
+    )
+
+
+def test_a_layout_the_level_cannot_reach_is_tried_but_not_refined():
+    # With band 2 near 3 eV the holes are in it, and μ would have to be there too, past 2 eV.
+    request, updates = _two_valence_bands(), []
+    result = registry.get("dpb").fit(request, updates.append)
+    top = request.bounds["mu_300_k"].upper
+
+    def at_top(kind: str) -> list[bool]:
+        layouts = [u for u in updates if u.start.startswith(f"{kind} ")]
+        return [u.parameters["mu_300_k"] == pytest.approx(top, rel=1e-6) for u in layouts]
+
+    assert any(at_top("candidate"))
+    assert at_top("refining") and not any(at_top("refining"))
+    assert not result.diagnostics.engine.nested.band_2_kept
+    assert result.parameters["mu_300_k"] == pytest.approx(300.0, rel=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("mu_ev", "chi2", "unfillable"), [(2.0, 11.0, True), (2.0, 9.0, False), (1.9, 11.0, False)]
+)
+def test_only_a_level_on_its_bound_with_a_worse_fit_than_one_band_is_unfillable(
+    mu_ev, chi2, unfillable, monkeypatch
+):
+    request = _two_valence_bands()
+    search = SimpleNamespace(request=request, run=SimpleNamespace(level="mu_300_k"))
+    point = SimpleNamespace(parameters={"mu_300_k": mu_ev * K_PER_EV})
+    monkeypatch.setattr(neural, "grid_score", lambda _: chi2)
+    assert neural._unfillable(search, point, far_score=10.0) is unfillable
