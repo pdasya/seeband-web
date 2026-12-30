@@ -68,7 +68,8 @@ class FermiEnergyPoint(BandInputs):
         }
     )
 
-    requires_transport_fermi = False
+    requires_carriers = False
+    takes_fermi_energy = True
 
     fit_mode: str
     parameters: ParameterValues

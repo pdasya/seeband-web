@@ -174,7 +174,8 @@ def test_a_fit_recovers_the_offset_at_300_k_with_the_slope_held(client: TestClie
 
 def test_only_the_engine_fits_the_potential_at_300_k(client: TestClient) -> None:
     body = _fit(client, 0.0)
-    body = {k: v for k, v in body.items() if k not in ("algorithm", "starts", "seed")}
+    body = {k: v for k, v in body.items() if k not in ("starts", "seed")}
+    body["algorithm"] = "verified-sequential-v2"
     response = client.post("/api/fit", json=body)
     assert response.status_code == 422
     assert response.json()["details"][0]["code"] == "unsupported_algorithm"

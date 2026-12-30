@@ -15,6 +15,14 @@ import pool_functions
 import pytest
 import seeband_core
 from fastapi.testclient import TestClient
+from potential import (
+    VALENCE_AND_CONDUCTION,
+    bands,
+    curve_request,
+    description,
+    fit_mode,
+    start,
+)
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
 from seeband_api.domains.calc.schemas import CalcRequest, CalcResponse
@@ -26,20 +34,19 @@ from seeband_api.shared.errors import ApiError
 from seeband_api.shared.processes import PRELOADED
 from seeband_core.fit_quality import curve_rmse
 from seeband_core.model_catalog import registry
-from seeband_core.model_interface import CurveRequest, CurveResult, Measurement
-from seeband_core.model_scales import default_start
+from seeband_core.model_interface import CurveResult, Measurement
 
 MODES = [
-    (description.id, fit_mode.id, scattering)
-    for description in registry.descriptions()
+    (model.id, mode.id, scattering)
+    for model in registry.descriptions()
     # Band compositions need `bands`; test_three_band_api.py and test_kane_parabolic_api.py
     # cover them.
-    if description.id not in ("tpb", "kpb")
-    for fit_mode in description.fit_modes
-    if not fit_mode.disabled
-    for scattering in fit_mode.scattering or (None,)
+    if model.id not in ("tpb", "kpb")
+    for mode in description(model.id).fit_modes
+    if not mode.disabled
+    for scattering in mode.scattering or (None,)
 ]
-DPB_S_RHO_PARAMETERS = default_start(registry.get("dpb").describe().fit_mode("dpb_s_rho"))
+DPB_S_RHO_PARAMETERS = start("dpb", "dpb_s_rho")
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +56,7 @@ def client() -> Iterator[TestClient]:
 
 
 def _body(**changes: Any) -> dict[str, Any]:
-    return {
+    body = {
         "model": "dpb",
         "fit_mode": "dpb_s_rho",
         "scattering": "acPh",
@@ -57,7 +64,8 @@ def _body(**changes: Any) -> dict[str, Any]:
         "min_temperature_k": 100.0,
         "max_temperature_k": 500.0,
         "points": 11,
-    } | changes
+    }
+    return body | bands(changes.get("model", "dpb")) | changes
 
 
 def _details(response: Any) -> list[tuple[list[str | int], str]]:
@@ -86,7 +94,7 @@ def test_mixed_crossovers_required_only_for_mixed_transport(client: TestClient) 
 
 
 def test_grain_boundaries_need_their_parameters(client: TestClient) -> None:
-    spb = {"band_mass": 1.3, "fermi_energy": 150.0, "A": 6e4, "C": 0.5, "F": 1.0}
+    spb = {"band_mass": 1.3, "mu_300_k": 150.0, "A": 6e4, "C": 0.5, "F": 1.0}
     body = _body(model="spb", fit_mode="spb_s_rho", scattering="acPhGB", parameters=spb)
     missing = client.post("/api/calc", json=body)
     assert missing.status_code == 422
@@ -103,8 +111,10 @@ def test_curves_are_exactly_those_of_the_core(
     client: TestClient, model_id: str, fit_mode_id: str, scattering: str | None
 ) -> None:
     model = registry.get(model_id)
-    parameters = default_start(model.describe().fit_mode(fit_mode_id), scattering)
-    expected = model.calculate(CurveRequest(fit_mode_id, parameters, 50, 800, 50, scattering))
+    parameters = start(model_id, fit_mode_id, scattering)
+    expected = model.calculate(
+        curve_request(model_id, fit_mode_id, parameters, 50, 800, 50, scattering)
+    )
 
     response = client.post(
         "/api/calc",
@@ -116,7 +126,8 @@ def test_curves_are_exactly_those_of_the_core(
             "min_temperature_k": 50,
             "max_temperature_k": 800,
             "points": 50,
-        },
+        }
+        | bands(model_id),
     )
 
     assert response.status_code == 200
@@ -129,7 +140,7 @@ def test_curves_are_exactly_those_of_the_core(
             ["seebeck_v_per_k"],
             ["seebeck_v_per_k", "resistivity_ohm_m"],
             ["seebeck_v_per_k", "resistivity_ohm_m", "hall_m3_per_c"],
-        ][len(model.describe().fit_mode(fit_mode_id).quantities) - 1]
+        ][len(fit_mode(model_id, fit_mode_id).quantities) - 1]
     )
     for name, values in expected.curves.items():
         assert body["curves"][name] == values.tolist()
@@ -152,6 +163,7 @@ def test_rmse_is_that_of_the_core_on_the_grid_asked_for(client: TestClient) -> N
         measurements,  # type: ignore[arg-type]
         "acPh",
         points=30,
+        explicit_bands=VALENCE_AND_CONDUCTION,
     )
 
     response = client.post(
@@ -238,6 +250,7 @@ def test_rmse_grid_defaults_to_50_points(client: TestClient) -> None:
         {"seebeck": Measurement(np.array([150.0, 450.0]), np.array([1.0e-4, 1.5e-4]))},
         "acPh",
         points=50,
+        explicit_bands=VALENCE_AND_CONDUCTION,
     )
 
     response = client.post("/api/calc", json=_body(measurements=measurements))
@@ -248,7 +261,9 @@ def test_rmse_grid_defaults_to_50_points(client: TestClient) -> None:
 def test_both_degeneracies_reach_the_curve(client: TestClient) -> None:
     # Only their ratio matters in this mode, so band 1 changes the curve as well as band 2.
     expected = registry.get("dpb").calculate(
-        CurveRequest("dpb_s_rho", DPB_S_RHO_PARAMETERS, 100, 500, 11, "acPh", "measured", 2.0, 1.0)
+        curve_request(
+            "dpb", "dpb_s_rho", DPB_S_RHO_PARAMETERS, 100, 500, 11, "acPh", "measured", 2.0, 1.0
+        )
     )
 
     body = client.post("/api/calc", json=_body(band_1_degeneracy=2.0)).json()
@@ -291,8 +306,8 @@ def test_number_too_large_to_hold_is_refused(client: TestClient, field: str) -> 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"parameters": DPB_S_RHO_PARAMETERS | {"m_eff": True}},
-        {"parameters": DPB_S_RHO_PARAMETERS | {"m_eff": "1.5"}},
+        {"parameters": DPB_S_RHO_PARAMETERS | {"mass_ratio": True}},
+        {"parameters": DPB_S_RHO_PARAMETERS | {"mass_ratio": "1.5"}},
         {"min_temperature_k": "150"},
         {"points": "5"},
         {"points": 5.5},
@@ -349,6 +364,7 @@ def test_rmse_uses_the_scattering_and_degeneracies_asked_for(
         band_1,
         band_2,
         points=50,
+        explicit_bands=VALENCE_AND_CONDUCTION,
     )
 
     response = client.post(
@@ -366,7 +382,9 @@ def test_rmse_uses_the_scattering_and_degeneracies_asked_for(
 
 def test_degeneracies_reach_the_core(client: TestClient) -> None:
     expected = registry.get("dpb").calculate(
-        CurveRequest("dpb_s_rho", DPB_S_RHO_PARAMETERS, 100, 500, 11, "acPh", "measured", 1.0, 3.0)
+        curve_request(
+            "dpb", "dpb_s_rho", DPB_S_RHO_PARAMETERS, 100, 500, 11, "acPh", "measured", 1.0, 3.0
+        )
     )
 
     body = client.post("/api/calc", json=_body(band_2_degeneracy=3.0)).json()
@@ -375,20 +393,15 @@ def test_degeneracies_reach_the_core(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(("band_1", "band_2"), [(0.5, 1.0), (1.0, 2.5), (1.5, 0.25)])
-def test_fractional_degeneracies_reach_the_core(
+def test_fractional_valley_counts_are_refused(
     client: TestClient, band_1: float, band_2: float
 ) -> None:
-    expected = registry.get("dpb").calculate(
-        CurveRequest(
-            "dpb_s_rho", DPB_S_RHO_PARAMETERS, 100, 500, 11, "acPh", "measured", band_1, band_2
-        )
+    response = client.post(
+        "/api/calc", json=_body(band_1_degeneracy=band_1, band_2_degeneracy=band_2)
     )
 
-    body = client.post(
-        "/api/calc", json=_body(band_1_degeneracy=band_1, band_2_degeneracy=band_2)
-    ).json()
-
-    assert body["curves"]["seebeck_v_per_k"] == expected.curves["seebeck_v_per_k"].tolist()
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
 
 
 def test_points_default_to_the_model(client: TestClient) -> None:
@@ -419,7 +432,7 @@ def test_spb_large_reduced_potential_has_finite_seebeck_and_rmse(client: TestCli
         json={
             "model": "spb",
             "fit_mode": "spb_s",
-            "parameters": {"band_mass": 1.0, "fermi_energy": 1e6},
+            "parameters": {"band_mass": 1.0, "mu_300_k": 1e6},
             "min_temperature_k": 100,
             "max_temperature_k": 500,
             "points": 5,
@@ -436,90 +449,74 @@ def test_spb_large_reduced_potential_has_finite_seebeck_and_rmse(client: TestCli
     assert rmse["unit"] == "%"
 
 
-@pytest.mark.parametrize(
-    ("parameters", "reason"),
-    [
-        ({"band_mass": 0.0, "fermi_energy": 100.0}, "chemical_potential_zero_mass"),
-        ({"band_mass": 1.0, "fermi_energy": 0.0}, "chemical_potential_spb_fermi_energy"),
-        ({"band_mass": -1.0, "fermi_energy": 100.0}, "chemical_potential_spb_fermi_energy"),
-    ],
-)
-def test_spb_without_a_finite_chemical_potential_is_an_explicit_error(
-    client: TestClient, parameters: dict[str, float], reason: str
-) -> None:
+def test_spb_without_a_finite_chemical_potential_is_an_explicit_error(client: TestClient) -> None:
+    parameters = {"band_mass": 0.0, "mu_300_k": 100.0}
     response = client.post(
         "/api/calc",
         json=_body(model="spb", fit_mode="spb_s", scattering=None, parameters=parameters),
     )
     assert response.status_code == 422
     assert response.json()["code"] == "calculation_failed"
-    assert _details(response) == [(["body", "parameters"], reason)]
+    assert _details(response) == [(["body", "parameters"], "chemical_potential_zero_mass")]
 
 
-@pytest.mark.parametrize(("band_gap", "fermi_energy"), [(1000.0, 1000.0), (-100.0, 0.0)])
-def test_dpb_without_a_finite_chemical_potential_is_an_explicit_error(
-    client: TestClient, band_gap: float, fermi_energy: float
-) -> None:
-    response = client.post(
-        "/api/calc",
-        json=_body(
-            model="dpb",
-            fit_mode="dpb_s",
-            scattering=None,
-            parameters={"m_eff": -1.0, "band_gap": band_gap, "fermi_energy": fermi_energy},
+@pytest.mark.parametrize(
+    ("changes", "converter"),
+    [
+        (
+            {"model": "spb", "fit_mode": "spb_s", "scattering": None}
+            | {"parameters": {"band_mass": 1.0, "fermi_energy": 100.0}},
+            "/api/fermi-energy/convert",
         ),
-    )
+        (
+            {"model": "spb", "fit_mode": "spb_s", "scattering": None}
+            | {"parameters": {"band_mass": 1.0, "fermi_energy": 100.0, "mu_300_k": 100.0}},
+            "/api/fermi-energy/convert",
+        ),
+        ({"parameterization": "explicit_fermi_v1"}, "/api/fermi-energy/convert"),
+        (
+            {
+                "parameterization": "legacy_fermi",
+                "band_configuration": None,
+                "fit_mode": "dpb_s",
+                "parameters": {"m_eff": 1.0, "band_gap": 1000.0, "fermi_energy": -100.0},
+            },
+            "/api/dpb/migrate",
+        ),
+    ],
+)
+def test_a_fermi_energy_is_refused_and_the_answer_names_the_conversion(
+    client: TestClient, changes: dict[str, Any], converter: str
+) -> None:
+    response = client.post("/api/calc", json=_body(**changes))
 
     assert response.status_code == 422
-    assert response.json()["code"] == "calculation_failed"
-    assert _details(response) == [(["body", "parameters"], "chemical_potential_dpb_fermi_energy")]
+    assert response.json()["code"] == "invalid_calculation"
+    assert _details(response) == [(["body", "parameters", "fermi_energy"], "fermi_energy_input")]
+    assert f"POST {converter} " in response.json()["details"][0]["message"]
+
+
+def test_dpb_with_a_potential_needs_its_band_types(client: TestClient) -> None:
+    body = _body()
+    assert "mu_300_k" in body["parameters"]
+    del body["parameterization"], body["band_configuration"]
+
+    response = client.post("/api/calc", json=body)
+
+    assert response.status_code == 422
+    assert _details(response) == [(["body", "parameterization"], "missing_band_types")]
 
 
 def test_parameters_with_no_result_answer_a_clear_error(client: TestClient) -> None:
-    parameters = DPB_S_RHO_PARAMETERS | {"m_eff": 0.0}
+    parameters = start("spb", "spb_s_rho") | {"band_mass": 0.0}
 
-    response = client.post("/api/calc", json=_body(parameters=parameters))
+    response = client.post(
+        "/api/calc", json=_body(model="spb", fit_mode="spb_s_rho", parameters=parameters)
+    )
 
     assert response.status_code == 422
     assert response.json()["code"] == "calculation_failed"
     assert _details(response) == [(["body", "parameters"], "chemical_potential_zero_mass")]
-
-
-def test_uncertified_chemical_potential_retains_certified_temperature_points(
-    client: TestClient,
-) -> None:
-    response = client.post(
-        "/api/calc",
-        json=_body(
-            model="dpb",
-            fit_mode="dpb_s",
-            scattering=None,
-            parameters={"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": 0.0},
-            min_temperature_k=0.01,
-            max_temperature_k=0.03,
-            points=3,
-        ),
-    )
-
-    assert response.status_code == 200
-    answer = response.json()
-    expected = registry.get("dpb").calculate(
-        CurveRequest(
-            "dpb_s",
-            {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": 0.0},
-            0.03,
-            0.03,
-            1,
-        )
-    )
-    assert answer["curves"]["seebeck_v_per_k"][:2] == [None, None]
-    assert answer["curves"]["seebeck_v_per_k"][2] == expected.curves["seebeck_v_per_k"][0]
-    assert len(answer["issues"]) == 1
-    issue = answer["issues"][0]
-    assert issue["scope"] == "curve"
-    assert issue["quantity"] == "seebeck_v_per_k"
-    assert issue["code"] == "calculation_failed"
-    assert issue["temperature_k"] == pytest.approx([0.01, 0.02])
 
 
 def test_calc_openapi_adds_only_a_route_specific_chemical_potential_example() -> None:
@@ -538,7 +535,7 @@ def test_calc_openapi_adds_only_a_route_specific_chemical_potential_example() ->
 
 
 def test_hall_curve_without_a_density_root_fails_and_is_logged(client: TestClient) -> None:
-    fit_mode = registry.get("dpb").describe().fit_mode("dpb_s_rho_rh")
+    default = start("spb", "spb_s_rho_rh")
     logger = logging.getLogger("seeband_api")
     records: list[logging.LogRecord] = []
 
@@ -552,8 +549,9 @@ def test_hall_curve_without_a_density_root_fails_and_is_logged(client: TestClien
         response = client.post(
             "/api/calc",
             json=_body(
-                fit_mode="dpb_s_rho_rh",
-                parameters=default_start(fit_mode) | {"m_eff": 0.0},
+                model="spb",
+                fit_mode="spb_s_rho_rh",
+                parameters=default | {"band_mass": 0.0},
                 min_temperature_k=2.0,
                 max_temperature_k=300.0,
                 points=50,
@@ -571,22 +569,17 @@ def test_hall_curve_without_a_density_root_fails_and_is_logged(client: TestClien
     ]
 
 
-def test_complex_curve_is_refused_rather_than_cut_to_its_real_part(client: TestClient) -> None:
-    fit_mode = registry.get("dpb").describe().fit_mode("dpb_s_rho_rh")
-
-    response = client.post(
-        "/api/calc",
-        json=_body(fit_mode="dpb_s_rho_rh", parameters=default_start(fit_mode) | {"m1": -1.0}),
-    )
-
-    assert response.status_code == 422
-    assert response.json()["code"] == "calculation_failed"
-
-
 def test_zero_conductivity_leaves_a_null_resistivity_in_the_mode_without_hall_data(
     client: TestClient,
 ) -> None:
-    response = client.post("/api/calc", json=_body(parameters=DPB_S_RHO_PARAMETERS | {"A": 0.0}))
+    response = client.post(
+        "/api/calc",
+        json=_body(
+            model="spb",
+            fit_mode="spb_s_rho",
+            parameters=start("spb", "spb_s_rho") | {"A": 0.0},
+        ),
+    )
 
     assert response.status_code == 200
     curves = response.json()["curves"]
@@ -598,12 +591,11 @@ def test_zero_conductivity_leaves_a_null_resistivity_in_the_mode_without_hall_da
 def test_high_reduced_potential_returns_finite_measured_curves(
     client: TestClient, mode_id: str
 ) -> None:
-    fit_mode = registry.get("dpb").describe().fit_mode(mode_id)
     response = client.post(
         "/api/calc",
         json=_body(
             fit_mode=mode_id,
-            parameters=default_start(fit_mode) | {"fermi_energy": 3000.0},
+            parameters=start("dpb", mode_id) | {"mu_300_k": 3000.0},
             min_temperature_k=2.0,
             max_temperature_k=300.0,
             points=50,
@@ -617,7 +609,7 @@ def test_high_reduced_potential_returns_finite_measured_curves(
 
 
 def test_lone_surrogate_in_a_name_answers_in_the_error_format(client: TestClient) -> None:
-    content = json.dumps(_body()).replace('"m_eff"', '"\\ud800"')
+    content = json.dumps(_body()).replace('"mass_ratio"', '"\\ud800"')
 
     response = client.post(
         "/api/calc", content=content, headers={"content-type": "application/json"}
@@ -640,7 +632,7 @@ def test_spb_hall_mode_returns_finite_hall_curves(client: TestClient) -> None:
         json=_body(
             model="spb",
             fit_mode="spb_s_rho_rh",
-            parameters=default_start(registry.get("spb").describe().fit_mode("spb_s_rho_rh")),
+            parameters=start("spb", "spb_s_rho_rh"),
         ),
     )
 
@@ -661,17 +653,17 @@ def test_spb_hall_mode_returns_finite_hall_curves(client: TestClient) -> None:
             {
                 "fit_mode": "dpb_s",
                 "scattering": "unknown",
-                "parameters": {"m_eff": 1.0, "band_gap": 1.0, "fermi_energy": 1.0},
+                "parameters": start("dpb", "dpb_s"),
             },
             [(["body", "scattering"], "unknown_scattering")],
         ),
         (
-            {"parameters": {"m_eff": 1.0, "nope": 2.0}},
+            {"parameters": {"mass_ratio": 1.0, "mu_300_k": 1.0, "nope": 2.0}},
             [
                 *[
                     (["body", "parameters", name], "missing_parameter")
                     for name in DPB_S_RHO_PARAMETERS
-                    if name not in {"m_eff", "C", "D"}
+                    if name not in {"mass_ratio", "mu_300_k", "C", "D"}
                 ],
                 (["body", "parameters", "nope"], "unknown_parameter"),
             ],
@@ -693,14 +685,12 @@ def test_invalid_calculations_name_the_problem(
 
 
 def test_zero_hall_value_only_disables_its_rmse(client: TestClient) -> None:
-    fit_mode = registry.get("dpb").describe().fit_mode("dpb_s_rho_rh")
+    default = start("dpb", "dpb_s_rho_rh")
     measurements = {"hall": {"temperature_k": [150.0], "values": [0.0]}}
 
     response = client.post(
         "/api/calc",
-        json=_body(
-            fit_mode="dpb_s_rho_rh", parameters=default_start(fit_mode), measurements=measurements
-        ),
+        json=_body(fit_mode="dpb_s_rho_rh", parameters=default, measurements=measurements),
     )
 
     assert response.status_code == 200
@@ -716,7 +706,7 @@ def test_zero_hall_value_only_disables_its_rmse(client: TestClient) -> None:
 
 
 def test_degeneracy_is_refused_on_a_mode_without_one(client: TestClient) -> None:
-    fit_mode = registry.get("spb").describe().fit_mode("spb_s")
+    default = start("spb", "spb_s")
 
     response = client.post(
         "/api/calc",
@@ -724,7 +714,7 @@ def test_degeneracy_is_refused_on_a_mode_without_one(client: TestClient) -> None
             model="spb",
             fit_mode="spb_s",
             scattering=None,
-            parameters=default_start(fit_mode),
+            parameters=default,
             band_1_degeneracy=5.0,
         ),
     )
@@ -778,7 +768,7 @@ def test_invalid_requests_are_refused_before_any_calculation(
 @pytest.mark.parametrize(
     "template",
     [
-        '{{"model":"dpb","fit_mode":"dpb_s","parameters":{{"m_eff":{token}}},'
+        '{{"model":"dpb","fit_mode":"dpb_s","parameters":{{"mass_ratio":{token}}},'
         '"min_temperature_k":100,"max_temperature_k":500}}',
         '{{"model":"dpb","fit_mode":"dpb_s","parameters":{{}},'
         '"min_temperature_k":{token},"max_temperature_k":500}}',
@@ -807,7 +797,9 @@ def test_calls_keep_no_state(client: TestClient) -> None:
     client.post(
         "/api/calc",
         json=_body(
-            parameters=DPB_S_RHO_PARAMETERS | {"m_eff": 2.0}, measurements=measurements, points=7
+            parameters=DPB_S_RHO_PARAMETERS | {"mass_ratio": 2.0},
+            measurements=measurements,
+            points=7,
         ),
     )
 

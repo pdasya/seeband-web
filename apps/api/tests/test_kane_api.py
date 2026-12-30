@@ -11,11 +11,11 @@ from seeband_api.app.main import create_app
 from seeband_core.kane_model import SkbModel
 from seeband_core.model_interface import CurveRequest
 
-TRUE = {"band_mass": 0.22, "fermi_energy": 450.0, "kane_gap_ev": 0.18, "A": 26000.0}
+TRUE = {"band_mass": 0.22, "mu_300_k": 450.0, "kane_gap_ev": 0.18, "A": 26000.0}
 T = np.linspace(100.0, 800.0, 15)
 BOUNDS = {
     "band_mass": {"lower": -100, "upper": 100},
-    "fermi_energy": {"lower": -3000, "upper": 3000},
+    "mu_300_k": {"lower": -3000, "upper": 3000},
     "A": {"lower": 0.1, "upper": 1e7},
 }
 
@@ -101,7 +101,7 @@ def test_the_band_diagram_draws_the_kane_band(client: TestClient) -> None:
         json={"model": "skb", "fit_mode": "skb_s_rho_rh", "parameters": TRUE},
     )
     assert response.status_code == 200, response.text
-    assert set(response.json()["curves"]) == {"band_1_energy_k", "fermi_energy_k"}
+    assert set(response.json()["curves"]) == {"band_1_energy_k", "mu_300_k"}
 
 
 def test_a_fit_needs_the_engine(client: TestClient) -> None:
@@ -109,7 +109,7 @@ def test_a_fit_needs_the_engine(client: TestClient) -> None:
         "model": "skb",
         "fit_mode": "skb_s_rho_rh",
         "scattering": "acPh",
-        "start": TRUE | {"band_mass": 0.35, "fermi_energy": 250.0},
+        "start": TRUE | {"band_mass": 0.35, "mu_300_k": 250.0},
         "bounds": BOUNDS,
         "held": ["kane_gap_ev"],
         "measurements": measured(),
@@ -132,7 +132,7 @@ def test_a_fit_needs_the_engine(client: TestClient) -> None:
     assert result["algorithm"] == "fit-engine-v1"
     assert result["parameter_status"]["kane_gap_ev"] == "held"
     assert result["parameters"]["kane_gap_ev"] == TRUE["kane_gap_ev"]
-    for name in ("band_mass", "fermi_energy", "A"):
+    for name in ("band_mass", "mu_300_k", "A"):
         assert result["parameters"][name] == pytest.approx(TRUE[name], rel=1e-6), name
 
 

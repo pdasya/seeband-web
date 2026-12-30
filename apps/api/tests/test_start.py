@@ -32,20 +32,20 @@ def _body(seebeck: list[float], start: dict[str, float], **changes: object) -> d
         "scattering": "acPh",
         "algorithm": "fit-engine-v1",
         "start": start,
-        "bounds": {"fermi_energy": {"lower": -3000.0, "upper": 3000.0}},
+        "bounds": {"mu_300_k": {"lower": -3000.0, "upper": 3000.0}},
         "min_temperature_k": 300.0,
         "max_temperature_k": 700.0,
         "measurements": {"seebeck": {"temperature_k": T, "values": seebeck}},
     } | changes
 
 
-def _seebeck(band_mass: float, fermi_energy: float) -> list[float]:
+def _seebeck(band_mass: float, mu_300_k: float) -> list[float]:
     curves = (
         registry.get("spb")
         .calculate(
             CurveRequest(
                 "spb_s",
-                {"band_mass": band_mass, "fermi_energy": fermi_energy},
+                {"band_mass": band_mass, "mu_300_k": mu_300_k},
                 300.0,
                 700.0,
                 len(T),
@@ -60,14 +60,14 @@ def _seebeck(band_mass: float, fermi_energy: float) -> list[float]:
 def test_p_type_data_turn_the_default_n_type_start(client: TestClient) -> None:
     response = client.post(
         "/api/start",
-        json=_body(_seebeck(-1.01, -400.0), {"band_mass": 1.01, "fermi_energy": 100.0}),
+        json=_body(_seebeck(-1.01, -400.0), {"band_mass": 1.01, "mu_300_k": 100.0}),
     )
     assert response.status_code == 200
     answer = response.json()
     assert answer["carrier_type"] == "p"
     assert answer["carrier_type_from_s"] is True
     assert answer["values"]["band_mass"] < 0
-    assert answer["values"]["fermi_energy"] == pytest.approx(-400.0, rel=0.05)
+    assert answer["values"]["mu_300_k"] == pytest.approx(-400.0, rel=0.05)
     assert answer["source"] == "prefit"
 
 
@@ -77,7 +77,7 @@ def test_only_points_in_the_fit_range_count(client: TestClient) -> None:
     seebeck[-2:] = [abs(v) for v in seebeck[-2:]]
     response = client.post(
         "/api/start",
-        json=_body(seebeck, {"band_mass": -1.01, "fermi_energy": -100.0}, max_temperature_k=550.0),
+        json=_body(seebeck, {"band_mass": -1.01, "mu_300_k": -100.0}, max_temperature_k=550.0),
     )
     assert response.status_code == 200
     assert response.json()["carrier_type"] == "n"
@@ -92,7 +92,7 @@ def test_a_request_the_fit_refuses_is_refused(client: TestClient) -> None:
 
 def test_a_hall_sign_against_s_is_reported_and_left_as_it_is(client: TestClient) -> None:
     hall = {"temperature_k": T, "values": [1e-7 + 1e-9 * i for i in range(len(T))]}
-    body = _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0})
+    body = _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "mu_300_k": 100.0})
     answer = client.post("/api/start", json=body | {"hall_check": hall}).json()
     assert answer["carrier_type"] == "n"
     assert answer["hall_sign_conflict"] is True
@@ -126,7 +126,7 @@ def test_a_start_counts_as_a_fit_of_its_client_without_waiting_for_its_fits(
     monkeypatch.setattr(runner, "submit", recorded)
     response = client.post(
         "/api/start",
-        json=_body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0}),
+        json=_body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "mu_300_k": 100.0}),
     )
 
     assert response.status_code == 200, response.text
@@ -137,7 +137,7 @@ def test_a_start_whose_client_has_gone_ends_its_process(monkeypatch: pytest.Monk
     monkeypatch.setattr(fit_service, "run_start", fit_functions.hang_with_arguments)
     runner = FitRunner(1, 0, 30.0, max_per_client=1)
     body = StartRequest.model_validate(
-        _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "fermi_energy": 100.0})
+        _body(_seebeck(1.01, 400.0), {"band_mass": 1.01, "mu_300_k": 100.0})
     )
 
     async def gone() -> bool:

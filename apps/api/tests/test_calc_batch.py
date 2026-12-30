@@ -30,10 +30,9 @@ _COMPOSITION = {"parameterization": "band_composition_v1"}
 SETUPS: dict[str, tuple[str, dict[str, Any]]] = {
     "spb": ("spb", {}),
     "skb": ("skb", {}),
-    "dpb": ("dpb", {}),
-    "dpb_explicit_fermi": (
+    "dpb": (
         "dpb",
-        {"parameterization": "explicit_fermi_v1", "band_configuration": "vb_cb"},
+        {"parameterization": "explicit_potential_v1", "band_configuration": "vb_cb"},
     ),
     "dpb_explicit_density": (
         "dpb",
@@ -42,10 +41,6 @@ SETUPS: dict[str, tuple[str, dict[str, Any]]] = {
             "band_configuration": "vb_cb",
             "net_electron_density_per_m3": -1.0e26,
         },
-    ),
-    "dpb_explicit_potential": (
-        "dpb",
-        {"parameterization": "explicit_potential_v1", "band_configuration": "vb_cb"},
     ),
     "dpb_explicit_slope": (
         "dpb",
@@ -96,7 +91,10 @@ def models(client: TestClient) -> dict[str, dict[str, Any]]:
     found = {}
     for setup, (model, inputs) in SETUPS.items():
         parameterization = inputs.get("parameterization", "legacy_fermi")
-        response = client.get("/api/models", params={"parameterization": parameterization})
+        response = client.get(
+            "/api/models",
+            params={"parameterization": parameterization, "filling": "chemical_potential"},
+        )
         found[setup] = next(m for m in response.json()["models"] if m["id"] == model)
     return found
 
@@ -187,7 +185,7 @@ def test_every_kind_is_that_of_its_own_request(
 def test_a_wide_grid_is_that_of_its_own_request(
     client: TestClient, models: dict[str, dict[str, Any]]
 ) -> None:
-    inputs = _inputs(models, "dpb_explicit_fermi", "dpb_s_rho_rh", "acPh") | {"points": 400}
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh") | {"points": 400}
 
     _same_as_single(client, inputs, list(ALL_CURVE_KINDS))
 
@@ -240,6 +238,18 @@ def test_a_whole_request_error_refuses_the_batch_as_it_would_each_kind(
 
     assert batch.status_code == single.status_code == 422
     assert batch.json() == single.json()
+
+
+def test_a_batch_refuses_a_fermi_energy(
+    client: TestClient, models: dict[str, dict[str, Any]]
+) -> None:
+    inputs = _inputs(models, "spb", "spb_s", "acPh")
+    inputs["parameters"] = {"band_mass": 1.0, "fermi_energy": 100.0}
+
+    answer = client.post("/api/calc/batch", json=inputs | {"kinds": ["measured"]})
+
+    assert answer.status_code == 422
+    assert [item["code"] for item in answer.json()["details"]] == ["fermi_energy_input"]
 
 
 @pytest.mark.parametrize(
@@ -433,6 +443,7 @@ def test_kinds_not_started_in_time_answer_504_and_the_finished_ones_stay(
             points=body.points or model.describe().default_curve_points,
             scattering=body.scattering,
             kind=kind,
+            explicit_bands=body.explicit_settings(),
         )
         for kind in body.kinds
     ]
@@ -493,7 +504,7 @@ def test_a_batch_runs_at_most_twice_as_long_as_one_request(
 def test_every_kind_at_the_most_points_is_that_of_its_own_request(
     client: TestClient, models: dict[str, dict[str, Any]]
 ) -> None:
-    inputs = _inputs(models, "dpb_explicit_fermi", "dpb_s_rho_rh", "acPh") | {"points": MAX_POINTS}
+    inputs = _inputs(models, "dpb", "dpb_s_rho_rh", "acPh") | {"points": MAX_POINTS}
 
     items = _same_as_single(client, inputs, list(ALL_CURVE_KINDS))
 

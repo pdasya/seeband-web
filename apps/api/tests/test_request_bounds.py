@@ -94,8 +94,8 @@ def test_a_dict_with_too_many_entries_is_refused_before_its_values(client: TestC
     parameters = {f"p{index}": "x" for index in range(60_000)}
     content = json.dumps(
         {
-            "model": "dpb",
-            "fit_mode": "dpb_s",
+            "model": "spb",
+            "fit_mode": "spb_s",
             "parameters": parameters,
             "min_temperature_k": 50,
             "max_temperature_k": 800,
@@ -128,8 +128,8 @@ def test_validation_details_stop_at_50_and_count_the_rest(client: TestClient) ->
     response = client.post(
         "/api/calc",
         json={
-            "model": "dpb",
-            "fit_mode": "dpb_s",
+            "model": "spb",
+            "fit_mode": "spb_s",
             "parameters": parameters,
             "min_temperature_k": 50,
             "max_temperature_k": 800,
@@ -148,8 +148,8 @@ def test_route_details_stop_at_50_too(client: TestClient) -> None:
     response = client.post(
         "/api/calc",
         json={
-            "model": "dpb",
-            "fit_mode": "dpb_s",
+            "model": "spb",
+            "fit_mode": "spb_s",
             "parameters": parameters,
             "min_temperature_k": 50,
             "max_temperature_k": 800,

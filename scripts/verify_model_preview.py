@@ -6,9 +6,16 @@ import sys
 from math import isfinite
 from urllib.request import Request, urlopen
 
+MODELS = "/api/models?filling=chemical_potential&parameterization=explicit_potential_v1"
+DPB_BANDS = {
+    "parameterization": "explicit_potential_v1",
+    "band_configuration": "vb_cb",
+    "band_1_degeneracy": 1,
+    "band_2_degeneracy": 1,
+}
 CURVE = {"seebeck": "seebeck_v_per_k", "resistivity": "resistivity_ohm_m", "hall": "hall_m3_per_c"}
 # Nonzero SPB values, so that negating both flips the carrier type whatever the defaults are.
-SPB_START = {"fermi_energy": 150.0, "band_mass": 1.2}
+SPB_START = {"mu_300_k": 150.0, "band_mass": 1.2}
 
 
 def check(condition: bool, context: object) -> None:
@@ -25,14 +32,15 @@ def verify(base_url: str) -> None:
             return json.load(response)
 
     count = 0
-    for model in call("/api/models")["models"]:
+    for model in call(MODELS)["models"]:
         if model["id"] not in ("spb", "dpb"):
             continue
         for mode in model["fit_modes"]:
             if mode["disabled"]:
                 continue
             for law in mode["scattering"]:
-                parameters = {p["name"]: p["core_range"]["default"] for p in mode["parameters"]}
+                described = mode["parameters"] + mode["parameter_overrides"].get(law, [])
+                parameters = {p["name"]: p["core_range"]["default"] for p in described}
                 if model["id"] == "spb":
                     parameters |= SPB_START
                 body = dict(
@@ -44,13 +52,15 @@ def verify(base_url: str) -> None:
                     points=7,
                     parameters=parameters,
                 )
+                if model["id"] == "dpb":
+                    body |= DPB_BANDS
                 first = call("/api/calc", body)
                 changed = dict(parameters)
                 if model["id"] == "spb":
-                    changed["fermi_energy"] *= -1
+                    changed["mu_300_k"] *= -1
                     changed["band_mass"] *= -1
                 else:
-                    changed["m_eff"] *= 2
+                    changed["mass_ratio"] *= 2
                 body = body | {"parameters": changed}
                 updated = call("/api/calc", body)
                 keys = {CURVE[q] for q in mode["quantities"]}

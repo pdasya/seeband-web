@@ -17,18 +17,18 @@ def client() -> Iterator[TestClient]:
 
 
 def _body(fit_mode: str, **changes: Any) -> dict[str, Any]:
-    mode = explicit_dpb_description(True).fit_mode(fit_mode)
+    mode = explicit_dpb_description(chemical_potential=True).fit_mode(fit_mode)
     parameters = default_start(mode) | {
         "m1": 1.0,
         "mass_ratio": 2.0,
         "band_offset_k": 2500.0,
-        "fermi_energy": -200.0,
+        "mu_300_k": -100.0,
     }
     return {
         "model": "dpb",
         "fit_mode": fit_mode,
         "scattering": "acPh",
-        "parameterization": "explicit_fermi_v1",
+        "parameterization": "explicit_potential_v1",
         "band_configuration": "vb_cb",
         "carrier_type": "p",
         "band_1_degeneracy": 1,
@@ -57,17 +57,17 @@ def test_a_hall_mode_gives_s_sigma_n_h_the_spb_curve_and_the_data_point(
     assert answer["temperature_k"] == 300.0
     curves = answer["curves"]
     assert set(curves) == {
-        "fermi_energy_k",
+        "net_electron_density_per_m3",
         "seebeck_v_per_k",
         "electrical_conductivity_s_per_m",
         "hall_concentration_per_cm3",
     }
     # One grid for all; repeats of the intrinsic state inside the gap are left out.
     assert len({len(values) for values in curves.values()}) == 1
-    assert 10 < len(curves["fermi_energy_k"]) <= 31
-    # The swept E_F runs upwards, from holes (S > 0) to electrons (S < 0).
-    energies = curves["fermi_energy_k"]
-    assert energies == sorted(energies)
+    assert 10 < len(curves["net_electron_density_per_m3"]) <= 31
+    # The swept n − p runs upwards, from holes (S > 0) to electrons (S < 0).
+    densities = curves["net_electron_density_per_m3"]
+    assert densities == sorted(densities)
     seebeck = [s for s in curves["seebeck_v_per_k"] if s is not None]
     assert seebeck[0] > 0 > seebeck[-1]
     assert set(answer["spb"]) >= {"spb_seebeck_v_per_k", "spb_hall_concentration_per_cm3"}
@@ -86,7 +86,7 @@ def test_modes_without_r_h_or_rho_leave_their_curves_out(client: TestClient) -> 
     assert "electrical_conductivity_s_per_m" in rho["curves"]
     assert rho["point"] is None
     seebeck = client.post("/api/doping-sweep", json=_body("dpb_s")).json()
-    assert set(seebeck["curves"]) == {"fermi_energy_k", "seebeck_v_per_k"}
+    assert set(seebeck["curves"]) == {"net_electron_density_per_m3", "seebeck_v_per_k"}
 
 
 @pytest.mark.parametrize(
@@ -96,3 +96,23 @@ def test_modes_without_r_h_or_rho_leave_their_curves_out(client: TestClient) -> 
 def test_bad_requests_are_refused(client: TestClient, change: dict[str, Any]) -> None:
     response = client.post("/api/doping-sweep", json=_body("dpb_s_rho", **change))
     assert response.status_code == 422
+
+
+def test_a_model_other_than_dpb_is_swept_along_the_zero_kelvin_level(client: TestClient) -> None:
+    body = {
+        "model": "spb",
+        "fit_mode": "spb_s",
+        "scattering": "acPh",
+        "parameters": {"band_mass": -1.0, "mu_300_k": -100.0},
+        "temperature_k": 300.0,
+        "points": 31,
+    }
+    response = client.post("/api/doping-sweep", json=body)
+
+    assert response.status_code == 200, response.text
+    curves = response.json()["curves"]
+    assert set(curves) == {"fermi_energy_k", "seebeck_v_per_k"}
+    levels = curves["fermi_energy_k"]
+    assert levels == sorted(levels) and levels[-1] < 0
+    # Deeper in the valence band S falls.
+    assert curves["seebeck_v_per_k"] == sorted(curves["seebeck_v_per_k"])

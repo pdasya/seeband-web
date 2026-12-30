@@ -270,7 +270,7 @@ export interface components {
          *
          *     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
          *     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-         *     `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
+         *     `band_offset_slope_ev_per_k` is left out for a model other than DPB.
          *     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
          *     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
          *     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -313,7 +313,7 @@ export interface components {
          *       "model": "spb",
          *       "parameters": {
          *         "band_mass": 1.01,
-         *         "fermi_energy": 100
+         *         "mu_300_k": 100
          *       }
          *     }
          */
@@ -374,7 +374,7 @@ export interface components {
          *           0,
          *           1751.01016
          *         ],
-         *         "fermi_energy_k": [
+         *         "mu_300_k": [
          *           100,
          *           100,
          *           100
@@ -473,6 +473,9 @@ export interface components {
          *     share the solve of the chemical potential, as the parts of one curve do. `measurements` give an
          *     RMSE to the `measured` kind, and any other kind is refused with them, as `POST /api/calc` would.
          * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
+         *       "band_configuration": "vb_cb",
          *       "fit_mode": "dpb_s_rho",
          *       "kinds": [
          *         "measured",
@@ -495,14 +498,16 @@ export interface components {
          *       },
          *       "min_temperature_k": 100,
          *       "model": "dpb",
+         *       "parameterization": "explicit_potential_v1",
          *       "parameters": {
          *         "A": 40000,
          *         "B": 1,
          *         "F": 1000,
          *         "G": 1,
-         *         "band_gap": 1000,
-         *         "fermi_energy": -100,
-         *         "m_eff": 1.01
+         *         "band_offset_k": 1000,
+         *         "m1": 1,
+         *         "mass_ratio": 1.01,
+         *         "mu_300_k": 372.6
          *       },
          *       "points": 5,
          *       "scattering": "acPh"
@@ -582,18 +587,18 @@ export interface components {
          *             "core_version": "0.5.0",
          *             "curves": {
          *               "resistivity_ohm_m": [
-         *                 0.000036627,
-         *                 0.000084229,
-         *                 0.000067638,
-         *                 0.000049129,
-         *                 0.000039895
+         *                 0.000037045,
+         *                 0.000084962,
+         *                 0.000067745,
+         *                 0.000049145,
+         *                 0.000039899
          *               ],
          *               "seebeck_v_per_k": [
-         *                 0.00020573,
-         *                 0.00022818,
-         *                 0.000088928,
-         *                 0.000037589,
-         *                 0.000020745
+         *                 0.0002067,
+         *                 0.00022794,
+         *                 0.000088044,
+         *                 0.000037177,
+         *                 0.000020525
          *               ]
          *             },
          *             "known_issues": [],
@@ -612,7 +617,7 @@ export interface components {
          *             "rmse": {
          *               "seebeck": {
          *                 "unit": "%",
-         *                 "value": 2.799
+         *                 "value": 2.757
          *               }
          *             },
          *             "temperature_k": [
@@ -682,6 +687,9 @@ export interface components {
          *     the `measured` kind, because the known issues of a response are those of its curves, and an RMSE
          *     of other curves would not carry its own.
          * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
+         *       "band_configuration": "vb_cb",
          *       "fit_mode": "dpb_s_rho",
          *       "max_temperature_k": 500,
          *       "measurements": {
@@ -700,14 +708,16 @@ export interface components {
          *       },
          *       "min_temperature_k": 100,
          *       "model": "dpb",
+         *       "parameterization": "explicit_potential_v1",
          *       "parameters": {
          *         "A": 40000,
          *         "B": 1,
          *         "F": 1000,
          *         "G": 1,
-         *         "band_gap": 1000,
-         *         "fermi_energy": -100,
-         *         "m_eff": 1.01
+         *         "band_offset_k": 1000,
+         *         "m1": 1,
+         *         "mass_ratio": 1.01,
+         *         "mu_300_k": 372.6
          *       },
          *       "points": 5,
          *       "scattering": "acPh"
@@ -796,18 +806,18 @@ export interface components {
          *       "core_version": "0.5.0",
          *       "curves": {
          *         "resistivity_ohm_m": [
-         *           0.000036627,
-         *           0.000084229,
-         *           0.000067638,
-         *           0.000049129,
-         *           0.000039895
+         *           0.000037045,
+         *           0.000084962,
+         *           0.000067745,
+         *           0.000049145,
+         *           0.000039899
          *         ],
          *         "seebeck_v_per_k": [
-         *           0.00020573,
-         *           0.00022818,
-         *           0.000088928,
-         *           0.000037589,
-         *           0.000020745
+         *           0.0002067,
+         *           0.00022794,
+         *           0.000088044,
+         *           0.000037177,
+         *           0.000020525
          *         ]
          *       },
          *       "known_issues": [],
@@ -826,7 +836,7 @@ export interface components {
          *       "rmse": {
          *         "seebeck": {
          *           "unit": "%",
-         *           "value": 2.799
+         *           "value": 2.757
          *         }
          *       },
          *       "temperature_k": [
@@ -1056,7 +1066,8 @@ export interface components {
          *     A client must say so, by showing `message_key` through i18n wherever the data appear.
          *     `known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and
          *     `scattering` say what generated them. `true_parameters` holds values of that model, in core
-         *     units, and its other parameters were at the defaults of `GET /api/models`.
+         *     units, and its other parameters were at the defaults of `GET /api/models`. They are a historical
+         *     DPB point filled by E_F: `POST /api/dpb/migrate` turns it into one that `POST /api/calc` takes.
          */
         DemoResponse: {
             /** Headers */
@@ -1119,27 +1130,28 @@ export interface components {
          * @description The model at one temperature as in `POST /api/calc`, with the doping swept.
          *
          *     `parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K
-         *     Fermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed
-         *     density or by the chemical potential at 300 K their net electron density, on a grid the core
-         *     chooses.
+         *     Fermi energy, or for DPB the net electron density, on a grid the core chooses.
          *     `measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between
          *     the nearest measured temperatures.
          * @example {
+         *       "band_1_degeneracy": 1,
+         *       "band_2_degeneracy": 1,
          *       "band_configuration": "vb_cb",
          *       "carrier_type": "p",
          *       "fit_mode": "dpb_s_rho_rh",
          *       "model": "dpb",
-         *       "parameterization": "explicit_fermi_v1",
+         *       "parameterization": "explicit_potential_v1",
          *       "parameters": {
          *         "A": 44000,
          *         "B": 10,
          *         "F": 1000,
          *         "G": 1,
          *         "band_offset_k": 1160,
-         *         "fermi_energy": -190,
          *         "m1": 1.25,
-         *         "mass_ratio": 4
+         *         "mass_ratio": 4,
+         *         "mu_300_k": 88.87
          *       },
+         *       "points": 31,
          *       "scattering": "acPh",
          *       "temperature_k": 300
          *     }
@@ -1215,24 +1227,24 @@ export interface components {
          *       "core_version": "0.4.2",
          *       "curves": {
          *         "electrical_conductivity_s_per_m": [
-         *           210000,
-         *           44000,
-         *           170
-         *         ],
-         *         "fermi_energy_k": [
-         *           -1200,
-         *           -300,
-         *           -0.3
+         *           64100,
+         *           32800,
+         *           21000
          *         ],
          *         "hall_concentration_per_cm3": [
-         *           200000000000000000000,
-         *           25000000000000000000,
-         *           26000000000000000
+         *           57500000000000000000,
+         *           28100000000000000000,
+         *           22800000000000000000
+         *         ],
+         *         "net_electron_density_per_m3": [
+         *           -5.98e+25,
+         *           -2.1e+25,
+         *           0
          *         ],
          *         "seebeck_v_per_k": [
-         *           0.000032,
-         *           0.00011,
-         *           0.00091
+         *           0.000135,
+         *           0.000155,
+         *           0.000089
          *         ]
          *       },
          *       "point": {
@@ -1242,19 +1254,19 @@ export interface components {
          *       },
          *       "spb": {
          *         "spb_electrical_conductivity_s_per_m": [
-         *           40,
-         *           44000,
-         *           2000000
+         *           1.34,
+         *           6.63,
+         *           49
          *         ],
          *         "spb_hall_concentration_per_cm3": [
-         *           6000000000000000,
-         *           25000000000000000000,
-         *           4e+21
+         *           906000000000000,
+         *           4490000000000000,
+         *           33100000000000000
          *         ],
          *         "spb_seebeck_v_per_k": [
-         *           0.001,
-         *           0.00011,
-         *           0.000014
+         *           0.00107,
+         *           0.000931,
+         *           0.000758
          *         ]
          *       },
          *       "spb_band": 1,
@@ -1601,11 +1613,8 @@ export interface components {
          *     `held` names fitted parameters to keep at their start values: the fit finds only the others.
          *     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
          *
-         *     SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
-         *     DPB with the first only, and DPB filled by the chemical potential at 300 K
-         *     (`explicit_potential_v1`) with `fit-engine-v1` only, as is every
-         *     model filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with
-         *     `fit-engine-v1` only. The engine solves one bounded
+         *     Every model fits with `fit-engine-v1`, the default. Explicit DPB with a fixed n − p also takes
+         *     `verified-sequential-v2`, which does not fit `mu_300_k`. The engine solves one bounded
          *     least-squares problem over every quantity of the mode, each residual divided by the stated error
          *     of its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of
          *     the model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest
@@ -1623,10 +1632,11 @@ export interface components {
          *     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +
          *     ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
          *     parameters with every band scattering alike, and their statuses, errors and profiles come from
-         *     that step; then all quantities set the rest with those held. The band parameters are E_F (SPB),
-         *     m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the
-         *     band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
-         *     E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
+         *     that step; then all quantities set the rest with those held. The band parameters are the filling
+         *     (SPB), m₂/m₁, the band offset and the filling (explicit DPB, with B = G = 1 and C = D in the S
+         *     step), the filling, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), the
+         *     filling and the Kane gap (SKB), and the filling, the offset, the mass ratio
+         *     and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
          *     impurities keep the start's weights, held weights keep their value, and where the bounds exclude
          *     an equal weight the S step takes the nearest allowed one. Band masses that only
          *     set n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1
@@ -1637,26 +1647,27 @@ export interface components {
          *     offsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the
          *     band that is not the anchor (the band of the majority type), with E_K as requested
          *     (`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With
-         *     E_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,
-         *     and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left
-         *     to fit, `joint`. `joint`, the default, fits every quantity at once,
-         *     and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms
+         *     the filling held it searches no layouts, as they would move it: it fits and streams as
+         *     `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band
+         *     parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
+         *     and is the only choice for other fits (S-only, other algorithms). Other algorithms
          *     take none of these but `measured_points`.
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
+         *       "band_configuration": "vb_cb",
          *       "bounds": {
-         *         "band_gap": {
+         *         "band_offset_k": {
          *           "lower": 0,
          *           "upper": 4000
          *         },
-         *         "fermi_energy": {
-         *           "lower": -3000,
-         *           "upper": 3000
+         *         "mass_ratio": {
+         *           "lower": 0.1,
+         *           "upper": 10
          *         },
-         *         "m_eff": {
-         *           "lower": -3,
-         *           "upper": 3
+         *         "mu_300_k": {
+         *           "lower": -23209,
+         *           "upper": 23209
          *         }
          *       },
          *       "fit_mode": "dpb_s",
@@ -1681,10 +1692,12 @@ export interface components {
          *       },
          *       "min_temperature_k": 100,
          *       "model": "dpb",
+         *       "parameterization": "explicit_potential_v1",
          *       "start": {
-         *         "band_gap": 1000,
-         *         "fermi_energy": -100,
-         *         "m_eff": 1.01
+         *         "band_offset_k": 1000,
+         *         "m1": 1,
+         *         "mass_ratio": 1.01,
+         *         "mu_300_k": 372.6
          *       }
          *     }
          */
@@ -1743,7 +1756,7 @@ export interface components {
             };
             /**
              * Algorithm
-             * @default verified-sequential-v2
+             * @default fit-engine-v1
              * @enum {string}
              */
             algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
@@ -1944,10 +1957,10 @@ export interface components {
          *     `stalled` is a usable endpoint that did not converge. `iteration_limit`
          *     is not a converged result. `not_determined` comes only from `fit-engine-v1`: the
          *     solver converged, but a parameter is not determined (a flat direction near the result, a
-         *     relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a
-         *     gap), with message "Parameters not uniquely determined". `budget_reached`, also only from
-         *     `fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns
-         *     the start values, with fixed text in `message`.
+         *     relative error above 100 %, or another minimum within Δχ² that
+         *     puts it elsewhere), with message "Parameters not uniquely determined".
+         *     `budget_reached`, also only from `fit-engine-v1`, returns the best point reached when the
+         *     time budget ran out. `failed` returns the start values, with fixed text in `message`.
          *     `iterations` is left out for a single-pass mode. A value that is not finite is null.
          *
          *     `parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as
@@ -1977,20 +1990,23 @@ export interface components {
          *
          *     `accepted` holds the bounds and valley multiplicities the request accepted.
          * @example {
+         *       "algorithm": "fit-engine-v1",
          *       "at_bounds": [],
          *       "core_version": "0.5.0",
          *       "held": [],
          *       "known_issues": [],
          *       "parameter_errors": {},
          *       "parameter_status": {
-         *         "band_gap": "estimated",
-         *         "fermi_energy": "estimated",
-         *         "m_eff": "estimated"
+         *         "band_offset_k": "estimated",
+         *         "m1": "fixed",
+         *         "mass_ratio": "estimated",
+         *         "mu_300_k": "estimated"
          *       },
          *       "parameters": {
-         *         "band_gap": 910,
-         *         "fermi_energy": -35,
-         *         "m_eff": 0.57
+         *         "band_offset_k": 910,
+         *         "m1": 1,
+         *         "mass_ratio": 0.57,
+         *         "mu_300_k": 554.6
          *       },
          *       "status": "converged",
          *       "uncertainty": "not_assessed"
@@ -2053,7 +2069,7 @@ export interface components {
             };
             /**
              * Derived Mu 0 K
-             * @description The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit, one with a slope of the band offset, and one whose input was E_F.
+             * @description The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, in K from the edge of band 1: E_F, or the middle of the gap where n = p. Left out of a failed fit and one with a slope of the band offset.
              */
             derived_mu_0_k?: number | null;
         };
@@ -2094,7 +2110,8 @@ export interface components {
          *     `start_values` holds what to use, by the parameter names of `GET /api/models`, in core units as
          *     in `core_range`: `m_eff` is dimensionless, `band_gap` and `fermi_energy` are in K. They are
          *     rounded and limited as the desktop's sliders do, so they lie in `core_range` of every mode of
-         *     the model. Other parameters keep their values. With the warning `m_eff_rounds_to_zero`, `m_eff`
+         *     the model. Other parameters keep their values. Those of DPB are a historical point filled by
+         *     E_F, which `POST /api/dpb/migrate` converts. With the warning `m_eff_rounds_to_zero`, `m_eff`
          *     is 0, which has no curve, and a fit from it fails, so a client should not use it as it is.
          */
         GuessFound: {
@@ -2941,18 +2958,19 @@ export interface components {
          * @example {
          *       "band_1_degeneracy": 1,
          *       "band_2_degeneracy": 1,
+         *       "band_configuration": "vb_cb",
          *       "bounds": {
-         *         "band_gap": {
+         *         "band_offset_k": {
          *           "lower": 0,
          *           "upper": 4000
          *         },
-         *         "fermi_energy": {
-         *           "lower": -3000,
-         *           "upper": 3000
+         *         "mass_ratio": {
+         *           "lower": 0.1,
+         *           "upper": 10
          *         },
-         *         "m_eff": {
-         *           "lower": -3,
-         *           "upper": 3
+         *         "mu_300_k": {
+         *           "lower": -23209,
+         *           "upper": 23209
          *         }
          *       },
          *       "fit_mode": "dpb_s",
@@ -2977,10 +2995,12 @@ export interface components {
          *       },
          *       "min_temperature_k": 100,
          *       "model": "dpb",
+         *       "parameterization": "explicit_potential_v1",
          *       "start": {
-         *         "band_gap": 1000,
-         *         "fermi_energy": -100,
-         *         "m_eff": 1.01
+         *         "band_offset_k": 1000,
+         *         "m1": 1,
+         *         "mass_ratio": 1.01,
+         *         "mu_300_k": 372.6
          *       }
          *     }
          */
@@ -3039,7 +3059,7 @@ export interface components {
             };
             /**
              * Algorithm
-             * @default verified-sequential-v2
+             * @default fit-engine-v1
              * @enum {string}
              */
             algorithm?: "verified-sequential-v2" | "joint-least-squares-v1" | "fit-engine-v1";
@@ -3093,7 +3113,7 @@ export interface components {
          *       "source": "prefit",
          *       "values": {
          *         "band_mass": -1.01,
-         *         "fermi_energy": -420
+         *         "mu_300_k": -196
          *       }
          *     }
          */

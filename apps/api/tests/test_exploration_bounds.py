@@ -6,12 +6,11 @@ from typing import Any
 import pytest
 from accepted_fit import accepted
 from fastapi.testclient import TestClient
+from potential import bands, fit_mode, start
 from running_server import read_events
 from seeband_api.app.main import create_app
 from seeband_core.constants import BOLTZMANN_EV_PER_K
 from seeband_core.demo_dataset import load_demo_dataset
-from seeband_core.model_catalog import registry
-from seeband_core.model_scales import default_start
 
 # A band gap of 3 eV, in the K of requests: outside the historical ±0.26 eV, inside the preset.
 GAP_3_EV_K = 3.0 / BOLTZMANN_EV_PER_K
@@ -33,7 +32,7 @@ def _parameter(models: dict[str, Any], model: str, mode: str, name: str) -> dict
 
 
 def _measurements(mode: str) -> dict[str, Any]:
-    quantities = registry.get(mode[:3]).describe().fit_mode(mode).quantities
+    quantities = fit_mode(mode[:3], mode).quantities
     return {
         q: {
             "temperature_k": DEMO[q].temperature_k.tolist(),
@@ -66,14 +65,12 @@ def test_a_3_ev_gap_lies_inside_the_public_preset(client: TestClient) -> None:
 
 
 def test_a_3_ev_gap_reaches_the_calculation(client: TestClient) -> None:
-    mode = registry.get("dpb").describe().fit_mode("dpb_s")
     body = {
         "model": "dpb",
+        **bands("dpb"),
         "fit_mode": "dpb_s",
         "scattering": "acPh",
-        "parameters": default_start(mode) | {"band_gap": GAP_3_EV_K},
-        "band_1_degeneracy": 1.0,
-        "band_2_degeneracy": 1.0,
+        "parameters": start("dpb", "dpb_s") | {"band_offset_k": GAP_3_EV_K},
         "min_temperature_k": 100.0,
         "max_temperature_k": 500.0,
         "points": 5,
@@ -85,17 +82,19 @@ def test_a_3_ev_gap_reaches_the_calculation(client: TestClient) -> None:
 
 
 def test_a_3_ev_gap_and_its_preset_bounds_reach_the_fit_as_sent(client: TestClient) -> None:
-    mode = registry.get("dpb").describe().fit_mode("dpb_s")
-    gap = next(p for p in mode.parameters if p.name == "band_gap").exploration_bounds
+    gap = next(
+        p for p in fit_mode("dpb", "dpb_s").parameters if p.name == "band_offset_k"
+    ).exploration_bounds
     assert gap is not None
-    bounds = {"band_gap": {"lower": gap.lower, "upper": gap.upper}}
+    bounds = {"band_offset_k": {"lower": gap.lower, "upper": gap.upper}}
     body = accepted(
         {
             "model": "dpb",
+            **bands("dpb"),
             "fit_mode": "dpb_s",
             "scattering": "dis",
-            "start": default_start(mode) | {"band_gap": GAP_3_EV_K},
-            "held": ["fermi_energy", "m_eff"],
+            "start": start("dpb", "dpb_s") | {"band_offset_k": GAP_3_EV_K},
+            "held": ["mu_300_k", "mass_ratio"],
             "bounds": bounds,
             "min_temperature_k": float(DEMO["seebeck"].temperature_k.min()),
             "max_temperature_k": float(DEMO["seebeck"].temperature_k.max()),
@@ -109,16 +108,15 @@ def test_a_3_ev_gap_and_its_preset_bounds_reach_the_fit_as_sent(client: TestClie
 
 
 def test_spb_amplitude_bounds_are_the_researchers(client: TestClient) -> None:
-    mode = registry.get("spb").describe().fit_mode("spb_s_rho")
     bounds = {
-        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+        "mu_300_k": {"lower": -3000.0, "upper": 3000.0},
         "A": {"lower": 1e-6, "upper": 1e10},
     }
     body = {
         "model": "spb",
         "fit_mode": "spb_s_rho",
         "scattering": "acPh",
-        "start": default_start(mode),
+        "start": start("spb", "spb_s_rho"),
         "bounds": bounds,
         "min_temperature_k": float(DEMO["seebeck"].temperature_k.min()),
         "max_temperature_k": float(DEMO["seebeck"].temperature_k.max()),
@@ -130,14 +128,13 @@ def test_spb_amplitude_bounds_are_the_researchers(client: TestClient) -> None:
 
 @pytest.mark.parametrize("name", ["A", "F"])
 def test_a_negative_spb_amplitude_bound_is_refused(client: TestClient, name: str) -> None:
-    mode = registry.get("spb").describe().fit_mode("spb_s_rho")
     scattering = "acPh" if name == "A" else "dis"
     body = accepted(
         {
             "model": "spb",
             "fit_mode": "spb_s_rho",
             "scattering": scattering,
-            "start": default_start(mode),
+            "start": start("spb", "spb_s_rho"),
             "bounds": {name: {"lower": -1.0, "upper": 1e7}},
             "min_temperature_k": 100.0,
             "max_temperature_k": 300.0,
@@ -152,13 +149,13 @@ def test_a_negative_spb_amplitude_bound_is_refused(client: TestClient, name: str
 
 
 def test_a_negative_dpb_amplitude_bound_is_refused(client: TestClient) -> None:
-    mode = registry.get("dpb").describe().fit_mode("dpb_s_rho")
     body = accepted(
         {
             "model": "dpb",
+            **bands("dpb"),
             "fit_mode": "dpb_s_rho",
             "scattering": "acPh",
-            "start": default_start(mode),
+            "start": start("dpb", "dpb_s_rho"),
             "bounds": {"A": {"lower": -1.0, "upper": 1e6}},
             "min_temperature_k": 100.0,
             "max_temperature_k": 300.0,

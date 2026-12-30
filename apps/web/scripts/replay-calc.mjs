@@ -38,15 +38,16 @@ const MAX_TEMPERATURE_K = 800;
 const BAND_DEGENERACY = 1;
 
 const FILE_SUFFIX = { seebeck: "see", resistivity: "rho", hall: "hall" };
-const FERMI_ENERGY = "fermi_energy";
-// E_F goes up and back by one arrow-key step (1 K) at a time.
+const POTENTIAL = "mu_300_k";
+// μ goes up and back by one arrow-key step (1 K) at a time.
 const STEPS_EACH_WAY = 10;
 const HEALTH_PROBES = 20;
 const MEDIAN = 50;
 const P95 = 95;
 
 const HEALTH_PATH = "/api/health";
-const MODELS_PATH = "/api/models";
+const PARAMETERIZATION = "explicit_potential_v1";
+const MODELS_PATH = `/api/models?parameterization=${PARAMETERIZATION}`;
 const CALC_PATH = "/api/calc";
 const BAND_DIAGRAM_PATH = "/api/band-diagram";
 
@@ -100,7 +101,7 @@ const timed = async (path, body) => {
 
 const isSuccess = (status) => status >= 200 && status < 300;
 
-const fermiOffsetK = (step) => {
+const potentialOffsetK = (step) => {
   const position = step % STEPS_EACH_WAY;
   const goingUp = step % (2 * STEPS_EACH_WAY) < STEPS_EACH_WAY;
 
@@ -135,8 +136,8 @@ const replay = async (mode) => {
   const defaults = Object.fromEntries(
     mode.parameters.map(({ name, core_range }) => [name, core_range.default]),
   );
-  const fermi = mode.parameters.find(
-    ({ name }) => name === FERMI_ENERGY,
+  const potential = mode.parameters.find(
+    ({ name }) => name === POTENTIAL,
   ).core_range;
   const measurements = Object.fromEntries(
     mode.quantities.map((quantity) => [quantity, measurement(quantity)]),
@@ -145,14 +146,16 @@ const replay = async (mode) => {
   const failures = {};
   let calcAnswer = { bytes: 0, encoding: "identity" };
   for (let step = 0; step < WARMUP_STEPS + STEPS; step += 1) {
-    const fermiEnergyK = Math.min(
-      fermi.maximum,
-      Math.max(fermi.minimum, fermi.default + fermiOffsetK(step)),
+    const potentialK = Math.min(
+      potential.maximum,
+      Math.max(potential.minimum, potential.default + potentialOffsetK(step)),
     );
     const shared = {
       model: MODEL,
+      parameterization: PARAMETERIZATION,
+      band_configuration: "vb_cb",
       fit_mode: mode.id,
-      parameters: { ...defaults, [FERMI_ENERGY]: fermiEnergyK },
+      parameters: { ...defaults, [POTENTIAL]: potentialK },
       band_1_degeneracy: BAND_DEGENERACY,
       band_2_degeneracy: BAND_DEGENERACY,
     };

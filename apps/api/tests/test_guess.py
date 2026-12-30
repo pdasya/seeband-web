@@ -8,6 +8,7 @@ import numpy as np
 import pool_functions
 import pytest
 from fastapi.testclient import TestClient
+from potential import bands, start
 from seeband_api.app.main import create_app
 from seeband_api.app.settings import Settings
 from seeband_api.domains.guess import worker as guess_worker
@@ -15,7 +16,7 @@ from seeband_api.domains.guess.schemas import REQUEST_EXAMPLE, RESPONSE_EXAMPLES
 from seeband_api.shared.worker_process import CalculationFailed
 from seeband_core import data_processing, neural_nets
 from seeband_core.model_catalog import registry
-from seeband_core.model_scales import control_value, core_range, default_start
+from seeband_core.model_scales import control_value, core_range
 
 FIXTURE = (
     Path(__file__).parents[3]
@@ -220,10 +221,16 @@ def test_not_finite_state_keeps_its_warnings(client: TestClient) -> None:
     assert body["warnings"] == ["underdetermined_fit"]
 
 
-@pytest.mark.parametrize("fit_mode", DPB.fit_modes, ids=lambda fit_mode: fit_mode.id)
-def test_m_eff_that_rounds_to_zero_warns_and_really_has_no_curve(
-    client: TestClient, fit_mode: Any
-) -> None:
+def _historical(start_values: dict[str, float]) -> dict[str, Any]:
+    return {
+        "parameters": start_values,
+        "m1": 1.0,
+        "band_1_degeneracy": 1,
+        "band_2_degeneracy": 1,
+    }
+
+
+def test_m_eff_that_rounds_to_zero_warns_and_really_has_no_bands(client: TestClient) -> None:
     temperature_k = [300.0 + 20.0 * row for row in range(26)]
 
     body = _post(client, temperature_k, [-4.5e-4] * 26).json()
@@ -232,19 +239,9 @@ def test_m_eff_that_rounds_to_zero_warns_and_really_has_no_curve(
     assert 0 < abs(body["prediction"]["m_eff"]) <= 0.005
     assert body["start_values"]["m_eff"] == 0
     assert "m_eff_rounds_to_zero" in body["warnings"]
-    calc = client.post(
-        "/api/calc",
-        json={
-            "model": "dpb",
-            "fit_mode": fit_mode.id,
-            "scattering": fit_mode.default_scattering,
-            "parameters": default_start(fit_mode) | body["start_values"],
-            "min_temperature_k": 300.0,
-            "max_temperature_k": 800.0,
-            "points": 5,
-        },
-    )
-    assert calc.json()["code"] == "calculation_failed"
+    answer = client.post("/api/dpb/migrate", json=_historical(body["start_values"]))
+    assert answer.status_code == 422
+    assert answer.json()["code"] == "invalid_legacy_bands"
 
 
 def test_ordinary_guess_has_no_warning_about_m_eff(client: TestClient) -> None:
@@ -384,25 +381,34 @@ def test_start_values_are_what_every_fit_mode_of_the_model_can_use(client: TestC
                 assert specs[name].display_scale == specs[name].fit_scale
 
 
-@pytest.mark.parametrize("fit_mode", DPB.fit_modes, ids=lambda fit_mode: fit_mode.id)
-def test_start_values_go_straight_into_a_calculation(client: TestClient, fit_mode: Any) -> None:
+@pytest.mark.parametrize("fit_mode_id", [fit_mode.id for fit_mode in DPB.fit_modes])
+def test_start_values_give_a_calculation_once_migrated(
+    client: TestClient, fit_mode_id: str
+) -> None:
     case = next(case for case in CASES if case["name"] == "01_Fe2VAl09Si01")
-    start = _post(client, case["temperature_k"], case["seebeck_v_per_k"]).json()["start_values"]
+    found = _post(client, case["temperature_k"], case["seebeck_v_per_k"]).json()["start_values"]
+    migrated = client.post("/api/dpb/migrate", json=_historical(found))
+    assert migrated.status_code == 200, migrated.text
+    point = migrated.json()
 
     response = client.post(
         "/api/calc",
         json={
             "model": "dpb",
-            "fit_mode": fit_mode.id,
-            "scattering": fit_mode.default_scattering,
-            "parameters": default_start(fit_mode) | start,
+            "fit_mode": fit_mode_id,
+            "scattering": "acPh",
+            **bands("dpb"),
+            "band_configuration": point["band_configuration"],
+            "parameters": start("dpb", fit_mode_id)
+            | point["parameters"]
+            | {"mu_300_k": point["mu_300_k"]},
             "min_temperature_k": 100.0,
             "max_temperature_k": 500.0,
             "points": 5,
         },
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
 
 
 def test_which_models_have_a_guess_is_in_their_descriptions(client: TestClient) -> None:

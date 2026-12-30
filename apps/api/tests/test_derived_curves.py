@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from potential import bands, curve_request, start
 from seeband_api.app.main import create_app
 from seeband_core.model_catalog import registry
-from seeband_core.model_interface import ALL_CURVE_KINDS, CurveRequest
-from seeband_core.model_scales import default_start
+from seeband_core.model_interface import ALL_CURVE_KINDS
 
 BY_BAND_COLUMNS = {
     "seebeck_by_band": ["seebeck_band_1_v_per_k", "seebeck_band_2_v_per_k"],
@@ -127,9 +127,8 @@ REFUSED: dict[str, dict[str, str]] = {
         "weighted_mobility": "needs_resistivity",
         "hall_mobility": "needs_hall",
     },
-    # σ_E0 of each band needs its type, which only the explicit DPB states.
-    "dpb_s_rho": {"hall_mobility": "needs_hall", "weighted_mobility": "needs_band_types"},
-    "dpb_s_rho_rh": {"weighted_mobility": "needs_band_types"},
+    "dpb_s_rho": {"hall_mobility": "needs_hall"},
+    "dpb_s_rho_rh": {},
 }
 # Offered, but only for one energy exponent τ ∝ ε^(-1/2): ionized impurities fail the calculation.
 MOBILITY: dict[str, tuple[str, ...]] = {
@@ -137,8 +136,8 @@ MOBILITY: dict[str, tuple[str, ...]] = {
     "spb_s_rho": ("weighted_mobility",),
     "spb_s_rho_rh": ("weighted_mobility", "hall_mobility"),
     "dpb_s": (),
-    "dpb_s_rho": (),
-    "dpb_s_rho_rh": ("hall_mobility",),
+    "dpb_s_rho": ("weighted_mobility",),
+    "dpb_s_rho_rh": ("weighted_mobility", "hall_mobility"),
 }
 SCATTERING: dict[str, tuple[str | None, ...]] = {
     "spb_s": (None,),
@@ -155,7 +154,7 @@ def _model_id(fit_mode_id: str) -> str:
 
 
 def _defaults(fit_mode_id: str) -> dict[str, float]:
-    return default_start(registry.get(_model_id(fit_mode_id)).describe().fit_mode(fit_mode_id))
+    return start(_model_id(fit_mode_id), fit_mode_id)
 
 
 def _body(fit_mode_id: str, scattering: str | None, kind: str) -> dict[str, Any]:
@@ -168,7 +167,7 @@ def _body(fit_mode_id: str, scattering: str | None, kind: str) -> dict[str, Any]
         "min_temperature_k": 100.0,
         "max_temperature_k": 800.0,
         "points": 8,
-    }
+    } | bands(_model_id(fit_mode_id))
 
 
 OFFERED_CELLS = [
@@ -193,7 +192,8 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture(scope="module")
 def modes(client: TestClient) -> dict[str, dict[str, Any]]:
-    models = client.get("/api/models").json()["models"]
+    query = "filling=chemical_potential&parameterization=explicit_potential_v1"
+    models = client.get(f"/api/models?{query}").json()["models"]
     return {mode["id"]: mode for model in models for mode in model["fit_modes"]}
 
 
@@ -210,7 +210,16 @@ def test_offered_curve_equals_the_core(
     client: TestClient, fit_mode_id: str, scattering: str | None, kind: str
 ) -> None:
     expected = registry.get(_model_id(fit_mode_id)).calculate(
-        CurveRequest(fit_mode_id, _defaults(fit_mode_id), 100, 800, 8, scattering, kind)  # type: ignore[arg-type]
+        curve_request(
+            _model_id(fit_mode_id),
+            fit_mode_id,
+            _defaults(fit_mode_id),
+            100,
+            800,
+            8,
+            scattering,
+            kind,
+        )
     )
 
     response = client.post("/api/calc", json=_body(fit_mode_id, scattering, kind))
@@ -242,7 +251,16 @@ def test_mobility_equals_the_core_or_fails_for_ionized(
         assert response.json()["code"] == "calculation_failed"
         return
     expected = registry.get(_model_id(fit_mode_id)).calculate(
-        CurveRequest(fit_mode_id, _defaults(fit_mode_id), 100, 800, 8, scattering, kind)  # type: ignore[arg-type]
+        curve_request(
+            _model_id(fit_mode_id),
+            fit_mode_id,
+            _defaults(fit_mode_id),
+            100,
+            800,
+            8,
+            scattering,
+            kind,
+        )
     )
     assert response.status_code == 200
     body = response.json()
@@ -294,17 +312,14 @@ def test_spb_hall_mode_lists_and_serves_its_curves(
     assert len(response.json()["curves"]["chemical_potential_k"]) == 8
 
 
-@pytest.mark.parametrize(
-    ("fit_mode_id", "relative"),
-    [("dpb_s", True), ("dpb_s_rho", True), ("dpb_s_rho_rh", False)],
-)
-def test_carrier_concentration_is_relative_without_hall_data(
-    modes: dict[str, dict[str, Any]], fit_mode_id: str, relative: bool
+@pytest.mark.parametrize("fit_mode_id", ["dpb_s", "dpb_s_rho", "dpb_s_rho_rh"])
+def test_carrier_concentration_is_that_of_the_mass_given(
+    modes: dict[str, dict[str, Any]], fit_mode_id: str
 ) -> None:
-    flags = {curve["kind"]: curve["relative"] for curve in modes[fit_mode_id]["curves"]}
+    curves = {curve["kind"]: curve["relative"] for curve in modes[fit_mode_id]["curves"]}
 
-    assert flags.pop("carrier_concentration_by_band") is relative
-    assert not any(flags.values())
+    assert "carrier_concentration_by_band" in curves
+    assert not any(curves.values())
 
 
 def test_absolute_n_scales_with_m1_and_relative_n_uses_one(client: TestClient) -> None:
@@ -340,7 +355,7 @@ def test_negative_m1_in_n_is_refused(client: TestClient) -> None:
     response = client.post("/api/calc", json=body)
 
     assert response.status_code == 422
-    assert response.json()["code"] == "calculation_failed"
+    assert response.json()["code"] == "validation_error"
 
 
 def test_spb_hall_mode_reports_why_a_curve_is_unavailable(client: TestClient) -> None:

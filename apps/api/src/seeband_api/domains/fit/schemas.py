@@ -65,11 +65,8 @@ class FitApiRequest(BandInputs):
     `held` names fitted parameters to keep at their start values: the fit finds only the others.
     A name the mode does not fit, for the scattering type, or every fitted parameter, is refused.
 
-    SPB and explicit DPB fit with `verified-sequential-v2`, the default, or `fit-engine-v1`; legacy
-    DPB with the first only, and DPB filled by the chemical potential at 300 K
-    (`explicit_potential_v1`) with `fit-engine-v1` only, as is every
-    model filled by `mu_300_k`. Three bands, `model` `tpb` with `band_composition_v1`, fit with
-    `fit-engine-v1` only. The engine solves one bounded
+    Every model fits with `fit-engine-v1`, the default. Explicit DPB with a fixed n − p also takes
+    `verified-sequential-v2`, which does not fit `mu_300_k`. The engine solves one bounded
     least-squares problem over every quantity of the mode, each residual divided by the stated error
     of its point. The error is relative by default, `relative_errors` (S 0.05, rho 0.05, R_H 0.10 of
     the model's value, added in quadrature to an absolute floor: 1 µV/K for S, 2 % of the largest
@@ -87,10 +84,11 @@ class FitApiRequest(BandInputs):
     profile, which takes up to 20 s more of the budget. `band_parameters_from` `seebeck` fits an S +
     ρ or S + ρ + R_H on the engine in two steps, in desktop SeeBand's order: S alone sets the band
     parameters with every band scattering alike, and their statuses, errors and profiles come from
-    that step; then all quantities set the rest with those held. The band parameters are E_F (SPB),
-    m₂/m₁, the band offset and E_F (explicit DPB, with B = G = 1 and C = D in the S step), E_F, the
-    band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), E_F and the Kane gap (SKB), and
-    E_F, the offset, the mass ratio and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
+    that step; then all quantities set the rest with those held. The band parameters are the filling
+    (SPB), m₂/m₁, the band offset and the filling (explicit DPB, with B = G = 1 and C = D in the S
+    step), the filling, the band offsets and mass ratios (TPB, with bᵢ = 1 and equal rᵢ), the
+    filling and the Kane gap (SKB), and the filling, the offset, the mass ratio
+    and the Kane gap (Kane + parabolic, with b₂ = 1); ionized
     impurities keep the start's weights, held weights keep their value, and where the bounds exclude
     an equal weight the S step takes the nearest allowed one. Band masses that only
     set n come from R_H. `nested` (explicit DPB S + ρ or S + ρ + R_H on the engine) fits band 1
@@ -101,10 +99,10 @@ class FitApiRequest(BandInputs):
     offsets and mass ratios for bands 2 and 3, one band at a time, and KPB S + ρ (+ R_H) for the
     band that is not the anchor (the band of the majority type), with E_K as requested
     (`nested_three_band_fit`). It streams one event per layout or grid point, with no stage. With
-    E_F held it searches no layouts, as they would move E_F: it fits and streams as `seebeck`,
-    and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band parameter left
-    to fit, `joint`. `joint`, the default, fits every quantity at once,
-    and is the only choice for other fits (S-only, legacy DPB, other algorithms). Other algorithms
+    the filling held it searches no layouts, as they would move it: it fits and streams as
+    `seebeck`, and `diagnostics.engine` reports the fit that ran, `seebeck` or, with no band
+    parameter left to fit, `joint`. `joint`, the default, fits every quantity at once,
+    and is the only choice for other fits (S-only, other algorithms). Other algorithms
     take none of these but `measured_points`."""
 
     model_config = ConfigDict(
@@ -113,11 +111,18 @@ class FitApiRequest(BandInputs):
                 {
                     "model": "dpb",
                     "fit_mode": "dpb_s",
-                    "start": {"m_eff": 1.01, "band_gap": 1000.0, "fermi_energy": -100.0},
+                    "parameterization": "explicit_potential_v1",
+                    "band_configuration": "vb_cb",
+                    "start": {
+                        "mass_ratio": 1.01,
+                        "band_offset_k": 1000.0,
+                        "mu_300_k": 372.6,
+                        "m1": 1.0,
+                    },
                     "bounds": {
-                        "m_eff": {"lower": -3.0, "upper": 3.0},
-                        "band_gap": {"lower": 0.0, "upper": 4000.0},
-                        "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+                        "mass_ratio": {"lower": 0.1, "upper": 10.0},
+                        "band_offset_k": {"lower": 0.0, "upper": 4000.0},
+                        "mu_300_k": {"lower": -23209.0, "upper": 23209.0},
                     },
                     "min_temperature_k": 100.0,
                     "max_temperature_k": 500.0,
@@ -147,7 +152,7 @@ class FitApiRequest(BandInputs):
     extrapolated: Annotated[bool, Field(strict=True)] = False
     held: list[str] = Field(default_factory=list, max_length=MAX_HELD)
     measurements: Measurements
-    algorithm: FitAlgorithm = "verified-sequential-v2"
+    algorithm: FitAlgorithm = "fit-engine-v1"
     error_scales: (
         Annotated[dict[Quantity, PositiveFloat], *bounded(len(get_args(Quantity)))] | None
     ) = None
@@ -175,7 +180,7 @@ class AcceptedAssumptions(BaseModel):
 
     `bounds` holds those of every parameter the fit found, and `band_1_degeneracy` and
     `band_2_degeneracy`, N1 and N2, are left out for a mode without valley multiplicities.
-    `band_offset_slope_ev_per_k` is left out where the filling is E_F at 0 K, which takes no slope.
+    `band_offset_slope_ev_per_k` is left out for a model other than DPB.
     For `fit-engine-v1`, `error_model` is `relative` or `absolute`, and `errors` holds ε or the
     SI error of each fitted quantity, defaults included; `error_scales` repeats an absolute one.
     `budget_s`, `starts` and `seed` are those the fit ran with. They record what the result rests
@@ -202,10 +207,10 @@ class FitResponse(BaseModel):
     `stalled` is a usable endpoint that did not converge. `iteration_limit`
     is not a converged result. `not_determined` comes only from `fit-engine-v1`: the
     solver converged, but a parameter is not determined (a flat direction near the result, a
-    relative error above 100 %, another minimum within Δχ² that puts it elsewhere, or E_F in a
-    gap), with message "Parameters not uniquely determined". `budget_reached`, also only from
-    `fit-engine-v1`, returns the best point reached when the time budget ran out. `failed` returns
-    the start values, with fixed text in `message`.
+    relative error above 100 %, or another minimum within Δχ² that
+    puts it elsewhere), with message "Parameters not uniquely determined".
+    `budget_reached`, also only from `fit-engine-v1`, returns the best point reached when the
+    time budget ran out. `failed` returns the start values, with fixed text in `message`.
     `iterations` is left out for a single-pass mode. A value that is not finite is null.
 
     `parameter_errors` is empty for `verified-sequential-v2`: it reports uncertainty as
@@ -240,17 +245,24 @@ class FitResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "parameters": {"m_eff": 0.57, "band_gap": 910.0, "fermi_energy": -35.0},
+                    "parameters": {
+                        "mass_ratio": 0.57,
+                        "band_offset_k": 910.0,
+                        "mu_300_k": 554.6,
+                        "m1": 1.0,
+                    },
                     "core_version": CORE_VERSION,
                     "status": "converged",
                     "parameter_errors": {},
                     "at_bounds": [],
                     "known_issues": [],
                     "held": [],
+                    "algorithm": "fit-engine-v1",
                     "parameter_status": {
-                        "m_eff": "estimated",
-                        "band_gap": "estimated",
-                        "fermi_energy": "estimated",
+                        "mass_ratio": "estimated",
+                        "band_offset_k": "estimated",
+                        "mu_300_k": "estimated",
+                        "m1": "fixed",
                     },
                     "uncertainty": "not_assessed",
                 }
@@ -282,8 +294,7 @@ class FitResponse(BaseModel):
         default=None,
         description="The chemical potential at 0 K of a fit filled by `mu_300_k` or a fixed n − p, "
         "in K from the edge of band 1: E_F, or the middle of the gap where n = p. "
-        "Left out of a failed fit, one with a slope of the band "
-        "offset, and one whose input was E_F.",
+        "Left out of a failed fit and one with a slope of the band offset.",
     )
 
 
@@ -345,13 +356,19 @@ def _failure_example(code: str, message: str) -> dict[str, Any]:
 
 
 _EXAMPLE_RESULT = FitResponse(
-    parameters={"m_eff": 0.57, "band_gap": 910.0, "fermi_energy": -35.0},
+    parameters={"mass_ratio": 0.57, "band_offset_k": 910.0, "mu_300_k": 554.6, "m1": 1.0},
     status="converged",
     parameter_errors={},
     at_bounds=[],
     known_issues=[],
     held=[],
-    parameter_status={"m_eff": "estimated", "band_gap": "estimated", "fermi_energy": "estimated"},
+    algorithm="fit-engine-v1",
+    parameter_status={
+        "mass_ratio": "estimated",
+        "band_offset_k": "estimated",
+        "mu_300_k": "estimated",
+        "m1": "fixed",
+    },
 )
 # The mock serves these as they stand, all at once.
 STREAM_EXAMPLES: dict[str, dict[str, Any]] = {
@@ -363,11 +380,21 @@ STREAM_EXAMPLES: dict[str, dict[str, Any]] = {
             FitStarted(),
             FitIteration(
                 iteration=1,
-                parameters={"m_eff": 0.8, "band_gap": 950.0, "fermi_energy": -60.0},
+                parameters={
+                    "mass_ratio": 0.8,
+                    "band_offset_k": 950.0,
+                    "mu_300_k": 462.7,
+                    "m1": 1.0,
+                },
             ),
             FitIteration(
                 iteration=2,
-                parameters={"m_eff": 0.6, "band_gap": 915.0, "fermi_energy": -38.0},
+                parameters={
+                    "mass_ratio": 0.6,
+                    "band_offset_k": 915.0,
+                    "mu_300_k": 541.2,
+                    "m1": 1.0,
+                },
             ),
             FitDone(result=_EXAMPLE_RESULT.model_copy(update={"iterations": 2})),
         ),
@@ -405,7 +432,7 @@ class StartResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "values": {"band_mass": -1.01, "fermi_energy": -420.0},
+                    "values": {"band_mass": -1.01, "mu_300_k": -196.0},
                     "source": "prefit",
                     "carrier_type": "p",
                     "carrier_type_from_s": True,

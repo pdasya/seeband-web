@@ -9,7 +9,7 @@ from seeband_api.app.main import create_app
 
 REQUEST = {
     "model": "dpb",
-    "parameterization": "explicit_fermi_v1",
+    "parameterization": "explicit_potential_v1",
     "band_configuration": "vb_cb",
     "band_1_degeneracy": 1.0,
     "band_2_degeneracy": 1.0,
@@ -18,12 +18,12 @@ REQUEST = {
     "min_temperature_k": 300.0,
     "max_temperature_k": 700.0,
 }
-TRUE = {"mass_ratio": 2.0, "band_offset_k": 3000.0, "fermi_energy": -300.0, "A": 3e4, "B": 1.0}
+TRUE = {"mass_ratio": 2.0, "band_offset_k": 3000.0, "mu_300_k": -300.0, "A": 3e4, "B": 1.0}
 CALC_ONLY = {"F": 1000.0, "G": 1.0, "m1": 1.0, "C": 1.0, "D": 1.0}
 BOUNDS = {
     "mass_ratio": {"lower": 0.01, "upper": 100.0},
     "band_offset_k": {"lower": -35000.0, "upper": 35000.0},
-    "fermi_energy": {"lower": -38000.0, "upper": 38000.0},
+    "mu_300_k": {"lower": -38000.0, "upper": 38000.0},
     "A": {"lower": 0.1, "upper": 1e7},
     "B": {"lower": 0.1, "upper": 10.0},
 }
@@ -89,7 +89,7 @@ def test_spb_s_rho_takes_e_f_from_s(client: TestClient) -> None:
         "min_temperature_k": 300.0,
         "max_temperature_k": 700.0,
     }
-    truth = {"band_mass": -1.0, "fermi_energy": -800.0, "A": 3e4, "C": 1.0, "F": 1000.0}
+    truth = {"band_mass": -1.0, "mu_300_k": -800.0, "A": 3e4, "C": 1.0, "F": 1000.0}
     curves = client.post(
         "/api/calc", json=spb | {"parameters": truth, "points": 9, "kind": "measured"}
     )
@@ -103,9 +103,9 @@ def test_spb_s_rho_takes_e_f_from_s(client: TestClient) -> None:
             "resistivity": {"temperature_k": t, "values": rho},
         },
         "algorithm": "fit-engine-v1",
-        "start": truth | {"fermi_energy": -500.0},
+        "start": truth | {"mu_300_k": -500.0},
         "bounds": {
-            "fermi_energy": {"lower": -38000.0, "upper": -1.0},
+            "mu_300_k": {"lower": -38000.0, "upper": -1.0},
             "A": {"lower": 100.0, "upper": 1e7},
         },
         "starts": 2,
@@ -119,8 +119,8 @@ def test_spb_s_rho_takes_e_f_from_s(client: TestClient) -> None:
     ]
     result = events[-1]["result"]
     assert result["diagnostics"]["engine"]["band_parameters_from"] == "seebeck"
-    assert result["diagnostics"]["engine"]["conditional_on"] == ["fermi_energy"]
-    assert result["parameters"]["fermi_energy"] == pytest.approx(-800.0, abs=0.01)
+    assert result["diagnostics"]["engine"]["conditional_on"] == ["mu_300_k"]
+    assert result["parameters"]["mu_300_k"] == pytest.approx(-800.0, abs=0.01)
     assert result["parameters"]["A"] == pytest.approx(3e4 / 1.2, rel=1e-4)
 
 

@@ -223,15 +223,15 @@ def test_values_that_are_not_finite_are_null(tmp_path: Path, support_dir: Path) 
         with server.stream() as response:
             events = list(read_events(response.iter_lines()))
 
-    assert events[1]["parameters"] == {"m_eff": None, "band_gap": 900.0}
-    assert events[2]["result"]["parameters"] == {"m_eff": None, "band_gap": 900.0}
+    assert events[1]["parameters"] == {"mass_ratio": None, "band_offset_k": 900.0}
+    assert events[2]["result"]["parameters"] == {"mass_ratio": None, "band_offset_k": 900.0}
 
 
 def test_refused_requests_are_plain_errors_through_a_real_server(
     tmp_path: Path, support_dir: Path
 ) -> None:
     with _server(tmp_path, support_dir, "hang") as server:
-        response = server.client.post("/api/fit", json=FAKE_FIT_BODY | {"model": "nope"})
+        response = server.client.post("/api/fit", json=FAKE_FIT_BODY | {"fit_mode": "nope"})
 
     assert response.status_code == 422
     assert response.headers["content-type"] == "application/json"

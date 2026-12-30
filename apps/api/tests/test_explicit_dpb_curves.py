@@ -36,7 +36,22 @@ def api(tmp_path_factory):
 def calculated(
     api, config, mode, law, offset, ef, masses, valleys, amplitude, relative, mixed=(0.5, 2.0)
 ):
-    p = dict(m1=masses[0], mass_ratio=masses[1] / masses[0], band_offset_k=offset, fermi_energy=ef)
+    p = dict(m1=masses[0], mass_ratio=masses[1] / masses[0], band_offset_k=offset)
+    # The oracle takes E_F at 0 K, the API only the potential that it converts to.
+    converted = api.post(
+        "/api/fermi-energy/convert",
+        json=dict(
+            model="dpb",
+            parameterization="explicit_fermi_v1",
+            band_configuration=config,
+            fit_mode="dpb_s",
+            parameters=p | dict(fermi_energy=ef),
+            band_1_degeneracy=valleys[0],
+            band_2_degeneracy=valleys[1],
+        ),
+    )
+    assert converted.status_code == 200, converted.text
+    p["mu_300_k"] = converted.json()["mu_300_k"]
     if mode != "dpb_s":
         p.update(A=amplitude, F=amplitude, B=relative, G=relative)
         if law == "acPhDis":
@@ -47,7 +62,7 @@ def calculated(
         "/api/calc",
         json=dict(
             model="dpb",
-            parameterization="explicit_fermi_v1",
+            parameterization="explicit_potential_v1",
             band_configuration=config,
             fit_mode=mode,
             scattering=law,
@@ -174,6 +189,8 @@ def test_mixed_gap_plateau_and_overlap_with_either_carrier_sign(api, monkeypatch
     left = calculated(api, "vb_cb", mode, law, 450, 0, *args)
     right = calculated(api, "vb_cb", mode, law, 450, 450, *args)
     np.testing.assert_array_equal(left, right)
+    intrinsic = np.array([reference("vb_cb", law, 450, 200, *args, t) for t in TEMPERATURES]).T
+    np.testing.assert_allclose(left, intrinsic, rtol=1e-6, atol=0)
     for ef, sign in ((-420, -1), (-30, 1)):
         bands = [
             REFERENCE["Band"](s, edge, mass, n, 1)

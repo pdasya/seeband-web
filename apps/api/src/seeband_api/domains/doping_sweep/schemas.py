@@ -19,9 +19,7 @@ class DopingSweepRequest(BandInputs):
     """The model at one temperature as in `POST /api/calc`, with the doping swept.
 
     `parameters` holds every parameter of the mode in core units. The doping coordinate is the 0 K
-    Fermi energy, also for a request with `mu_300_k`, or for explicit DPB bands filled by a fixed
-    density or by the chemical potential at 300 K their net electron density, on a grid the core
-    chooses.
+    Fermi energy, or for DPB the net electron density, on a grid the core chooses.
     `measurements`, when sent, give the sample's own point at `temperature_k`, interpolated between
     the nearest measured temperatures.
     """
@@ -31,7 +29,7 @@ class DopingSweepRequest(BandInputs):
             "examples": [
                 {
                     "model": "dpb",
-                    "parameterization": "explicit_fermi_v1",
+                    "parameterization": "explicit_potential_v1",
                     "band_configuration": "vb_cb",
                     "carrier_type": "p",
                     "fit_mode": "dpb_s_rho_rh",
@@ -39,7 +37,7 @@ class DopingSweepRequest(BandInputs):
                     "parameters": {
                         "mass_ratio": 4.0,
                         "band_offset_k": 1160.0,
-                        "fermi_energy": -190.0,
+                        "mu_300_k": 88.87,
                         "A": 44000.0,
                         "B": 10.0,
                         "F": 1000.0,
@@ -47,6 +45,9 @@ class DopingSweepRequest(BandInputs):
                         "m1": 1.25,
                     },
                     "temperature_k": 300.0,
+                    "points": 31,
+                    "band_1_degeneracy": 1.0,
+                    "band_2_degeneracy": 1.0,
                 }
             ]
         }
@@ -102,15 +103,15 @@ class DopingSweepResponse(BaseModel):
                     "temperature_k": 300.0,
                     "core_version": "0.4.2",
                     "curves": {
-                        "fermi_energy_k": [-1200.0, -300.0, -0.3],
-                        "seebeck_v_per_k": [3.2e-5, 1.1e-4, 9.1e-4],
-                        "electrical_conductivity_s_per_m": [2.1e5, 4.4e4, 1.7e2],
-                        "hall_concentration_per_cm3": [2.0e20, 2.5e19, 2.6e16],
+                        "net_electron_density_per_m3": [-5.98e25, -2.10e25, 0.0],
+                        "seebeck_v_per_k": [1.35e-4, 1.55e-4, 8.90e-5],
+                        "electrical_conductivity_s_per_m": [6.41e4, 3.28e4, 2.10e4],
+                        "hall_concentration_per_cm3": [5.75e19, 2.81e19, 2.28e19],
                     },
                     "spb": {
-                        "spb_seebeck_v_per_k": [1.0e-3, 1.1e-4, 1.4e-5],
-                        "spb_hall_concentration_per_cm3": [6.0e15, 2.5e19, 4.0e21],
-                        "spb_electrical_conductivity_s_per_m": [4.0e1, 4.4e4, 2.0e6],
+                        "spb_seebeck_v_per_k": [1.07e-3, 9.31e-4, 7.58e-4],
+                        "spb_hall_concentration_per_cm3": [9.06e14, 4.49e15, 3.31e16],
+                        "spb_electrical_conductivity_s_per_m": [1.34, 6.63, 49.0],
                     },
                     "spb_band": 1,
                     "point": {

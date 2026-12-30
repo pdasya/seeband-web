@@ -269,7 +269,8 @@ class DemoResponse(ParseResponse):
     A client must say so, by showing `message_key` through i18n wherever the data appear.
     `known_issues` names the errors of the model that the data carry. `model`, `fit_mode` and
     `scattering` say what generated them. `true_parameters` holds values of that model, in core
-    units, and its other parameters were at the defaults of `GET /api/models`.
+    units, and its other parameters were at the defaults of `GET /api/models`. They are a historical
+    DPB point filled by E_F: `POST /api/dpb/migrate` turns it into one that `POST /api/calc` takes.
     """
 
     synthetic: Literal[True]

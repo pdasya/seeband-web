@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from accepted_fit import accepted
 from fastapi.testclient import TestClient
+from potential import bands, curve_request, fit_mode, start
 from seeband_api.app.main import create_app
 from seeband_core.model_catalog import registry
 from seeband_core.model_interface import CurveRequest
-from seeband_core.model_scales import default_start
 
 
 @pytest.mark.parametrize("model_id", ["spb", "dpb"])
@@ -18,11 +18,12 @@ from seeband_core.model_scales import default_start
 def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str) -> None:
     mode_id = f"{model_id}_{suffix}"
     model = registry.get(model_id)
-    mode = model.describe().fit_mode(mode_id)
-    truth = default_start(mode)
+    mode = fit_mode(model_id, mode_id)
+    truth = start(model_id, mode_id)
     # Synthetic inputs: each endpoint is produced by the selected model, not a measurement.
     curve = model.calculate(
-        CurveRequest(
+        curve_request(
+            model_id,
             fit_mode=mode_id,
             parameters=truth,
             scattering=law,
@@ -43,9 +44,9 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
         }
         for q in mode.quantities
     }
-    free = "fermi_energy" if suffix == "s" else "A"
+    free = "mu_300_k" if suffix == "s" else "A"
     held = [p.name for p in mode.parameters_for(law) if p.role == "fitted" and p.name != free]
-    start = truth | {free: truth[free] * 1.1}
+    first = truth | {free: truth[free] * 1.1}
     with TestClient(create_app()) as client:
         response = client.post(
             "/api/fit",
@@ -54,13 +55,13 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
                     "model": model_id,
                     "fit_mode": mode_id,
                     "scattering": law,
-                    "start": start,
+                    "start": first,
                     "held": held,
                     "measurements": measurements,
                     "min_temperature_k": 200.0,
                     "max_temperature_k": 500.0,
-                    "algorithm": "verified-sequential-v2",
                 }
+                | bands(model_id)
             ),
         )
         assert response.status_code == 200
@@ -68,7 +69,7 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
             json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
         ]
         result = events[-1]["result"]
-        assert result["algorithm"] == "verified-sequential-v2"
+        assert result["algorithm"] == "fit-engine-v1"
         assert result["status"] == "converged", result
         np.testing.assert_allclose(result["parameters"][free], truth[free], rtol=2e-4)
         residual_response = client.post(
@@ -82,20 +83,18 @@ def test_fit_and_input_grid_are_consistent(model_id: str, suffix: str, law: str)
                 "max_temperature_k": 500.0,
                 "points": 5,
                 "measurements": measurements,
-            },
+            }
+            | bands(model_id),
         )
         assert residual_response.status_code == 200
-        # Signed-mass DPB weighs band 2 for ionized impurities with the acoustic mass law (#247).
-        expected = ["dpb_ionized_acoustic_weight"] if (model_id, law) == ("dpb", "ionized") else []
-        assert residual_response.json()["known_issues"] == expected
+        assert residual_response.json()["known_issues"] == []
         for residual in result["diagnostics"]["residuals"].values():
             assert residual["relative_l2"] < 1e-5
 
 
 def test_spb_numerical_guess_uses_ionized_scattering() -> None:
     model = registry.get("spb")
-    mode = model.describe().fit_mode("spb_s")
-    truth = default_start(mode) | {"band_mass": -1.0, "fermi_energy": -700.0}
+    truth = {"band_mass": -1.0, "mu_300_k": -700.0}
     curve = model.calculate(
         CurveRequest(
             fit_mode="spb_s",
@@ -111,6 +110,7 @@ def test_spb_numerical_guess_uses_ionized_scattering() -> None:
             "/api/guess",
             json={
                 "model": "spb",
+                "filling": "chemical_potential",
                 "scattering": "ionized",
                 "temperature_k": curve.temperature_k.tolist(),
                 "seebeck_v_per_k": curve.curves["seebeck_v_per_k"].tolist(),
@@ -119,5 +119,5 @@ def test_spb_numerical_guess_uses_ionized_scattering() -> None:
     assert response.status_code == 200
     result = response.json()
     assert result["status"] == "numerical_guess"
-    assert result["start_values"]["fermi_energy"] == -700.0
+    assert result["start_values"]["mu_300_k"] == -700.0
     assert result["rmse_v_per_k"] < 1e-10

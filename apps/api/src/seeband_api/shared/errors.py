@@ -216,12 +216,6 @@ ERROR_EXAMPLES: dict[str, dict[str, Any]] = {
 
 CHEMICAL_POTENTIAL_ERROR_MESSAGES = {
     "chemical_potential_zero_mass": "Band mass must be nonzero.",
-    "chemical_potential_spb_fermi_energy": (
-        "Fermi energy must lie inside the band selected by the mass sign."
-    ),
-    "chemical_potential_dpb_fermi_energy": (
-        "Fermi energy must be below the higher valence-band edge for two hole bands."
-    ),
 }
 
 CALCULATION_ERROR_EXAMPLES = {

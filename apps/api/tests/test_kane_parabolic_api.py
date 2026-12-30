@@ -17,7 +17,7 @@ BANDS = [
 ]
 STRUCTURE = BandStructure(("vb", "vb"), (1, 4), ("kane", "parabolic"))
 TRUE = {
-    "fermi_energy": -1200.0,
+    "mu_300_k": -1200.0,
     "b2.edge_offset_k": -1500.0,
     "b1.mass_me": 0.25,
     "b2.mass_ratio": 4.0,
@@ -92,7 +92,7 @@ def test_the_band_diagram_draws_both_bands(client: TestClient) -> None:
     assert set(response.json()["curves"]) == {
         "band_1_energy_k",
         "band_2_energy_k",
-        "fermi_energy_k",
+        "mu_300_k",
     }
 
 
@@ -129,7 +129,7 @@ def test_three_bands_refuse_a_kane_band(client: TestClient) -> None:
             "fit_mode": "tpb_s",
             "scattering": "acPh",
             "parameters": {
-                "fermi_energy": -200.0,
+                "mu_300_k": -200.0,
                 "b2.edge_offset_k": 600.0,
                 "b3.edge_offset_k": -400.0,
                 "b1.mass_me": 1.0,
@@ -144,7 +144,7 @@ def test_three_bands_refuse_a_kane_band(client: TestClient) -> None:
 
 
 FIT_BOUNDS = {
-    "fermi_energy": {"lower": -3000.0, "upper": 3000.0},
+    "mu_300_k": {"lower": -3000.0, "upper": 3000.0},
     "b2.edge_offset_k": {"lower": -3000.0, "upper": 3000.0},
     "b1.mass_me": {"lower": 0.05, "upper": 5.0},
     "b2.mass_ratio": {"lower": 0.1, "upper": 20.0},
@@ -155,7 +155,7 @@ FIT_BOUNDS = {
 
 def fit(**changes: Any) -> dict[str, Any]:
     start = TRUE | {
-        "fermi_energy": -900.0,
+        "mu_300_k": -900.0,
         "b2.edge_offset_k": -1200.0,
         "b1.mass_me": 0.4,
         "b2.mass_ratio": 2.5,

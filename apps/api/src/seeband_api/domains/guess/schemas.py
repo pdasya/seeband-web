@@ -114,7 +114,8 @@ class GuessFound(BaseModel):
     `start_values` holds what to use, by the parameter names of `GET /api/models`, in core units as
     in `core_range`: `m_eff` is dimensionless, `band_gap` and `fermi_energy` are in K. They are
     rounded and limited as the desktop's sliders do, so they lie in `core_range` of every mode of
-    the model. Other parameters keep their values. With the warning `m_eff_rounds_to_zero`, `m_eff`
+    the model. Other parameters keep their values. Those of DPB are a historical point filled by
+    E_F, which `POST /api/dpb/migrate` converts. With the warning `m_eff_rounds_to_zero`, `m_eff`
     is 0, which has no curve, and a fit from it fails, so a client should not use it as it is.
     """
 
