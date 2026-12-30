@@ -39,7 +39,7 @@ FAR_GROWTH = 1.5
 EVEN_STEPS = 4
 VALLEY_MOVES = 3
 # Refits in one check, the same on every computer, and the time that stops it on a slow one.
-MAX_FITS, BUDGET_S = 200, 100.0
+MAX_FITS, BUDGET_S = 200, 80.0
 # The lowest m2/m1 looked at where its lower bound is 0.
 RATIO_FLOOR = 0.01
 
