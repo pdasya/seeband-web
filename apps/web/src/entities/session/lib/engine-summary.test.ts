@@ -190,7 +190,10 @@ describe("uncertainties", () => {
     expect(
       uncertainties(edge, mode, "acPh").get("b3.edge_offset_k")?.text,
     ).toBe("≤ -0,3447 … -0,05 (grid window) eV");
-    const net = (window: Record<string, number[]>) =>
+    const net = (
+      window: Record<string, number[]>,
+      open: readonly [boolean, boolean] = [true, true],
+    ) =>
       ({
         ...grid,
         result: {
@@ -204,7 +207,7 @@ describe("uncertainties", () => {
                 search: "net",
                 proposals: 32,
                 window,
-                window_open: { "b3.edge_offset_k": [true, true] },
+                window_open: { "b3.edge_offset_k": open },
               },
             },
           },
@@ -218,6 +221,20 @@ describe("uncertainties", () => {
         "acPh",
       ).get("b3.edge_offset_k")?.text,
     ).toBe("≤ -0,15 … ≥ -0,05 (χ² window) eV");
+    // Each end is marked on its own.
+    for (const [open, text] of [
+      [[false, false], "-0,15 … -0,05 (χ² window) eV"],
+      [[true, false], "≤ -0,15 … -0,05 (χ² window) eV"],
+      [[false, true], "-0,15 … ≥ -0,05 (χ² window) eV"],
+    ] as const) {
+      expect(
+        uncertainties(
+          net({ "b3.edge_offset_k": [-1740.8, -580.27] }, open),
+          mode,
+          "acPh",
+        ).get("b3.edge_offset_k")?.text,
+      ).toBe(text);
+    }
     expect(
       uncertainties(net({}), mode, "acPh").get("b3.edge_offset_k"),
     ).toBeUndefined();
