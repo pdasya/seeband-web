@@ -466,7 +466,7 @@ export const SESSION_STRINGS = {
     gridPoint: (point: string) => `grid ${point}`,
     netPoint: (point: string) => `layout ${point}`,
     gridRefining: "refining",
-    netRange: (step: string) => `range check ${step}`,
+    netRange: (step: string) => `best fit found, checking its range (${step})`,
     gridOneBand: "one band",
     stoppedAt: (iteration: number) => `at iteration ${String(iteration)}`,
     trend: {
@@ -643,6 +643,8 @@ export const SESSION_STRINGS = {
         "The fit was stopped, so these are its last values, not a converged result.",
       stoppedBest:
         "The fit was stopped, so these are the values with the lowest χ² so far in the stage it was in (in the quick pass, χ² on a few points; for three bands, possibly one of its two-band runs), not a converged result.",
+      stoppedInRangeCheck:
+        "Stopped while the range was being checked. The values are a finished fit; how well the data determine them was not assessed.",
       stoppedAtStart:
         "The fit was stopped before its first result, so these are the values it started from.",
       notDetermined:
@@ -657,11 +659,15 @@ export const SESSION_STRINGS = {
         notChecked: (symbols: readonly string[]) =>
           `${symbols.join(" and ")}: range not checked. The best fit is one of the starting layouts; refining did not improve it.`,
         toSearchEdge: (symbol: string, searched: string) =>
-          `${symbol}: range open. χ² stays as good up to the edge of the search (${searched}).`,
+          `${symbol}: range open. χ² of S (and R_H) stays as good up to the edge of the search (${searched}).`,
         gapAtZero: (symbol: string) =>
           `${symbol} at 300 K is 0, the edge of the search: ${symbol} < 0 was not tried.`,
         pastSteps: (symbol: string, checked: string) =>
-          `${symbol}: range open. χ² stays as good as far as it was checked (${checked}).`,
+          `${symbol}: range open. χ² of S (and R_H) stays as good as far as it was checked (${checked}).`,
+        wide: (symbol: string) =>
+          `${symbol}: not determined. Values more than 0.05 eV or a factor of 1.4 from the answer fit S (and R_H) about as well; ρ may fit worse there.`,
+        cutShort: (symbols: readonly string[]) =>
+          `The range of ${symbols.join(" and ")} was only partly checked, so whether the data determine ${symbols.length === 1 ? "it" : "them"} is open.`,
         profileFailed: (symbol: string) =>
           `${symbol}: range not found, as a fit on the way failed.`,
         value: (symbol: string, value: string) => `${symbol} ${value}`,
@@ -1014,7 +1020,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. Neither is a confidence interval. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best; a χ² window, the same for the fitted band layouts.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best. A χ² window is the range of values that fit S (and R_H) as well within the same limit; ρ is not counted. ≤ or ≥ marks an end that was not found. None of these is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`

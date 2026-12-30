@@ -104,7 +104,7 @@ describe("notDeterminedNote", () => {
     ],
     [
       { reason: "range_to_search_edge", parameter: "mass_ratio" },
-      "m₂/m₁: range open. χ² stays as good up to the edge of the search (0,1 … 10).",
+      "m₂/m₁: range open. χ² of S (and R_H) stays as good up to the edge of the search (0,1 … 10).",
     ],
     [
       {
@@ -112,7 +112,15 @@ describe("notDeterminedNote", () => {
         parameter: "band_offset_k",
         checked: [0.08 * K_PER_EV, 0.32 * K_PER_EV],
       },
-      "Δ: range open. χ² stays as good as far as it was checked (0,08 … 0,32 eV).",
+      "Δ: range open. χ² of S (and R_H) stays as good as far as it was checked (0,08 … 0,32 eV).",
+    ],
+    [
+      { reason: "range_wide", parameter: "mass_ratio" },
+      "m₂/m₁: not determined. Values more than 0.05 eV or a factor of 1.4 from the answer fit S (and R_H) about as well; ρ may fit worse there.",
+    ],
+    [
+      { reason: "range_check_cut_short" },
+      "The range of Δ and m₂/m₁ was only partly checked, so whether the data determine them is open.",
     ],
     [
       { reason: "profile_fit_failed", parameter: "band_offset_k" },

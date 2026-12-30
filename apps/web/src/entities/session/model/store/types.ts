@@ -86,6 +86,7 @@ export type FitState =
       iteration: number | null;
       lastParameters: IterationParameters | null;
       trace?: readonly IterationPoint[];
+      lastStart?: string | null;
       kept?: number;
     }
   | {

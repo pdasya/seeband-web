@@ -47,12 +47,20 @@ type StoppedFit = Extract<FitState, { status: "stopped" }>;
 type DoneFit = Extract<FitState, { status: "done" }>;
 
 // An engine fit keeps its best iteration so far (`bestSoFar`), another its last values.
-const stoppedNote = (fit: StoppedFit): string =>
-  fit.lastParameters === null
-    ? text.endNotes.stoppedAtStart
-    : fit.kept === undefined
-      ? text.endNotes.stopped
-      : text.endNotes.stoppedBest;
+const stoppedNote = (fit: StoppedFit): string => {
+  if (fit.lastParameters === null) {
+    return text.endNotes.stoppedAtStart;
+  }
+
+  // The range of a band layout is checked once the fit has its answer.
+  if (fit.lastStart?.startsWith("range ") === true) {
+    return text.endNotes.stoppedInRangeCheck;
+  }
+
+  return fit.kept === undefined
+    ? text.endNotes.stopped
+    : text.endNotes.stoppedBest;
+};
 
 const doneNote = (
   fit: DoneFit,
