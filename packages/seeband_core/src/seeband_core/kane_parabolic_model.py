@@ -355,7 +355,7 @@ def composition_from(
                 1.0 if i == 0 else value(prefix + "mass_ratio"),
                 1.0 if i == 0 else value(prefix + "weight", 1.0),
                 kane_gap_ev=gap if structure.shapes[i] == "kane" else 0.0,
-                edge_slope=0.0 if i == 0 else structure.band_offset_slope_k_per_k,
+                edge_slope_k_per_k=0.0 if i == 0 else structure.band_offset_slope_k_per_k,
             )
         )
     excess = structure.net_electron_density_per_m3

@@ -85,7 +85,7 @@ class ParabolicBand:
     # The Kane gap E_K in eV of a Kane band; 0 is a parabolic band.
     kane_gap_ev: float = 0.0
     # α/k_B, by which the edge moves from its value at 300 K, in K per K.
-    edge_slope: float = 0.0
+    edge_slope_k_per_k: float = 0.0
 
     @property
     def sign(self) -> int:
@@ -110,7 +110,7 @@ def _check_band(band: ParabolicBand) -> None:
         raise ValueError(f"Band {band.id} needs a positive valley count")
     if not isfinite(band.edge_offset_k):
         raise ValueError(f"Band {band.id} needs a finite edge offset")
-    if not isfinite(band.edge_slope):
+    if not isfinite(band.edge_slope_k_per_k):
         raise ValueError(f"Band {band.id} needs a finite edge slope")
     if not (isfinite(band.mass_ratio) and band.mass_ratio > 0):
         raise ValueError(f"Band {band.id} needs a finite positive mass ratio")
@@ -176,7 +176,7 @@ class BandComposition:
         first = bands[0]
         if first.edge_offset_k != 0 or first.mass_ratio != 1 or first.relative_weight != 1:
             raise ValueError("Band 1 is the reference: offset 0 K, mass ratio 1 and weight 1")
-        if first.edge_slope != 0:
+        if first.edge_slope_k_per_k != 0:
             raise ValueError("Band 1 is the reference: its edge does not move")
         self._check_filling()
         if not (isfinite(self.reference_mass_me) and self.reference_mass_me > 0):
@@ -201,11 +201,11 @@ class BandComposition:
 
     @property
     def sloped(self) -> bool:
-        return any(band.edge_slope != 0 for band in self.bands)
+        return any(band.edge_slope_k_per_k != 0 for band in self.bands)
 
     def edges_at(self, temperatures_k: np.ndarray) -> np.ndarray:
         """The band edges in K, one row per temperature."""
-        slopes = np.array([band.edge_slope for band in self.bands])
+        slopes = np.array([band.edge_slope_k_per_k for band in self.bands])
         shift = np.asarray(temperatures_k, dtype=float) - REFERENCE_TEMPERATURE_K
         return np.asarray(self.edges_k + shift[:, None] * slopes)
 
@@ -246,7 +246,7 @@ def potential_key(composition: BandComposition) -> tuple[object, ...]:
     """
     return (
         tuple(
-            (b.type, b.valleys, b.edge_offset_k, b.mass_ratio, b.kane_gap_ev, b.edge_slope)
+            (b.type, b.valleys, b.edge_offset_k, b.mass_ratio, b.kane_gap_ev, b.edge_slope_k_per_k)
             for b in composition.bands
         ),
         composition.fermi_energy_k,
@@ -545,7 +545,7 @@ def _exact_potential_key(composition: BandComposition, t: np.ndarray) -> tuple[o
             _exact(b.edge_offset_k),
             _exact(b.mass_ratio),
             _exact(b.kane_gap_ev),
-            _exact(b.edge_slope),
+            _exact(b.edge_slope_k_per_k),
         )
         for b in composition.bands
     )

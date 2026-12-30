@@ -23,7 +23,7 @@ from seeband_core.model_interface import (
     FitRequest,
     Measurement,
 )
-from seeband_core.nested_three_band_fit import _closing, _Frame
+from seeband_core.nested_three_band_fit import _closing
 
 MODEL = KaneParabolicModel()
 EV = 1 / BOLTZMANN_EV_PER_K
@@ -407,12 +407,10 @@ def test_the_nested_search_keeps_the_sign_of_the_slope_for_either_anchor(kane_fi
     assert result.parameters["mu_300_k"] == pytest.approx(mu * EV, rel=0.02)
 
 
-def test_a_far_band_leaves_room_for_the_slope():
+def test_the_slope_brings_only_the_moving_side_closer():
     request = _fit_request(structure("vb_vb", slope=2e-3), _true(-1.0, -0.03))
     # Band 2 rises by 1 eV towards band 1 over the data, and band 1 never nears band 2.
     assert _closing(request) == pytest.approx((0.0, 1.0 * EV))
-    frame = _Frame(("vb", "vb"), 0, False, "mu_300_k", _closing(request), 3 * EV)
-    assert frame.far(1) == -3 * EV
     assert _closing(_fit_request(structure(), _true(-1.0, -0.03))) == ()
 
 

@@ -400,7 +400,7 @@ class BandStructure:
     sign: `band_offset_slope_ev_per_k` is α of Δ(T) = Δ₃₀₀ + α·(T − 300 K), with Δ = E₂ − E₁ and
     Δ₃₀₀ the parameter `b2.edge_offset_k` (experimental). The masses and E_K stay constant. A slope
     needs μ at 300 K as the filling, or `net_electron_density_per_m3`, n − p, which stands in place
-    of a filling parameter and which only the doping sweep sets.
+    of a filling parameter in a curve; fits refuse it.
     """
 
     types: tuple[str, ...]
