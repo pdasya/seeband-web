@@ -206,7 +206,7 @@ test("an edit ends what was said about the fit", async ({ page }) => {
     iterations: 5,
   });
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toBeVisible();
 
   await page.getByRole("slider", { name: "Eg" }).press("ArrowRight");
@@ -214,7 +214,7 @@ test("an edit ends what was said about the fit", async ({ page }) => {
   await expect(table(page).getByText("at bound")).toHaveCount(0);
   await expect(page.getByText(/may have been set/)).toHaveCount(0);
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toHaveCount(0);
   await expect(iterations(page)).toContainText("—");
 });
@@ -224,7 +224,7 @@ test("an in-gap Fermi energy explains what the data cannot determine", async ({
 }) => {
   await open(page);
   const warning = page.getByText(
-    /The transport data cannot determine where EF is within this gap/,
+    /The transport data cannot determine where it is within this gap/,
   );
   await expect(warning).toHaveCount(0);
 
@@ -343,7 +343,7 @@ test("a fit the server ended early keeps its marks and flags", async ({
   await expect(page.getByText(/these are its last values/)).toBeVisible();
   await expect(row(page, "Eg").getByText("at bound")).toBeVisible();
   await expect(
-    page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+    page.getByText(/The chemical potential at 0 K is in the DPB gap/),
   ).toBeVisible();
 });
 
@@ -368,13 +368,13 @@ for (const [name, change] of [
       known_issues: ["fermi_energy_in_gap"],
     });
     await expect(
-      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+      page.getByText(/The chemical potential at 0 K is in the DPB gap/),
     ).toBeVisible();
 
     await change(page);
 
     await expect(
-      page.getByText(/The 0 K Fermi energy is in the DPB gap/),
+      page.getByText(/The chemical potential at 0 K is in the DPB gap/),
     ).toHaveCount(0);
     await expect(table(page).getByText("at bound")).toHaveCount(0);
     await expect(page.getByText(/may have been set/)).toHaveCount(0);

@@ -56,6 +56,13 @@ const withPotential = (models: { models: object[] }): { models: object[] } =>
 
 export const MODELS = withPotential(FERMI_ENERGY_MODELS);
 
+/** With DPB as the app gets it from a server: a positive mass ratio and a signed offset. */
+export const EXPLICIT_MODELS = JSON.parse(
+  JSON.stringify(MODELS)
+    .replaceAll('"m_eff"', '"mass_ratio"')
+    .replaceAll('"band_gap"', '"band_offset_k"'),
+) as { models: object[] };
+
 /** Three bands, which `parameterization=band_composition_v1` lists, as the contract's example holds them. */
 export const THREE_BAND_MODELS = withPotential(
   contract.paths["/api/models"].get.responses["200"].content["application/json"]

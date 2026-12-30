@@ -107,7 +107,7 @@ test("the chart shows no Eg of its own; the field has it", async ({ page }) => {
   await expect(field(page, "Eg")).toHaveValue("0,086");
 });
 
-test("it draws each band and EF over a k axis with no values, without fit range shading", async ({
+test("it draws each band and μ over a k axis with no values, without fit range shading", async ({
   page,
 }) => {
   await open(page);

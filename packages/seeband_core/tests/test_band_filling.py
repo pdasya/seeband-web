@@ -18,6 +18,7 @@ from seeband_core.derived_curves import MOBILITY_SCATTERING
 from seeband_core.doping_sweep import doping_sweep
 from seeband_core.initial_guess import single_band_guess
 from seeband_core.model_catalog import registry
+from seeband_core.model_descriptions import explicit_dpb_description
 from seeband_core.model_interface import (
     BandDiagramRequest,
     Bounds,
@@ -357,3 +358,21 @@ def test_a_start_of_the_other_type_is_mirrored():
     assert found.carrier_type == "p"
     assert found.values["band_mass"] < 0
     assert found.values["mu_300_k"] == pytest.approx(truth["mu_300_k"], abs=60)
+
+
+def test_every_model_searches_the_same_two_ev_around_band_1():
+    limit = 2 / physical_constants["Boltzmann constant in eV/K"][0]
+    descriptions = [
+        *(
+            band_filling.potential_description(registry.get(model_id).describe())
+            for model_id in sorted(band_filling.FILLED_BY_NAME)
+        ),
+        explicit_dpb_description(chemical_potential=True),
+    ]
+    for description in descriptions:
+        for mode in description.fit_modes:
+            level = next(p for p in mode.parameters if p.name == "mu_300_k")
+            assert level.fit_bounds is not None
+            found = (level.fit_bounds.lower, level.fit_bounds.upper)
+            assert found == pytest.approx((-limit, limit), rel=1e-6), mode.id
+            assert (level.value_range.minimum, level.value_range.maximum) == found

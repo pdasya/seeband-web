@@ -62,7 +62,7 @@ test("starts with the mode's parameters, defaults and ranges", async ({
   );
   await expect(page.getByText("-0,3", { exact: true }).first()).toBeVisible();
   await expect(field(page, "μ")).toHaveAccessibleDescription(
-    "Fermi energy at T = 0 from the edge of band 1; also known as the chemical potential at T = 0; in eV",
+    "Chemical potential from the edge of band 1; the value at 300 K; also known as the Fermi level; in eV",
   );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -230,7 +230,7 @@ test("a message about a number is tied to its field", async ({ page }) => {
   await field(page, "μ").blur();
 
   await expect(field(page, "μ")).toHaveAccessibleDescription(
-    /Fermi energy.*enter a number from -0,3 to 0,3/,
+    /Chemical potential.*enter a number from -0,3 to 0,3/,
   );
 });
 

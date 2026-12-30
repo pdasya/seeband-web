@@ -8,6 +8,7 @@ import { clickRun, fakeFit } from "./support/fake-fit";
 import {
   CALC,
   DEMO,
+  EXPLICIT_MODELS,
   MODELS_WITH_SEEBECK_ISSUE,
   serveModels,
   SYNTHETIC_SEEBECK_ISSUE,
@@ -393,7 +394,7 @@ test("a failed Results curve explains the admissible Fermi energy", async ({
     page
       .getByRole("region", { name: "Additional graphs" })
       .getByRole("alert")
-      .filter({ hasText: "Set EF below the higher band edge, max(0, Eg)." })
+      .filter({ hasText: "neither valence band has hole carriers" })
       .first(),
   ).toBeVisible();
 });
@@ -529,7 +530,7 @@ test("the fit screen shows the warnings beside the values, as the results do", a
   const panel = page.getByRole("table", { name: "Parameters in use" });
   await expect(
     panel
-      .getByRole("row", { name: /EF/ })
+      .getByRole("row", { name: /μ/ })
       .getByText("not determined by the data"),
   ).toBeVisible();
   // An estimated value gets no badge there, as the panel is narrow.
@@ -676,7 +677,7 @@ test("the fit log follows the stages of the mode and how the fit ended", async (
 
   await expect(logSteps(page)).toHaveText([
     /^\dStart values\s*The values on the fit screen$/,
-    /^\dFit to S\s*Finds m₂\/m₁, Eg, EF, in each of 3 iterations$/,
+    /^\dFit to S\s*Finds m₂\/m₁, Eg, μ, in each of 3 iterations$/,
     /^\dFit to ρ\s*Finds A, B, in each of 3 iterations$/,
     /^\dNumerically settled\s*The numerical stop criteria were met; physical adequacy and uncertainty have not been assessed\.$/,
   ]);
@@ -1262,16 +1263,19 @@ const openSession = async (
 test("a session saved to file opens in a new tab as it was, and fits again with the same inputs", async ({
   page,
 }) => {
-  await openFit(page);
+  // Only DPB with its band order goes into a file, as a server describes it.
+  await openFit(page, (tab) => serveModels(tab, EXPLICIT_MODELS));
   await page.getByRole("button", { name: "Edit bounds" }).click();
   await page
-    .getByRole("textbox", { name: "Eg, lower bound", exact: true })
+    .getByRole("textbox", { name: "Δ, lower bound", exact: true })
     .fill("0,05");
   await page
-    .getByRole("textbox", { name: "Eg, upper bound", exact: true })
+    .getByRole("textbox", { name: "Δ, upper bound", exact: true })
     .fill("0,12");
   await page.getByRole("button", { name: "Done" }).click();
-  await finishWith(page);
+  await finishWith(page, {
+    parameters: { mass_ratio: 0.5, band_offset_k: 900, mu_300_k: -50 },
+  });
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -1288,6 +1292,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
 
   const other = await page.context().newPage();
   await stub(other);
+  await serveModels(other, EXPLICIT_MODELS);
   await other.goto("/fit");
   await expect(other.getByRole("slider", { name: "μ" })).toBeVisible();
   await openSession(other, {
@@ -1305,7 +1310,7 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
       .locator('[data-slot="badge"]')
       .filter({ hasText: /^Numerically settled/ }),
   ).toBeVisible();
-  for (const name of ["m₂/m₁", "Eg", "μ"]) {
+  for (const name of ["m₂/m₁", "Δ", "μ"]) {
     await expect(other.getByRole("textbox", { name, exact: true })).toHaveValue(
       await page.getByRole("textbox", { name, exact: true }).inputValue(),
     );
@@ -1320,9 +1325,11 @@ test("a session saved to file opens in a new tab as it was, and fits again with 
     expect(again[key], key).toEqual(first[key]);
   }
   // The bounds the user set, in core units: 0,05 to 0,12 eV.
-  const bounds = again.bounds as { band_gap: { lower: number; upper: number } };
-  expect(bounds.band_gap.lower * 8.617333262e-5).toBeCloseTo(0.05, 10);
-  expect(bounds.band_gap.upper * 8.617333262e-5).toBeCloseTo(0.12, 10);
+  const bounds = again.bounds as {
+    band_offset_k: { lower: number; upper: number };
+  };
+  expect(bounds.band_offset_k.lower * 8.617333262e-5).toBeCloseTo(0.05, 10);
+  expect(bounds.band_offset_k.upper * 8.617333262e-5).toBeCloseTo(0.12, 10);
 });
 
 test("a session cannot be opened while a fit runs", async ({ page }) => {

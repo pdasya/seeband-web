@@ -562,9 +562,7 @@ for (const detail of [null, "chemical_potential_dpb_fermi_energy"]) {
     await page.getByRole("radio", { name: "S", exact: true }).click();
 
     await expect(chart(page).getByRole("alert")).toContainText(
-      detail === null
-        ? "no result"
-        : "neither valence band has hole carriers",
+      detail === null ? "no result" : "neither valence band has hole carriers",
     );
     await expect(chart(page).getByRole("alert")).not.toContainText(
       "last curve",
