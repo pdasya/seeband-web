@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Core: with relative errors, the fit engine merges starts that end in one minimum when it
+  recomputes the errors from the model. Until now only the best of them was refined with the new
+  errors; the others kept their old parameters and could be listed as another solution, depending
+  on how wide the bounds were. A two-step fit could then go on from the worse of the two, so a fit
+  within narrower bounds could end with a higher χ² although the better answer lay inside them.
+
 - API: calculations, fits, start values, band diagrams and doping sweeps of SPB, SKB, TPB and Kane +
   parabolic bands, and the SPB estimate, accept the chemical potential at 300 K, `mu_300_k`, instead
   of E_F. A request with both is refused. `GET /api/models?filling=chemical_potential` describes the

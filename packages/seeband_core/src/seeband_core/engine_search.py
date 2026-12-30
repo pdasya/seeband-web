@@ -981,8 +981,9 @@ def _reweight(
     deadline: float,
     on_step: Callable[[str], Callable[[float, np.ndarray], None]] | None = None,
 ) -> tuple[list[Solution], list[Solution], bool]:
-    """σ from the best solution's curves, in place in `sigma`; every solution rescored with it, and
-    the best refined again while the budget lasts. Only the best is certified under the new σ."""
+    """σ from the best solution's curves, in place in `sigma`; every distinct solution rescored with
+    it, and the best refined again while the budget lasts. Only the best is certified under the new
+    σ."""
     lead = min(solutions, key=lambda s: s.chi2)
     try:
         predicted = problem.predict(lead.values, None)
@@ -1001,10 +1002,10 @@ def _reweight(
             kept.append(replace(s, chi2=float(r @ r)))
         return kept
 
-    solutions, witnesses = rescored(solutions), rescored(witnesses)
+    solutions, witnesses = _merged(rescored(solutions), coordinates), rescored(witnesses)
     if not solutions:
         return solutions, witnesses, False
-    lead = min(solutions, key=lambda s: s.chi2)
+    lead = solutions[0]
     if lead.status == "budget_reached" or time.monotonic() >= deadline:
         # Not certified under the σ it is now scored with.
         cut = replace(lead, status="budget_reached", stationarity=None)
@@ -1034,6 +1035,17 @@ def _reweight(
         again = replace(lead, status="stalled", stationarity=None)
         solutions = [again if s is lead else s for s in solutions]
     return solutions, witnesses, again.status == "budget_reached"
+
+
+def _merged(solutions: list[Solution], coordinates: _Coordinates) -> list[Solution]:
+    """The distinct solutions, the best first, which takes over the evaluations of the copies. With
+    new errors only the best is refined again, so its copies would stay behind and read as another
+    minimum, or not, by the width of the bounds."""
+    kept = _distinct(sorted(solutions, key=lambda s: s.chi2), coordinates)
+    if not kept:
+        return kept
+    copies = sum(s.evaluations for s in solutions) - sum(s.evaluations for s in kept)
+    return [replace(kept[0], evaluations=kept[0].evaluations + copies), *kept[1:]]
 
 
 def _same_basin(
