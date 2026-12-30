@@ -159,6 +159,17 @@ def test_a_refit_without_a_result_is_no_end():
     assert (reason.reason, reason.parameter) == ("profile_fit_failed", "band_offset_k")
 
 
+def test_a_poor_fit_beside_a_refit_without_a_result_is_no_end():
+    # Past 0.371 eV nothing can be fitted near the answer's m2/m1; its neighbours can, but poorly.
+    def fails_near(offset_ev, ratio):
+        lost = offset_ev > 0.371 and abs(np.log(ratio / 0.5)) < 0.1
+        return None if lost else _bowls((0.37, 0.5, BEST))(offset_ev, ratio)
+
+    determined, _, reason = _bracketed(_Surface(fails_near))
+    assert not determined
+    assert (reason.reason, reason.parameter) == ("profile_fit_failed", "band_offset_k")
+
+
 def test_the_check_stops_at_its_limit_of_refits_and_says_so(monkeypatch):
     monkeypatch.setattr(band_2_range, "MAX_FITS", 3)
     _, (ranges, opened), reason = _bracketed(_Surface(_bowls((0.37, 0.5, BEST))))

@@ -145,7 +145,8 @@ class RangeCheck:
         return _better(two_step, _better(joint, self._joint(name, x, two_step))), False
 
     def _along_the_other(self, name: str, x: float, near: FitResult) -> FitResult | None:
-        """The third way: the other of Δ and m2/m1 held too, followed to its lowest χ²."""
+        """The third way: the other of Δ and m2/m1 held too, followed to its lowest χ². None where
+        nothing is inside and a refit has no result: it could have been the one inside."""
         other = RATIO if name == OFFSET else OFFSET
         value = self._core(name, x)
         low, high = -math.inf, math.inf
@@ -177,7 +178,7 @@ class RangeCheck:
             if lowest == centre:
                 step /= 2
             centre = lowest
-        return tried[min(tried, key=score)]
+        return None if None in tried.values() else tried[min(tried, key=score)]
 
     def _end(self, name: str, direction: int) -> End:
         edge = self._edge(name, direction)
@@ -230,10 +231,9 @@ class RangeCheck:
                 both = self._inside(found)
             if not self._inside(found):
                 found = self._along_the_other(name, beyond, near)
-            if found is None:
-                return inside, near, "failed"
             if not self._inside(found):
-                return inside, near, "stopped" if self._exhausted() else "closed"
+                kind: EndKind = "closed" if found is not None else "failed"
+                return inside, near, "stopped" if self._exhausted() else kind
             inside, near = beyond, found
         return inside, near, None
 
