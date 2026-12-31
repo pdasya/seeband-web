@@ -55,7 +55,21 @@ const UncertaintyHead = ({ about }: { about: string }) => (
   </TableHead>
 );
 
-const UncertaintyCell = ({ spread }: { spread: ReturnType<Spread["get"]> }) => (
+/**
+ * One band whose n − p changes with T can give the same S as VB + CB, so Δ rests on n − p being
+ * constant, which its range does not test.
+ */
+const gapRestsOnNetDoping = (name: string, selection: Selection): boolean =>
+  name === "band_offset_k" &&
+  (selection.bandConfiguration ?? "vb_cb") === "vb_cb";
+
+const UncertaintyCell = ({
+  spread,
+  conditional,
+}: {
+  spread: ReturnType<Spread["get"]>;
+  conditional: boolean;
+}) => (
   <TableCell className="text-right font-mono">
     {spread?.text ?? text.noValue}
     {spread?.varies === true && (
@@ -64,6 +78,11 @@ const UncertaintyCell = ({ spread }: { spread: ReturnType<Spread["get"]> }) => (
         <Badge variant="warning">{text.engine.differs}</Badge>
       </>
     )}
+    {spread !== undefined && conditional && (
+      <span className="block text-xs text-muted-foreground">
+        {text.engine.constantNetDoping}
+      </span>
+    )}
   </TableCell>
 );
 
@@ -71,10 +90,12 @@ const ResultRow = ({
   row,
   engine,
   spread,
+  selection,
 }: {
   row: Rows[number];
   engine: Engine | null;
   spread: Spread;
+  selection: Selection;
 }) => (
   <TableRow>
     <TableCell className="font-medium">
@@ -88,7 +109,12 @@ const ResultRow = ({
     <TableCell className="text-right font-mono">
       {row.value === "" ? text.noValue : row.value}
     </TableCell>
-    {engine !== null && <UncertaintyCell spread={spread.get(row.name)} />}
+    {engine !== null && (
+      <UncertaintyCell
+        spread={spread.get(row.name)}
+        conditional={gapRestsOnNetDoping(row.name, selection)}
+      />
+    )}
     <TableCell className="text-right font-mono text-muted-foreground">
       {row.bounds === "" ? text.noValue : row.bounds}
     </TableCell>
@@ -129,7 +155,13 @@ const ParameterTable = ({
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <ResultRow key={row.name} row={row} engine={engine} spread={spread} />
+          <ResultRow
+            key={row.name}
+            row={row}
+            engine={engine}
+            spread={spread}
+            selection={selection}
+          />
         ))}
       </TableBody>
     </Table>

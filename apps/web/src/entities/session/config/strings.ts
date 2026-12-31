@@ -1051,6 +1051,7 @@ export const SESSION_STRINGS = {
       uncertaintyColumn: "± or range",
       uncertaintyAbout: "What ± means",
       differs: "differs between solutions",
+      constantNetDoping: "for constant n − p",
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
