@@ -632,3 +632,44 @@ def test_a_layout_is_unfillable_only_where_no_refinement_can_bring_it_back(
     monkeypatch.setattr(neural, "grid_score", lambda _: chi2)
     point = SimpleNamespace(parameters=values)
     assert neural._unfillable(search, point, far_score=10.0) is unfillable
+
+
+def _finishing(results):
+    """A search whose refits return `results` in turn, and the budgets they were given."""
+    budgets = []
+
+    def fit_free(start, boxes, budget_s):
+        budgets.append(budget_s)
+        return next(results)
+
+    run = SimpleNamespace(point_budget=10.0, report=lambda *_: None)
+    return SimpleNamespace(run=run, fit_free=fit_free, _local=lambda _: {}), budgets
+
+
+def _cut(offset_ev: float, chi2: float):
+    layout = _fake(offset_ev, 10.0, chi2)
+    layout.status = "budget_reached"
+    return layout
+
+
+def test_a_lead_cut_by_its_time_limit_is_finished_before_band_2_is_decided():
+    # The finished layout has the higher χ² under the errors of the data, and it is the one kept.
+    whole, cut, finished = _fake(-0.06, 0.1, 20.1), _cut(0.06, 17.9), _fake(0.06, 10.0, 20.2)
+    search, budgets = _finishing(iter([finished]))
+    pool = neural._finish_lead(search, [whole, cut], 2)
+    assert pool[0] is whole and pool[1] is finished
+    assert budgets == [pytest.approx(30.0, abs=0.1)]
+
+
+@pytest.mark.parametrize("again", [None, _cut(0.06, 17.8)])
+def test_a_lead_that_cannot_be_finished_is_tried_once(again):
+    whole, cut = _fake(-0.06, 0.1, 20.1), _cut(0.06, 17.9)
+    search, budgets = _finishing(iter([again]))
+    assert neural._finish_lead(search, [whole, cut], 2)[1] is (again or cut)
+    assert len(budgets) == 1
+
+
+def test_only_the_lead_is_finished():
+    pool = [_fake(-0.06, 0.1, 17.9), _cut(0.06, 20.1)]
+    search, budgets = _finishing(iter([]))
+    assert neural._finish_lead(search, pool, 2) == pool and not budgets
