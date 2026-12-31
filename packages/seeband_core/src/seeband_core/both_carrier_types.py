@@ -103,9 +103,9 @@ def _better(
     )
     limit = NESTED_LIMIT_S if nested and request.wall_clock_limits else None
     if limit is not None:
-        # The first fit's check of its ranges, which has a limit of its own, takes no time from the
-        # second: it does not decide the type.
-        limit += feed.range_check_s()
+        # The last steps of the first fit, which have limits of their own, take no time from the
+        # second.
+        limit += feed.last_steps_s()
     if limit is not None and feed.elapsed() > limit:
         return not_compared(first, other)
     try:
@@ -261,6 +261,10 @@ def _noted(result: FitResult, note: str) -> FitResult:
 
 # The starts of a nested fit's updates that name no new fit.
 _PROGRESS_ONLY = ("refining ", "range ")
+# The updates of a nested fit's last steps, which have time limits of their own: refining a cut
+# layout again, and the check of the ranges.
+REFINING_LEAD = "refining lead "
+_LAST_STEPS = (REFINING_LEAD, "range ")
 
 
 class _Feed:
@@ -270,19 +274,19 @@ class _Feed:
         self.callback = callback
         self.began = time.monotonic()
         self.iteration = 0
-        self._range_check_began: float | None = None
+        self._last_steps_began: float | None = None
 
     def step(self, limit_s: float | None = None) -> IterationCallback | None:
         """The callback for one fit, which ends that fit once both have taken `limit_s`."""
         callback, offset = self.callback, self.iteration
-        self._range_check_began = None
+        self._last_steps_began = None
 
         def forward(update: IterationUpdate) -> None:
             # A fit past its search is let finish: what it says of its progress there does not
             # decide whether the types are compared.
             searching = not (update.start or "").startswith(_PROGRESS_ONLY)
-            if (update.start or "").startswith("range ") and self._range_check_began is None:
-                self._range_check_began = time.monotonic()
+            if (update.start or "").startswith(_LAST_STEPS) and self._last_steps_began is None:
+                self._last_steps_began = time.monotonic()
             if limit_s is not None and searching and self.elapsed() > limit_s:
                 raise OutOfTimeError
             if callback is None or update.stage == "result":
@@ -298,11 +302,9 @@ class _Feed:
 
         return forward
 
-    def range_check_s(self) -> float:
-        """How long the fit that has just ended checked its ranges, its last step."""
-        return (
-            0.0 if self._range_check_began is None else time.monotonic() - self._range_check_began
-        )
+    def last_steps_s(self) -> float:
+        """How long the last steps of the fit that has just ended took."""
+        return 0.0 if self._last_steps_began is None else time.monotonic() - self._last_steps_began
 
     def result(self, result: FitResult) -> None:
         if self.callback is None or result.status == "failed":
