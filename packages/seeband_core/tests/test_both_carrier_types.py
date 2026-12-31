@@ -323,7 +323,11 @@ def test_a_second_nested_fit_past_the_time_for_both_is_dropped(
     assert result.message is not None and "did not finish" in result.message
 
 
-def test_the_range_check_of_the_first_fit_takes_no_time_from_the_second(
+@pytest.mark.parametrize("step", ["range", "refining lead"])
+@pytest.mark.parametrize("slow", [1, 2])
+def test_the_last_steps_of_a_fit_take_no_time_from_comparing_the_types(
+    step: str,
+    slow: int,
     request_with_misleading_sign: FitRequest,
     solution: FitResult,
     monkeypatch: pytest.MonkeyPatch,
@@ -334,17 +338,16 @@ def test_the_range_check_of_the_first_fit_takes_no_time_from_the_second(
     def fit(request: FitRequest, callback: IterationCallback | None = None) -> FitResult:
         asked.append(request)
         assert callback is not None
-        if len(asked) == 1:
-            callback(IterationUpdate(1, {}, start="range 1"))
+        callback(IterationUpdate(1, {}))
+        if len(asked) == slow:
+            callback(IterationUpdate(2, {}, start=f"{step} 1"))
             time.sleep(0.4)
-            callback(IterationUpdate(2, {}, start="range 2"))
-        else:
-            callback(IterationUpdate(1, {}))
+            callback(IterationUpdate(3, {}, start=f"{step} 1"))
         return solution
 
     nested = dataclasses.replace(request_with_misleading_sign, band_parameters_from="nested")
-    fit_both_types(nested, fit, None)
-    assert len(asked) == 2
+    result = fit_both_types(nested, fit, None)
+    assert len(asked) == 2 and "did not finish" not in (result.message or "")
 
 
 def test_bounds_of_an_impossible_type_do_not_fail_the_fit(

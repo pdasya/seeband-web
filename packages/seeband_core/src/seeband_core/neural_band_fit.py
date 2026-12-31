@@ -15,8 +15,8 @@ nested fit around the search and replaces the grid of band 2 layouts with the st
 4. The best `REFINED` distinct proposals, and as many of the added layouts that do not fit as the
    far fit does and that the level can reach inside its bounds, refined with Δ and m2/m1 free in a
    box Δ ± 0.1 eV, m2/m1 ×/÷ 2, cut by the search range and moved after the minimum while it sits
-   on an inner side. Where the lowest of them was cut by its time limit, it is first fitted to its
-   end with a longer one, `FINISH_POINTS` times that of a point in all.
+   on an inner side. Where the lowest layout of all was cut by its time limit, it is then refined
+   again with a longer one, `FINISH_POINTS` times that of a point in all.
 5. Band 2 is kept only if it lowers the χ² of S (+ R_H) by more than 3 ln N · max(1, χ²/ν) below
    the far fit (the nested fit's rule). Where it is not, the far fit is the result, with band 2
    moved inside the user's bounds, and Δ and m2/m1 are not determined.
@@ -39,7 +39,7 @@ import numpy as np
 
 from seeband_core import math_module as mm
 from seeband_core.band_2_range import BUDGET_S, FINE, End, RangeCheck, past_end
-from seeband_core.both_carrier_types import type_is_fitted_twice
+from seeband_core.both_carrier_types import REFINING_LEAD, type_is_fitted_twice
 from seeband_core.explicit_transport import (
     density_at_potential,
     density_settings,
@@ -100,7 +100,7 @@ FIT_AND_RANGE_S = 240.0
 # A joint refit of the range check takes about 0.3 s where it can fit at all; far from the data it
 # would use up a whole point's budget.
 JOINT_BUDGET_S = 2.0
-# The time, in budgets of one point, to finish layouts cut by theirs before band 2 is decided.
+# The time, in budgets of one point, to refine layouts cut by theirs again before band 2 is decided.
 FINISH_POINTS = 3
 SAMPLES, SEED, BRANCH_SAMPLES = 32, 0, 8
 # The net's branch probability between these is unsure: the other branch is proposed too.
@@ -505,6 +505,24 @@ class _Search:
             centre = dict(result.parameters)
         return best
 
+    def refine_until(self, point: FitResult, ends: float) -> FitResult | None:
+        """The last refinement from `point` that `ends` (`time.perf_counter`) did not cut, moved as
+        `refine` moves it; the first one even if cut."""
+        last, centre = None, dict(point.parameters)
+        for _ in range(REFINE_MOVES + 1):
+            left = ends - time.perf_counter()
+            if left <= 0:
+                break
+            box = self._local(centre)
+            result = self.fit_free(centre, box, left)
+            if result is None or (last is not None and result.status == "budget_reached"):
+                break
+            last = result
+            if not self._inner(result, box):
+                break
+            centre = dict(result.parameters)
+        return last
+
     def fit_joint(self, start: Mapping[str, float], held: str) -> FitResult | None:
         """All data at once with `held` held and the other band parameters free, B among them."""
         request = self.request
@@ -775,27 +793,27 @@ def _distinct_best(points: list[FitResult]) -> list[FitResult]:
     return picked
 
 
-def _finish_lead(search: _Search, pool: list[FitResult], refining: int) -> list[FitResult]:
-    """`pool` with its lowest layout fitted to its end where a time limit cut it.
+def _finish_lead(search: _Search, pool: list[FitResult]) -> list[FitResult]:
+    """`pool` with its lowest layout refined again, for longer, where a time limit cut it.
 
     A fit ends with a pass under errors taken from its own curves. One cut before that pass can
     have a lower χ² under the errors of the data, which decide on band 2, than the same layout
-    finished, so the answer would depend on the speed of the machine."""
+    finished, and the answer would then depend on the speed of the machine. So the new fit takes
+    the place of the cut one even with a higher χ²."""
     run, pool = search.run, list(pool)
-    finished: list[FitResult] = []
-    ends = time.monotonic() + FINISH_POINTS * run.point_budget
+    again: list[FitResult] = []
+    now = time.perf_counter()
+    ends = min(now + FINISH_POINTS * run.point_budget, run.began + FIT_AND_RANGE_S)
     while pool:
         lead = min(pool, key=grid_score)
-        left = ends - time.monotonic()
-        if lead.status != "budget_reached" or left <= 0 or any(lead is f for f in finished):
+        if lead.status != "budget_reached" or any(lead is f for f in again):
             break
-        number = refining + len(finished) + 1
-        run.report(lead, grid_score(lead), f"refining {number}")
-        result = search.fit_free(lead.parameters, search._local(lead.parameters), left)
+        run.report(lead, grid_score(lead), f"{REFINING_LEAD}{len(again) + 1}")
+        result = search.refine_until(lead, ends)
         if result is None:
             break
-        run.report(result, grid_score(result), "refined")
-        finished.append(result)
+        run.report(result, grid_score(result), f"{REFINING_LEAD}{len(again) + 1}")
+        again.append(result)
         pool = [result if p is lead else p for p in pool]
     return pool
 
@@ -875,8 +893,7 @@ def fit_neural(
         if result is not None:
             run.report(result, grid_score(result), "refined")
             refined.append(result)
-    tried = points + spread + refined
-    pool = _finish_lead(search, tried, len(picked))
+    pool = _finish_lead(search, points + spread + refined)
     best = min(pool, key=grid_score) if pool else None
     best_score = grid_score(best) if best is not None else math.inf
     # BIC's 3 ln N on the χ² scale of the window, as in the nested fit.
@@ -894,10 +911,7 @@ def fit_neural(
     window: Window = ({}, {})
     reason: NestedOpenReason | None = None
     if keep:
-        cut = [p for p in tried if not any(p is q for q in pool)]
-        rows = [row[3] for row in run.rows]
-        fitted = [p for p in rows if not any(p is c for c in cut)] + pool
-        bracketed, window, reason = search.bracketed(chosen, chosen_score, dof, fitted)
+        bracketed, window, reason = search.bracketed(chosen, chosen_score, dof, pool)
         for name in held_out:
             statuses[name] = "estimated" if bracketed else "not_determined"
         message = chosen.message

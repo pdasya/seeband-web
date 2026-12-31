@@ -12,8 +12,9 @@
   can still change with the second.
 
 - Core: where the time limit cut the layout of band 2 that a DPB fit is about to choose, the fit now
-  finishes it, in up to 30 s more, before it decides whether band 2 is needed. On a slow or busy
-  machine a half-finished layout could look better than the finished one and keep band 2.
+  refines it again, for up to 30 s in all, before it decides whether band 2 is needed. On a slow or
+  busy machine a half-finished layout could look better than the finished one and keep band 2. If
+  the longer limit cuts the chosen layout too, the result still says that the time ran out.
 
 - Core: a DPB fit with two bands of one type takes about half the time it took since μ is
   limited to ±2 eV. It spent up to 40 s on each trial place of band 2 more than 0.4 eV past what μ

@@ -1,6 +1,7 @@
 """Explicit DPB nested fit with band 2 placed from the neural net's proposals."""
 
 import dataclasses
+import time
 from types import SimpleNamespace
 
 import numpy as np
@@ -634,42 +635,94 @@ def test_a_layout_is_unfillable_only_where_no_refinement_can_bring_it_back(
     assert neural._unfillable(search, point, far_score=10.0) is unfillable
 
 
-def _finishing(results):
-    """A search whose refits return `results` in turn, and the budgets they were given."""
-    budgets = []
-
-    def fit_free(start, boxes, budget_s):
-        budgets.append(budget_s)
-        return next(results)
-
-    run = SimpleNamespace(point_budget=10.0, report=lambda *_: None)
-    return SimpleNamespace(run=run, fit_free=fit_free, _local=lambda _: {}), budgets
-
-
 def _cut(offset_ev: float, chi2: float):
     layout = _fake(offset_ev, 10.0, chi2)
     layout.status = "budget_reached"
     return layout
 
 
-def test_a_lead_cut_by_its_time_limit_is_finished_before_band_2_is_decided():
+def _refitting(*results, began: float | None = None):
+    """A search whose refits return `results` in turn, and the budgets they were given."""
+    budgets, queue = [], list(results)
+
+    class Search(neural._Search):
+        def __init__(self) -> None:
+            self.box = {"band_offset_k": Bounds(-3.0 * K_PER_EV, 3.0 * K_PER_EV)}
+            started = time.perf_counter() if began is None else began
+            self.run = SimpleNamespace(point_budget=10.0, report=lambda *_: None, began=started)
+
+        def fit_free(self, start, boxes, budget_s=None):
+            budgets.append(budget_s)
+            return queue.pop(0)
+
+    return Search(), budgets
+
+
+def test_a_lead_cut_by_its_time_limit_gives_way_to_its_finished_fit():
     # The finished layout has the higher χ² under the errors of the data, and it is the one kept.
     whole, cut, finished = _fake(-0.06, 0.1, 20.1), _cut(0.06, 17.9), _fake(0.06, 10.0, 20.2)
-    search, budgets = _finishing(iter([finished]))
-    pool = neural._finish_lead(search, [whole, cut], 2)
-    assert pool[0] is whole and pool[1] is finished
+    search, budgets = _refitting(finished)
+    assert neural._finish_lead(search, [whole, cut]) == [whole, finished]
     assert budgets == [pytest.approx(30.0, abs=0.1)]
 
 
 @pytest.mark.parametrize("again", [None, _cut(0.06, 17.8)])
 def test_a_lead_that_cannot_be_finished_is_tried_once(again):
     whole, cut = _fake(-0.06, 0.1, 20.1), _cut(0.06, 17.9)
-    search, budgets = _finishing(iter([again]))
-    assert neural._finish_lead(search, [whole, cut], 2)[1] is (again or cut)
+    search, budgets = _refitting(again)
+    assert neural._finish_lead(search, [whole, cut]) == [whole, again or cut]
     assert len(budgets) == 1
+
+
+def test_two_cut_leads_share_one_time_limit():
+    first, second = _fake(0.06, 10.0, 20.2), _fake(-0.06, 0.1, 20.1)
+    search, budgets = _refitting(first, second)
+    assert neural._finish_lead(search, [_cut(0.06, 17.9), _cut(-0.06, 18.0)]) == [first, second]
+    assert budgets[1] < budgets[0]
 
 
 def test_only_the_lead_is_finished():
     pool = [_fake(-0.06, 0.1, 17.9), _cut(0.06, 20.1)]
-    search, budgets = _finishing(iter([]))
-    assert neural._finish_lead(search, pool, 2) == pool and not budgets
+    search, budgets = _refitting()
+    assert neural._finish_lead(search, pool) == pool and not budgets
+
+
+def test_a_finished_layout_on_a_side_of_its_box_is_followed():
+    # The third fit is cut: the last complete one stands.
+    side, end = _fake(0.16, 10.0, 19.0), _fake(0.26, 10.0, 18.5)
+    search, budgets = _refitting(side, end, _cut(0.3, 10.0))
+    assert neural._finish_lead(search, [_cut(0.06, 17.9)]) == [end]
+    assert len(budgets) == 3
+
+
+def test_a_late_fit_has_no_time_to_finish_its_lead():
+    cut = _cut(0.06, 17.9)
+    search, budgets = _refitting(began=time.perf_counter() - neural.FIT_AND_RANGE_S)
+    assert neural._finish_lead(search, [cut]) == [cut] and not budgets
+
+
+def test_band_2_is_decided_by_the_finished_layout(monkeypatch):
+    # One band made the curves; the half-finished layout only seems to describe them better.
+    request = _two_valence_bands()
+    noisy = request.measurements["seebeck"]
+    ripple = 1 + 0.1 * (-1.0) ** np.arange(len(noisy.temperature_k))
+    data = dict(request.measurements) | {
+        "seebeck": Measurement(noisy.temperature_k, np.asarray(noisy.values) * ripple)
+    }
+    request = dataclasses.replace(request, measurements=data)
+    cuts = []
+
+    def refine(self, point):
+        objectives = dict(point.diagnostics.objectives) | {"seebeck": 0.0}
+        diagnostics = dataclasses.replace(point.diagnostics, objectives=objectives)
+        cuts.append(dataclasses.replace(point, status="budget_reached", diagnostics=diagnostics))
+        return cuts[-1]
+
+    monkeypatch.setattr(neural, "net_proposals", lambda *_: ([], "refused"))
+    monkeypatch.setattr(neural._Search, "spread", lambda *_: [])
+    monkeypatch.setattr(neural._Search, "refine", refine)
+    result = registry.get("dpb").fit(request)
+    assert cuts and not result.diagnostics.engine.nested.band_2_kept
+    assert result.status != "budget_reached"
+    monkeypatch.setattr(neural, "FINISH_POINTS", 0)
+    assert registry.get("dpb").fit(request).diagnostics.engine.nested.band_2_kept
