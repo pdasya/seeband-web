@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Web: on Results, the range of Δ in DPB with a valence and a conduction band says "for constant
+  n − p". Synthetic curves of one band whose n − p grows with T gave a Δ and a closed range as well,
+  so the range holds only under that assumption. No value changes.
+
 - Core and web: a DPB fit with S and ρ that keeps band 2 always checks how far Δ and m₂/m₁ can move
   with S (and R_H) fitted as well, each side on its own; until now it did so only where a refinement
   had improved the net's proposal, and stopped at the first open side. The range shown ends at the
