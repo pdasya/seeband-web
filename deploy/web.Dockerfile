@@ -4,7 +4,7 @@
 
 # Base images are pinned by digest; Dependabot proposes updates (.github/dependabot.yml).
 # The site and the app are the same files on every architecture, so they are built once, natively.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS build
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 RUN corepack enable
 WORKDIR /src
 COPY . .
