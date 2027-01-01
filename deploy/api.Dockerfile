@@ -3,7 +3,7 @@
 # Build from the repository root: docker build -f deploy/api.Dockerfile .
 
 # Base images are pinned by digest; Dependabot proposes updates (.github/dependabot.yml).
-FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS build
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /bin/uv
 # Bytecode is compiled now, as the running container's file system is read-only.
 ENV UV_COMPILE_BYTECODE=1 \
@@ -23,7 +23,7 @@ ENV NUMBA_CPU_NAME=generic \
     NUMBA_CACHE_DIR=/opt/numba-cache
 RUN /opt/venv/bin/python -c "import seeband_core.band_composition, seeband_core.kane_band"
 
-FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin seeband
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /opt/numba-cache /opt/numba-cache
