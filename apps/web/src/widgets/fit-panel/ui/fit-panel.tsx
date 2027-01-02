@@ -20,8 +20,9 @@ const FitPanelView = () => {
         <ActivityIcon className="size-4" aria-hidden="true" />
       </span>
       {/* It takes what the buttons leave and cuts off past it, so a growing status never pushes
-          the buttons to a line of their own. Digits keep one width as the iteration counts up. */}
-      <div className="flex min-w-0 flex-1 basis-0 items-center gap-x-2.5 overflow-hidden whitespace-nowrap tabular-nums">
+          the buttons to a line of their own; a phone always gives them one. Digits keep one width
+          as the iteration counts up. */}
+      <div className="flex min-w-0 flex-1 basis-0 max-sm:basis-[calc(100%-46px)] items-center gap-x-2.5 overflow-hidden whitespace-nowrap tabular-nums">
         <h1 id={titleId} className="m-0 text-[13px] font-semibold">
           {SESSION_STRINGS.fit.panelTitle}
         </h1>

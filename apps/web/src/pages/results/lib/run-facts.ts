@@ -3,6 +3,7 @@ import {
   fitBadge,
   type FitRun,
   modeLabel,
+  notDescribedText,
   rmseSymbol,
   rmseText,
 } from "@entities/session";
@@ -34,17 +35,20 @@ export const scatteringName = (id: string | null): string => {
 };
 
 const statusText = (run: FitRun, mode: Mode) => {
-  const badge = fitBadge(
-    { status: "done", result: run.result },
-    mode?.iterative === true,
-  );
+  const fit = { status: "done", result: run.result } as const;
+  const badge = fitBadge(fit, mode?.iterative === true);
 
   if (badge === null) {
     return text.none;
   }
   const words = SHARED_STRINGS.status[badge.status];
 
-  return badge.detail === undefined ? words : `${words} ${badge.detail}`;
+  return [
+    badge.detail === undefined ? words : `${words} ${badge.detail}`,
+    notDescribedText(fit),
+  ]
+    .filter((part) => part !== null)
+    .join("; ");
 };
 
 const rangeText = (run: FitRun): string => {

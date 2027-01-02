@@ -12,8 +12,10 @@ import {
   fitInterpolated,
   fitIterations,
   fitLog,
+  type FitState,
   hasFittedValues,
   type LiveCalc,
+  NotDescribedBadge,
   resultIssues,
   resultRows,
   SESSION_STRINGS,
@@ -56,8 +58,17 @@ type Session = ReturnType<typeof useResultSession>;
 type Curves = ReturnType<typeof useResultCurves>;
 type Badge = ReturnType<typeof fitBadge>;
 
-const statusOf = (badge: Badge) =>
-  badge === null ? {} : { status: <StatusBadge {...badge} /> };
+const statusOf = (badge: Badge, fit: FitState) =>
+  badge === null
+    ? {}
+    : {
+        status: (
+          <>
+            <StatusBadge {...badge} />
+            <NotDescribedBadge fit={fit} />
+          </>
+        ),
+      };
 
 const NoResult = ({ message }: { message: string }) => (
   <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5 shadow-card">
@@ -262,7 +273,7 @@ const resultFacts = (
 };
 
 const ResultHeading = ({
-  props: { mode, curves, report, exporter, badge, reportStatusId },
+  props: { mode, session, curves, report, exporter, badge, reportStatusId },
   subtitle,
 }: {
   props: ResultProps;
@@ -279,7 +290,7 @@ const ResultHeading = ({
     <PageHeading
       title={text.title}
       subtitle={subtitle}
-      {...statusOf(badge)}
+      {...statusOf(badge, session.fit)}
       actions={
         <>
           <ClearResults />
@@ -380,7 +391,7 @@ export const ResultsPage = () => {
     return (
       <div className="flex flex-col gap-4">
         {title}
-        <PageHeading title={text.title} {...statusOf(badge)} />
+        <PageHeading title={text.title} {...statusOf(badge, fit)} />
         <NoResult message={noResultMessage({ isPending, isError, fit })} />
         {/* Earlier fits stay to compare when the values now in use have none. */}
         <RunComparison />

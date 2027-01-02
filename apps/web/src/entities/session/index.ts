@@ -30,6 +30,7 @@ export {
   engineReport,
   fitChi2,
   fitInterpolated,
+  notDescribedText,
   searchFacts,
   solutionTable,
   twoStepNote,
@@ -126,6 +127,7 @@ export {
   LiveCurvesProvider,
   useProvidedLiveCurves,
 } from "./ui/live-curves-provider";
+export { NotDescribedBadge } from "./ui/not-described-badge";
 export {
   foundText,
   isWarning,
