@@ -470,8 +470,9 @@ class _BandEngineFit(EngineFit):
         found: ParameterIdentifiability,
     ) -> Identifiability:
         """μ(300 K) is the parameter searched, with its own error, and runs smoothly through the
-        intrinsic level. Only where a carrier type folds the search within 2σ does no local error
-        hold: the curves are then even about the fold."""
+        intrinsic level. Where a carrier type folds the search within 2σ, μ is not determined, and
+        its local error is kept as the size of what is open, not as an interval: the search ends
+        at the fold."""
         assert self.explicit is not None and found.standard_error is not None
         if self.explicit.band_configuration != "vb_cb" or self.carrier_type is None:
             return identifiability
@@ -480,7 +481,14 @@ class _BandEngineFit(EngineFit):
         )
         if reason is None:
             return identifiability
-        undetermined = ParameterIdentifiability("not_determined", (reason,))
+        # An error the data do not bound says nothing of its size either.
+        bounded = reason != "no_derivative" and found.identification != "not_determined"
+        undetermined = ParameterIdentifiability(
+            "not_determined",
+            (reason,),
+            found.standard_error if bounded else None,
+            found.relative_error if bounded else None,
+        )
         return replace(
             identifiability,
             by_parameter=dict(identifiability.by_parameter) | {self.level: undetermined},

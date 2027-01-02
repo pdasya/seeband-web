@@ -995,24 +995,105 @@ export const SESSION_STRINGS = {
     parameterTable: "Fit parameters",
     columns: {
       parameter: "Parameter",
-      meaning: "Meaning",
       value: "Value",
-      bounds: "Bounds",
+      unit: "Unit",
       status: "Status",
+    },
+    // What a row is, in a few words; the server's full meaning shows on hover.
+    names: {
+      band_mass: "Band mass",
+      m1: "Mass of band 1, one valley",
+      "b1.mass_me": "Mass of band 1, one valley",
+      dos_mass_1: "Density-of-states mass of band\u00a01",
+      mass_ratio: "Mass ratio of the bands",
+      m_eff: "Mass ratio of the bands",
+      "b2.mass_ratio": "Mass ratio, band 2 to 1",
+      "b3.mass_ratio": "Mass ratio, band 3 to 1",
+      band_gap: "Edge of band\u00a02",
+      band_offset_k: "Band offset at 300\u00a0K",
+      "b2.edge_offset_k": "Offset of band\u00a02",
+      "b3.edge_offset_k": "Offset of band\u00a03",
+      mu_300_k: "Chemical potential at 300\u00a0K",
+      derived_mu_0_k: "Chemical potential at 0\u00a0K",
+      fermi_energy: "Chemical potential at 0\u00a0K",
+      kane_gap_ev: "Kane gap",
+      A: "Conductivity factor of band\u00a01",
+      F: "Disorder conductivity factor of band\u00a01",
+      B: "Scattering factor of band\u00a02",
+      G: "Scattering factor of band\u00a02",
+      "b2.weight": "Scattering factor of band\u00a02",
+      "b3.weight": "Scattering factor of band\u00a03",
+      C: "Disorder to phonons, band 1",
+      D: "Disorder to phonons, band 2",
+      "b1.crossover_ratio": "Disorder to phonons, band 1",
+      "b2.crossover_ratio": "Disorder to phonons, band 2",
+      "b3.crossover_ratio": "Disorder to phonons, band 3",
+      gb_ratio: "Grain-boundary ratio",
+      gb_barrier_k: "Grain-boundary barrier",
+    } as Record<string, string>,
+    /** With one band there is no other to tell it from. */
+    oneBandNames: {
+      A: "Conductivity factor",
+      F: "Disorder conductivity factor",
+      C: "Disorder to phonons",
+    } as Record<string, string>,
+    /** Δ between a valence and a conduction band. */
+    bandGapName: "Band gap at 300\u00a0K",
+    units: {
+      K: "K",
+      eV: "eV",
+      m_e: "mₑ",
+      "S/m": "S/m",
+      "S/(m K)": "S/(m·K)",
+    } as Record<string, string>,
+    about: (meaning: string, bounds: string) =>
+      bounds === "" ? meaning : `${meaning}. Bounds: ${bounds}`,
+    assumed: {
+      title: "Assumed, not fitted",
+      value: (symbol: string, value: string) => `${symbol} = ${value}`,
+      netDoping: "constant n − p",
+      netDopingAbout:
+        "Electrons minus holes, the same at every T. If it changes with T, one band can give the same S.",
+      slopeAbout: "Set before the fit. Another slope can move the values.",
+    },
+    plusMinus: (size: string) => `±\u00a0${size}`,
+    plus: (size: string) => `+\u00a0${size}`,
+    minus: (size: string) => `−\u00a0${size}`,
+    lessThan: (size: string) => `<${size}`,
+    range: (low: string, high: string) => `${low} to ${high}`,
+    rangeFrom: (low: string) => `from ${low} up`,
+    rangeUpTo: (high: string) => `up to ${high}`,
+    rangeOrWider: (low: string, high: string) => `${low} to ${high} or wider`,
+    uncertaintyShort: {
+      range: (symbols: string, what: string) => `For ${symbols}: ${what}.`,
+      seebeck: "how far each can move from here while S is fitted as well",
+      seebeckAndHall:
+        "how far each can move from here while S and R_H are fitted as well",
+      seebeckAlone:
+        "how far each can move from here while S alone is fitted as well",
+      fit: "how far each can move from here while the curves are fitted as well",
+      solutions: "how far the solutions found differ",
+      rest: (held: string) =>
+        held === ""
+          ? "For the rest: one standard error."
+          : `For the rest: one standard error, with ${held} held fixed.`,
+      localOnly: (symbols: string) =>
+        `${symbols}: the local error only, as the data do not determine it.`,
+      only: "± is one standard error.",
     },
     status: {
       // How the fit found it. None of these says that a value is right.
       found: {
         estimated: "estimated",
         at_bound: "at bound",
-        not_determined: "not determined by the data",
-        weakly_identified: "weakly determined by the data",
-        did_not_move: "did not move from its start",
+        not_determined: "not determined",
+        weakly_identified: "weakly determined",
+        did_not_move: "did not move",
         not_assessed: "not assessed",
       },
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
-      derived: "derived, not fitted",
+      derived: "derived",
       fixed: "fixed",
       held: "held",
       needs: (symbols: string) => `needs ${symbols}`,
@@ -1020,7 +1101,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best. A χ² window is the range of values that fit S (and R_H) as well within the same limit; ρ is not counted. ≤ or ≥ marks an end that was not found. In DPB, every ± and range holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move them. None of these is a confidence interval.",
+      "± is one local standard error, for this model and the stated errors, with held and bound values fixed. + and − show how far a value can move: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found; ± if it is equal both ways. Where S (and R_H) set the bands, ρ is not counted. “From”, “up to” and “or wider” mark an end that was not found. None is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1048,12 +1129,9 @@ export const SESSION_STRINGS = {
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     engine: {
-      uncertaintyColumn: "± or range",
-      uncertaintyAbout: "What ± means",
+      uncertaintyColumn: "±",
       differs: "differs between solutions",
-      constantNetDoping: "for constant n − p",
-      forSlope: (slope: string) => `for ${slope}`,
-      andSlope: (slope: string) => `and ${slope}`,
+      uncertaintyAbout: "What ± means",
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
@@ -1086,24 +1164,6 @@ export const SESSION_STRINGS = {
         "Residuals are about the size of the stated errors. This alone does not test the model; see the residual runs.",
       chi2Above:
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
-      span: (low: string, high: string) => `${low} to ${high}`,
-      gridRange: (
-        low: string,
-        high: string,
-        lowOpen: boolean,
-        highOpen: boolean,
-      ) =>
-        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (grid window)`,
-      netRange: (
-        low: string,
-        high: string,
-        lowOpen: boolean,
-        highOpen: boolean,
-      ) =>
-        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (χ² window)`,
-      plusMinus: (error: string) => `± ${error}`,
-      atMost: (value: string) => `≤ ${value}`,
-      atLeast: (value: string) => `≥ ${value}`,
       title: "Other solutions",
       subtitle: (deltaChi2: string) =>
         `Minima the search found within Δχ² = ${deltaChi2} of the best, which χ² alone does not rule out.`,

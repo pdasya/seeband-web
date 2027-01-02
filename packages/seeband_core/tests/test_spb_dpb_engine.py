@@ -725,6 +725,39 @@ def test_e_f_0_is_not_determined_when_the_error_of_mu_spans_the_intrinsic_level(
     assert tight.identification != "not_determined"
 
 
+def test_mu_300_keeps_its_error_where_it_spans_the_intrinsic_level():
+    truth = {"m1": 0.8, "mass_ratio": 1.0, "band_offset_k": 3000.0, "fermi_energy": -0.05}
+    _, fit = _one_band_vb_cb(truth, {})
+    values = {**fit.start, "mu_300_k": 1500.0}
+    fit.level = "mu_300_k"
+    fit.carrier_type = "p"
+
+    def reported(identification, error):
+        found = ParameterIdentifiability(identification, (), error, error / 800.0)
+        assessed = Identifiability(
+            ("mu_300_k",),
+            (1.0,),
+            False,
+            "stated_errors_scaled_by_residuals",
+            {},
+            True,
+            ("mu_300_k",),
+            (),
+            {"mu_300_k": found},
+        )
+        return fit._potential_identifiability(assessed, values, found).by_parameter["mu_300_k"]
+
+    open_level = reported("weakly_identified", 300.0)
+    assert open_level.identification == "not_determined"
+    assert open_level.reasons == ("doping_level_undetermined",)
+    assert open_level.standard_error == 300.0
+    assert open_level.relative_error == 300.0 / 800.0
+    # An error the data do not bound is no size of anything.
+    unbounded = reported("not_determined", 1e6)
+    assert unbounded.identification == "not_determined"
+    assert unbounded.standard_error is None
+
+
 @pytest.mark.parametrize("configuration", ["cb_cb", "vb_cb", "vb_vb"])
 def test_a_tiny_excess_comes_back_on_the_filled_side_of_its_band_edge(configuration):
     parameters = {"m1": 1.0, "mass_ratio": 1.0, "band_offset_k": 3000.0}

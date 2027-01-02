@@ -83,6 +83,12 @@ export {
   rmseSymbol,
   rmseText,
 } from "./lib/result-summary";
+export {
+  shownAlone,
+  type ShownValue,
+  shownWithUncertainty,
+  type Uncertainty,
+} from "./lib/uncertainty-text";
 export { archivedDpbControls } from "./model/carry";
 export {
   canonical,

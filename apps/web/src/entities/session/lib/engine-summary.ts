@@ -11,6 +11,7 @@ import { formatNumber } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
 import type { FitRun, FitState } from "../model/store";
+import type { Uncertainty } from "./uncertainty-text";
 
 export type EngineReport = components["schemas"]["EngineReport"];
 export type StatedErrorChi2 = components["schemas"]["StatedErrorChi2"];
@@ -133,16 +134,11 @@ const engineChi2 = (engine: EngineReport): ReturnType<typeof reducedChi2> => {
 
 const LEVEL_AT_0_K = "derived_mu_0_k";
 
-interface Uncertainty {
-  text: string;
-  varies: boolean;
-  /** Two ends the value may lie between, and not one local standard error. */
-  isRange: boolean;
-}
-
 type Parameter = Schema<"FitModeResponse">["parameters"][number];
 
 interface UncertaintySources {
+  /** The profiles are those of a step that fitted S alone. */
+  twoStep: boolean;
   grid: Record<string, number[] | undefined>;
   // The neural net's search: its χ² window, and no narrower local error in its place.
   net: readonly string[] | null;
@@ -152,12 +148,44 @@ interface UncertaintySources {
   errors: Record<string, number | null | undefined>;
 }
 
+type Ends = readonly [
+  { value: number; open: boolean },
+  { value: number; open: boolean },
+];
+
+/** In display units, which can reverse the order, so the open marks follow the values. */
+const rangeOf = (
+  parameter: Parameter,
+  ends: Ends,
+  source: Extract<Uncertainty, { kind: "range" }>["source"],
+): Uncertainty | null => {
+  const [first, second] = ends.map(({ value, open }) => ({
+    value: coreToDisplay(parameter, value),
+    open,
+  })) as [Ends[0], Ends[1]];
+
+  if (![first, second].every(({ value }) => Number.isFinite(value))) {
+    return null;
+  }
+  const [low, high] =
+    first.value <= second.value ? [first, second] : [second, first];
+
+  return {
+    kind: "range",
+    low: low.value,
+    high: high.value,
+    lowOpen: low.open,
+    highOpen: high.open,
+    source,
+  };
+};
+
 // A window that reaches an end of the searched grid is open there.
 const gridUncertainty = (
   parameter: Parameter,
-  { grid, open, net }: UncertaintySources,
+  { grid, open }: UncertaintySources,
 ): Uncertainty | null => {
-  const window = grid[parameter.name]?.map((v) => coreToDisplay(parameter, v));
+  const window = grid[parameter.name];
 
   if (window?.length !== 2 || window[0] === window[1]) {
     return null;
@@ -165,50 +193,56 @@ const gridUncertainty = (
   const [low, high] = window as [number, number];
   const [lowOpen, highOpen] = open[parameter.name] ?? [false, false];
 
-  return {
-    text: withUnit(
-      (net === null ? text.gridRange : text.netRange)(
-        shown(Math.min(low, high)),
-        shown(Math.max(low, high)),
-        low <= high ? lowOpen : highOpen,
-        low <= high ? highOpen : lowOpen,
-      ),
-      parameter.display_unit,
-    ),
-    varies: false,
-    isRange: true,
-  };
+  return rangeOf(
+    parameter,
+    [
+      { value: low, open: lowOpen },
+      { value: high, open: highOpen },
+    ],
+    // The net and the grid both score a layout by S (and R_H), never by ρ.
+    "seebeck",
+  );
 };
+
+// An end where the χ² profile stopped short of the threshold (at a bound, outside the domain or
+// out of time) is open.
+const profileUncertainty = (
+  parameter: Parameter,
+  profile: ProfileRange | undefined,
+  source: "fit" | "seebeckAlone",
+): Uncertainty | null =>
+  profile === undefined
+    ? null
+    : rangeOf(
+        parameter,
+        [
+          { value: profile.lower, open: profile.lower_limit !== "chi2" },
+          { value: profile.upper, open: profile.upper_limit !== "chi2" },
+        ],
+        source,
+      );
 
 const spanOrErrorUncertainty = (
   parameter: Parameter,
   { spans, errors }: UncertaintySources,
 ): Uncertainty | null => {
   const error = errors[parameter.name];
-  const ends = spans[parameter.name]?.map((v) => coreToDisplay(parameter, v));
+  const ends = spans[parameter.name];
+  const span =
+    ends?.length === 2
+      ? rangeOf(
+          parameter,
+          ends.map((value) => ({ value, open: false })) as unknown as Ends,
+          "solutions",
+        )
+      : null;
 
-  if (ends?.length === 2 && ends.every(Number.isFinite)) {
-    const [low, high] = ends as [number, number];
-
-    return {
-      text: withUnit(
-        text.span(shown(Math.min(low, high)), shown(Math.max(low, high))),
-        parameter.display_unit,
-      ),
-      varies: true,
-      isRange: true,
-    };
+  if (span !== null) {
+    return span;
   }
 
-  return error !== undefined && error !== null
-    ? {
-        text: withUnit(
-          text.plusMinus(shown(Math.abs(coreToDisplay(parameter, error)))),
-          parameter.display_unit,
-        ),
-        varies: false,
-        isRange: false,
-      }
+  return error !== undefined && error !== null && Number.isFinite(error)
+    ? { kind: "error", error: Math.abs(coreToDisplay(parameter, error)) }
     : null;
 };
 
@@ -225,19 +259,14 @@ const uncertaintyOf = (
   if (sources.net?.includes(parameter.name) === true) {
     return null;
   }
-  const range = profileText(sources.profiles[parameter.name], (v) =>
-    coreToDisplay(parameter, v),
+
+  return (
+    profileUncertainty(
+      parameter,
+      sources.profiles[parameter.name],
+      sources.twoStep ? "seebeckAlone" : "fit",
+    ) ?? spanOrErrorUncertainty(parameter, sources)
   );
-
-  if (range !== null) {
-    return {
-      text: withUnit(range, parameter.display_unit),
-      varies: false,
-      isRange: true,
-    };
-  }
-
-  return spanOrErrorUncertainty(parameter, sources);
 };
 
 const uncertaintySources = (
@@ -253,9 +282,10 @@ const uncertaintySources = (
       ? Object.keys(report.nested.searched)
       : null,
   open: report.nested?.window_open ?? {},
+  twoStep: report.band_parameters_from === "seebeck",
 });
 
-/** Display units: the span between disagreeing solutions, else one local standard error. */
+/** The range a value may move in, where the fit looked for one, else one local standard error. */
 export const uncertainties = (
   fit: FitState,
   mode: Schema<"FitModeResponse">,
@@ -285,39 +315,6 @@ export const uncertainties = (
   }
 
   return found;
-};
-
-/**
- * From the χ² profile, in display units; an end where the profile stopped short of the threshold
- * (at a bound, outside the domain or out of time) is open, shown as ≤ or ≥.
- */
-const profileText = (
-  profile: ProfileRange | undefined,
-  toDisplay: (value: number) => number,
-): string | null => {
-  if (profile === undefined) {
-    return null;
-  }
-  const ends = [
-    { value: toDisplay(profile.lower), open: profile.lower_limit !== "chi2" },
-    { value: toDisplay(profile.upper), open: profile.upper_limit !== "chi2" },
-  ];
-
-  if (!ends.every(({ value }) => Number.isFinite(value))) {
-    return null;
-  }
-  // A display unit can reverse the order, so the open marks follow the values.
-  const [first, second] = ends as [
-    (typeof ends)[number],
-    (typeof ends)[number],
-  ];
-  const [low, high] =
-    first.value <= second.value ? [first, second] : [second, first];
-
-  return text.span(
-    low.open ? text.atMost(shown(low.value)) : shown(low.value),
-    high.open ? text.atLeast(shown(high.value)) : shown(high.value),
-  );
 };
 
 export interface SolutionColumn {

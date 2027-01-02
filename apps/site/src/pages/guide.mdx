@@ -186,7 +186,8 @@ where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 
 
 With a valence band 1 and a conduction band 2 (DPB), the fit mode
 S + ρ + $R_H$, acoustic phonons, 50–800 K and $m_1$ free to fit, the fit ends
-**Numerically settled**. Band 2 lies 0,05 eV above band 1 and
+**Parameters not uniquely determined**: other values of Δ and $m_2/m_1$ fit S and
+$R_H$ as well. Band 2 lies 0,05 eV above band 1 and
 μ(0 K) = 0,11 eV, inside band 2; $m_2/m_1$ = 1,19, B = 0,97 and $m_1$ = 10,8 $m_e$. Only $R_H$
 sets $m_1$, and the model misses $R_H$, so $m_1$ holds only as far as this model
 does. S + ρ + $R_H$ fits $m_1$ by default and S and S + ρ hold it; a value at
@@ -225,7 +226,7 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
       width="1440"
       height="981"
       loading="lazy"
-      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 6,2, the fit parameters with their ± or range, bounds and status, and the fit log."
+      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 6,2, the fit parameters with their ±, unit and status, and the fit log."
     />
   </a>
   <figcaption>The results of the DPB fit.</figcaption>
@@ -235,13 +236,19 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
   S and ρ and 10 % of its $R_H$, each with a floor, such as 1 µV/K for S and
   2 % of the largest $|R_H|$, so that values near 0 do not dominate it. Well above 1, the model or those errors do not describe the
   data; well below 1, the residuals are smaller than those errors.
-- **± or range** is one local standard error, conditional on the model, the
-  errors and any held or bound parameter, or the range of a value across
-  solutions that disagree. It is not a confidence interval. In DPB, every ±
-  and range holds for the dΔ/dT set before the fit, 0 by default, never fitted.
+- **±** is one local standard error, conditional on the model, the errors and
+  any held or bound parameter. Where other values describe the data as well, as
+  for Δ and m₂/m₁ in DPB, it is instead how far the value can move, with + and −
+  given apart where they differ. “From”, “up to” and “or wider” mark an end the
+  search did not find. The line under the table says which is which. Neither is a
+  confidence interval. A value ends at the digits its ± leaves; exported files
+  hold all digits. Point at or tap a name for its full meaning and bounds.
+- **Assumed, not fitted** lists what the fit took as given, such as m₁ = 1 in
+  S + ρ and, in DPB, the dΔ/dT set before the fit, 0 by default. Every ± holds
+  for these only.
 - **Status** says what the fit can tell about each value: estimated, at
   bound, weakly determined, not determined, did not move from its start, not
-  assessed, held or fixed. A value that did not move may not be set by the
+  assessed or held. A value that did not move may not be set by the
   data at all. None says a value is right.
 - **Fit log** lists the solver runs in order and how the fit ended. Where a
   fit takes the band parameters from S alone first, the log and the ± column

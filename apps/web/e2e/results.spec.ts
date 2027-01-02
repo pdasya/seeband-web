@@ -127,14 +127,14 @@ const table = (page: Page) =>
 // The last cell of a row, which says how the fit found the parameter.
 const statusOf = (page: Page, symbol: string) =>
   row(page, symbol).getByRole("cell").last();
-// By its first cell, which may also say that the value is at a bound.
+// By its first cell: the symbol, then what it is.
 const row = (page: Page, symbol: string) =>
   table(page)
     .getByRole("row")
     .filter({
       has: page.getByRole("cell", {
         name: new RegExp(
-          `^${symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( at bound)?$`,
+          `^${symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ ,]`,
         ),
       }),
     });
@@ -184,13 +184,17 @@ test("a fit sums up: status, KPIs and each parameter with its status", async ({
   await expect(kpi(page, "Iterations")).toContainText("5");
   await expect(kpi(page, "Iterations")).toContainText("limit 1000");
 
-  await expect(row(page, "m₂/m₁")).toContainText("single-valley mass ratio");
+  await expect(row(page, "m₂/m₁")).toContainText("Mass ratio of the bands");
+  await row(page, "m₂/m₁").getByRole("button").hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "single-valley mass ratio",
+  );
   await expect(row(page, "m₂/m₁")).toContainText("0,5");
   await expect(row(page, "m₂/m₁")).toContainText("estimated");
-  await expect(row(page, "Eg")).toContainText("0,078 eV");
-  await expect(row(page, "N₁, N₂")).toContainText("1, 1");
-  await expect(row(page, "N₁, N₂")).toContainText("fixed");
-  await expect(row(page, "m₁")).toContainText("single-valley mass |m₁|");
+  await expect(row(page, "Eg")).toContainText("0,07756");
+  // What no fit finds goes under the table.
+  await expect(row(page, "N₁, N₂")).toHaveCount(0);
+  await expect(page.getByText("N₁, N₂ = 1, 1")).toBeVisible();
   await expect(row(page, "m₁")).toContainText("needs RH");
 
   // The design's stand-ins are gone.
@@ -308,9 +312,11 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
     "χ² 21,6 on 45 degrees of freedom",
   );
   await expect(page.getByText("S 8,4/25 · ρ 13,2/25")).toBeVisible();
-  await expect(row(page, "Eg")).toContainText("± 0,001077 eV");
-  await expect(row(page, "m₂/m₁")).toContainText("0,5 to 0,9");
-  await expect(row(page, "m₂/m₁")).toContainText("differs between solutions");
+  await expect(row(page, "Eg")).toContainText("± 0,0011");
+  await expect(row(page, "m₂/m₁")).toContainText("+ 0,4");
+  await expect(
+    page.getByText(/^For m₂\/m₁.*: how far the solutions found differ\./),
+  ).toBeVisible();
   await expect(page.getByText(/^± is one local standard error/)).toHaveCount(0);
 
   const solutions = page.getByRole("table", {
@@ -493,14 +499,11 @@ test("each parameter shows how the fit found it, and none in green", async ({
   });
   await toResults(page);
 
-  await expect(statusOf(page, "m₂/m₁")).toHaveText(
-    "did not move from its start",
-  );
+  await expect(statusOf(page, "m₂/m₁")).toHaveText("did not move");
   await expect(statusOf(page, "Eg")).toHaveText("estimated");
-  await expect(statusOf(page, "μ")).toHaveText("not determined by the data");
+  await expect(statusOf(page, "μ")).toHaveText("not determined");
   await expect(statusOf(page, "A")).toHaveText("not assessed");
   await expect(statusOf(page, "B")).toHaveText("at bound");
-  await expect(statusOf(page, "N₁, N₂")).toHaveText("fixed");
   const badges = table(page).locator('[data-slot="badge"]');
   for (const badge of await badges.all()) {
     await expect(badge).not.toHaveAttribute("data-variant", "success");
@@ -516,6 +519,43 @@ test("each parameter shows how the fit found it, and none in green", async ({
   await expect(status).not.toHaveAttribute("data-variant", "success");
 });
 
+test("the parameter table fits a phone, with units and statuses", async ({
+  page,
+}) => {
+  await openFit(page);
+  await finishWith(page, {
+    ...ENGINE_RESULT,
+    diagnostics: {
+      ...ENGINE_RESULT.diagnostics,
+      engine: {
+        ...ENGINE,
+        // Open at both ends, the longest text of the column.
+        profiles: {
+          band_gap: {
+            lower: -1740,
+            upper: 1900,
+            lower_limit: "bound",
+            upper_limit: "bound",
+            threshold: 4,
+            points: [],
+            lower_chi2: null,
+          },
+        },
+      },
+    },
+  });
+  await toResults(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await expect(row(page, "Eg")).toContainText("weakly determined");
+  await expect(row(page, "Eg")).toContainText(", eV");
+  await expect(row(page, "Eg")).toContainText("−0,15 to 0,16 or wider");
+  const wider = await table(page).evaluate(
+    (shown) => shown.scrollWidth - (shown.parentElement?.clientWidth ?? 0),
+  );
+  expect(wider).toBeLessThanOrEqual(0);
+});
+
 test("the fit screen shows the warnings beside the values, as the results do", async ({
   page,
 }) => {
@@ -529,9 +569,7 @@ test("the fit screen shows the warnings beside the values, as the results do", a
 
   const panel = page.getByRole("table", { name: "Parameters in use" });
   await expect(
-    panel
-      .getByRole("row", { name: /μ/ })
-      .getByText("not determined by the data"),
+    panel.getByRole("row", { name: /μ/ }).getByText("not determined"),
   ).toBeVisible();
   // An estimated value gets no badge there, as the panel is narrow.
   await expect(panel.getByText("estimated")).toHaveCount(0);
