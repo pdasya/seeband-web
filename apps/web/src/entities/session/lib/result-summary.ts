@@ -262,16 +262,42 @@ const parameterRow = (
   };
 };
 
+const slopeValue = (evPerK: number): string =>
+  `${shownSlope(evPerK)} ${slopeText.slopeUnit}`;
+
+/** dΔ/dT the fit ran with, in eV/K; null where its result, as an older one, does not say. */
+const fittedSlope = (fit: FitState): number | null =>
+  fit.status === "done"
+    ? (fit.result.accepted?.band_offset_slope_ev_per_k ?? null)
+    : null;
+
+/** The slope Δ and m₂/m₁ of a DPB fit rest on, 0 included, as "dΔ/dT = …". */
+export const fittedSlopeText = (
+  fit: FitState,
+  { model }: Pick<Selection, "model">,
+): string | null => {
+  const slope = model === "dpb" ? fittedSlope(fit) : null;
+
+  return slope === null
+    ? null
+    : `${slopeText.slopeSymbol} = ${slope === 0 ? "0" : slopeValue(slope)}`;
+};
+
 /** Left out at 0, the constant offset, as the panel leaves it out. */
-const slopeRow = (selection: RowSelection | undefined): ParameterRow | null => {
-  const slope = offsetSlope({ model: null, ...selection });
+const slopeRow = (
+  selection: RowSelection | undefined,
+  fit: FitState,
+): ParameterRow | null => {
+  const entered = offsetSlope({ model: null, ...selection });
+  const slope =
+    selection?.model === "dpb" ? (fittedSlope(fit) ?? entered) : entered;
 
   return slope === 0
     ? null
     : {
         name: OFFSET_SLOPE,
         symbol: slopeText.slopeSymbol,
-        value: `${shownSlope(slope)} ${slopeText.slopeUnit}`,
+        value: slopeValue(slope),
         bounds: parameterText.fixed,
         atBound: false,
         status: { kind: "fixed" },
@@ -366,7 +392,7 @@ export const parameterRows = ({
     parameterRow(parameter, context),
   );
   const more = [
-    slopeRow(selection),
+    slopeRow(selection, fit),
     levelRow(mode, fit),
     dosMassRow(rows, fit, selection),
   ];

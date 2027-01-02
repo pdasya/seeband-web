@@ -70,6 +70,7 @@ export { modeLabel } from "./lib/mode-label";
 export {
   fitEndNote,
   fitIterations,
+  fittedSlopeText,
   type FoundStatus,
   foundStatus,
   hasFittedValues,

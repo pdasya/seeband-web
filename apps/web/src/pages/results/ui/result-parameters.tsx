@@ -1,9 +1,11 @@
 import { InfoIcon } from "lucide-react";
+import { Fragment } from "react";
 
 import type { Selection } from "@entities/fit-model";
 import {
   type engineReport,
   type FitState,
+  fittedSlopeText,
   hasFittedValues,
   ParameterStatusBadge,
   type resultRows,
@@ -55,6 +57,9 @@ const UncertaintyHead = ({ about }: { about: string }) => (
   </TableHead>
 );
 
+/** Whose ranges the slope of Δ with temperature, which no fit finds, can move. */
+const BAND_RANGES: readonly string[] = ["band_offset_k", "mass_ratio"];
+
 /**
  * One band whose n − p changes with T can give the same S as VB + CB, so Δ rests on n − p being
  * constant, which its range does not test.
@@ -63,12 +68,39 @@ const gapRestsOnNetDoping = (name: string, selection: Selection): boolean =>
   name === "band_offset_k" &&
   (selection.bandConfiguration ?? "vb_cb") === "vb_cb";
 
+/** What the band parameters' range assumes; each part stays whole where the line wraps. */
+const conditionsOf = (
+  name: string,
+  {
+    spread,
+    selection,
+    fit,
+  }: { spread: ReturnType<Spread["get"]>; selection: Selection; fit: FitState },
+): string[] => {
+  const netDoping =
+    spread !== undefined && gapRestsOnNetDoping(name, selection)
+      ? [text.engine.constantNetDoping]
+      : [];
+  const slope =
+    spread?.isRange === true && BAND_RANGES.includes(name)
+      ? fittedSlopeText(fit, selection)
+      : null;
+
+  if (slope === null) {
+    return netDoping;
+  }
+
+  return netDoping.length === 0
+    ? [text.engine.forSlope(slope)]
+    : [...netDoping, text.engine.andSlope(slope)];
+};
+
 const UncertaintyCell = ({
   spread,
-  conditional,
+  conditions,
 }: {
   spread: ReturnType<Spread["get"]>;
-  conditional: boolean;
+  conditions: readonly string[];
 }) => (
   <TableCell className="text-right font-mono">
     {spread?.text ?? text.noValue}
@@ -78,9 +110,14 @@ const UncertaintyCell = ({
         <Badge variant="warning">{text.engine.differs}</Badge>
       </>
     )}
-    {spread !== undefined && conditional && (
-      <span className="block text-xs text-muted-foreground">
-        {text.engine.constantNetDoping}
+    {conditions.length > 0 && (
+      <span className="block text-xs whitespace-normal text-muted-foreground">
+        {conditions.map((condition, index) => (
+          <Fragment key={condition}>
+            {index > 0 && " "}
+            <span className="inline-block whitespace-nowrap">{condition}</span>
+          </Fragment>
+        ))}
       </span>
     )}
   </TableCell>
@@ -91,11 +128,13 @@ const ResultRow = ({
   engine,
   spread,
   selection,
+  fit,
 }: {
   row: Rows[number];
   engine: Engine | null;
   spread: Spread;
   selection: Selection;
+  fit: FitState;
 }) => (
   <TableRow>
     <TableCell className="font-medium">
@@ -112,7 +151,11 @@ const ResultRow = ({
     {engine !== null && (
       <UncertaintyCell
         spread={spread.get(row.name)}
-        conditional={gapRestsOnNetDoping(row.name, selection)}
+        conditions={conditionsOf(row.name, {
+          spread: spread.get(row.name),
+          selection,
+          fit,
+        })}
       />
     )}
     <TableCell className="text-right font-mono text-muted-foreground">
@@ -161,6 +204,7 @@ const ParameterTable = ({
             engine={engine}
             spread={spread}
             selection={selection}
+            fit={fit}
           />
         ))}
       </TableBody>
