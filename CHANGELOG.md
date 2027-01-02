@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Web: the parameter table on Results has a value, its ±, a unit and a status for each parameter, and
+  shows a value only to the digits its ± leaves. The ranges of Δ and m₂/m₁ are given as + and −; "χ²
+  window" and "grid window" are gone, and a line under the table says what each ± is. What the fit
+  took as given (m₁, N₁ and N₂, dΔ/dT, constant n − p) is listed under the table. The meaning and
+  bounds of a parameter show on hover. The table fits a phone and a printed page, which cut off the
+  bounds and the statuses. Exported files are as before.
+
+- Core: a DPB fit gives the local error of μ(300 K) also where μ is not determined because n − p may
+  be zero; until now it was dropped. The fitted values and the statuses do not change.
+
 - Core and web: files with decimal commas load where the comma can be nothing else: with semicolons,
   tabs or spaces between the columns, or quotes around the numbers. Semicolons also work with decimal
   points. A file such as `100,5,45,3` is now refused with the reason; until now the app took it for

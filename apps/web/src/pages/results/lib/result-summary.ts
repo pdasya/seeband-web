@@ -177,7 +177,7 @@ export const rmseDetail = ({
   return measured.error === null ? text.rmseCalculating : text.rmseFailed;
 };
 
-const bandCount = (selection: Selection): number => {
+export const bandCount = (selection: Selection): number => {
   if (selection.model === "spb" || selection.model === "skb") {
     return 1;
   }

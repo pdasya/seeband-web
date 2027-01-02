@@ -1321,7 +1321,9 @@ of a hotter lobe. With a carrier type, given or taken from S, a μ(300 K) on the
 other side of the intrinsic level stands for the excess of the same size and
 the right sign: the search folds there instead of ending at a wall, the lone
 band of the other type is not tried, and μ(300 K) ± 2σ spanning the intrinsic
-level leaves open how small the excess is (`doping_level_undetermined`). When
+level leaves open how small the excess is (`doping_level_undetermined`). The
+local error of μ is then still given, as the size of what is open and not as an
+interval, since the search ends at the fold. When
 the best fit with a type taken from S sits at the fold (μ(300 K) within 3 K of
 the intrinsic level, no net excess), the data contradict it and the fit is done
 again without a carrier type. Where the bands overlap at low temperature because
@@ -1375,7 +1377,7 @@ range can describe ρ worse than the answer does. The width follows the errors o
 and 10 % for $R_H$ where none are entered; for smoother data it is wider than their scatter alone
 would give. An end is where the refits tried stop fitting, so the true range can be wider. The range
 holds for the chosen scattering law, valley numbers and held values, and for the entered slope of Δ
-with temperature, 0 by default, which Results name under it: if the true gap changes with temperature
+with temperature, 0 by default, which Results list under “Assumed, not fitted”: if the true gap changes with temperature
 otherwise, the true Δ and m₂/m₁ can lie outside it. The check takes up to about 90 s more; Stop then keeps
 the values, without a range.
 

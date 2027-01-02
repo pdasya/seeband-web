@@ -1,0 +1,84 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  shownAlone,
+  shownWithUncertainty,
+  type Uncertainty,
+} from "./uncertainty-text";
+
+const error = (size: number): Uncertainty => ({ kind: "error", error: size });
+
+const range = (
+  low: number,
+  high: number,
+  lowOpen = false,
+  highOpen = false,
+): Uncertainty => ({
+  kind: "range",
+  low,
+  high,
+  lowOpen,
+  highOpen,
+  source: "seebeck",
+});
+
+describe("shownWithUncertainty", () => {
+  test.each([
+    // One digit of an error, two where the first is 1, and the value to match.
+    [0.16628, 0.0262, "0,17", "± 0,03"],
+    [0.16628, 0.0121, "0,166", "± 0,012"],
+    [0.9983, 0.0057, "0,998", "± 0,006"],
+    [0.5, 0.098, "0,50", "± 0,10"],
+    // Tens and up are rounded too, and grouped from five digits.
+    [5623.4, 399.1, "5600", "± 400"],
+    [98765.4, 1369, "98\u00a0800", "± 1400"],
+    [-0.0004, 0.02, "0,00", "± 0,02"],
+    // An error far below the value adds no digits; none is called zero.
+    [1.234567, 0.0000001, "1,2346", "± <0,0001"],
+    [2, 0, "2,0000", "± 0"],
+  ])("%s with an error of %s", (value, size, shown, uncertainty) => {
+    expect(shownWithUncertainty(value, error(size))).toEqual({
+      value: shown,
+      uncertainty: [uncertainty],
+    });
+  });
+
+  test("gives one ± for a range as wide either way, and both sides otherwise", () => {
+    expect(shownWithUncertainty(0.3, range(0.25, 0.352))).toEqual({
+      value: "0,30",
+      uncertainty: ["± 0,05"],
+    });
+    expect(shownWithUncertainty(1.8, range(1.52, 2.23))).toEqual({
+      value: "1,8",
+      uncertainty: ["+ 0,4", "− 0,3"],
+    });
+    // A value on an end of its range.
+    expect(shownWithUncertainty(1.8, range(1.8, 2.23))).toEqual({
+      value: "1,8",
+      uncertainty: ["+ 0,4", "− 0"],
+    });
+  });
+
+  test("says which end was not found, and never as a size", () => {
+    expect(
+      shownWithUncertainty(1.8, range(0.8, 9.1, true, true)).uncertainty,
+    ).toEqual(["0,8 to 9,1 or wider"]);
+    expect(
+      shownWithUncertainty(1.8, range(1.52, 9, false, true)).uncertainty,
+    ).toEqual(["from 1,5 up"]);
+    expect(
+      shownWithUncertainty(1.8, range(0.1, 2.2, true, false)).uncertainty,
+    ).toEqual(["up to 2,2"]);
+  });
+
+  test("gives the range itself where the value is outside it", () => {
+    expect(shownWithUncertainty(3, range(1.5, 2.2)).uncertainty).toEqual([
+      "1,5 to 2,2",
+    ]);
+  });
+});
+
+test("shownAlone keeps four digits", () => {
+  expect(shownAlone(1.234567)).toBe("1,235");
+  expect(shownAlone(123456)).toBe("123\u00a0500");
+});

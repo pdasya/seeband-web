@@ -125,20 +125,22 @@ export interface ParameterRow {
   name: string;
   symbol: string;
   value: string;
+  /** The value in `unit`, with all its digits; null where the row is no single number. */
+  amount: number | null;
+  /** As the API names a display unit. */
+  unit: string;
   bounds: string;
   atBound: boolean;
   status: ParameterStatus;
 }
 
-const withUnit = (value: number, unit: string, error?: number): string => {
+const withUnit = (value: number, unit: string): string => {
   const units: Record<string, string> = text.valueUnits;
-  const number =
-    error === undefined
-      ? formatNumber(value)
-      : `${formatNumber(value)} ${SESSION_STRINGS.results.engine.plusMinus(formatNumber(error))}`;
   const shown = units[unit];
 
-  return shown === undefined ? number : `${number} ${shown}`;
+  return shown === undefined
+    ? formatNumber(value)
+    : `${formatNumber(value)} ${shown}`;
 };
 
 /** The row of dΔ/dT, which the user sets and no fit finds. */
@@ -245,15 +247,17 @@ const parameterRow = (
     context.usedBounds?.[name] ??
     context.custom?.[name] ??
     parameter.fit_bounds;
-  const value = context.values[name] ?? parameter.core_range.default;
+  const amount = coreToDisplay(
+    parameter,
+    context.values[name] ?? parameter.core_range.default,
+  );
 
   return {
     name,
     symbol: parameterSymbol(name),
-    value: withUnit(
-      shownValue(parameter, coreToDisplay(parameter, value)),
-      unit,
-    ),
+    value: withUnit(shownValue(parameter, amount), unit),
+    amount,
+    unit,
     bounds: ranWithoutBounds(name, context)
       ? "—"
       : boundsText(parameter, bounds, context.held),
@@ -298,6 +302,8 @@ const slopeRow = (
         name: OFFSET_SLOPE,
         symbol: slopeText.slopeSymbol,
         value: slopeValue(slope),
+        amount: null,
+        unit: "",
         bounds: parameterText.fixed,
         atBound: false,
         status: { kind: "fixed" },
@@ -326,6 +332,8 @@ const dosMassRow = (
         name: DOS_MASS,
         symbol: text.dosMassSymbol,
         value: withUnit(dosMass, "m_e"),
+        amount: dosMass,
+        unit: "m_e",
         bounds: "",
         atBound: false,
         status: { kind: "derived" },
@@ -346,13 +354,15 @@ const levelRow = (
     return null;
   }
 
+  const amount = coreToDisplay(parameter, level);
+  const unit = parameter.display_unit;
+
   return {
     name: LEVEL_AT_0_K,
     symbol: text.levelSymbol,
-    value: withUnit(
-      shownValue(parameter, coreToDisplay(parameter, level)),
-      parameter.display_unit,
-    ),
+    value: withUnit(shownValue(parameter, amount), unit),
+    amount,
+    unit,
     bounds: "",
     atBound: false,
     status: { kind: "derived" },
@@ -446,14 +456,8 @@ export type ParameterStatus =
   | { kind: "needs"; quantities: Quantity[] }
   | { kind: "derived" };
 
-export interface ResultRow {
-  name: string;
-  symbol: string;
+export interface ResultRow extends ParameterRow {
   meaning: string;
-  value: string;
-  bounds: string;
-  atBound: boolean;
-  status: ParameterStatus;
 }
 
 const foundParameters = (
@@ -517,6 +521,8 @@ const degeneracyRows = (
           symbol: text.degeneracySymbol,
           meaning: text.degeneracyMeaning,
           value: `${formatNumber(selection.band1Degeneracy)}, ${formatNumber(selection.band2Degeneracy)}`,
+          amount: null,
+          unit: "",
           bounds: "",
           atBound: false,
           status: { kind: "fixed" },
@@ -583,6 +589,8 @@ export const resultRows = ({
       symbol: parameterSymbol(name),
       meaning,
       value: "",
+      amount: null,
+      unit: "",
       bounds: "",
       atBound: false,
       status: { kind: "needs", quantities },

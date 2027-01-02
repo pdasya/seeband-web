@@ -225,7 +225,7 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
       width="1440"
       height="981"
       loading="lazy"
-      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 6,2, the fit parameters with their ± or range, bounds and status, and the fit log."
+      alt="The results page of the DPB fit: the RMSE of S, ρ and RH, χ²/dof of 6,2, the fit parameters with their ±, unit and status, and the fit log."
     />
   </a>
   <figcaption>The results of the DPB fit.</figcaption>
@@ -235,13 +235,19 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
   S and ρ and 10 % of its $R_H$, each with a floor, such as 1 µV/K for S and
   2 % of the largest $|R_H|$, so that values near 0 do not dominate it. Well above 1, the model or those errors do not describe the
   data; well below 1, the residuals are smaller than those errors.
-- **± or range** is one local standard error, conditional on the model, the
-  errors and any held or bound parameter, or the range of a value across
-  solutions that disagree. It is not a confidence interval. In DPB, every ±
-  and range holds for the dΔ/dT set before the fit, 0 by default, never fitted.
+- **±** is one local standard error, conditional on the model, the errors and
+  any held or bound parameter. Where other values describe the data as well, as
+  for Δ and m₂/m₁ in DPB, it is instead how far the value can move, with + and −
+  given apart where they differ. “From”, “up to” and “or wider” mark an end the
+  search did not find. The line under the table says which is which. Neither is a
+  confidence interval. A value ends at the digits its ± leaves; exported files
+  hold all digits. Point at a name for its full meaning and bounds.
+- **Assumed, not fitted** lists what the fit took as given, such as m₁ = 1 in
+  S + ρ and, in DPB, the dΔ/dT set before the fit, 0 by default. Every ± holds
+  for these only.
 - **Status** says what the fit can tell about each value: estimated, at
   bound, weakly determined, not determined, did not move from its start, not
-  assessed, held or fixed. A value that did not move may not be set by the
+  assessed or held. A value that did not move may not be set by the
   data at all. None says a value is right.
 - **Fit log** lists the solver runs in order and how the fit ended. Where a
   fit takes the band parameters from S alone first, the log and the ± column

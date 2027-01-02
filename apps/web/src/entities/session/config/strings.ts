@@ -995,24 +995,95 @@ export const SESSION_STRINGS = {
     parameterTable: "Fit parameters",
     columns: {
       parameter: "Parameter",
-      meaning: "Meaning",
       value: "Value",
-      bounds: "Bounds",
+      unit: "Unit",
       status: "Status",
+    },
+    // What a row is, in a few words; the server's full meaning shows on hover.
+    names: {
+      band_mass: "Band mass, sign only",
+      m1: "Mass of band 1, one valley",
+      "b1.mass_me": "Mass of band 1, one valley",
+      dos_mass_1: "Density-of-states mass of band 1",
+      mass_ratio: "Mass ratio of the bands",
+      m_eff: "Mass ratio of the bands",
+      "b2.mass_ratio": "Mass ratio, band 2 to 1",
+      "b3.mass_ratio": "Mass ratio, band 3 to 1",
+      band_gap: "Edge of band 2",
+      band_offset_k: "Band offset at 300 K",
+      "b2.edge_offset_k": "Offset of band 2",
+      "b3.edge_offset_k": "Offset of band 3",
+      mu_300_k: "Chemical potential at 300 K",
+      derived_mu_0_k: "Chemical potential at 0 K",
+      fermi_energy: "Chemical potential at 0 K",
+      kane_gap_ev: "Kane gap",
+      A: "Conductivity factor of band 1",
+      F: "Disorder conductivity factor of band 1",
+      B: "Scattering factor of band 2",
+      G: "Scattering factor of band 2",
+      "b2.weight": "Scattering factor of band 2",
+      "b3.weight": "Scattering factor of band 3",
+      C: "Disorder to phonons, band 1",
+      D: "Disorder to phonons, band 2",
+      "b1.crossover_ratio": "Disorder to phonons, band 1",
+      "b2.crossover_ratio": "Disorder to phonons, band 2",
+      "b3.crossover_ratio": "Disorder to phonons, band 3",
+      gb_ratio: "Grain-boundary ratio",
+      gb_barrier_k: "Grain-boundary barrier",
+    } as Record<string, string>,
+    /** With one band there is no other to tell it from. */
+    oneBandNames: {
+      A: "Conductivity factor",
+      F: "Disorder conductivity factor",
+      C: "Disorder to phonons",
+    } as Record<string, string>,
+    /** Δ between a valence and a conduction band. */
+    bandGapName: "Band gap at 300 K",
+    units: {
+      K: "K",
+      eV: "eV",
+      m_e: "mₑ",
+      "S/m": "S/m",
+      "S/(m K)": "S/(m·K)",
+    } as Record<string, string>,
+    about: (meaning: string, bounds: string) =>
+      bounds === "" ? meaning : `${meaning}. Bounds: ${bounds}`,
+    assumed: {
+      title: "Assumed, not fitted",
+      value: (symbol: string, value: string) => `${symbol} = ${value}`,
+      netDoping: "constant n − p",
+    },
+    plusMinus: (size: string) => `± ${size}`,
+    plus: (size: string) => `+ ${size}`,
+    minus: (size: string) => `− ${size}`,
+    lessThan: (size: string) => `<${size}`,
+    range: (low: string, high: string) => `${low} to ${high}`,
+    rangeFrom: (low: string) => `from ${low} up`,
+    rangeUpTo: (high: string) => `up to ${high}`,
+    rangeOrWider: (low: string, high: string) => `${low} to ${high} or wider`,
+    uncertaintyShort: {
+      range: (symbols: string, what: string) => `For ${symbols}: ${what}.`,
+      seebeck: "how far each can move while S is still described",
+      seebeckAndHall:
+        "how far each can move while S and R_H are still described",
+      fit: "how far each can move while the curves are still described as well",
+      solutions: "how far the solutions found differ",
+      rest: "For the rest: one standard error.",
+      only: "± is one standard error.",
     },
     status: {
       // How the fit found it. None of these says that a value is right.
       found: {
         estimated: "estimated",
         at_bound: "at bound",
-        not_determined: "not determined by the data",
-        weakly_identified: "weakly determined by the data",
-        did_not_move: "did not move from its start",
+        not_determined: "not determined",
+        weakly_identified: "weakly determined",
+        did_not_move: "did not move",
         not_assessed: "not assessed",
       },
       free: "not fitted yet",
       freeAfterFailure: "not fitted: the fit failed",
-      derived: "derived, not fitted",
+      derived: "derived",
       fixed: "fixed",
       held: "held",
       needs: (symbols: string) => `needs ${symbols}`,
@@ -1020,7 +1091,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best. A χ² window is the range of values that fit S (and R_H) as well within the same limit; ρ is not counted. ≤ or ≥ marks an end that was not found. In DPB, every ± and range holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move them. None of these is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where other values describe the data as well, it would understate the uncertainty, so + and − show how far the value can move instead: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found. For Δ and m₂/m₁ after the neural net's search, S (and R_H) alone set that; ρ is not counted. “From”, “up to” and “or wider” mark an end that was not found. In DPB, all of it holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move the values. None of these is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1048,12 +1119,9 @@ export const SESSION_STRINGS = {
     engineIncompleteNote:
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     engine: {
-      uncertaintyColumn: "± or range",
-      uncertaintyAbout: "What ± means",
+      uncertaintyColumn: "±",
       differs: "differs between solutions",
-      constantNetDoping: "for constant n − p",
-      forSlope: (slope: string) => `for ${slope}`,
-      andSlope: (slope: string) => `and ${slope}`,
+      uncertaintyAbout: "What ± means",
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,
@@ -1086,24 +1154,6 @@ export const SESSION_STRINGS = {
         "Residuals are about the size of the stated errors. This alone does not test the model; see the residual runs.",
       chi2Above:
         "Well above 1: the residuals are larger than the stated errors, so the model or those errors do not describe these data.",
-      span: (low: string, high: string) => `${low} to ${high}`,
-      gridRange: (
-        low: string,
-        high: string,
-        lowOpen: boolean,
-        highOpen: boolean,
-      ) =>
-        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (grid window)`,
-      netRange: (
-        low: string,
-        high: string,
-        lowOpen: boolean,
-        highOpen: boolean,
-      ) =>
-        `${lowOpen ? "≤ " : ""}${low} … ${highOpen ? "≥ " : ""}${high} (χ² window)`,
-      plusMinus: (error: string) => `± ${error}`,
-      atMost: (value: string) => `≤ ${value}`,
-      atLeast: (value: string) => `≥ ${value}`,
       title: "Other solutions",
       subtitle: (deltaChi2: string) =>
         `Minima the search found within Δχ² = ${deltaChi2} of the best, which χ² alone does not rule out.`,

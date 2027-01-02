@@ -631,7 +631,14 @@ class EngineFit:
         alternatives_reported = tuple(
             replace(a, values=self.reported(a.values)) for a in alternatives
         )
-        varies = self._varies(reported_values, alternatives_reported, found.errors)
+        # The error of a μ that reaches the intrinsic level sets no scale for a difference.
+        assessed = found.identifiability.by_parameter if found.identifiability is not None else {}
+        scales = {
+            n: e
+            for n, e in found.errors.items()
+            if n not in assessed or "doping_level_undetermined" not in assessed[n].reasons
+        }
+        varies = self._varies(reported_values, alternatives_reported, scales)
         # An exact twin has the same curves, so any parameter it moves is not determined, however
         # small the move next to the bounds: the data cannot choose between the two.
         varies = tuple(

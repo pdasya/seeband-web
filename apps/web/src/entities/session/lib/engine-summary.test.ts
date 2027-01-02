@@ -91,14 +91,16 @@ describe("uncertainties", () => {
     const found = uncertainties(done, mode, "acPh");
     // In the units on screen: eV for the energies in K.
     expect(found.get("mu_300_k")).toEqual({
-      text: "-0,1237 to 0,0805 eV",
-      varies: true,
-      isRange: true,
+      kind: "range",
+      low: expect.closeTo(-0.1237, 4),
+      high: expect.closeTo(0.0805, 4),
+      lowOpen: false,
+      highOpen: false,
+      source: "solutions",
     });
     expect(found.get("b2.mass_ratio")).toEqual({
-      text: "± 8,296",
-      varies: false,
-      isRange: false,
+      kind: "error",
+      error: expect.closeTo(8.296, 2),
     });
     // Neither a span nor an error: nothing to show.
     expect(found.has("b3.weight")).toBe(false);
@@ -132,9 +134,12 @@ describe("uncertainties", () => {
     expect(
       uncertainties(profiled, mode, "acPh").get("b3.edge_offset_k"),
     ).toEqual({
-      text: "-1,56 to ≥ 3,016 eV",
-      varies: false,
-      isRange: true,
+      kind: "range",
+      low: expect.closeTo(-1.56, 2),
+      high: expect.closeTo(3.016, 3),
+      lowOpen: false,
+      highOpen: true,
+      source: "fit",
     });
   });
   test("gives a nested grid's window range for Δ in place of its profile", () => {
@@ -163,9 +168,12 @@ describe("uncertainties", () => {
       },
     } as FitState;
     expect(uncertainties(grid, mode, "acPh").get("b3.edge_offset_k")).toEqual({
-      text: "-0,15 … -0,05 (grid window) eV",
-      varies: false,
-      isRange: true,
+      kind: "range",
+      low: expect.closeTo(-0.15, 3),
+      high: expect.closeTo(-0.05, 3),
+      lowOpen: false,
+      highOpen: false,
+      source: "fit",
     });
     const engine =
       grid.status === "done" ? grid.result.diagnostics?.engine : null;
@@ -192,8 +200,12 @@ describe("uncertainties", () => {
       },
     } as FitState;
     expect(
-      uncertainties(edge, mode, "acPh").get("b3.edge_offset_k")?.text,
-    ).toBe("≤ -0,3447 … -0,05 (grid window) eV");
+      uncertainties(edge, mode, "acPh").get("b3.edge_offset_k"),
+    ).toMatchObject({
+      low: expect.closeTo(-0.3447, 4),
+      lowOpen: true,
+      highOpen: false,
+    });
     const net = (
       window: Record<string, number[]>,
       open: readonly [boolean, boolean] = [true, true],
@@ -218,26 +230,26 @@ describe("uncertainties", () => {
         },
       }) as unknown as FitState;
     // The neural net's χ² window; without one, no narrower local error takes its place.
-    expect(
-      uncertainties(
-        net({ "b3.edge_offset_k": [-1740.8, -580.27] }),
-        mode,
-        "acPh",
-      ).get("b3.edge_offset_k")?.text,
-    ).toBe("≤ -0,15 … ≥ -0,05 (χ² window) eV");
     // Each end is marked on its own.
-    for (const [open, text] of [
-      [[false, false], "-0,15 … -0,05 (χ² window) eV"],
-      [[true, false], "≤ -0,15 … -0,05 (χ² window) eV"],
-      [[false, true], "-0,15 … ≥ -0,05 (χ² window) eV"],
+    for (const open of [
+      [true, true],
+      [false, false],
+      [true, false],
+      [false, true],
     ] as const) {
       expect(
         uncertainties(
           net({ "b3.edge_offset_k": [-1740.8, -580.27] }, open),
           mode,
           "acPh",
-        ).get("b3.edge_offset_k")?.text,
-      ).toBe(text);
+        ).get("b3.edge_offset_k"),
+      ).toMatchObject({
+        low: expect.closeTo(-0.15, 3),
+        high: expect.closeTo(-0.05, 3),
+        lowOpen: open[0],
+        highOpen: open[1],
+        source: "seebeck",
+      });
     }
     expect(
       uncertainties(net({}), mode, "acPh").get("b3.edge_offset_k"),
