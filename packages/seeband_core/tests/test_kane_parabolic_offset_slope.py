@@ -291,12 +291,19 @@ def test_the_diagram_is_at_300_k():
         (0.2, 0.36, -2e-4, 700.0, True),
         # Closes from 0.36 eV at 300 K, where E_K = 0.35 eV is not yet small, to 0.21 eV.
         (0.35, 0.36, -3e-4, 300.0, True),
-        # Fixed edges are judged at the highest temperature alone.
-        (0.2, 0.36, 0.0, 300.0, True),
+        # Fixed edges: 0.36 eV is near at 800 K, but far at 500 K, as with any small slope.
+        (0.2, 0.36, 0.0, 500.0, False),
+        (0.2, 0.36, -1e-9, 500.0, False),
+        (0.2, 0.36, 1e-9, 500.0, False),
+        (0.2, 0.36, 0.0, 700.0, True),
         (0.2, 0.45, 0.0, 300.0, False),
+        # A band at E_K, or a little past it, is the one across the Kane gap.
+        (0.2, 0.20, 0.0, 300.0, True),
+        (0.2, 0.23, 0.0, 300.0, True),
+        (0.2, 0.25, 0.0, 300.0, False),
     ],
 )
-def test_a_moving_partner_must_be_near_wherever_the_kane_gap_is_small(
+def test_a_partner_must_be_near_wherever_the_kane_gap_is_small(
     types, gap_ev, offset_ev, slope, t_min, near
 ):
     side = 1.0 if types == "vb_cb" else -1.0

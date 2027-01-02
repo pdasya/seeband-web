@@ -91,6 +91,8 @@ UNCONFIRMED_WEIGHT = "kane_parabolic_weight_unconfirmed"
 # E_K below 6 k_B·T_max with a parabolic band of the other type: the carriers across the gap are
 # in the model, but in a parabolic band.
 PARABOLIC_PARTNER = "kane_parabolic_partner_band"
+# E_K in k_B·T from which on the partner band must be near (`_partner_near`).
+PARTNER_GAP_THERMAL_ENERGIES = 5.0
 _ALL_KINDS: tuple[CurveKind, ...] = (
     "measured",
     "seebeck",
@@ -383,17 +385,20 @@ def _partner_near(
     band's (or past it), so that it holds the carriers across a small gap. The model does not tie
     that edge to E_K: a far partner leaves the band across the Kane gap out, as one type does.
 
-    Edges that move with T must pass at every temperature of the range with E_K below 6 k_B·T,
-    fixed ones only at the highest."""
+    It must do so from the temperature where E_K is 5 k_B·T, or the lowest of the range if that is
+    higher, up to the highest: near at the highest alone, it can still be far where carriers across
+    E_K already matter. The start at 5 k_B·T, not 6, leaves room for an edge up to 1.2 E_K, where
+    the range reaches that low. With masses of 0.1 mₑ, 10¹⁸ cm⁻³ and E_K of 0.2 eV or more, two
+    thirds or more of the change of S that an edge at E_K gives is then in the model; it is less
+    for a smaller E_K, lighter bands or more carriers."""
     if len({band.type for band in composition.bands}) < 2:
         return False
     kane = next(i for i, band in enumerate(composition.bands) if band.kane)
-    temperatures = [max_temperature_k]
-    if composition.sloped:
-        # Both sides are linear in T, so the two ends of that part of the range decide.
-        limit = composition.bands[kane].kane_gap_ev / BOLTZMANN_EV_PER_K
-        temperatures.append(max(min_temperature_k, limit / BIPOLAR_GAP_THERMAL_ENERGIES))
-    t = np.array(temperatures)
+    start = composition.bands[kane].kane_gap_ev / (
+        PARTNER_GAP_THERMAL_ENERGIES * BOLTZMANN_EV_PER_K
+    )
+    # Edges and limit are linear in T, so the two ends decide.
+    t = np.array([min(max(min_temperature_k, start), max_temperature_k), max_temperature_k])
     edges = composition.edges_at(t)
     gap_k = composition.signs[kane] * (edges[:, kane] - edges[:, 1 - kane])
     return bool(np.all(gap_k < BIPOLAR_GAP_THERMAL_ENERGIES * t))
