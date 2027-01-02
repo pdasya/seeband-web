@@ -623,10 +623,10 @@ def test_no_header_and_no_expected_quantity_maps_only_temperature() -> None:
     "text",
     [
         "# T S rho\n300 1 2\n400 3 4\n",
-        "300,5,1,2\n400,5,3,4\n",
-        "300,5, 1,2\n400,5, 3,4\n",
-        "300,5 , 1,2\n400,5 , 3,4\n",
-        "300,5, 1\n400,5, 2\n",
+        "300, 5, 1, 2\n400, 5, 3, 4\n",
+        "300.5,1,2\n400.5,3,4\n",
+        "300,1e-6,2e-5\n400,2e-6,3e-5\n",
+        "300,-1,-2\n400,-3,-4\n",
     ],
 )
 def test_more_than_two_columns_with_no_header_are_not_guessed(text: str) -> None:
@@ -747,23 +747,104 @@ def test_an_unknown_expected_quantity_raises() -> None:
         ("300 1\n", [ParseIssue("too_few_rows")]),
         ("300 1\n0 2\n", [ParseIssue("non_positive_temperature", 2, 0)]),
         ("-5 1\n300 2\n", [ParseIssue("non_positive_temperature", 1, 0)]),
-        (
-            "300,5\t1,2\n400,5\t3,4\n",
-            [ParseIssue("decimal_comma", 1), ParseIssue("decimal_comma", 2)],
-        ),
-        ("300,5 1,2\n", [ParseIssue("decimal_comma", 1)]),
-        ("300,1.5 2.0\n", [ParseIssue("decimal_comma", 1)]),
+        ("300,1.5 2.0\n", [ParseIssue("mixed_decimals", 1)]),
+        ("900\t1.5\n1,200\t2.5\n", [ParseIssue("mixed_decimals", 2)]),
+        ("300;1,5\n400;2.5\n", [ParseIssue("mixed_decimals", 2)]),
+        ('"300,5",1.5\n"400,5",2.5\n', [ParseIssue("mixed_decimals", 1)]),
+        ("300,5 1, 2\n400,5 1, 3\n", [ParseIssue("decimal_comma", 1)]),
+        ("300,5;1,2;\n400,5;x\n", [ParseIssue("not_numeric", 2, 1)]),
+        ("300;1,2,3\n400;2\n", [ParseIssue("not_numeric", 1, 1)]),
+        ("300;;1\n400;2;1\n", [ParseIssue("missing_value", 1, 1)]),
         # A typo in the first row is an error on its line, and does not become a header.
         ("3O0 1e-6\n400 2e-6\n500 3e-6\n", [ParseIssue("not_numeric", 1, 0)]),
         ("300 1e\n400 2\n", [ParseIssue("not_numeric", 1, 1)]),
         ("1.0D-6 300\n400 2\n", [ParseIssue("not_numeric", 1, 0)]),
-        ("300;1\n400;2\n", [ParseIssue("too_few_columns", 1), ParseIssue("too_few_columns", 2)]),
+        # A semicolon after the first row is a typo, not the separator.
+        ("300,1\n400;2\n", [ParseIssue("too_few_columns", 2)]),
     ],
 )
 def test_problems_are_specific(text: str, expected: list[ParseIssue]) -> None:
     table = parse_table(text, "seebeck")
     assert list(table.errors) == expected
     assert table.measurements == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "300,5;1,25E-5\n400,25;-2,5E-5\n",
+        "300,5 ; 1,25E-5 ;\n400,25 ; -2,5E-5 ;\n",
+        "T (K);S (V/K)\n300,5;1,25E-5\n400,25;-2,5E-5\n",
+        "300.5;1.25E-5\n400.25;-2.5E-5\n",
+        "300,5\t1,25E-5\n400,25\t-2,5E-5\n",
+        "T (K)\tS (V/K)\n300,5\t1,25E-5\n400,25\t-2,5E-5\n",
+        "300,5  1,25E-5\n400,25  -2,5E-5\n",
+        '"300,5","1,25E-5"\n"400,25","-2,5E-5"\n',
+        '"T (K)","S (V/K)"\n"300,5","1,25E-5"\n"400,25","-2,5E-5"\n',
+        '"300,5";"1,25E-5"\n"400,25";"-2,5E-5"\n',
+        '"300.5","1.25E-5"\n"400.25","-2.5E-5"\n',
+    ],
+)
+def test_decimal_commas_are_read_where_they_can_be_nothing_else(text: str) -> None:
+    table = parse_table(text, "seebeck")
+    assert table.errors == ()
+    seebeck = table.measurements["seebeck"]
+    assert seebeck.temperature_k.tolist() == [300.5, 400.25]
+    assert seebeck.values.tolist() == [1.25e-5, -2.5e-5]
+
+
+def test_decimal_commas_keep_their_text_and_convert_with_one_rounding() -> None:
+    table = parse_table(
+        "T (°C);S (µV/K);rho (mΩ·cm);RH (cm³/C)\n26,85;50,1;1,7;0,03\n126,85;60;1,9;0,04\n"
+    )
+    assert table.errors == ()
+    assert table.texts[1] == ("50,1", "60")
+    assert table.measurements["seebeck"].temperature_k.tolist() == [300.0, 400.0]
+    assert table.measurements["seebeck"].values.tolist() == [5.01e-5, 6e-5]
+    assert table.measurements["resistivity"].values.tolist() == [1.7e-5, 1.9e-5]
+    assert table.measurements["hall"].values.tolist() == [3e-8, 4e-8]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "300,5,1,2\n400,5,3,4\n",
+        "300,5, 1,2\n400,5, 3,4\n",
+        "300,5 , 1,2\n400,5 , 3,4\n",
+        "300,5, 1\n400,5, 2\n",
+        "300,1,2E-5\n400,1,3E-5\n",
+        "300,5,-1,2E-5\n400,5,-1,3E-5\n",
+        # A whole number among them has one comma fewer.
+        "300,5,1,2\n400,3,4\n",
+        "T,S\n300,5,1,2\n400,5,3,4\n",
+        # 00012 can only be decimals, whatever the header names.
+        "T,S,rho\n300,0,00012\n400,0,00015\n",
+    ],
+)
+def test_commas_that_may_be_decimal_or_separate_columns_are_refused_once(text: str) -> None:
+    table = parse_table(text, "seebeck")
+    assert table.errors == (ParseIssue("decimal_comma"),)
+    assert table.columns == ()
+    assert table.measurements == {}
+
+
+def test_a_header_that_names_every_column_settles_what_commas_separate() -> None:
+    table = parse_table("T,S,rho\n300,120,15\n400,130,16\n")
+    assert table.errors == ()
+    assert table.measurements["seebeck"].values.tolist() == [120.0, 130.0]
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda path: path.stem)
+@pytest.mark.parametrize("separator", [";", "\t", " "])
+def test_examples_with_decimal_commas_give_the_same_numbers(path: Path, separator: str) -> None:
+    table = parse_table(path.read_text())
+    rows = zip(*table.texts, strict=True)
+    rewritten = "\n".join(separator.join(row).replace(".", ",") for row in rows)
+    again = parse_table(rewritten)
+    assert again.errors == ()
+    assert [column.tolist() for column in again.columns] == [
+        column.tolist() for column in table.columns
+    ]
 
 
 def test_comma_and_space_separators_are_not_taken_for_decimal_commas() -> None:

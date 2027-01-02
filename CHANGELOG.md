@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: files with decimal commas load where the comma can be nothing else: with semicolons,
+  tabs or spaces between the columns, or quotes around the numbers. Semicolons also work with decimal
+  points. A file such as `100,5,45,3` is now refused with the reason; until now the app took it for
+  four columns, and choosing 100 as T and 45 as S lost the decimals without a word. So is one whose
+  numbers have both commas and points. A table of whole numbers between commas needs column names or
+  another separator. Other files read as before.
+
 - Web: on Results, the ranges of Δ and m₂/m₁ in DPB name the temperature slope of Δ the fit ran with,
   "for dΔ/dT = 0" where none was given. In 30 fits of synthetic curves with a hidden slope, chosen
   to be hard, the true Δ or m₂/m₁ lay outside its range in 22. The dΔ/dT row also shows the slope of the fit. No value changes.

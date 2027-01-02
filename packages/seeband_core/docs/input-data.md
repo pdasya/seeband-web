@@ -4,11 +4,30 @@
 
 ## Format
 
-- Columns are separated by spaces, tabs or a comma with any spaces around it. A comma at the end of a line is ignored.
-- Numbers use a decimal point. `300,5 1,2` is an error, because it looks like decimal commas. `300,5` alone reads as T = 300 and a value of 5.
+- Columns are separated by spaces, tabs or a comma with any spaces around it, or by semicolons if the first row of numbers has one. A comma at the end of a line, or a semicolon in a file of them, is ignored. Double quotes around a field are left out.
+- Numbers use a decimal point or a decimal comma, as described under [Decimal commas](#decimal-commas).
 - Blank lines and anything after `#` are skipped. Line numbers count every line, as an editor does.
 - Each column is read in a unit, and measurements come out in SI: K, V/K, Ω·m and m³/C. The unit is the one a user chose for the column, or else the one its header names, or else SI.
 - A column of σ takes the place of ρ. It comes out as the measurement `resistivity`, ρ = 1/σ, as described under [Conductivity](#conductivity).
+
+### Decimal commas
+
+`column_layout.find_layout` decides once for the whole text, and reads a comma as decimal only where it can be nothing else.
+
+| Text                                                                | Reads as                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `300,5;1,2`, `300,5 1,2`, or a tab between them                     | 300.5 and 1.2                                                       |
+| `"300,5","1,2"`                                                     | 300.5 and 1.2                                                       |
+| `300.5;1.2`, `300.5,1.2`                                            | 300.5 and 1.2                                                       |
+| `300,5,1,2`                                                         | error `decimal_comma`, as it may be two numbers or four             |
+| `300,0,00012`, whatever the header names                            | error `decimal_comma`, as no whole number is written `00012`        |
+| `1,200.5` with a tab, or commas in one column and points in another | error `mixed_decimals`                                              |
+| `300,120,15` in every row                                           | three columns if the header names three, else error `decimal_comma` |
+| `300,5` alone                                                       | T = 300 and a value of 5                                            |
+
+`decimal_comma` needs a text with no decimal point where, in every row of more than two fields, two neighbouring fields could be one number. So `300, 120, 15` with spaces, `300,-120,-15` and `300,1e-6,2e-5` stay three columns.
+
+A comma for thousands cannot be told from a decimal one: `1,200` with a tab and no decimal point in the text reads as 1.2. `texts` keeps each value as written, and `to_si` converts it from that text.
 
 ## Units
 
@@ -110,7 +129,8 @@ Problems are codes, with a line and column where they apply, and no text or meas
 | `wrong_column_count`           | error   | a line with a different number of columns from the first row                                                                                                                          |
 | `missing_value`                | error   | an empty field, as in `400,,2`                                                                                                                                                        |
 | `not_numeric`, `not_finite`    | error   | a value that is not a finite number. `nan` and `inf` are not numeric, and `1e999` is not finite. A value such as `1e-99999999999999999999` reads as 0, as float reads it, in any unit |
-| `decimal_comma`                | error   | a line that looks like it uses decimal commas                                                                                                                                         |
+| `decimal_comma`                | error   | commas that may be decimal or separate columns. Once for the whole text, with a line only where a row mixes spaces and commas                                                         |
+| `mixed_decimals`               | error   | numbers with both decimal commas and decimal points, once, on the line where the second of them appears                                                                               |
 | `too_few_rows`                 | error   | fewer than 2 rows                                                                                                                                                                     |
 | `missing_temperature`          | error   | no column is T. A user can still assign one                                                                                                                                           |
 | `non_positive_temperature`     | error   | T of 0 K or below, after conversion, so -50 °C is fine and -300 °C is not                                                                                                             |

@@ -246,7 +246,7 @@ test("a broken file shows a specific error, with its line", async ({
     answerWith(
       parsed({
         measurements: {},
-        errors: [{ code: "decimal_comma", line: 3, column: 0 }],
+        errors: [{ code: "mixed_decimals", line: 3 }],
       }),
     ),
   );
@@ -255,7 +255,9 @@ test("a broken file shows a specific error, with its line", async ({
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("broken.txt");
-  await expect(alert).toContainText("Line 3: This looks like decimal commas");
+  await expect(alert).toContainText(
+    "Line 3: Numbers here have both commas and points",
+  );
   await expect(page.locator('input[type="file"]')).toHaveCount(3);
 });
 

@@ -204,7 +204,10 @@ export const MEASUREMENT_STRINGS = {
       missing_value: "An empty field.",
       not_numeric: "A value that is not a number.",
       not_finite: "A value that is not finite.",
-      decimal_comma: "This looks like decimal commas. Use a decimal point.",
+      decimal_comma:
+        "Commas here may separate columns or decimals. Separate the columns with ; or a tab.",
+      mixed_decimals:
+        "Numbers here have both commas and points. Use one of them for decimals.",
       too_few_rows: "Fewer than 2 rows.",
       missing_temperature: "No column holds the temperature.",
       non_positive_temperature:

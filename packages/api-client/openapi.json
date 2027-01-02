@@ -20570,6 +20570,7 @@
               "not_numeric",
               "not_finite",
               "decimal_comma",
+              "mixed_decimals",
               "too_few_rows",
               "missing_temperature",
               "non_positive_temperature",

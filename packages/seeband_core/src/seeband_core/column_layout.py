@@ -1,0 +1,147 @@
+"""Find what separates the columns of a text, and whether its commas are decimal.
+
+A comma is read as decimal only where it can be nothing else: between quotes, or where the columns
+are separated by semicolons, tabs or spaces. A text whose commas could be either is refused, as
+`100,5,45,3` read as four columns gives T = 100 and S = 45, which look fine.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+Separator = Literal["comma_or_space", "space", "semicolon"]
+LayoutProblem = Literal["decimal_comma", "mixed_decimals"]
+NumberedLine = tuple[int, str]
+
+# Limits on what one line can cost, because a request can hold any text.
+MAX_LINE_LENGTH = 2000
+# Stands for a comma between quotes until the line is split. A Unicode noncharacter, so no text
+# should hold it, and it is not white space to `\s`.
+_QUOTED_COMMA = "\ufdd0"
+_QUOTED = re.compile(r'"([^"]*)"')
+_COMMA_OR_SPACE = re.compile(r"\s*,\s*|\s+")
+_SPACE = re.compile(r"\s+")
+_TAB_OR_COMMA = re.compile(r"\s*[,\t]\s*")
+_NAMED_COLUMN = re.compile(r"[^\s(\[]+(?:\s*[(\[][^)\]]*[)\]])?|\S+")
+_STARTS_LIKE_A_NUMBER = re.compile(r"[+-]?\.?\d")
+_POINT_IN_NUMBER = re.compile(r"\d\.|\.\d")
+_TIGHT_COMMA = re.compile(r"\d,\d")
+_SPACE_BY_COMMA = re.compile(r"\s,|,\s")
+_SPACE_BETWEEN_NUMBERS = re.compile(r"\d\s+[+-]?[\d.]")
+# Two neighbouring fields that one decimal number could be. With an exponent only after a single
+# digit, as in 1,2E-5, so that `300,1e-6,2e-5` stays three columns.
+_COULD_BE_ONE_NUMBER = re.compile(r"(?<![^\s,])[+-]?(?:\d+,\d+|\d,\d+[eE][+-]?\d+)(?![^\s,])")
+# An integer is not written 00012, so such a field is the decimals of the number before it.
+_ONLY_DECIMALS = re.compile(r"(?<![^\s,])[+-]?\d+,0\d")
+
+
+@dataclass(frozen=True)
+class ColumnLayout:
+    separator: Separator
+    problem: LayoutProblem | None = None
+    problem_line: int | None = None
+
+
+def protect_quoted_commas(line: str) -> str:
+    """Return the line without the quotes around its fields, and with the commas in them marked."""
+    if '"' not in line:
+        return line
+    return _QUOTED.sub(lambda match: match[1].replace(",", _QUOTED_COMMA), line)
+
+
+def _unprotected(fields: list[str]) -> list[str]:
+    return [field.replace(_QUOTED_COMMA, ",") for field in fields]
+
+
+def _semicolon_fields(line: str) -> list[str]:
+    return [field.strip() for field in line.rstrip("; \t").split(";")]
+
+
+def split_fields(line: str, separator: Separator) -> list[str]:
+    """Split a line of data. A separator at its end is ignored."""
+    if separator == "semicolon":
+        fields = _semicolon_fields(line)
+    else:
+        pattern = _SPACE if separator == "space" else _COMMA_OR_SPACE
+        fields = pattern.split(line.rstrip(",").rstrip())
+    return _unprotected(fields)
+
+
+def split_header(line: str, separator: Separator) -> list[str]:
+    """Split a header. Tabs and commas win over spaces, so that `T (K)` stays one column."""
+    if separator == "semicolon" and ";" in line:
+        fields = _semicolon_fields(line)
+    else:
+        line = line.rstrip(",").rstrip()
+        if "," in line or "\t" in line:
+            fields = _TAB_OR_COMMA.split(line)
+        else:
+            fields = _NAMED_COLUMN.findall(line)
+    return [field.strip("\"'") for field in _unprotected(fields)]
+
+
+def is_name_line(line: str) -> bool:
+    separator: Separator = "semicolon" if ";" in line else "comma_or_space"
+    return any(
+        field and _STARTS_LIKE_A_NUMBER.match(field) is None
+        for part in split_fields(line, separator)
+        for field in _COMMA_OR_SPACE.split(part)
+    )
+
+
+def _mixed_decimals_line(lines: Sequence[NumberedLine], decimal_comma: str) -> int | None:
+    """Return the first line by which the numbers have had both decimal signs."""
+    comma = point = False
+    for number, line in lines:
+        comma = comma or decimal_comma in line or _QUOTED_COMMA in line
+        point = point or _POINT_IN_NUMBER.search(line) is not None
+        if comma and point:
+            return number
+    return None
+
+
+def _checked(
+    separator: Separator, lines: Sequence[NumberedLine], decimal_comma: str
+) -> ColumnLayout:
+    mixed = _mixed_decimals_line(lines, decimal_comma)
+    return ColumnLayout(separator, None if mixed is None else "mixed_decimals", mixed)
+
+
+def _commas_could_be_decimal(lines: Sequence[NumberedLine], header: str | None) -> bool:
+    """Say if the commas of a text with no decimal point may be decimal as well as separators."""
+    if any(_ONLY_DECIMALS.search(line) for _, line in lines):
+        return True
+    counts = [len(split_fields(line, "comma_or_space")) for _, line in lines]
+    if max(counts) <= 2:
+        return False
+    if header is not None and {len(split_header(header, "comma_or_space"))} == set(counts):
+        return False
+    return all(
+        count <= 2 or _COULD_BE_ONE_NUMBER.search(line) is not None
+        for count, (_, line) in zip(counts, lines, strict=True)
+    )
+
+
+def find_layout(data_lines: Sequence[NumberedLine], header: str | None) -> ColumnLayout:
+    """Return how the lines of data are laid out, or why their commas cannot be read."""
+    lines = [(number, line) for number, line in data_lines if len(line) <= MAX_LINE_LENGTH]
+    if not lines:
+        return ColumnLayout("comma_or_space")
+    if ";" in lines[0][1].rstrip("; \t"):
+        return _checked("semicolon", lines, ",")
+    spaced = [
+        number
+        for number, line in lines
+        if _TIGHT_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ","))
+    ]
+    if spaced:
+        layout = _checked("space", lines, ",")
+        if layout.problem is None and any(_SPACE_BY_COMMA.search(line) for _, line in lines):
+            return ColumnLayout("space", "decimal_comma", spaced[0])
+        return layout
+    layout = _checked("comma_or_space", lines, _QUOTED_COMMA)
+    has_points = any(_POINT_IN_NUMBER.search(line) for _, line in lines)
+    if layout.problem is None and not has_points and _commas_could_be_decimal(lines, header):
+        return ColumnLayout("comma_or_space", "decimal_comma")
+    return layout
