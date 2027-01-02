@@ -387,9 +387,10 @@ def _partner_near(
 
     It must do so from the temperature where E_K is 5 k_B·T, or the lowest of the range if that is
     higher, up to the highest: near at the highest alone, it can still be far where carriers across
-    E_K already matter. The start at 5 k_B·T, not 6, leaves room for an edge up to 1.2 E_K: for
-    masses of 0.1 mₑ and up to 10¹⁸ cm⁻³, two thirds or more of the change of S that an edge at
-    E_K gives is then in the model."""
+    E_K already matter. The start at 5 k_B·T, not 6, leaves room for an edge up to 1.2 E_K, where
+    the range reaches that low. With masses of 0.1 mₑ, 10¹⁸ cm⁻³ and E_K of 0.2 eV or more, two
+    thirds or more of the change of S that an edge at E_K gives is then in the model; it is less
+    for a smaller E_K, lighter bands or more carriers."""
     if len({band.type for band in composition.bands}) < 2:
         return False
     kane = next(i for i, band in enumerate(composition.bands) if band.kane)
