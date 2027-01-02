@@ -751,6 +751,9 @@ def test_an_unknown_expected_quantity_raises() -> None:
         ("900\t1.5\n1,200\t2.5\n", [ParseIssue("mixed_decimals", 2)]),
         ("300;1,5\n400;2.5\n", [ParseIssue("mixed_decimals", 2)]),
         ('"300,5",1.5\n"400,5",2.5\n', [ParseIssue("mixed_decimals", 1)]),
+        ("300,45 1\nx,46 1\n", [ParseIssue("not_numeric", 2, 0)]),
+        ("T, S, rho\n300,45 1\n400,46 1\n", [ParseIssue("decimal_comma", 2)]),
+        ("T,S,rho\n300,100\t2\n400,200\t3\n", [ParseIssue("decimal_comma", 2)]),
         ("300,5 1, 2\n400,5 1, 3\n", [ParseIssue("decimal_comma", 1)]),
         ("300,5;1,2;\n400,5;x\n", [ParseIssue("not_numeric", 2, 1)]),
         ("300;1,2,3\n400;2\n", [ParseIssue("not_numeric", 1, 1)]),
@@ -814,6 +817,9 @@ def test_decimal_commas_keep_their_text_and_convert_with_one_rounding() -> None:
         "300,5, 1\n400,5, 2\n",
         "300,1,2E-5\n400,1,3E-5\n",
         "300,5,-1,2E-5\n400,5,-1,3E-5\n",
+        "300,-12,5E-6\n400,-13,5E-6\n",
+        # Names with their units between commas do not count the columns.
+        "T, K, rho, mOhm cm\n300,5,1,2\n400,5,1,3\n",
         # A whole number among them has one comma fewer.
         "300,5,1,2\n400,3,4\n",
         "T,S\n300,5,1,2\n400,5,3,4\n",
@@ -826,6 +832,25 @@ def test_commas_that_may_be_decimal_or_separate_columns_are_refused_once(text: s
     assert table.errors == (ParseIssue("decimal_comma"),)
     assert table.columns == ()
     assert table.measurements == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'T (K),sigma (S/cm)\n300,"1,250"\n400,"1,100"\n500,980\n',
+        '"1,000","-2,500"\n"1,100","-2,600"\n',
+    ],
+)
+def test_quoted_commas_that_may_mark_thousands_are_refused(text: str) -> None:
+    table = parse_table(text, "conductivity")
+    assert table.errors == (ParseIssue("thousands_comma"),)
+    assert table.measurements == {}
+
+
+def test_one_number_that_cannot_be_thousands_settles_the_quoted_commas() -> None:
+    table = parse_table('"300,125","0,045"\n"400,125","1,125"\n', "seebeck")
+    assert table.errors == ()
+    assert table.measurements["seebeck"].values.tolist() == [0.045, 1.125]
 
 
 def test_a_header_that_names_every_column_settles_what_commas_separate() -> None:

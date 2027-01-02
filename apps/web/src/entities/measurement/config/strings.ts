@@ -208,6 +208,8 @@ export const MEASUREMENT_STRINGS = {
         "Commas here may separate columns or decimals. Separate the columns with ; or a tab.",
       mixed_decimals:
         "Numbers here have both commas and points. Use one of them for decimals.",
+      thousands_comma:
+        "Commas here may mark thousands or decimals. Use a decimal point, and no comma for thousands.",
       too_few_rows: "Fewer than 2 rows.",
       missing_temperature: "No column holds the temperature.",
       non_positive_temperature:

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Separator = Literal["comma_or_space", "space", "semicolon"]
-LayoutProblem = Literal["decimal_comma", "mixed_decimals"]
+LayoutProblem = Literal["decimal_comma", "mixed_decimals", "thousands_comma"]
 NumberedLine = tuple[int, str]
 
 # Limits on what one line can cost, because a request can hold any text.
@@ -29,9 +29,15 @@ _POINT_IN_NUMBER = re.compile(r"\d\.|\.\d")
 _TIGHT_COMMA = re.compile(r"\d,\d")
 _SPACE_BY_COMMA = re.compile(r"\s,|,\s")
 _SPACE_BETWEEN_NUMBERS = re.compile(r"\d\s+[+-]?[\d.]")
-# Two neighbouring fields that one decimal number could be. With an exponent only after a single
-# digit, as in 1,2E-5, so that `300,1e-6,2e-5` stays three columns.
-_COULD_BE_ONE_NUMBER = re.compile(r"(?<![^\s,])[+-]?(?:\d+,\d+|\d,\d+[eE][+-]?\d+)(?![^\s,])")
+# Two neighbouring fields that one decimal number could be. Before an exponent, a first number has
+# one digit, so that `300,1e-6,2e-5` stays three columns, and a later one up to three, as 12,5E-6.
+_COULD_BE_ONE_NUMBER = re.compile(
+    r"(?:(?<![^\s,])[+-]?(?:\d+,\d+|\d,\d+[eE][+-]?\d+)"
+    r"|(?<=[\s,])[+-]?\d{1,3},\d+[eE][+-]?\d+)(?![^\s,])"
+)
+# A program with a decimal point writes 1250 as "1,250" between commas.
+_QUOTED_NUMBER = re.compile(rf"(?<![\d.])[\d.]*{_QUOTED_COMMA}\d+")
+_LIKE_THOUSANDS = re.compile(rf"[1-9]\d{{0,2}}{_QUOTED_COMMA}\d{{3}}")
 # An integer is not written 00012, so such a field is the decimals of the number before it.
 _ONLY_DECIMALS = re.compile(r"(?<![^\s,])[+-]?\d+,0\d")
 
@@ -108,14 +114,29 @@ def _checked(
     return ColumnLayout(separator, None if mixed is None else "mixed_decimals", mixed)
 
 
-def _commas_could_be_decimal(lines: Sequence[NumberedLine], header: str | None) -> bool:
+def _header_counts_commas(lines: Sequence[NumberedLine], named_columns: int | None) -> bool:
+    """Say if a row has the header's number of columns only where its commas separate them too."""
+    return any(
+        len(split_fields(line, "comma_or_space"))
+        == named_columns
+        != len(split_fields(line, "space"))
+        for _, line in lines
+    )
+
+
+def _quoted_commas_could_be_thousands(lines: Sequence[NumberedLine]) -> bool:
+    quoted = [number for _, line in lines for number in _QUOTED_NUMBER.findall(line)]
+    return bool(quoted) and all(_LIKE_THOUSANDS.fullmatch(number) for number in quoted)
+
+
+def _commas_could_be_decimal(lines: Sequence[NumberedLine], named_columns: int | None) -> bool:
     """Say if the commas of a text with no decimal point may be decimal as well as separators."""
     if any(_ONLY_DECIMALS.search(line) for _, line in lines):
         return True
     counts = [len(split_fields(line, "comma_or_space")) for _, line in lines]
     if max(counts) <= 2:
         return False
-    if header is not None and {len(split_header(header, "comma_or_space"))} == set(counts):
+    if {named_columns} == set(counts):
         return False
     return all(
         count <= 2 or _COULD_BE_ONE_NUMBER.search(line) is not None
@@ -123,8 +144,23 @@ def _commas_could_be_decimal(lines: Sequence[NumberedLine], header: str | None) 
     )
 
 
-def find_layout(data_lines: Sequence[NumberedLine], header: str | None) -> ColumnLayout:
-    """Return how the lines of data are laid out, or why their commas cannot be read."""
+def _spaced_layout(
+    lines: Sequence[NumberedLine], named_columns: int | None, first_spaced: int
+) -> ColumnLayout:
+    layout = _checked("space", lines, ",")
+    if layout.problem is None and (
+        any(_SPACE_BY_COMMA.search(line) for _, line in lines)
+        or _header_counts_commas(lines, named_columns)
+    ):
+        return ColumnLayout("space", "decimal_comma", first_spaced)
+    return layout
+
+
+def find_layout(data_lines: Sequence[NumberedLine], named_columns: int | None) -> ColumnLayout:
+    """Return how the lines of data are laid out, or why their commas cannot be read.
+
+    `named_columns` is how many columns the header names, or None where it does not say.
+    """
     lines = [(number, line) for number, line in data_lines if len(line) <= MAX_LINE_LENGTH]
     if not lines:
         return ColumnLayout("comma_or_space")
@@ -136,12 +172,13 @@ def find_layout(data_lines: Sequence[NumberedLine], header: str | None) -> Colum
         if _TIGHT_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ","))
     ]
     if spaced:
-        layout = _checked("space", lines, ",")
-        if layout.problem is None and any(_SPACE_BY_COMMA.search(line) for _, line in lines):
-            return ColumnLayout("space", "decimal_comma", spaced[0])
-        return layout
+        return _spaced_layout(lines, named_columns, spaced[0])
     layout = _checked("comma_or_space", lines, _QUOTED_COMMA)
+    if layout.problem is not None:
+        return layout
+    if _quoted_commas_could_be_thousands(lines):
+        return ColumnLayout("comma_or_space", "thousands_comma")
     has_points = any(_POINT_IN_NUMBER.search(line) for _, line in lines)
-    if layout.problem is None and not has_points and _commas_could_be_decimal(lines, header):
+    if not has_points and _commas_could_be_decimal(lines, named_columns):
         return ColumnLayout("comma_or_space", "decimal_comma")
     return layout

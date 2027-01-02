@@ -25,9 +25,11 @@
 | `300,120,15` in every row                                           | three columns if the header names three, else error `decimal_comma` |
 | `300,5` alone                                                       | T = 300 and a value of 5                                            |
 
-`decimal_comma` needs a text with no decimal point where, in every row of more than two fields, two neighbouring fields could be one number. So `300, 120, 15` with spaces, `300,-120,-15` and `300,1e-6,2e-5` stay three columns.
+`decimal_comma` needs a text with no decimal point where, in every row of more than two fields, two neighbouring fields could be one number. So `300, 120, 15` with spaces, `300,-120,-15` and `300,1e-6,2e-5` stay three columns. A header with units between its commas, as `T, K, S, uV/K`, does not count as naming each column. `300,45 1` under `T,S,rho` is the same error, as the header fits only if the comma separates.
 
-A comma for thousands cannot be told from a decimal one: `1,200` with a tab and no decimal point in the text reads as 1.2. `texts` keeps each value as written, and `to_si` converts it from that text.
+Between quotes, `"1,250"` in a file where every quoted comma could mark thousands is the error `thousands_comma`, as a program with a decimal point writes 1250 so. One number such as `"0,045"` or `"45,3"` settles that the commas are decimal.
+
+With no quotes, a comma for thousands reads as decimal: `1,200` with a tab or a semicolon and no decimal point in the text reads as 1.2. `texts` keeps each value as written, and `to_si` converts it from that text.
 
 ## Units
 
@@ -131,6 +133,7 @@ Problems are codes, with a line and column where they apply, and no text or meas
 | `not_numeric`, `not_finite`    | error   | a value that is not a finite number. `nan` and `inf` are not numeric, and `1e999` is not finite. A value such as `1e-99999999999999999999` reads as 0, as float reads it, in any unit |
 | `decimal_comma`                | error   | commas that may be decimal or separate columns. Once for the whole text, with a line only where a row mixes spaces and commas                                                         |
 | `mixed_decimals`               | error   | numbers with both decimal commas and decimal points, once, on the line where the second of them appears                                                                               |
+| `thousands_comma`              | error   | quoted numbers whose commas may all mark thousands, once for the whole text                                                                                                           |
 | `too_few_rows`                 | error   | fewer than 2 rows                                                                                                                                                                     |
 | `missing_temperature`          | error   | no column is T. A user can still assign one                                                                                                                                           |
 | `non_positive_temperature`     | error   | T of 0 K or below, after conversion, so -50 °C is fine and -300 °C is not                                                                                                             |

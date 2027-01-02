@@ -189,6 +189,7 @@ ERROR_CASES: list[tuple[str, dict[str, Any], str]] = [
     ("not_finite", {}, "100 1\n200 1e999\n"),
     ("decimal_comma", {}, "300,5,1,2\n400,5,1,3\n"),
     ("mixed_decimals", {}, "1,200.5\t1.2\n"),
+    ("thousands_comma", {}, '300,"1,250"\n400,"1,100"\n'),
     ("too_few_rows", {}, "100 1\n"),
     ("missing_temperature", {"mapping": [{"column": 1, "role": "seebeck"}]}, SIX_ROWS),
     ("non_positive_temperature", {}, "T S\n0 1\n100 2\n"),

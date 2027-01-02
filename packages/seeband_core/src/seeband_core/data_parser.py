@@ -41,6 +41,7 @@ IssueCode = Literal[
     "not_finite",
     "decimal_comma",
     "mixed_decimals",
+    "thousands_comma",
     "too_few_rows",
     "missing_temperature",
     "non_positive_temperature",
@@ -268,6 +269,16 @@ def _quantity(role: Role) -> Quantity | Literal["temperature"]:
 def header_unit(role: Role, unit: str) -> Unit | None:
     key = _unit_key(unit)
     return None if key is None else _HEADER_UNITS[role].get(key)
+
+
+def _named_columns(header: str | None) -> int | None:
+    """How many columns a header names. None where a field of it is a unit, as in `T, K, S, uV/K`,
+    since its fields then do not count columns."""
+    if header is None:
+        return None
+    fields = split_header(header, "comma_or_space")
+    units = {spelling for spellings in _HEADER_UNITS.values() for spelling in spellings}
+    return None if any(_unit_key(field) in units for field in fields) else len(fields)
 
 
 def _mapping_from_headers(
@@ -680,7 +691,7 @@ def parse_table(
         code: IssueCode = "wrong_encoding" if "\x00" in text or "\ufffd" in text else "no_data"
         return replace(empty, errors=(ParseIssue(code),))
 
-    layout = find_layout(data_lines, header)
+    layout = find_layout(data_lines, _named_columns(header))
     header_fields = None if header is None else split_header(header, layout.separator)
     rows, row_texts, row_lines, column_count, errors = _read_rows(
         data_lines if layout.problem is None else [], layout.separator
