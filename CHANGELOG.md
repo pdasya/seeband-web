@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Core and web: files with decimal commas load where the comma can be nothing else: with semicolons,
+  tabs or spaces between the columns, or quotes around the numbers. Semicolons also work with decimal
+  points. A file such as `100,5,45,3` is now refused with the reason; until now the app took it for
+  four columns, and choosing 100 as T and 45 as S lost the decimals without a word. So is one whose
+  numbers have both commas and points, or whose quoted commas may all mark thousands. A table of whole numbers between commas needs column names or
+  another separator. Other files read as before.
+
 - Core, experimental: Kane + parabolic bands take a held temperature slope of the band offset,
   Δ(T) = Δ₃₀₀ + α·(T − 300 K), as explicit DPB does (`BandStructure.band_offset_slope_ev_per_k`,
   within ±0.002 eV/K). It needs the chemical potential at 300 K. A fit never changes the slope and

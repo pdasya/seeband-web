@@ -1382,8 +1382,12 @@ the values, without a range.
 ## Input data
 
 Data come as separate files per quantity or as one table whose columns are
-assigned. Columns are separated by spaces, tabs or commas; `#` starts a
-comment. A decimal comma is refused.
+assigned. Columns are separated by spaces, tabs, commas or semicolons; `#`
+starts a comment. A decimal comma is read where semicolons, tabs or spaces
+separate the columns, or quotes enclose the numbers. `1,200` then reads as 1.2,
+not as a thousand; between quotes, a file whose every comma could mark thousands
+is refused. Where commas may be both, as in `100,5,45,3`, or the numbers
+of a file have both commas and points, the file is refused.
 
 | Quantity | SI unit | Recognised headers           | Other units              |
 | -------- | ------- | ---------------------------- | ------------------------ |

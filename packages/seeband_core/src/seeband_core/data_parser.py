@@ -13,6 +13,15 @@ from typing import Literal, get_args
 
 import numpy as np
 
+from seeband_core.column_layout import (
+    MAX_LINE_LENGTH,
+    Separator,
+    find_layout,
+    is_name_line,
+    protect_quoted_commas,
+    split_fields,
+    split_header,
+)
 from seeband_core.measured_points import resistivity_from_conductivity
 from seeband_core.model_interface import Measurement, Quantity
 
@@ -31,6 +40,8 @@ IssueCode = Literal[
     "not_numeric",
     "not_finite",
     "decimal_comma",
+    "mixed_decimals",
+    "thousands_comma",
     "too_few_rows",
     "missing_temperature",
     "non_positive_temperature",
@@ -74,8 +85,7 @@ UnitSource = Literal["chosen", "header", "default"]
 MIN_ROWS = 2
 # Below this, the degree 5 fit that chooses DPB start values is not determined.
 FEW_DISTINCT_TEMPERATURES = 6
-# Limits on what one text can cost, because a request can hold any text.
-MAX_LINE_LENGTH = 2000
+# A limit on what one text can cost, because a request can hold any text.
 MAX_ERRORS = 50
 # Matched exactly, because lower-case t and s usually mean time and a standard deviation.
 _EXACT_NAMES: Mapping[str, Role] = {"T": "temperature", "S": "seebeck"}
@@ -165,13 +175,7 @@ QUANTITY_OF: Mapping[LoadedQuantity, Quantity] = {
 _MEASURING_ROLES: tuple[Role, ...] = get_args(Role)
 _LOADED_QUANTITIES: tuple[LoadedQuantity, ...] = get_args(LoadedQuantity)
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
-_STARTS_LIKE_A_NUMBER = re.compile(r"[+-]?\.?\d")
-_ANY_SEPARATOR = re.compile(r"\s*,\s*|\s+")
-_STRONG_SEPARATOR = re.compile(r"\s*[,\t]\s*")
-_DECIMAL_COMMA = re.compile(r"\d,\d")
-_SPACE_BETWEEN_NUMBERS = re.compile(r"\d\s+[+-]?[\d.]")
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
-_NAMED_COLUMN = re.compile(r"[^\s(\[]+(?:\s*[(\[][^)\]]*[)\]])?|\S+")
 _NAME_AND_UNIT = re.compile(r"([^(\[]*)(?:[(\[]([^)\]]*)[)\]])?\s*")
 
 
@@ -219,26 +223,13 @@ def _content_lines(text: str) -> list[tuple[int, str]]:
     for number, line in enumerate(_LINE_BREAK.split(text), start=1):
         content = line.partition("#")[0].strip().lstrip("﻿").strip()
         if content:
-            found.append((number, content))
+            found.append((number, protect_quoted_commas(content)))
     return found
 
 
-def _split(line: str) -> list[str]:
-    return _ANY_SEPARATOR.split(line.rstrip(",").rstrip())
-
-
-def _is_name_line(line: str) -> bool:
-    return any(field and _STARTS_LIKE_A_NUMBER.match(field) is None for field in _split(line))
-
-
-def _header_fields(line: str) -> list[str]:
-    """Split a header. Tabs and commas win over spaces, so that `T (K)` stays one column."""
-    line = line.rstrip(",").rstrip()
-    if "," in line or "\t" in line:
-        fields = _STRONG_SEPARATOR.split(line)
-    else:
-        fields = _NAMED_COLUMN.findall(line)
-    return [field.strip("\"'") for field in fields]
+def _with_point(text: str) -> str:
+    """A number as written, with a decimal point. A comma left in a field can only be decimal."""
+    return text.replace(",", ".")
 
 
 def _role_and_unit(header: str) -> tuple[Role | None, str | None]:
@@ -278,6 +269,16 @@ def _quantity(role: Role) -> Quantity | Literal["temperature"]:
 def header_unit(role: Role, unit: str) -> Unit | None:
     key = _unit_key(unit)
     return None if key is None else _HEADER_UNITS[role].get(key)
+
+
+def _lists_units(header: str | None) -> bool:
+    """Say if a unit is a field of its own, as in `T, K, S, uV/K`. A `k` or `C` alone may be a
+    thermal conductivity or a heat capacity."""
+    if header is None:
+        return False
+    units = {spelling for spellings in _HEADER_UNITS.values() for spelling in spellings}
+    fields = split_header(header, "comma_or_space")
+    return any(_unit_key(field) in units - {"k", "c"} for field in fields)
 
 
 def _mapping_from_headers(
@@ -333,7 +334,7 @@ def _convert(text: str, value: float, conversion: Conversion) -> float:
     """One value as written, in SI. Decimal from its text, or from the value read at an exponent
     no measurement has."""
     try:
-        written = Decimal(text)
+        written = Decimal(_with_point(text))
     except InvalidOperation:
         written = Decimal(value)
     if abs(written.adjusted()) > _DECIMAL_EXPONENT_LIMIT:
@@ -569,13 +570,13 @@ def with_mapping(
     )
 
 
-def _row_fields(line: str, column_count: int | None) -> tuple[list[str], IssueCode | None]:
+def _row_fields(
+    line: str, separator: Separator, column_count: int | None
+) -> tuple[list[str], IssueCode | None]:
     """Return the fields of a data line, or what is wrong with the line."""
     if len(line) > MAX_LINE_LENGTH:
         return [], "line_too_long"
-    if _DECIMAL_COMMA.search(line) and _SPACE_BETWEEN_NUMBERS.search(line.replace(", ", ",")):
-        return [], "decimal_comma"
-    fields = _split(line)
+    fields = split_fields(line, separator)
     if len(fields) < 2:
         return fields, "too_few_columns"
     if column_count is not None and len(fields) != column_count:
@@ -586,7 +587,7 @@ def _row_fields(line: str, column_count: int | None) -> tuple[list[str], IssueCo
 def _row_numbers(number: int, fields: list[str], errors: list[ParseIssue]) -> list[float]:
     """Return the fields that read as finite numbers, adding an error for each other field."""
     row: list[float] = []
-    for column, field in enumerate(fields):
+    for column, field in enumerate(map(_with_point, fields)):
         if not field:
             errors.append(ParseIssue("missing_value", number, column))
         elif _NUMBER.fullmatch(field) is None:
@@ -599,7 +600,7 @@ def _row_numbers(number: int, fields: list[str], errors: list[ParseIssue]) -> li
 
 
 def _read_rows(
-    lines: list[tuple[int, str]],
+    lines: list[tuple[int, str]], separator: Separator
 ) -> tuple[list[list[float]], list[list[str]], list[int], int | None, list[ParseIssue]]:
     errors: list[ParseIssue] = []
     rows: list[list[float]] = []
@@ -610,7 +611,7 @@ def _read_rows(
         if len(errors) >= MAX_ERRORS:
             errors.append(ParseIssue("too_many_problems"))
             break
-        fields, problem = _row_fields(line, column_count)
+        fields, problem = _row_fields(line, separator, column_count)
         if problem is not None:
             errors.append(ParseIssue(problem, number))
             continue
@@ -630,7 +631,7 @@ def _leading_name_lines(lines: list[tuple[int, str]]) -> int:
     while (
         leading < len(lines)
         and len(lines[leading][1]) <= MAX_LINE_LENGTH
-        and _is_name_line(lines[leading][1])
+        and is_name_line(lines[leading][1])
     ):
         leading += 1
     return leading
@@ -682,7 +683,7 @@ def parse_table(
     warnings = [
         ParseIssue("preamble_skipped", number) for number, _ in lines[: max(leading - 1, 0)]
     ]
-    header_fields = _header_fields(lines[leading - 1][1]) if leading else None
+    header = lines[leading - 1][1] if leading else None
     data_lines = lines[leading:]
     empty = ParsedTable(None, (), (), {}, {}, (), tuple(warnings))
     if not data_lines:
@@ -690,7 +691,13 @@ def parse_table(
         code: IssueCode = "wrong_encoding" if "\x00" in text or "\ufffd" in text else "no_data"
         return replace(empty, errors=(ParseIssue(code),))
 
-    rows, row_texts, row_lines, column_count, errors = _read_rows(data_lines)
+    layout = find_layout(data_lines, header, _lists_units(header))
+    header_fields = None if header is None else split_header(header, layout.separator)
+    rows, row_texts, row_lines, column_count, errors = _read_rows(
+        data_lines if layout.problem is None else [], layout.separator
+    )
+    if layout.problem is not None:
+        errors = [ParseIssue(layout.problem, layout.problem_line)]
     columns: tuple[np.ndarray, ...] = ()
     texts: tuple[tuple[str, ...], ...] = ()
     if rows:
