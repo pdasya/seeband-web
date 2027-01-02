@@ -16,12 +16,14 @@ import {
   guessMessages,
   IterationTrend,
   missingDataText,
+  NotDescribedBadge,
+  notDescribedText,
   SESSION_STRINGS,
   traceOf,
 } from "@entities/session";
 import { FitReview, type useFitControl, type useGuess } from "@features/fit";
 import { SHARED_STRINGS } from "@shared/config";
-import { Subscripted } from "@shared/lib/subscripts";
+import { plainSubscripts, Subscripted } from "@shared/lib/subscripts";
 import { Alert, AlertDescription } from "@shared/ui/alert";
 import { Badge } from "@shared/ui/badge";
 import { Button } from "@shared/ui/button";
@@ -49,6 +51,9 @@ const statusText = (
       ? SHARED_STRINGS.status[badge.status]
       : `${SHARED_STRINGS.status[badge.status]} ${badge.detail}`;
 
+const NARROW =
+  "min-w-0 shrink rounded-lg text-left leading-tight whitespace-normal";
+
 export const FitStatusBadge = ({
   control,
   guess,
@@ -64,12 +69,8 @@ export const FitStatusBadge = ({
   return (
     <>
       {/* A long status takes a second line rather than being cut off, as the row is narrow. */}
-      {badge !== null && (
-        <StatusBadge
-          {...badge}
-          className="min-w-0 shrink rounded-lg text-left leading-tight whitespace-normal"
-        />
-      )}
+      {badge !== null && <StatusBadge {...badge} className={NARROW} />}
+      <NotDescribedBadge fit={control.fit} className={NARROW} />
       {/* Only while a fit runs or after a stop: after a result the badge says how it ended, and
           the Result panel keeps the log. */}
       <FitTrend fit={control.fit} />
@@ -80,7 +81,12 @@ export const FitStatusBadge = ({
       )}
       <span role="status" className="sr-only">
         {/* The detail of an ended fit, as its stop rule, but no running count, read at each step. */}
-        {statusText(badge)}
+        {[
+          statusText(badge),
+          plainSubscripts(notDescribedText(control.fit) ?? ""),
+        ]
+          .filter(Boolean)
+          .join(". ")}
       </span>
     </>
   );

@@ -12,6 +12,7 @@ import {
   engineReport,
   fitChi2,
   fitInterpolated,
+  notDescribedText,
   reducedChi2,
   searchFacts,
   solutionTable,
@@ -599,5 +600,82 @@ describe("twoStepNote", () => {
         held: [],
       }),
     ).toBeNull();
+  });
+});
+
+describe("notDescribedText", () => {
+  const fitWith = (diagnostics: object): FitState =>
+    ({
+      ...done,
+      result: {
+        ...RESULT,
+        status: "converged",
+        diagnostics: { ...RESULT.diagnostics, ...diagnostics },
+      },
+    }) as unknown as FitState;
+  const curve = (chi2: number, points = 10) => ({
+    chi2,
+    points,
+    runs: 5,
+    expected_runs: 5,
+    runs_z: 0,
+  });
+  const engineFit = (adequacy: object, by_quantity?: object) =>
+    fitWith({
+      engine: {
+        ...ENGINE,
+        adequacy,
+        curve_chi2:
+          by_quantity === undefined
+            ? null
+            : { chi2: 1, reduced_chi2: 1, by_quantity },
+      },
+    });
+
+  test("names the curves with more than 2 of χ² per point, in order", () => {
+    expect(
+      notDescribedText(
+        engineFit({
+          hall: curve(21),
+          resistivity: curve(20),
+          seebeck: curve(900),
+        }),
+      ),
+    ).toBe("S, R_H not described");
+    expect(
+      notDescribedText(
+        engineFit({ seebeck: curve(20), resistivity: curve(3) }),
+      ),
+    ).toBeNull();
+  });
+
+  test("goes by the χ² of the curves shown", () => {
+    expect(
+      notDescribedText(engineFit({ seebeck: curve(5) }, { seebeck: 50 })),
+    ).toBe("S not described");
+  });
+
+  test("reads a fit of the verified method, and claims nothing of one that does not say", () => {
+    const stated = (points_counted?: object) =>
+      fitWith({
+        engine: null,
+        stated_errors: {
+          errors: {},
+          error_floors: {},
+          chi2: 60,
+          dof: 18,
+          reduced_chi2: 3.3,
+          chi2_by_quantity: { seebeck: 10, resistivity: 50 },
+          ...(points_counted === undefined ? {} : { points_counted }),
+        },
+      });
+    expect(notDescribedText(stated({ seebeck: 10, resistivity: 10 }))).toBe(
+      "ρ not described",
+    );
+    expect(notDescribedText(stated())).toBeNull();
+    expect(
+      notDescribedText(fitWith({ engine: null, stated_errors: null })),
+    ).toBeNull();
+    expect(notDescribedText({ status: "idle" })).toBeNull();
   });
 });

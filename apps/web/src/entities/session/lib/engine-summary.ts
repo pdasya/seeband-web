@@ -6,7 +6,7 @@ import {
   searchedBand,
   visibleParameters,
 } from "@entities/fit-model/@x/session";
-import type { Schema } from "@shared/api";
+import { QUANTITIES, type Quantity, type Schema } from "@shared/api";
 import { formatNumber } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
@@ -130,6 +130,37 @@ const engineChi2 = (engine: EngineReport): ReturnType<typeof reducedChi2> => {
         ? `${detail} ${text.chi2BeforeLast}`
         : detail,
   };
+};
+
+const chi2PerPoint = (fit: FitState, quantity: Quantity): number | null => {
+  const engine = engineReport(fit);
+
+  if (engine !== null) {
+    const found = engine.adequacy[quantity];
+
+    return found === undefined || found.points === 0
+      ? null
+      : (engine.curve_chi2?.by_quantity[quantity] ?? found.chi2) / found.points;
+  }
+  const report = statedErrorChi2(fit);
+  const chi2 = report?.chi2_by_quantity[quantity];
+  const points = report?.points_counted?.[quantity];
+
+  return chi2 === undefined || points === undefined || points === 0
+    ? null
+    : chi2 / points;
+};
+
+/**
+ * Names the curves that miss their data by more than the errors allow, which a settled fit can do
+ * as well. Null where there is none or the result does not say: no claim that the model is right.
+ */
+export const notDescribedText = (fit: FitState): string | null => {
+  const missed = QUANTITIES.filter(
+    (quantity) => (chi2PerPoint(fit, quantity) ?? 0) > CHI2_HIGH,
+  ).map((quantity) => text.quantitySymbols[quantity] ?? quantity);
+
+  return missed.length === 0 ? null : text.notDescribed(missed.join(", "));
 };
 
 const LEVEL_AT_0_K = "derived_mu_0_k";

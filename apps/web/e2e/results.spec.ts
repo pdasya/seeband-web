@@ -318,6 +318,7 @@ test("an engine fit shows χ²/dof, an error or span per value, and the other so
     page.getByText(/^For m₂\/m₁.*: how far the solutions found differ\./),
   ).toBeVisible();
   await expect(page.getByText(/^± is one local standard error/)).toHaveCount(0);
+  await expect(page.getByText("not described")).toHaveCount(0);
 
   const solutions = page.getByRole("table", {
     name: "The best solution and the others",
@@ -517,6 +518,37 @@ test("each parameter shows how the fit found it, and none in green", async ({
     .filter({ hasText: /^Numerically settled/ });
   await expect(status).toHaveText("Numerically settled");
   await expect(status).not.toHaveAttribute("data-variant", "success");
+});
+
+test("a settled fit that misses a curve says so beside its status, on both pages", async ({
+  page,
+}) => {
+  await openFit(page);
+  await finishWith(page, {
+    ...ENGINE_RESULT,
+    status: "converged",
+    diagnostics: {
+      ...ENGINE_RESULT.diagnostics,
+      engine: {
+        ...ENGINE,
+        curve_chi2: null,
+        adequacy: {
+          ...ENGINE.adequacy,
+          resistivity: { ...ENGINE.adequacy.resistivity, chi2: 400 },
+        },
+      },
+    },
+  });
+  const badge = page
+    .locator('[data-slot="badge"]')
+    .filter({ hasText: "not described" });
+  await expect(badge).toHaveText("ρ not described");
+  await toResults(page);
+  await expect(badge).toHaveText("ρ not described");
+  await expect(badge).toHaveAttribute("data-variant", "warning");
+  await expect(
+    page.getByText("Numerically settled", { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test("the parameter table fits a phone, with units and statuses", async ({

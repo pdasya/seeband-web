@@ -1130,6 +1130,7 @@ export const SESSION_STRINGS = {
       "The time budget left some starts or minima unrefined, so a better solution may exist, and no value is shown as better than weakly determined.",
     engine: {
       uncertaintyColumn: "±",
+      notDescribed: (symbols: string) => `${symbols} not described`,
       differs: "differs between solutions",
       uncertaintyAbout: "What ± means",
       reducedChi2: "χ²/dof",

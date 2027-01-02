@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Web: a fit that settles but misses a curve says so beside its status, on the fit screen, on Results
+  and in the printed report: "S, ρ not described". It names each curve whose χ² per point is above 2
+  under the errors of the fit, the limit Results already calls "well above 1". On 162 saved fits of
+  published samples it marks 124 of the 126 poor ones and 9 of the 36 good ones. No value changes.
+
 - Web: the parameter table on Results has a value, its ±, a unit and a status for each parameter, and
   shows a value only to the digits its ± leaves. The ranges of Δ and m₂/m₁ are given as + and −; "χ²
   window" and "grid window" are gone, and a line under the table says what each ± is. What the fit
