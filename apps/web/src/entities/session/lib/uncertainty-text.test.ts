@@ -25,23 +25,23 @@ const range = (
 describe("shownWithUncertainty", () => {
   test.each([
     // One digit of an error, two where the first is 1, and the value to match.
-    [0.16628, 0.0262, "0,17", "± 0,03"],
-    [0.16628, 0.0121, "0,166", "± 0,012"],
-    [0.9983, 0.0057, "0,998", "± 0,006"],
-    [0.5, 0.098, "0,50", "± 0,10"],
+    [0.16628, 0.0262, "0,17", "±\u00a00,03"],
+    [0.16628, 0.0121, "0,166", "±\u00a00,012"],
+    [0.9983, 0.0057, "0,998", "±\u00a00,006"],
+    [0.5, 0.098, "0,50", "±\u00a00,10"],
     // Tens and up are rounded too, and grouped from five digits.
-    [5623.4, 399.1, "5600", "± 400"],
-    [98765.4, 1369, "98\u00a0800", "± 1400"],
-    [0, 0.02, "0,00", "± 0,02"],
+    [5623.4, 399.1, "5600", "±\u00a0400"],
+    [98765.4, 1369, "98\u00a0800", "±\u00a01400"],
+    [0, 0.02, "0,00", "±\u00a00,02"],
     // A value keeps a digit under an error above it.
-    [4, 30, "4", "± 30"],
-    [-0.147, 8, "−0,1", "± 8"],
-    [31200, 5e5, "30\u00a0000", "± 500\u00a0000"],
-    [9999.96, 0.06, "10\u00a0000,0", "± 0,1"],
-    [12345.678, 0.3, "12\u00a0346", "± <1"],
+    [4, 30, "4", "±\u00a030"],
+    [-0.147, 8, "−0,1", "±\u00a08"],
+    [31200, 5e5, "30\u00a0000", "±\u00a0500\u00a0000"],
+    [9999.96, 0.06, "10\u00a0000,0", "±\u00a00,1"],
+    [12345.678, 0.3, "12\u00a0346", "±\u00a0<1"],
     // An error far below the value adds no digits; none is called zero.
-    [1.234567, 0.0000001, "1,2346", "± <0,0001"],
-    [2, 0, "2,0000", "± 0"],
+    [1.234567, 0.0000001, "1,2346", "±\u00a0<0,0001"],
+    [2, 0, "2,0000", "±\u00a00"],
   ])("%s with an error of %s", (value, size, shown, uncertainty) => {
     expect(shownWithUncertainty(value, error(size))).toEqual({
       value: shown,
@@ -52,16 +52,16 @@ describe("shownWithUncertainty", () => {
   test("gives one ± for a range as wide either way, and both sides otherwise", () => {
     expect(shownWithUncertainty(0.3, range(0.25, 0.352))).toEqual({
       value: "0,30",
-      uncertainty: ["± 0,05"],
+      uncertainty: ["±\u00a00,05"],
     });
     expect(shownWithUncertainty(1.8, range(1.52, 2.23))).toEqual({
       value: "1,8",
-      uncertainty: ["+ 0,4", "− 0,3"],
+      uncertainty: ["+\u00a00,4", "−\u00a00,3"],
     });
     // A value on an end of its range.
     expect(shownWithUncertainty(1.8, range(1.8, 2.23))).toEqual({
       value: "1,8",
-      uncertainty: ["+ 0,4", "− 0"],
+      uncertainty: ["+\u00a00,4", "−\u00a00"],
     });
   });
 
@@ -96,7 +96,7 @@ describe("shownWithUncertainty", () => {
   test("takes the digits from the larger side where the other is far smaller", () => {
     expect(shownWithUncertainty(1.8, range(1.7999, 2.23))).toEqual({
       value: "1,8",
-      uncertainty: ["+ 0,4", "− <0,1"],
+      uncertainty: ["+\u00a00,4", "−\u00a0<0,1"],
     });
   });
 

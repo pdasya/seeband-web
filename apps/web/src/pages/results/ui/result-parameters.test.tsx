@@ -109,7 +109,7 @@ const cellsOf = (symbol: string) =>
   within(within(table()).getByText(symbol).closest("tr") as HTMLElement)
     .getAllByRole("cell")
     .slice(1, 4)
-    .map((cell) => cell.textContent);
+    .map((cell) => cell.textContent.replaceAll("\u00a0", " "));
 
 const assumed = () =>
   within(screen.getByText("Assumed, not fitted").closest("dl") as HTMLElement)
