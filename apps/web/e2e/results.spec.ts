@@ -523,12 +523,33 @@ test("the parameter table fits a phone, with units and statuses", async ({
   page,
 }) => {
   await openFit(page);
-  await finishWith(page, ENGINE_RESULT);
+  await finishWith(page, {
+    ...ENGINE_RESULT,
+    diagnostics: {
+      ...ENGINE_RESULT.diagnostics,
+      engine: {
+        ...ENGINE,
+        // Open at both ends, the longest text of the column.
+        profiles: {
+          band_gap: {
+            lower: -1740,
+            upper: 1900,
+            lower_limit: "bound",
+            upper_limit: "bound",
+            threshold: 4,
+            points: [],
+            lower_chi2: null,
+          },
+        },
+      },
+    },
+  });
   await toResults(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
   await expect(row(page, "Eg")).toContainText("weakly determined");
   await expect(row(page, "Eg")).toContainText(", eV");
+  await expect(row(page, "Eg")).toContainText("-0,15 to 0,16 or wider");
   const wider = await table(page).evaluate(
     (shown) => shown.scrollWidth - (shown.parentElement?.clientWidth ?? 0),
   );

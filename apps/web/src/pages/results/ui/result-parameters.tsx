@@ -11,6 +11,7 @@ import {
   type uncertainties,
 } from "@entities/session";
 import { Subscripted } from "@shared/lib/subscripts";
+import { Hint } from "@shared/ui/hint";
 import { Panel } from "@shared/ui/layout";
 import {
   Table,
@@ -20,7 +21,6 @@ import {
   TableHeader,
   TableRow,
 } from "@shared/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import {
   assumptions,
@@ -43,20 +43,13 @@ const UncertaintyHead = ({ about }: { about: string }) => (
     {/* What ± means, and what it takes as fixed, kept to a hover so the table stays short. */}
     <span className="inline-flex items-center gap-1">
       {text.engine.uncertaintyColumn}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className="inline-flex text-muted-foreground"
-            aria-label={text.engine.uncertaintyAbout}
-          >
-            <InfoIcon className="size-3.5" aria-hidden="true" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-80 text-left">
-          <Subscripted text={about} />
-        </TooltipContent>
-      </Tooltip>
+      <Hint
+        text={<Subscripted text={about} />}
+        label={text.engine.uncertaintyAbout}
+        className="inline-flex text-muted-foreground"
+      >
+        <InfoIcon className="size-3.5" aria-hidden="true" />
+      </Hint>
     </span>
   </TableHead>
 );
@@ -92,19 +85,12 @@ const NameCell = ({
           </span>
         )}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className="text-left text-xs text-muted-foreground sm:text-sm"
-          >
-            {name}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-80 text-left">
-          <Subscripted text={text.about(row.meaning, row.bounds)} />
-        </TooltipContent>
-      </Tooltip>
+      <Hint
+        text={<Subscripted text={text.about(row.meaning, row.bounds)} />}
+        className="text-left text-xs text-muted-foreground sm:text-sm"
+      >
+        {name}
+      </Hint>
     </div>
     <div className="mt-1 sm:hidden">
       <ParameterStatusBadge status={row.status} />
@@ -132,7 +118,7 @@ const ResultRow = ({
         {shown.value}
       </TableCell>
       {withUncertainty && (
-        <TableCell className="font-mono text-muted-foreground">
+        <TableCell className="font-mono text-muted-foreground max-sm:max-w-28 max-sm:whitespace-normal">
           <Uncertain parts={shown.uncertainty} />
         </TableCell>
       )}
@@ -185,12 +171,18 @@ const ParameterTable = ({ engine, rows, spread, selection, fit }: Props) => (
   </Table>
 );
 
-const Assumed = ({ items }: { items: readonly string[] }) => (
+const Assumed = ({ items }: { items: ReturnType<typeof assumptions> }) => (
   <dl className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
     <dt className="text-muted-foreground">{text.assumed.title}</dt>
     {items.map((item) => (
-      <dd key={item} className="m-0 whitespace-nowrap">
-        <Subscripted text={item} />
+      <dd key={item.text} className="m-0 whitespace-nowrap">
+        {item.meaning === "" ? (
+          <Subscripted text={item.text} />
+        ) : (
+          <Hint text={<Subscripted text={item.meaning} />}>
+            <Subscripted text={item.text} />
+          </Hint>
+        )}
       </dd>
     ))}
   </dl>

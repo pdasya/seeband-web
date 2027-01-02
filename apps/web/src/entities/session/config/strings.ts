@@ -1001,7 +1001,7 @@ export const SESSION_STRINGS = {
     },
     // What a row is, in a few words; the server's full meaning shows on hover.
     names: {
-      band_mass: "Band mass, sign only",
+      band_mass: "Band mass",
       m1: "Mass of band 1, one valley",
       "b1.mass_me": "Mass of band 1, one valley",
       dos_mass_1: "Density-of-states mass of band 1",
@@ -1066,6 +1066,7 @@ export const SESSION_STRINGS = {
       seebeck: "how far each can move while S is still described",
       seebeckAndHall:
         "how far each can move while S and R_H are still described",
+      seebeckAlone: "how far each can move while S alone is still described",
       fit: "how far each can move while the curves are still described as well",
       solutions: "how far the solutions found differ",
       rest: "For the rest: one standard error.",
@@ -1091,7 +1092,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where other values describe the data as well, it would understate the uncertainty, so + and − show how far the value can move instead: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found. For Δ and m₂/m₁ after the neural net's search, S (and R_H) alone set that; ρ is not counted. “From”, “up to” and “or wider” mark an end that was not found. In DPB, all of it holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move the values. None of these is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where other values describe the data as well, it would understate the uncertainty, so + and − show how far the value can move instead: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found. A size equal both ways is written ± as well; the line under the table says which is which. Where a search on S (and R_H) set the bands, ρ is not counted. Where μ is not determined because n − p may be zero, its ± is the local error only: μ can lie anywhere up to the level where n = p. “From”, “up to” and “or wider” mark an end that was not found. In DPB, all of it holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move the values. None of these is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`

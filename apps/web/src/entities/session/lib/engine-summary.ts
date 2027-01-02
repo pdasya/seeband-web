@@ -137,6 +137,8 @@ const LEVEL_AT_0_K = "derived_mu_0_k";
 type Parameter = Schema<"FitModeResponse">["parameters"][number];
 
 interface UncertaintySources {
+  /** The profiles are those of a step that fitted S alone. */
+  twoStep: boolean;
   grid: Record<string, number[] | undefined>;
   // The neural net's search: its χ² window, and no narrower local error in its place.
   net: readonly string[] | null;
@@ -181,7 +183,7 @@ const rangeOf = (
 // A window that reaches an end of the searched grid is open there.
 const gridUncertainty = (
   parameter: Parameter,
-  { grid, open, net }: UncertaintySources,
+  { grid, open }: UncertaintySources,
 ): Uncertainty | null => {
   const window = grid[parameter.name];
 
@@ -197,7 +199,8 @@ const gridUncertainty = (
       { value: low, open: lowOpen },
       { value: high, open: highOpen },
     ],
-    net === null ? "fit" : "seebeck",
+    // The net and the grid both score a layout by S (and R_H), never by ρ.
+    "seebeck",
   );
 };
 
@@ -206,6 +209,7 @@ const gridUncertainty = (
 const profileUncertainty = (
   parameter: Parameter,
   profile: ProfileRange | undefined,
+  source: "fit" | "seebeckAlone",
 ): Uncertainty | null =>
   profile === undefined
     ? null
@@ -215,7 +219,7 @@ const profileUncertainty = (
           { value: profile.lower, open: profile.lower_limit !== "chi2" },
           { value: profile.upper, open: profile.upper_limit !== "chi2" },
         ],
-        "fit",
+        source,
       );
 
 const spanOrErrorUncertainty = (
@@ -237,7 +241,7 @@ const spanOrErrorUncertainty = (
     return span;
   }
 
-  return error !== undefined && error !== null
+  return error !== undefined && error !== null && Number.isFinite(error)
     ? { kind: "error", error: Math.abs(coreToDisplay(parameter, error)) }
     : null;
 };
@@ -257,8 +261,11 @@ const uncertaintyOf = (
   }
 
   return (
-    profileUncertainty(parameter, sources.profiles[parameter.name]) ??
-    spanOrErrorUncertainty(parameter, sources)
+    profileUncertainty(
+      parameter,
+      sources.profiles[parameter.name],
+      sources.twoStep ? "seebeckAlone" : "fit",
+    ) ?? spanOrErrorUncertainty(parameter, sources)
   );
 };
 
@@ -275,6 +282,7 @@ const uncertaintySources = (
       ? Object.keys(report.nested.searched)
       : null,
   open: report.nested?.window_open ?? {},
+  twoStep: report.band_parameters_from === "seebeck",
 });
 
 /** The range a value may move in, where the fit looked for one, else one local standard error. */

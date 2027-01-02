@@ -173,7 +173,7 @@ describe("uncertainties", () => {
       high: expect.closeTo(-0.05, 3),
       lowOpen: false,
       highOpen: false,
-      source: "fit",
+      source: "seebeck",
     });
     const engine =
       grid.status === "done" ? grid.result.diagnostics?.engine : null;

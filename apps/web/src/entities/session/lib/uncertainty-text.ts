@@ -1,4 +1,4 @@
-import { formatNumber } from "@shared/lib/numbers";
+import { formatNumber, withDecimalComma } from "@shared/lib/numbers";
 
 import { SESSION_STRINGS } from "../config/strings";
 
@@ -12,8 +12,8 @@ export type Uncertainty =
       /** An end where the search stopped before the curves ruled the value out. */
       lowOpen: boolean;
       highOpen: boolean;
-      /** What the value may do inside it: see `uncertaintyNote` on Results. */
-      source: "seebeck" | "fit" | "solutions";
+      /** What the value may do inside it: see `uncertaintyShort` in the strings. */
+      source: "seebeck" | "seebeckAlone" | "fit" | "solutions";
     };
 
 type Range = Extract<Uncertainty, { kind: "range" }>;
@@ -28,6 +28,10 @@ const { results: text } = SESSION_STRINGS;
 
 /** Digits of a value that an uncertainty far below it does not add to. */
 const VALUE_DIGITS = 5;
+/** As many as `toFixed` takes. */
+const MAX_DECIMALS = 100;
+/** How many times one side of a range is larger before the smaller no longer sets the digits. */
+const UNEVEN = 10;
 const GROUPED_FROM = 10_000;
 const GROUPS = /\B(?=(\d{3})+$)/g;
 
@@ -59,11 +63,10 @@ const rounded = (value: number, decimals: number): string => {
 
     return grouped(formatNumber(Math.round(value / step) * step + 0));
   }
-  const fixed = value.toFixed(decimals);
+  const fixed = value.toFixed(Math.min(decimals, MAX_DECIMALS));
 
-  return (Number(fixed) === 0 ? (0).toFixed(decimals) : fixed).replace(
-    ".",
-    ",",
+  return grouped(
+    withDecimalComma(Number(fixed) === 0 ? fixed.replace("-", "") : fixed),
   );
 };
 
@@ -82,11 +85,22 @@ const size = (uncertainty: number, decimals: number): string => {
     : rounded(uncertainty, decimals);
 };
 
-const openRange = (
+/** A value keeps its first digit, however large its uncertainty: 4 ± 30, not 0 ± 30. */
+const shownValue = (value: number, decimals: number): string =>
+  rounded(
+    value,
+    value === 0 ? decimals : Math.max(decimals, -exponentOf(value)),
+  );
+
+/** An end keeps two digits of its own: 0,02 is not 0. */
+const shownEnd = (end: number, decimals: number): string =>
+  rounded(end, end === 0 ? decimals : Math.max(decimals, 1 - exponentOf(end)));
+
+const rangeInWords = (
   { low, high, lowOpen, highOpen }: Range,
   decimals: number,
 ): string => {
-  const ends = [rounded(low, decimals), rounded(high, decimals)] as const;
+  const ends = [shownEnd(low, decimals), shownEnd(high, decimals)] as const;
 
   if (lowOpen && highOpen) {
     return text.rangeOrWider(...ends);
@@ -99,18 +113,49 @@ const openRange = (
   return text.range(...ends);
 };
 
+/** The smaller side sets the digits, unless it is far below the other. */
+const decimalsOfSides = (plus: number, minus: number, value: number) => {
+  const sides = [plus, minus].map(Math.abs).filter((side) => side > 0);
+
+  if (sides.length === 0) {
+    return mostDecimals(value);
+  }
+  const [least, most] = [Math.min(...sides), Math.max(...sides)];
+
+  return Math.min(
+    decimalsOf(most > UNEVEN * least ? most : least),
+    mostDecimals(value),
+  );
+};
+
+/** Whether rounding would make a range that ends short of 0 reach it: 3 − 3 for one from 0,02. */
+const seemsToReachZero = (
+  value: number,
+  { low, high }: Range,
+  decimals: number,
+): boolean => {
+  const round = (size: number) => Math.round(size * 10 ** decimals);
+
+  return (
+    (low > 0 && round(value - low) >= round(value)) ||
+    (high < 0 && round(high - value) >= round(-value))
+  );
+};
+
 const withRange = (value: number, range: Range): ShownValue => {
   const plus = range.high - value;
   const minus = value - range.low;
-  const sides = [plus, minus].map(Math.abs).filter((side) => side > 0);
-  const decimals = Math.min(
-    sides.length === 0 ? mostDecimals(value) : decimalsOf(Math.min(...sides)),
-    mostDecimals(value),
-  );
-  const shown = rounded(value, decimals);
+  const decimals = decimalsOfSides(plus, minus, value);
+  const shown = shownValue(value, decimals);
+  const inWords =
+    range.lowOpen ||
+    range.highOpen ||
+    plus < 0 ||
+    minus < 0 ||
+    seemsToReachZero(value, range, decimals);
 
-  if (range.lowOpen || range.highOpen || plus < 0 || minus < 0) {
-    return { value: shown, uncertainty: [openRange(range, decimals)] };
+  if (inWords) {
+    return { value: shown, uncertainty: [rangeInWords(range, decimals)] };
   }
   const [up, down] = [size(plus, decimals), size(minus, decimals)];
 
@@ -136,7 +181,7 @@ export const shownWithUncertainty = (
       : mostDecimals(value);
 
   return {
-    value: rounded(value, decimals),
+    value: shownValue(value, decimals),
     uncertainty: [text.plusMinus(size(error, decimals))],
   };
 };

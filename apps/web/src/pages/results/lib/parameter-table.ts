@@ -86,24 +86,25 @@ export const assumptions = (
   rows: readonly Row[],
   selection: Selection,
   fit: FitState,
-): string[] => {
+): { text: string; meaning: string }[] => {
   const slope = fittedSlopeText(fit, selection);
   const fixed = rows
     .filter((row) => isAssumed(row) && row.value !== "")
-    .map(({ name, symbol, value }) => ({
+    .map(({ name, symbol, value, meaning }) => ({
       name,
       text: text.assumed.value(symbol, value),
+      meaning,
     }));
   const isSlope = ({ name }: { name: string }) => name === "band_offset_slope";
   const entered = fixed.find(isSlope)?.text;
   const first = slope ?? entered;
 
   return [
-    ...(first === undefined ? [] : [first]),
+    ...(first === undefined ? [] : [{ text: first, meaning: "" }]),
     ...(isGap(selection) && hasFittedValues(fit)
-      ? [text.assumed.netDoping]
+      ? [{ text: text.assumed.netDoping, meaning: "" }]
       : []),
-    ...fixed.filter((row) => !isSlope(row)).map((row) => row.text),
+    ...fixed.filter((row) => !isSlope(row)),
   ];
 };
 
@@ -133,20 +134,20 @@ export const uncertaintyLine = (
           uncertainty.kind === "range" && uncertainty.source === source,
       )
       .map(({ symbol }) => symbol);
-  const ranges = (["seebeck", "fit", "solutions"] as const).flatMap(
-    (source) => {
-      const symbols = symbolsOf(source);
+  const ranges = (
+    ["seebeck", "seebeckAlone", "fit", "solutions"] as const
+  ).flatMap((source) => {
+    const symbols = symbolsOf(source);
 
-      return symbols.length === 0
-        ? []
-        : [
-            text.uncertaintyShort.range(
-              text.engineTwoStepList(symbols),
-              rangeMeaning(source, engine),
-            ),
-          ];
-    },
-  );
+    return symbols.length === 0
+      ? []
+      : [
+          text.uncertaintyShort.range(
+            text.engineTwoStepList(symbols),
+            rangeMeaning(source, engine),
+          ),
+        ];
+  });
   const hasErrors = shown.some(
     ({ uncertainty }) => uncertainty.kind === "error",
   );

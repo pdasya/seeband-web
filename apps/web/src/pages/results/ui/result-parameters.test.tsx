@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import type { Selection } from "@entities/fit-model";
 import type { FitState, Uncertainty } from "@entities/session";
@@ -8,7 +14,10 @@ import { done, ENGINE, RESULT } from "@entities/session/lib/engine-e7.fixture";
 
 import { ResultParameters } from "./result-parameters";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 type Props = Parameters<typeof ResultParameters>[0];
 
@@ -186,4 +195,37 @@ test("claims no slope where the result does not say it", () => {
 test.each(["spb", "skb", "kpb", "tpb"])("assumes neither for %s", (model) => {
   show({ selection: { model }, slope: 0 });
   expect(assumed()).toEqual(["m₁ = 1 mₑ"]);
+});
+
+test.each([
+  ["seebeckAlone", "how far each can move while S alone is still described."],
+  [
+    "fit",
+    "how far each can move while the curves are still described as well.",
+  ],
+  ["solutions", "how far the solutions found differ."],
+] as const)("says what a range from %s is", (source, meaning) => {
+  show({
+    spread: new Map<string, Uncertainty>([
+      ["band_offset_k", { ...range(0.25, 0.35), source }],
+    ]),
+  });
+  expect(screen.getByText(`For Δ: ${meaning}`)).toBeDefined();
+});
+
+test("gives the meaning and the bounds on a tap", async () => {
+  // jsdom has none, and the tooltip measures itself with it.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  show({ rows: [row("mu_300_k", "μ", 0.1, { bounds: "-2 … 2" })] });
+  fireEvent.click(screen.getByRole("button", { name: /^Chemical potential/ }));
+  expect((await screen.findByRole("tooltip")).textContent).toBe(
+    "What it means. Bounds: -2 … 2",
+  );
 });
