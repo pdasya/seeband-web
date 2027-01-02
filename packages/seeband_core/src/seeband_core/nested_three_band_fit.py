@@ -131,6 +131,10 @@ class _Frame:
     n_type: bool
     # The parameter that sets the filling: E_F(0) or μ at 300 K.
     level: str = FERMI_ENERGY
+    # How far, K, a band offset slope brings each of two bands closer to the gap side of the other
+    # than at 300 K, at most over the data; and the far distance, which leaves room for that.
+    closing_k: tuple[float, ...] = ()
+    far_k: float = FAR_EV * K_PER_EV
 
     @property
     def bands(self) -> int:
@@ -160,7 +164,10 @@ class _Frame:
         return [reference + self.side(band) * g * K_PER_EV for g in WIDE_GAPS_EV]
 
     def far(self, band: int) -> float:
-        return self.side(band) * FAR_EV * K_PER_EV
+        return self.side(band) * self.far_k
+
+    def closing(self, band: int) -> float:
+        return self.closing_k[band] if self.closing_k else 0.0
 
     def majority_edge(self, layout: Layout) -> float:
         """The edge of the majority type nearest the gap, K from the anchor."""
@@ -248,7 +255,11 @@ def fit_nested_bands(
     n_type = _majority_n_type(request)
     types = tuple(structure.types)
     anchor = _anchor(request, types, n_type)
-    frame = _Frame(types, anchor, n_type, _level(request))
+    closing = _closing(request)
+    # Across the gap the far band must stay as far as without a slope: its few carriers show at
+    # light doping.
+    far_k = FAR_EV * K_PER_EV + max(closing, default=0.0)
+    frame = _Frame(types, anchor, n_type, _level(request), closing, far_k)
     structural = {n for j in range(1, n_bands) for n in _band_names(j)}
     held_structural = structural & set(request.held)
     if anchor != 0 and held_structural:
@@ -287,6 +298,27 @@ def fit_nested_bands(
         chosen = not_compared(chosen, other, "had no result", "the two types are not compared")
     kept.report_result(chosen)
     return chosen
+
+
+def _temperatures(request: FitRequest) -> np.ndarray:
+    return np.concatenate(
+        [np.asarray(m.temperature_k, dtype=float) for m in request.measurements.values()]
+    )
+
+
+def _closing(request: FitRequest) -> tuple[float, ...]:
+    """`_Frame.closing_k` of two bands with an offset slope; empty without one."""
+    structure = request.band_structure
+    assert structure is not None
+    if structure.band_offset_slope_ev_per_k == 0:
+        return ()
+    # Band 2 moves by the shift from band 1, and band 1 by its negative from band 2.
+    shift = structure.band_offset_shift_k(_temperatures(request))
+    side_1, side_2 = (1.0 if kind == "cb" else -1.0 for kind in structure.types)
+    return tuple(
+        max(0.0, float(np.max(-side * moved)))
+        for side, moved in ((side_1, -shift), (side_2, shift))
+    )
 
 
 def _add_fit(
@@ -1044,7 +1076,7 @@ class _NestedRun:
             frame.types[b] == kind
             and carries_with_majority(
                 self.request,
-                side * layout[b][0] - level,
+                side * layout[b][0] - level - frame.closing(b),
                 valleys[b] / valleys[majority],
                 layout[b][1] / layout[majority][1],
             )

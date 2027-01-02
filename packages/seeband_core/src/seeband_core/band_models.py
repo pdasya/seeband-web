@@ -37,7 +37,6 @@ from seeband_core.model_interface import (
     REFERENCE_TEMPERATURE_K,
     BandDiagramRequest,
     BandDiagramResult,
-    BandOffsetSlope,
     CurveKind,
     CurveRequest,
     CurveResult,
@@ -50,6 +49,7 @@ from seeband_core.model_interface import (
     ModelDescription,
     ParameterSpec,
     Quantity,
+    offset_slope_of,
 )
 from seeband_core.parameter_status import parameter_statuses
 from seeband_core.transport import SCATTERING_LAMBDA
@@ -355,13 +355,7 @@ def _with_explicit_bands(request: FitRequest, result: FitResult) -> FitResult:
 
     bands = request.explicit_bands
     assert bands is not None
-    slope = BandOffsetSlope(
-        bands.band_offset_slope_ev_per_k,
-        REFERENCE_TEMPERATURE_K,
-        bands.band_offset_slope_status,
-        bands.band_offset_slope_source,
-    )
-    result = dataclasses.replace(result, band_offset_slope=slope)
+    result = dataclasses.replace(result, band_offset_slope=offset_slope_of(bands))
     if bands.uses_fermi_energy or result.status == "failed":
         return result
     valleys = (request.band_1_degeneracy, request.band_2_degeneracy)

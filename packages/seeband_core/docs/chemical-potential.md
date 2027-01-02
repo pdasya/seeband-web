@@ -107,6 +107,39 @@ is kept as an alternative and the message says so. The second search takes about
 first. Past 120 s in all it is dropped, and the message says that, as it does if no fit of the other
 type was found.
 
+## A band offset that moves with temperature
+
+Explicit DPB and Kane + parabolic bands take a held slope α of the band offset,
+Δ(T) = E₂ − E₁ = Δ₃₀₀ + α·(T − 300 K). α > 0 raises band 2: a lower valence band 2 that rises towards
+band 1 has α > 0. A gap that closes on heating has α < 0 with the conduction band as band 2, and α > 0
+with the valence band as band 2.
+
+The filling gives D at 300 K, D stays the same at every temperature, and μ(T) solves the balance with
+the edges of that temperature. Each point of a curve is therefore the point of a constant offset Δ(T)
+at the same D. S follows from the conductivity-weighted mean of E − μ(T), with the edges at T. Whether
+the part of an edge's shift that comes from lattice vibrations adds to S is left open; it is not
+included. The masses and E_K stay constant, although in PbTe and PbSe both grow with T.
+
+Kane + parabolic bands with a slope take the filling as follows:
+
+- A curve takes μ at 300 K, or D itself (`net_electron_density_per_m3`).
+- A fit takes μ at 300 K, free or held, and refuses a given D. D is the same at every temperature of one
+  trial set of parameters, but can differ between trial sets.
+- A doping sweep sets D at each of its points and refuses a given one.
+- E_F(0) is refused, and no μ(0 K) is reported: the linear law Δ(T) need not hold down to 0 K.
+
+TPB takes no slope.
+
+A fit never changes α, and its χ² hardly shows an error of 10⁻⁴ eV/K in it. This was tried on 150
+synthetic pairs of valence bands with α of 1 to 5·10⁻⁴ eV/K, acoustic phonons and noise of 2 and 5 %,
+with curves made by the Kane + parabolic model itself and E_K known. A fit of S and R_H counted as right
+when it kept band 2 with Δ₃₀₀ within 0.05 eV and m₂/m₁ within a factor of 1.4. That held for 55 % of the
+pairs with the true slope, 23 % with a slope wrong by 10⁻⁴ eV/K and 5 % with no slope. In 50 pairs with
+α = 0, a needless slope of 10⁻⁴ eV/K lowered that share from 32 % to 10 %. Leave α at 0 unless a source
+gives it, and check there which band is band 2, the sign, the temperature range and whether the quantity
+is this difference of edges. The limit of ±0.002 eV/K only catches wrong units; it says nothing about a
+material.
+
 ## μ at 0 K as a result
 
 A fit whose input is not E_F reports `derived_mu_0_k` (`zero_kelvin_level.py`): the level that gives

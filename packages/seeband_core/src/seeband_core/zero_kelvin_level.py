@@ -31,7 +31,8 @@ def _level(model: Model, request: FitRequest, result: FitResult) -> float | None
     if not band_filling.uses_potential(result.parameters):
         return None
     if isinstance(model, CompositionModel):
-        return zero_kelvin_potential(model.composition(request.band_structure, result.parameters))
+        composition = model.composition(request.band_structure, result.parameters)
+        return None if composition.sloped else zero_kelvin_potential(composition)
     parameters = band_filling.with_fermi_energy(model.describe().id, result.parameters)
     return parameters.get(band_filling.FERMI_ENERGY)
 

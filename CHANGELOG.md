@@ -9,6 +9,12 @@
   numbers have both commas and points, or whose quoted commas may all mark thousands. A table of whole numbers between commas needs column names or
   another separator. Other files read as before.
 
+- Core, experimental: Kane + parabolic bands take a held temperature slope of the band offset,
+  Δ(T) = Δ₃₀₀ + α·(T − 300 K), as explicit DPB does (`BandStructure.band_offset_slope_ev_per_k`,
+  within ±0.002 eV/K). It needs the chemical potential at 300 K. A fit never changes the slope and
+  reports it with the result; an error in it passes into m₂/m₁. The default is 0, which changes no
+  number. TPB refuses a slope. The API and the site do not take it for these bands yet.
+
 - Web: on Results, the ranges of Δ and m₂/m₁ in DPB name the temperature slope of Δ the fit ran with,
   "for dΔ/dT = 0" where none was given. In 30 fits of synthetic curves with a hidden slope, chosen
   to be hard, the true Δ or m₂/m₁ lay outside its range in 22. The dΔ/dT row also shows the slope of the fit. No value changes.

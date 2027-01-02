@@ -9,8 +9,13 @@ L valleys of PbSe and PbTe are not). Chasapis et al. refitted the conductivity r
 temperature, which a constant b₂ cannot follow. No physicist has confirmed this for this code. On
 p-PbSe no constant weight reproduced the high-temperature Hall downturn (#284), so a poor fit
 there is a valid result. Acoustic phonons only, as the Kane rate is derived for them alone.
+
+The band offset takes a held temperature slope (`BandStructure`), as for the L and Σ bands of the
+lead chalcogenides. A fit never changes it: with one slope for another, m₂/m₁ and b₂ trade against
+it at nearly the same χ², so an error in the slope passes into m₂/m₁.
 """
 
+import dataclasses
 from collections.abc import Mapping
 from math import isfinite
 
@@ -31,6 +36,7 @@ from seeband_core.band_composition import (
     ParabolicBand,
     fermi_energy_in_gap,
     lone_band_starts,
+    out_of_reach_at_every_temperature,
 )
 from seeband_core.band_filling import FERMI_ENERGY_IN_GAP
 from seeband_core.composition_model import CompositionEngineFit, CompositionModel
@@ -67,6 +73,7 @@ from seeband_core.model_interface import (
     Quantity,
     UnavailableCurve,
     ValueRange,
+    offset_slope_of,
 )
 from seeband_core.model_scales import (
     AMPLITUDE_BOUNDS,
@@ -348,9 +355,16 @@ def composition_from(
                 1.0 if i == 0 else value(prefix + "mass_ratio"),
                 1.0 if i == 0 else value(prefix + "weight", 1.0),
                 kane_gap_ev=gap if structure.shapes[i] == "kane" else 0.0,
+                edge_slope_k_per_k=0.0 if i == 0 else structure.band_offset_slope_k_per_k,
             )
         )
-    fermi_energy_k, mu_300_k = band_filling.composition_filling(parameters)
+    excess = structure.net_electron_density_per_m3
+    if excess is None:
+        fermi_energy_k, mu_300_k = band_filling.composition_filling(parameters)
+    elif {band_filling.FERMI_ENERGY, band_filling.POTENTIAL} & set(parameters):
+        raise ValueError("Give either n − p or a level that sets it")
+    else:
+        fermi_energy_k = mu_300_k = None
     return BandComposition(
         tuple(bands),
         fermi_energy_k,
@@ -358,23 +372,38 @@ def composition_from(
         value(grain_boundary.GB_RATIO, 0.0),
         value(grain_boundary.GB_BARRIER, 0.0),
         mu_300_k,
+        excess,
     )
 
 
-def _partner_near(composition: BandComposition, max_temperature_k: float) -> bool:
-    """Whether the parabolic band is of the other type and its edge within 6 k_B·T_max of the Kane
+def _partner_near(
+    composition: BandComposition, min_temperature_k: float, max_temperature_k: float
+) -> bool:
+    """Whether the parabolic band is of the other type and its edge within 6 k_B·T of the Kane
     band's (or past it), so that it holds the carriers across a small gap. The model does not tie
-    that edge to E_K: a far partner leaves the band across the Kane gap out, as one type does."""
+    that edge to E_K: a far partner leaves the band across the Kane gap out, as one type does.
+
+    Edges that move with T must pass at every temperature of the range with E_K below 6 k_B·T,
+    fixed ones only at the highest."""
     if len({band.type for band in composition.bands}) < 2:
         return False
     kane = next(i for i, band in enumerate(composition.bands) if band.kane)
-    signs, edges = composition.signs, composition.edges_k
-    gap_k = signs[kane] * (edges[kane] - edges[1 - kane])
-    return bool(gap_k < BIPOLAR_GAP_THERMAL_ENERGIES * max_temperature_k)
+    temperatures = [max_temperature_k]
+    if composition.sloped:
+        # Both sides are linear in T, so the two ends of that part of the range decide.
+        limit = composition.bands[kane].kane_gap_ev / BOLTZMANN_EV_PER_K
+        temperatures.append(max(min_temperature_k, limit / BIPOLAR_GAP_THERMAL_ENERGIES))
+    t = np.array(temperatures)
+    edges = composition.edges_at(t)
+    gap_k = composition.signs[kane] * (edges[:, kane] - edges[:, 1 - kane])
+    return bool(np.all(gap_k < BIPOLAR_GAP_THERMAL_ENERGIES * t))
 
 
 def _issues(
-    composition: BandComposition, max_temperature_k: float, extrapolated: bool = False
+    composition: BandComposition,
+    min_temperature_k: float,
+    max_temperature_k: float,
+    extrapolated: bool = False,
 ) -> tuple[str, ...]:
     issues = [UNCONFIRMED_WEIGHT]
     if fermi_energy_in_gap(composition):
@@ -383,7 +412,7 @@ def _issues(
     if gap_below_bipolar_limit(kane.kane_gap_ev, max_temperature_k):
         issues.append(
             PARABOLIC_PARTNER
-            if _partner_near(composition, max_temperature_k)
+            if _partner_near(composition, min_temperature_k, max_temperature_k)
             else GAP_BELOW_BIPOLAR_LIMIT
         )
     if extrapolated:
@@ -419,7 +448,24 @@ class KaneParabolicModel(CompositionModel):
     def curve_issues(
         self, composition: BandComposition, t: np.ndarray, request: CurveRequest
     ) -> tuple[str, ...]:
-        return _issues(composition, request.max_temperature_k, request.extrapolated)
+        return _issues(
+            composition,
+            request.min_temperature_k,
+            request.max_temperature_k,
+            request.extrapolated,
+        )
+
+    def fit(self, request: FitRequest, on_iteration: IterationCallback | None = None) -> FitResult:
+        structure = request.band_structure
+        if structure is not None and structure.net_electron_density_per_m3 is not None:
+            raise ValueError("A Kane + parabolic fit takes the chemical potential at 300 K")
+        result = super().fit(request, on_iteration)
+        if structure is None or (
+            structure.band_offset_slope_ev_per_k == 0
+            and structure.band_offset_slope_status == "unknown"
+        ):
+            return result
+        return dataclasses.replace(result, band_offset_slope=offset_slope_of(structure))
 
     def fit_nested(
         self, request: FitRequest, mode_id: str, on_iteration: IterationCallback | None
@@ -537,6 +583,15 @@ class _EngineFit(CompositionEngineFit):
             self.energy_floor,
             level_is_potential=self.level == "mu_300_k",
         )
+        if self.structure.band_offset_slope_ev_per_k != 0:
+            starts = out_of_reach_at_every_temperature(
+                (s1, s2),
+                starts,
+                self.structure.band_offset_shift_k(self.grid),
+                None if fermi_limits is None else (fermi_limits.lower, fermi_limits.upper),
+                (limits.lower, limits.upper),
+                self.energy_floor,
+            )
         holds = {
             1: {offset, "b2.mass_ratio", "b2.weight", *(() if kane_first else (GAP,))},
             2: {self.level, "b1.mass_me", "A", *((GAP,) if kane_first else ())},
@@ -568,7 +623,8 @@ class _EngineFit(CompositionEngineFit):
         issues = with_fitted_gap(
             _issues(
                 composition_from(self.structure, values),
-                max(float(t.max()) for t, _ in self.data.values()),
+                float(self.grid.min()),
+                float(self.grid.max()),
                 self.request.extrapolated,
             ),
             fitted,

@@ -278,6 +278,31 @@ REFERENCE_TEMPERATURE_K = 300.0
 MAX_OFFSET_SLOPE_EV_PER_K = 2e-3
 
 
+def offset_shift_k(slope_ev_per_k: float, temperature_k: np.ndarray) -> np.ndarray:
+    """(α/k_B)·(T − 300 K), what a slope α adds to the band offset E₂ − E₁ at each temperature."""
+    slope = slope_ev_per_k / BOLTZMANN_EV_PER_K
+    return np.asarray(slope * (np.asarray(temperature_k) - REFERENCE_TEMPERATURE_K))
+
+
+def _check_offset_slope(slope: float, status: object, source: object) -> None:
+    # A bool is an int, so False would pass as a slope of 0.
+    if isinstance(slope, bool | np.bool_) or not isinstance(slope, Real):
+        raise ValueError("The band offset slope must be a number in eV/K")
+    if not isfinite(slope) or abs(slope) > MAX_OFFSET_SLOPE_EV_PER_K:
+        raise ValueError(
+            f"The band offset slope must be finite and within ±{MAX_OFFSET_SLOPE_EV_PER_K:g} eV/K"
+        )
+    if status not in get_args(SlopeStatus):
+        raise ValueError("The band offset slope status is unknown, zero or from_source")
+    if status == "zero" and slope != 0:
+        raise ValueError("A band offset slope with the status zero must be 0")
+    if source is not None and not isinstance(source, str):
+        raise ValueError("The source of a band offset slope must be a text")
+    has_source = bool((source or "").strip())
+    if has_source != (status == "from_source"):
+        raise ValueError("A band offset slope has a source exactly with the status from_source")
+
+
 @dataclass(frozen=True)
 class ExplicitBands:
     """The band types of explicit DPB, how its filling is given, and the slope of its band offset.
@@ -315,8 +340,7 @@ class ExplicitBands:
 
     def band_offset_shift_k(self, temperature_k: np.ndarray) -> np.ndarray:
         """(α/k_B)·(T − 300 K), what the slope adds to `band_offset_k` at each temperature."""
-        slope = self.band_offset_slope_ev_per_k / BOLTZMANN_EV_PER_K
-        return np.asarray(slope * (np.asarray(temperature_k) - REFERENCE_TEMPERATURE_K))
+        return offset_shift_k(self.band_offset_slope_ev_per_k, temperature_k)
 
     def with_density(self, net_electron_density_per_m3: float) -> "ExplicitBands":
         """The same bands and slope at a fixed n − p."""
@@ -330,25 +354,8 @@ class ExplicitBands:
     def _check_filling_and_slope(self) -> None:
         if self.uses_chemical_potential and self.net_electron_density_per_m3 is not None:
             raise ValueError("Give either the chemical potential at 300 K or n − p, not both")
-        slope, status = self.band_offset_slope_ev_per_k, self.band_offset_slope_status
-        # A bool is an int, so False would pass as a slope of 0.
-        if isinstance(slope, bool | np.bool_) or not isinstance(slope, Real):
-            raise ValueError("The band offset slope must be a number in eV/K")
-        if not isfinite(slope) or abs(slope) > MAX_OFFSET_SLOPE_EV_PER_K:
-            raise ValueError(
-                "The band offset slope must be finite and within "
-                f"±{MAX_OFFSET_SLOPE_EV_PER_K:g} eV/K"
-            )
-        if status not in get_args(SlopeStatus):
-            raise ValueError("The band offset slope status is unknown, zero or from_source")
-        if status == "zero" and slope != 0:
-            raise ValueError("A band offset slope with the status zero must be 0")
-        source = self.band_offset_slope_source
-        if source is not None and not isinstance(source, str):
-            raise ValueError("The source of a band offset slope must be a text")
-        has_source = bool((source or "").strip())
-        if has_source != (status == "from_source"):
-            raise ValueError("A band offset slope has a source exactly with the status from_source")
+        slope = self.band_offset_slope_ev_per_k
+        _check_offset_slope(slope, self.band_offset_slope_status, self.band_offset_slope_source)
         if slope != 0 and self.uses_fermi_energy:
             raise ValueError(
                 "A band offset slope needs the chemical potential at 300 K or n − p, not E_F(0)"
@@ -388,12 +395,52 @@ class BandStructure:
     """The fixed structure of an explicit multiband model; a fit changes none of it.
 
     Valley counts are positive integers excluding spin.
+
+    Kane + parabolic bands take a slope of the band offset as `ExplicitBands` does, with the same
+    sign: `band_offset_slope_ev_per_k` is α of Δ(T) = Δ₃₀₀ + α·(T − 300 K), with Δ = E₂ − E₁ and
+    Δ₃₀₀ the parameter `b2.edge_offset_k` (experimental). The masses and E_K stay constant. A slope
+    needs μ at 300 K as the filling, or `net_electron_density_per_m3`, n − p, which stands in place
+    of a filling parameter in a curve; fits refuse it.
     """
 
     types: tuple[str, ...]
     valleys: tuple[int, ...]
     # Each band's shape, "parabolic" or "kane"; empty means every band is parabolic.
     shapes: tuple[str, ...] = ()
+    _: KW_ONLY
+    band_offset_slope_ev_per_k: float = 0.0
+    band_offset_slope_status: SlopeStatus = "unknown"
+    band_offset_slope_source: str | None = None
+    net_electron_density_per_m3: float | None = None
+
+    @property
+    def band_offset_slope_k_per_k(self) -> float:
+        """α/k_B."""
+        return self.band_offset_slope_ev_per_k / BOLTZMANN_EV_PER_K
+
+    def band_offset_shift_k(self, temperature_k: np.ndarray) -> np.ndarray:
+        """(α/k_B)·(T − 300 K), what the slope adds to `b2.edge_offset_k` at each temperature."""
+        return offset_shift_k(self.band_offset_slope_ev_per_k, temperature_k)
+
+    def with_density(self, net_electron_density_per_m3: float) -> "BandStructure":
+        """The same bands and slope at a fixed n − p."""
+        return replace(self, net_electron_density_per_m3=net_electron_density_per_m3)
+
+    def _check_slope_and_density(self) -> None:
+        slope, status = self.band_offset_slope_ev_per_k, self.band_offset_slope_status
+        _check_offset_slope(slope, status, self.band_offset_slope_source)
+        kane_parabolic = sorted(self.shapes) == ["kane", "parabolic"]
+        if (slope != 0 or status != "unknown") and not kane_parabolic:
+            raise ValueError("Of these models only Kane + parabolic bands take a band offset slope")
+        density = self.net_electron_density_per_m3
+        if density is None:
+            return
+        if isinstance(density, bool | np.bool_) or not isinstance(density, Real):
+            raise ValueError("The net electron density n − p must be a number in m⁻³")
+        if not isfinite(density):
+            raise ValueError("The net electron density n − p must be finite")
+        if not kane_parabolic:
+            raise ValueError("Of these models only Kane + parabolic bands take a fixed n − p")
 
     def __post_init__(self) -> None:
         if len(self.types) != len(self.valleys):
@@ -406,6 +453,7 @@ class BandStructure:
             raise ValueError("Band types are vb or cb")
         if any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in self.valleys):
             raise ValueError("Valley counts are positive integers")
+        self._check_slope_and_density()
 
 
 @dataclass(frozen=True, eq=False)
@@ -902,13 +950,22 @@ class NestedGrid:
 
 @dataclass(frozen=True)
 class BandOffsetSlope:
-    """The held slope α of Δ(T) = Δ₃₀₀ + α·(T − T_ref) an explicit DPB fit used, and its origin.
-    Every value and error of the fit is conditional on it."""
+    """The held slope α of Δ(T) = Δ₃₀₀ + α·(T − T_ref) a fit used, and its origin. Every value and
+    error of the fit is conditional on it."""
 
     slope_ev_per_k: float
     reference_temperature_k: float
     status: SlopeStatus
     source: str | None = None
+
+
+def offset_slope_of(bands: ExplicitBands | BandStructure) -> BandOffsetSlope:
+    return BandOffsetSlope(
+        bands.band_offset_slope_ev_per_k,
+        REFERENCE_TEMPERATURE_K,
+        bands.band_offset_slope_status,
+        bands.band_offset_slope_source,
+    )
 
 
 @dataclass(frozen=True)
@@ -928,9 +985,10 @@ class FitResult:
     result's bands: neither fitted nor held. Keep n − p with the result: at exact compensation it is
     0, and a rounded μ stands for a small doping that can turn the sign of S at low temperature. In
     `mu_300_k` without R_H it scales as m₁^(3/2) of the held m₁. `band_offset_slope` is set for
-    explicit DPB. `derived_mu_0_k` is μ at T → 0 in K from band 1's edge, the Fermi energy of the
-    fitted bands and their n − p; the middle of the gap where n = p. `bounded_fit` sets it for a fit
-    whose input was not E_F, except with a slope of the band offset.
+    explicit DPB, and for Kane + parabolic bands given a slope or its status. `derived_mu_0_k` is μ
+    at T → 0 in K from band 1's edge, the Fermi energy of the fitted bands and their n − p; the
+    middle of the gap where n = p. `bounded_fit` sets it for a fit whose input was not E_F, except
+    with a slope of the band offset.
     """
 
     parameters: Mapping[str, float]
