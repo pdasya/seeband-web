@@ -7,6 +7,25 @@
   within ±0.002 eV/K). It needs the chemical potential at 300 K. A fit never changes the slope and
   reports it with the result; an error in it passes into m₂/m₁. The default is 0, which changes no
   number. TPB refuses a slope. The API and the site do not take it for these bands yet.
+
+- Web: on Results, the range of Δ in DPB with a valence and a conduction band says "for constant
+  n − p". Synthetic curves of one band whose n − p grows with T gave a Δ and a closed range as well,
+  so the range holds only under that assumption. No value changes.
+
+- Core and web: a DPB fit with S and ρ that keeps band 2 always checks how far Δ and m₂/m₁ can move
+  with S (and R_H) fitted as well, each side on its own; until now it did so only where a refinement
+  had improved the net's proposal, and stopped at the first open side. The range shown ends at the
+  last value that fits, not at the first that does not, and also covers answers with B far from 1.
+  Δ and m₂/m₁ count as determined only if the range stays within 0.05 eV and a factor of 1.4 of the
+  answer. The values, curves and χ² of a fit do not change. The answer is on the page while the
+  check runs, and Stop keeps it; where the fit runs for both carrier types, the answer of the first
+  can still change with the second.
+
+- Core: where the time limit cut the layout of band 2 that a DPB fit is about to choose, the fit now
+  refines it again, for up to 30 s in all, before it decides whether band 2 is needed. On a slow or
+  busy machine a half-finished layout could look better than the finished one and keep band 2. If
+  the longer limit cuts the chosen layout too, the result still says that the time ran out.
+
 - Core: a DPB fit with two bands of one type takes about half the time it took since μ is
   limited to ±2 eV. It spent up to 40 s on each trial place of band 2 more than 0.4 eV past what μ
   can reach. Such a place is still tried, but no longer refined if it fits worse than one band.

@@ -53,6 +53,12 @@ const noneText = (
   ) {
     return null;
   }
+  const reason = nested.open_reason?.reason;
+
+  // The end note names that layout, which lies outside the range or fits better.
+  if (reason === "equal_fit_elsewhere" || reason === "lower_fit_found") {
+    return null;
+  }
 
   return (nested.bands ?? 2) === 3
     ? text.noneGrids(

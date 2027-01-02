@@ -131,6 +131,20 @@ describe("fitEndNote", () => {
     );
   });
 
+  test("a stop during the range check leaves a finished fit", () => {
+    expect(
+      fitEndNote(
+        {
+          status: "stopped",
+          iteration: 57,
+          lastParameters: { A: 1 },
+          lastStart: "range 12 0.150 eV x 0.25",
+        },
+        LIMIT_20,
+      ),
+    ).toContain("The values are a finished fit");
+  });
+
   test("a failure of either kind is no fitted result", () => {
     const text =
       "The fit failed, so these are not a fitted result: they are its start values or those of its last iteration.";

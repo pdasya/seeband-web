@@ -86,6 +86,7 @@ test("points to the range of a net's search only where the table shows one", () 
     window: [number, number],
     kept = true,
     search: "net" | "grid" = "net",
+    reason?: Schema<"NestedOpenReason">["reason"],
   ) => {
     cleanup();
     render(
@@ -105,6 +106,7 @@ test("points to the range of a net's search only where the table shows one", () 
             elapsed_s: 20,
             search,
             proposals: 32,
+            ...(reason === undefined ? {} : { open_reason: { reason } }),
           },
         })}
         mode={mode}
@@ -116,6 +118,9 @@ test("points to the range of a net's search only where the table shows one", () 
   };
   expect(shown([1000, 2000])).toContain("lie in the range shown for");
   expect(shown([1000, 1000])).not.toContain("range shown");
+  expect(shown([1000, 2000], true, "net", "equal_fit_elsewhere")).not.toContain(
+    "range shown",
+  );
   expect(shown([1000, 1000])).toContain("Neural net: 32 band 2 layouts");
   expect(shown([0, 0], false)).toContain("Band 2 is not needed");
   // A grid's window reaches its neighbours, so its line stays as it was.
