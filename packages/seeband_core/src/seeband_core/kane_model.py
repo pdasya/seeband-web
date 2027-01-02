@@ -171,7 +171,8 @@ def bipolar_issue(mode_ids: tuple[str, ...], curve_kinds: tuple[CurveKind, ...])
         explanation="E_K is below 6 k_B·T at the highest temperature. Carriers across the Kane "
         "gap, which the model leaves out at some or all temperatures, may then change S, ρ and R_H "
         "(bipolar conduction, #312). How much depends on doping: strongly in lightly doped "
-        "samples, little in degenerate ones, and not at all if E_K is not the gap the minority carriers cross. "
+        "samples, little in degenerate ones, and not at all if E_K is not the gap the "
+        "minority carriers cross. "
         + _HALL_FACTOR_NOTE,
     )
 

@@ -4,8 +4,8 @@
 
 - Core: with a Kane band and a parabolic band of the other type, the caution on a small E_K says that
   the model has the carriers across the gap only if the parabolic band is near wherever E_K is
-  below 5 k_BT. Until now it was enough that it was near at the highest temperature, also for a
-  band that was too far at lower ones. The other caution now says that the model leaves these
+  below 5 k_BT. Until now, with a fixed Δ, it was enough that it was near at the highest
+  temperature, also for a band that was too far at lower ones. The other caution now says that the model leaves these
   carriers out "at some or all temperatures". No number changes.
 
 - Web: the parameter table on Results has a value, its ±, a unit and a status for each parameter, and
