@@ -236,7 +236,8 @@ mass is a plausible one ([typical values](/conventions/#typical-values)).
   data; well below 1, the residuals are smaller than those errors.
 - **± or range** is one local standard error, conditional on the model, the
   errors and any held or bound parameter, or the range of a value across
-  solutions that disagree. It is not a confidence interval.
+  solutions that disagree. It is not a confidence interval. In DPB, every ±
+  and range holds for the dΔ/dT set before the fit, 0 by default, never fitted.
 - **Status** says what the fit can tell about each value: estimated, at
   bound, weakly determined, not determined, did not move from its start, not
   assessed, held or fixed. A value that did not move may not be set by the
