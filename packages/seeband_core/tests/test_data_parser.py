@@ -15,6 +15,8 @@ from seeband_core.data_parser import (
     QUANTITY_OF,
     UNITS,
     ParseIssue,
+    Role,
+    Unit,
     header_unit,
     parse_table,
     si_column,
@@ -753,6 +755,10 @@ def test_an_unknown_expected_quantity_raises() -> None:
         ('"300,5",1.5\n"400,5",2.5\n', [ParseIssue("mixed_decimals", 1)]),
         ("300,45 1\nx,46 1\n", [ParseIssue("not_numeric", 2, 0)]),
         ("T, S, rho\n300,45 1\n400,46 1\n", [ParseIssue("decimal_comma", 2)]),
+        ("1.200,5;1\n1.300,5;2\n", [ParseIssue("mixed_decimals", 1)]),
+        ('300\t1\t2\n400\t""\t3\n', [ParseIssue("missing_value", 2, 1)]),
+        ('300;1;2\n400;" ";3\n', [ParseIssue("missing_value", 2, 1)]),
+        ('300;1\n400;"2\n', [ParseIssue("not_numeric", 2, 1)]),
         ("T,S,rho\n300,100\t2\n400,200\t3\n", [ParseIssue("decimal_comma", 2)]),
         ("300,5 1, 2\n400,5 1, 3\n", [ParseIssue("decimal_comma", 1)]),
         ("300,5;1,2;\n400,5;x\n", [ParseIssue("not_numeric", 2, 1)]),
@@ -839,6 +845,8 @@ def test_commas_that_may_be_decimal_or_separate_columns_are_refused_once(text: s
     [
         'T (K),sigma (S/cm)\n300,"1,250"\n400,"1,100"\n500,980\n',
         '"1,000","-2,500"\n"1,100","-2,600"\n',
+        'T\tsigma\n300\t"1,250"\n400\t"1,375"\n',
+        'T;sigma\n300;"1,250"\n400;"1,375"\n',
     ],
 )
 def test_quoted_commas_that_may_mark_thousands_are_refused(text: str) -> None:
@@ -847,14 +855,52 @@ def test_quoted_commas_that_may_mark_thousands_are_refused(text: str) -> None:
     assert table.measurements == {}
 
 
+@pytest.mark.parametrize("note", ["# v1.0\n", "Sample v1.0\n", "Sample 12.5 mm\n"])
+def test_a_point_outside_the_numbers_does_not_say_how_they_are_written(note: str) -> None:
+    refused = parse_table(f"{note}100,5,45,3 # v1.0\n200,5,61,8\n", "seebeck")
+    assert [issue.code for issue in refused.errors] == ["decimal_comma"]
+    read = parse_table(f"{note}T;S\n100,5;45,3 # v1.0\n200,5;61,8\n")
+    assert read.errors == ()
+    assert read.measurements["seebeck"].temperature_k.tolist() == [100.5, 200.5]
+
+
+def test_a_name_with_a_point_in_a_row_does_not_say_how_numbers_are_written() -> None:
+    table = parse_table("T;S;sample\n100,5;45,3;7\n200,5;61,8;v1.0\n")
+    assert table.errors == (ParseIssue("not_numeric", 3, 2),)
+
+
+def test_a_single_zero_after_a_comma_is_a_value() -> None:
+    table = parse_table("300,0\n400,1\n", "seebeck")
+    assert table.errors == ()
+    assert table.measurements["seebeck"].values.tolist() == [0.0, 1.0]
+
+
+def test_a_unit_chosen_later_converts_a_decimal_comma_as_a_point() -> None:
+    texts = "32,13;-1,1\n41,57;0\n"
+    mapping: dict[int, Role] = {0: "temperature", 1: "hall"}
+    units: dict[int, Unit] = {0: "C", 1: "cm^3/C"}
+    comma = with_mapping(parse_table(texts), mapping, units).measurements["hall"]
+    point = with_mapping(parse_table(texts.replace(",", ".")), mapping, units).measurements["hall"]
+    assert comma.temperature_k.tolist() == point.temperature_k.tolist() == [305.28, 314.72]
+    assert comma.values.tolist() == point.values.tolist()
+
+
 def test_one_number_that_cannot_be_thousands_settles_the_quoted_commas() -> None:
     table = parse_table('"300,125","0,045"\n"400,125","1,125"\n', "seebeck")
     assert table.errors == ()
     assert table.measurements["seebeck"].values.tolist() == [0.045, 1.125]
 
 
-def test_a_header_that_names_every_column_settles_what_commas_separate() -> None:
-    table = parse_table("T,S,rho\n300,120,15\n400,130,16\n")
+def test_a_header_with_units_as_fields_does_not_stop_decimal_commas() -> None:
+    table = parse_table("T K S uV/K\n300,5 1,2\n400,5 1,3\n")
+    assert table.errors == (ParseIssue("missing_temperature"),)
+    assert [column.tolist() for column in table.columns] == [[300.5, 400.5], [1.2, 1.3]]
+
+
+# A `k` or `C` alone is a thermal conductivity or a heat capacity, not the units K and °C.
+@pytest.mark.parametrize("last", ["rho", "k", "C"])
+def test_a_header_that_names_every_column_settles_what_commas_separate(last: str) -> None:
+    table = parse_table(f"T,S,{last}\n300,120,15\n400,130,16\n")
     assert table.errors == ()
     assert table.measurements["seebeck"].values.tolist() == [120.0, 130.0]
 

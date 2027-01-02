@@ -4,7 +4,7 @@
 
 ## Format
 
-- Columns are separated by spaces, tabs or a comma with any spaces around it, or by semicolons if the first row of numbers has one. A comma at the end of a line, or a semicolon in a file of them, is ignored. Double quotes around a field are left out.
+- Columns are separated by spaces, tabs or a comma with any spaces around it, or by semicolons if the first row of numbers has one. A comma at the end of a line, or a semicolon in a file of them, is ignored. Double quotes around a field are left out; an empty field in quotes is a `missing_value`, and `#` starts a comment in quotes too.
 - Numbers use a decimal point or a decimal comma, as described under [Decimal commas](#decimal-commas).
 - Blank lines and anything after `#` are skipped. Line numbers count every line, as an editor does.
 - Each column is read in a unit, and measurements come out in SI: K, V/K, Ω·m and m³/C. The unit is the one a user chose for the column, or else the one its header names, or else SI.

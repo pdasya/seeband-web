@@ -19,13 +19,17 @@ MAX_LINE_LENGTH = 2000
 # Stands for a comma between quotes until the line is split. A Unicode noncharacter, so no text
 # should hold it, and it is not white space to `\s`.
 _QUOTED_COMMA = "\ufdd0"
+_EMPTY = '""'
 _QUOTED = re.compile(r'"([^"]*)"')
 _COMMA_OR_SPACE = re.compile(r"\s*,\s*|\s+")
 _SPACE = re.compile(r"\s+")
 _TAB_OR_COMMA = re.compile(r"\s*[,\t]\s*")
 _NAMED_COLUMN = re.compile(r"[^\s(\[]+(?:\s*[(\[][^)\]]*[)\]])?|\S+")
 _STARTS_LIKE_A_NUMBER = re.compile(r"[+-]?\.?\d")
-_POINT_IN_NUMBER = re.compile(r"\d\.|\.\d")
+# In a field that is a number, so that a name such as `v1.0` in a row does not count.
+_POINT_IN_NUMBER = re.compile(
+    rf"(?<![^\s,;])[+-]?(?:\d[\d{_QUOTED_COMMA}]*\.\d*|\.\d+)(?:[eE][+-]?\d+)?(?![^\s,;])"
+)
 _TIGHT_COMMA = re.compile(r"\d,\d")
 _SPACE_BY_COMMA = re.compile(r"\s,|,\s")
 _SPACE_BETWEEN_NUMBERS = re.compile(r"\d\s+[+-]?[\d.]")
@@ -35,7 +39,7 @@ _COULD_BE_ONE_NUMBER = re.compile(
     r"(?:(?<![^\s,])[+-]?(?:\d+,\d+|\d,\d+[eE][+-]?\d+)"
     r"|(?<=[\s,])[+-]?\d{1,3},\d+[eE][+-]?\d+)(?![^\s,])"
 )
-# A program with a decimal point writes 1250 as "1,250" between commas.
+# A program with a decimal point writes 1250 as "1,250".
 _QUOTED_NUMBER = re.compile(rf"(?<![\d.])[\d.]*{_QUOTED_COMMA}\d+")
 _LIKE_THOUSANDS = re.compile(rf"[1-9]\d{{0,2}}{_QUOTED_COMMA}\d{{3}}")
 # An integer is not written 00012, so such a field is the decimals of the number before it.
@@ -50,14 +54,20 @@ class ColumnLayout:
 
 
 def protect_quoted_commas(line: str) -> str:
-    """Return the line without the quotes around its fields, and with the commas in them marked."""
+    """Return the line without the quotes around its fields, and with the commas in them marked.
+
+    An empty field keeps its quotes until the split, so that white space cannot swallow it and move
+    the fields after it.
+    """
     if '"' not in line:
         return line
-    return _QUOTED.sub(lambda match: match[1].replace(",", _QUOTED_COMMA), line)
+    return _QUOTED.sub(
+        lambda match: match[1].replace(",", _QUOTED_COMMA) if match[1].strip() else _EMPTY, line
+    )
 
 
 def _unprotected(fields: list[str]) -> list[str]:
-    return [field.replace(_QUOTED_COMMA, ",") for field in fields]
+    return ["" if field == _EMPTY else field.replace(_QUOTED_COMMA, ",") for field in fields]
 
 
 def _semicolon_fields(line: str) -> list[str]:
@@ -156,14 +166,24 @@ def _spaced_layout(
     return layout
 
 
-def find_layout(data_lines: Sequence[NumberedLine], named_columns: int | None) -> ColumnLayout:
+def find_layout(
+    data_lines: Sequence[NumberedLine], header: str | None, header_lists_units: bool = False
+) -> ColumnLayout:
     """Return how the lines of data are laid out, or why their commas cannot be read.
 
-    `named_columns` is how many columns the header names, or None where it does not say.
+    `header_lists_units` says that units are fields of the header, as in `T, K, S, uV/K`, so that
+    its fields do not count the columns.
     """
     lines = [(number, line) for number, line in data_lines if len(line) <= MAX_LINE_LENGTH]
     if not lines:
         return ColumnLayout("comma_or_space")
+    if _quoted_commas_could_be_thousands(lines):
+        return ColumnLayout("comma_or_space", "thousands_comma")
+    named_columns = (
+        None
+        if header is None or header_lists_units
+        else len(split_header(header, "comma_or_space"))
+    )
     if ";" in lines[0][1].rstrip("; \t"):
         return _checked("semicolon", lines, ",")
     spaced = [
@@ -176,8 +196,6 @@ def find_layout(data_lines: Sequence[NumberedLine], named_columns: int | None) -
     layout = _checked("comma_or_space", lines, _QUOTED_COMMA)
     if layout.problem is not None:
         return layout
-    if _quoted_commas_could_be_thousands(lines):
-        return ColumnLayout("comma_or_space", "thousands_comma")
     has_points = any(_POINT_IN_NUMBER.search(line) for _, line in lines)
     if not has_points and _commas_could_be_decimal(lines, named_columns):
         return ColumnLayout("comma_or_space", "decimal_comma")
