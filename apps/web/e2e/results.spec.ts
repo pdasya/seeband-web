@@ -549,7 +549,7 @@ test("the parameter table fits a phone, with units and statuses", async ({
 
   await expect(row(page, "Eg")).toContainText("weakly determined");
   await expect(row(page, "Eg")).toContainText(", eV");
-  await expect(row(page, "Eg")).toContainText("-0,15 to 0,16 or wider");
+  await expect(row(page, "Eg")).toContainText("−0,15 to 0,16 or wider");
   const wider = await table(page).evaluate(
     (shown) => shown.scrollWidth - (shown.parentElement?.clientWidth ?? 0),
   );

@@ -46,6 +46,9 @@ const decimalsOf = (uncertainty: number): number => {
   return (leading < 2 ? 1 : 0) - exponent;
 };
 
+/** A minus as wide as the one of the ± column. */
+const withMinus = (number: string): string => number.replace(/^-/, "−");
+
 const grouped = (number: string): string => {
   const [whole = "", decimals] = number.split(",");
   const shown =
@@ -61,12 +64,16 @@ const rounded = (value: number, decimals: number): string => {
   if (decimals <= 0) {
     const step = 10 ** -decimals;
 
-    return grouped(formatNumber(Math.round(value / step) * step + 0));
+    return withMinus(
+      grouped(formatNumber(Math.round(value / step) * step + 0)),
+    );
   }
   const fixed = value.toFixed(Math.min(decimals, MAX_DECIMALS));
 
-  return grouped(
-    withDecimalComma(Number(fixed) === 0 ? fixed.replace("-", "") : fixed),
+  return withMinus(
+    grouped(
+      withDecimalComma(Number(fixed) === 0 ? fixed.replace("-", "") : fixed),
+    ),
   );
 };
 
@@ -187,5 +194,5 @@ export const shownWithUncertainty = (
 };
 
 /** A fitted value whose uncertainty is not known. */
-export const shownAlone = (value: number): string =>
-  grouped(formatNumber(Number(value.toPrecision(4))));
+export const shownAlone = (value: number, digits: number): string =>
+  withMinus(grouped(formatNumber(Number(value.toPrecision(digits)))));

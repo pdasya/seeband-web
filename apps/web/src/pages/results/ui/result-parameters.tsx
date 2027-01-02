@@ -34,6 +34,10 @@ import { TemperatureInformation } from "./temperature-information";
 
 const { results: text } = SESSION_STRINGS;
 
+/** A phone has no pointer that shows what answers a tap. */
+const TAPPED =
+  "max-sm:underline max-sm:decoration-dotted max-sm:underline-offset-4";
+
 type Engine = NonNullable<ReturnType<typeof engineReport>>;
 type Rows = ReturnType<typeof resultRows>;
 type Spread = ReturnType<typeof uncertainties>;
@@ -46,7 +50,7 @@ const UncertaintyHead = ({ about }: { about: string }) => (
       <Hint
         text={<Subscripted text={about} />}
         label={text.engine.uncertaintyAbout}
-        className="inline-flex text-muted-foreground"
+        className="inline-flex text-muted-foreground print:hidden"
       >
         <InfoIcon className="size-3.5" aria-hidden="true" />
       </Hint>
@@ -87,7 +91,7 @@ const NameCell = ({
       </span>
       <Hint
         text={<Subscripted text={text.about(row.meaning, row.bounds)} />}
-        className="text-left text-xs text-muted-foreground sm:text-sm"
+        className={`text-left text-xs text-muted-foreground sm:text-sm ${TAPPED}`}
       >
         {name}
       </Hint>
@@ -173,13 +177,13 @@ const ParameterTable = ({ engine, rows, spread, selection, fit }: Props) => (
 
 const Assumed = ({ items }: { items: ReturnType<typeof assumptions> }) => (
   <dl className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
-    <dt className="text-muted-foreground">{text.assumed.title}</dt>
+    <dt className="font-medium">{text.assumed.title}</dt>
     {items.map((item) => (
       <dd key={item.text} className="m-0 whitespace-nowrap">
         {item.meaning === "" ? (
           <Subscripted text={item.text} />
         ) : (
-          <Hint text={<Subscripted text={item.meaning} />}>
+          <Hint text={<Subscripted text={item.meaning} />} className={TAPPED}>
             <Subscripted text={item.text} />
           </Hint>
         )}

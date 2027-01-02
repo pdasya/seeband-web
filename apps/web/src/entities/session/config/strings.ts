@@ -1010,12 +1010,12 @@ export const SESSION_STRINGS = {
       "b2.mass_ratio": "Mass ratio, band 2 to 1",
       "b3.mass_ratio": "Mass ratio, band 3 to 1",
       band_gap: "Edge of band 2",
-      band_offset_k: "Band offset at 300 K",
+      band_offset_k: "Band offset at 300\u00a0K",
       "b2.edge_offset_k": "Offset of band 2",
       "b3.edge_offset_k": "Offset of band 3",
-      mu_300_k: "Chemical potential at 300 K",
-      derived_mu_0_k: "Chemical potential at 0 K",
-      fermi_energy: "Chemical potential at 0 K",
+      mu_300_k: "Chemical potential at 300\u00a0K",
+      derived_mu_0_k: "Chemical potential at 0\u00a0K",
+      fermi_energy: "Chemical potential at 0\u00a0K",
       kane_gap_ev: "Kane gap",
       A: "Conductivity factor of band 1",
       F: "Disorder conductivity factor of band 1",
@@ -1038,7 +1038,7 @@ export const SESSION_STRINGS = {
       C: "Disorder to phonons",
     } as Record<string, string>,
     /** Δ between a valence and a conduction band. */
-    bandGapName: "Band gap at 300 K",
+    bandGapName: "Band gap at 300\u00a0K",
     units: {
       K: "K",
       eV: "eV",
@@ -1052,6 +1052,9 @@ export const SESSION_STRINGS = {
       title: "Assumed, not fitted",
       value: (symbol: string, value: string) => `${symbol} = ${value}`,
       netDoping: "constant n − p",
+      netDopingAbout:
+        "Electrons minus holes, the same at every T. If it changes with T, one band can give the same S.",
+      slopeAbout: "Set before the fit. Another slope can move the values.",
     },
     plusMinus: (size: string) => `± ${size}`,
     plus: (size: string) => `+ ${size}`,
@@ -1063,13 +1066,19 @@ export const SESSION_STRINGS = {
     rangeOrWider: (low: string, high: string) => `${low} to ${high} or wider`,
     uncertaintyShort: {
       range: (symbols: string, what: string) => `For ${symbols}: ${what}.`,
-      seebeck: "how far each can move while S is still described",
+      seebeck: "how far each can move from here while S is still described",
       seebeckAndHall:
-        "how far each can move while S and R_H are still described",
-      seebeckAlone: "how far each can move while S alone is still described",
-      fit: "how far each can move while the curves are still described as well",
+        "how far each can move from here while S and R_H are still described",
+      seebeckAlone:
+        "how far each can move from here while S alone is still described",
+      fit: "how far each can move from here while the curves are still described as well",
       solutions: "how far the solutions found differ",
-      rest: "For the rest: one standard error.",
+      rest: (held: string) =>
+        held === ""
+          ? "For the rest: one standard error."
+          : `For the rest: one standard error, with ${held} held fixed.`,
+      localOnly: (symbols: string) =>
+        `${symbols}: the local error only, as the data do not determine it.`,
       only: "± is one standard error.",
     },
     status: {
@@ -1092,7 +1101,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where other values describe the data as well, it would understate the uncertainty, so + and − show how far the value can move instead: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found. A size equal both ways is written ± as well; the line under the table says which is which. Where a search on S (and R_H) set the bands, ρ is not counted. Where μ is not determined because n − p may be zero, its ± is the local error only: μ can lie anywhere up to the level where n = p. “From”, “up to” and “or wider” mark an end that was not found. In DPB, all of it holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move the values. None of these is a confidence interval.",
+      "± is one local standard error, for this model and the stated errors, with held and bound values fixed. + and − show how far a value can move: up to Δχ² = 4·max(1, χ²/ν) of the best, or between the solutions found; ± if it is equal both ways. Where S (and R_H) set the bands, ρ is not counted. “From”, “up to” and “or wider” mark an end that was not found. None is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`

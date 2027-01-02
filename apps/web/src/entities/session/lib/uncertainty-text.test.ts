@@ -35,7 +35,7 @@ describe("shownWithUncertainty", () => {
     [0, 0.02, "0,00", "± 0,02"],
     // A value keeps a digit under an error above it.
     [4, 30, "4", "± 30"],
-    [-0.147, 8, "-0,1", "± 8"],
+    [-0.147, 8, "−0,1", "± 8"],
     [31200, 5e5, "30\u00a0000", "± 500\u00a0000"],
     [9999.96, 0.06, "10\u00a0000,0", "± 0,1"],
     [12345.678, 0.3, "12\u00a0346", "± <1"],
@@ -89,7 +89,7 @@ describe("shownWithUncertainty", () => {
       "0,020 to 20",
     ]);
     expect(shownWithUncertainty(-3, range(-20, -0.02)).uncertainty).toEqual([
-      "-20 to -0,020",
+      "−20 to −0,020",
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("shownWithUncertainty", () => {
   });
 });
 
-test("shownAlone keeps four digits", () => {
-  expect(shownAlone(1.234567)).toBe("1,235");
-  expect(shownAlone(123456)).toBe("123\u00a0500");
+test("shownAlone keeps the digits asked for", () => {
+  expect(shownAlone(-1.234567, 4)).toBe("−1,235");
+  expect(shownAlone(123456, 2)).toBe("120\u00a0000");
 });

@@ -23,6 +23,7 @@ type Spread = ReturnType<typeof uncertainties>;
 type RangeSource = Extract<Uncertainty, { kind: "range" }>["source"];
 
 const OFFSET = "band_offset_k";
+const RANGE_SOURCES = ["seebeck", "seebeckAlone", "fit", "solutions"] as const;
 /** The gap is what a reader looks for first. */
 const FIRST: readonly string[] = [OFFSET, "band_gap"];
 
@@ -30,7 +31,7 @@ const isGap = ({ model, bandConfiguration }: Selection): boolean =>
   model === "dpb" && (bandConfiguration ?? "vb_cb") === "vb_cb";
 
 /** What the mode or the user set for every fit goes under the table, not among what was found. */
-export const isAssumed = ({ status }: Row): boolean => status.kind === "fixed";
+const isAssumed = ({ status }: Row): boolean => status.kind === "fixed";
 
 export const tableRows = (rows: readonly Row[]): Row[] => {
   const found = rows.filter((row) => !isAssumed(row));
@@ -67,12 +68,14 @@ export const shownRow = (
   if (uncertainty !== undefined) {
     return { ...shownWithUncertainty(row.amount, uncertainty), unit };
   }
+  // Derived from values with errors of their own, so four digits would claim too much.
+  const digits = row.status.kind === "derived" ? 2 : 4;
   const entered = row.status.kind === "held" || row.status.kind === "free";
 
   return {
     value: entered
       ? (row.value.split(" ")[0] ?? row.value)
-      : shownAlone(row.amount),
+      : shownAlone(row.amount, digits),
     uncertainty: [],
     unit,
   };
@@ -100,9 +103,16 @@ export const assumptions = (
   const first = slope ?? entered;
 
   return [
-    ...(first === undefined ? [] : [{ text: first, meaning: "" }]),
+    ...(first === undefined
+      ? []
+      : [{ text: first, meaning: text.assumed.slopeAbout }]),
     ...(isGap(selection) && hasFittedValues(fit)
-      ? [{ text: text.assumed.netDoping, meaning: "" }]
+      ? [
+          {
+            text: text.assumed.netDoping,
+            meaning: text.assumed.netDopingAbout,
+          },
+        ]
       : []),
     ...fixed.filter((row) => !isSlope(row)),
   ];
@@ -122,22 +132,26 @@ export const uncertaintyLine = (
   spread: Spread,
   engine: Engine,
 ): string | null => {
-  const shown = tableRows(rows).flatMap(({ name, symbol }) => {
+  const shown = tableRows(rows).flatMap(({ name, symbol, status }) => {
     const uncertainty = spread.get(name);
 
-    return uncertainty === undefined ? [] : [{ symbol, uncertainty }];
+    return uncertainty === undefined
+      ? []
+      : [{ name, symbol, status, uncertainty }];
   });
-  const symbolsOf = (source: RangeSource): string[] =>
-    shown
+  const inRange = shown.filter(
+    ({ uncertainty }) => uncertainty.kind === "range",
+  );
+  const withError = shown.filter(
+    ({ uncertainty }) => uncertainty.kind === "error",
+  );
+  const ranges = RANGE_SOURCES.flatMap((source) => {
+    const symbols = inRange
       .filter(
         ({ uncertainty }) =>
           uncertainty.kind === "range" && uncertainty.source === source,
       )
       .map(({ symbol }) => symbol);
-  const ranges = (
-    ["seebeck", "seebeckAlone", "fit", "solutions"] as const
-  ).flatMap((source) => {
-    const symbols = symbolsOf(source);
 
     return symbols.length === 0
       ? []
@@ -148,15 +162,27 @@ export const uncertaintyLine = (
           ),
         ];
   });
-  const hasErrors = shown.some(
-    ({ uncertainty }) => uncertainty.kind === "error",
-  );
+  const conditional = new Set(engine.conditional_on ?? []);
+  const held = inRange
+    .filter(({ name }) => conditional.has(name))
+    .map(({ symbol }) => symbol);
+  const open = withError
+    .filter(
+      ({ status }) =>
+        status.kind === "found" && status.status === "not_determined",
+    )
+    .map(({ symbol }) => symbol);
+  const errors =
+    ranges.length === 0
+      ? text.uncertaintyShort.only
+      : text.uncertaintyShort.rest(text.engineTwoStepList(held));
+  const lines = [
+    ...ranges,
+    ...(withError.length === 0 ? [] : [errors]),
+    ...(open.length === 0
+      ? []
+      : [text.uncertaintyShort.localOnly(text.engineTwoStepList(open))]),
+  ];
 
-  if (ranges.length === 0) {
-    return hasErrors ? text.uncertaintyShort.only : null;
-  }
-
-  return [...ranges, ...(hasErrors ? [text.uncertaintyShort.rest] : [])].join(
-    " ",
-  );
+  return lines.length === 0 ? null : lines.join(" ");
 };

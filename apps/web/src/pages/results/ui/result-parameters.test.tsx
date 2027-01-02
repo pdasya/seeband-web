@@ -74,15 +74,17 @@ const show = ({
   spread = SPREAD,
   slope,
   rows = ROWS,
+  engine = {},
 }: {
   selection?: Partial<Selection>;
   spread?: Props["spread"];
   slope?: number;
   rows?: Props["rows"];
+  engine?: object;
 } = {}) =>
   render(
     <ResultParameters
-      engine={ENGINE as unknown as Props["engine"]}
+      engine={{ ...ENGINE, ...engine } as unknown as Props["engine"]}
       rows={rows}
       spread={spread}
       selection={
@@ -133,10 +135,12 @@ test("gives every value its uncertainty and unit in columns of their own", () =>
 
 test("says in a line what the uncertainties are", () => {
   show();
-  const line = screen.getByText(/For the rest: one standard error\.$/);
+  const line = screen.getByText(
+    /For the rest: one standard error\. μ: the local error only/,
+  );
   // `R_H` may be a subscript, in elements of its own.
   expect(line.closest("p")?.textContent).toMatch(
-    /^For Δ and m₂\/m₁: how far each can move while S .*still described\. For the rest/,
+    /^For Δ and m₂\/m₁: how far each can move from here while S .*still described\. For the rest/,
   );
 });
 
@@ -161,10 +165,10 @@ test("keeps the digits of a value the user held", () => {
 });
 
 test.each([
-  ["vb_cb", "Band gap at 300 K"],
-  [undefined, "Band gap at 300 K"],
-  ["vb_vb", "Band offset at 300 K"],
-  ["cb_cb", "Band offset at 300 K"],
+  ["vb_cb", "Band gap at 300\u00a0K"],
+  [undefined, "Band gap at 300\u00a0K"],
+  ["vb_vb", "Band offset at 300\u00a0K"],
+  ["cb_cb", "Band offset at 300\u00a0K"],
 ] as const)("names Δ of %s", (bandConfiguration, name) => {
   show({ selection: bandConfiguration ? { bandConfiguration } : {} });
   expect(screen.getByRole("button", { name })).toBeDefined();
@@ -197,11 +201,23 @@ test.each(["spb", "skb", "kpb", "tpb"])("assumes neither for %s", (model) => {
   expect(assumed()).toEqual(["m₁ = 1 mₑ"]);
 });
 
+test("names the bands the standard errors hold fixed", () => {
+  show({
+    engine: { conditional_on: ["band_offset_k", "mass_ratio", "mu_300_k"] },
+  });
+  expect(
+    screen.getByText(/standard error, with Δ and m₂\/m₁ held fixed\./),
+  ).toBeDefined();
+});
+
 test.each([
-  ["seebeckAlone", "how far each can move while S alone is still described."],
+  [
+    "seebeckAlone",
+    "how far each can move from here while S alone is still described.",
+  ],
   [
     "fit",
-    "how far each can move while the curves are still described as well.",
+    "how far each can move from here while the curves are still described as well.",
   ],
   ["solutions", "how far the solutions found differ."],
 ] as const)("says what a range from %s is", (source, meaning) => {
