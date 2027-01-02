@@ -140,7 +140,7 @@ test("says in a line what the uncertainties are", () => {
   );
   // `R_H` may be a subscript, in elements of its own.
   expect(line.closest("p")?.textContent).toMatch(
-    /^For Δ and m₂\/m₁: how far each can move from here while S .*still described\. For the rest/,
+    /^For Δ and m₂\/m₁: how far each can move from here while S .*fitted as well\. For the rest/,
   );
 });
 
@@ -213,11 +213,11 @@ test("names the bands the standard errors hold fixed", () => {
 test.each([
   [
     "seebeckAlone",
-    "how far each can move from here while S alone is still described.",
+    "how far each can move from here while S alone is fitted as well.",
   ],
   [
     "fit",
-    "how far each can move from here while the curves are still described as well.",
+    "how far each can move from here while the curves are fitted as well.",
   ],
   ["solutions", "how far the solutions found differ."],
 ] as const)("says what a range from %s is", (source, meaning) => {

@@ -1066,12 +1066,12 @@ export const SESSION_STRINGS = {
     rangeOrWider: (low: string, high: string) => `${low} to ${high} or wider`,
     uncertaintyShort: {
       range: (symbols: string, what: string) => `For ${symbols}: ${what}.`,
-      seebeck: "how far each can move from here while S is still described",
+      seebeck: "how far each can move from here while S is fitted as well",
       seebeckAndHall:
-        "how far each can move from here while S and R_H are still described",
+        "how far each can move from here while S and R_H are fitted as well",
       seebeckAlone:
-        "how far each can move from here while S alone is still described",
-      fit: "how far each can move from here while the curves are still described as well",
+        "how far each can move from here while S alone is fitted as well",
+      fit: "how far each can move from here while the curves are fitted as well",
       solutions: "how far the solutions found differ",
       rest: (held: string) =>
         held === ""
