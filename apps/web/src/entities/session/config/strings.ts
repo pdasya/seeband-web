@@ -1020,7 +1020,7 @@ export const SESSION_STRINGS = {
     uncertaintyNote:
       "The uncertainty of the values is not assessed. “Estimated” means only that the fit gave no sign of a problem with a value, not that the data determine it.",
     engineUncertaintyNote:
-      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best. A χ² window is the range of values that fit S (and R_H) as well within the same limit; ρ is not counted. ≤ or ≥ marks an end that was not found. None of these is a confidence interval.",
+      "± is one local standard error, conditional on the model, the stated errors and any held or bound parameters. Where solutions disagree, the range across them is shown instead, since one standard error would understate it. A grid window is the range of grid values within Δχ² ≤ 4·max(1, χ²/ν) of the best. A χ² window is the range of values that fit S (and R_H) as well within the same limit; ρ is not counted. ≤ or ≥ marks an end that was not found. In DPB, every ± and range holds for the dΔ/dT set before the fit, 0 by default, never fitted; another slope can move them. None of these is a confidence interval.",
     engineTwoStepList: (symbols: readonly string[]) =>
       symbols.length > 1
         ? `${symbols.slice(0, -1).join(", ")} and ${symbols.at(-1) ?? ""}`
@@ -1052,6 +1052,8 @@ export const SESSION_STRINGS = {
       uncertaintyAbout: "What ± means",
       differs: "differs between solutions",
       constantNetDoping: "for constant n − p",
+      forSlope: (slope: string) => `for ${slope}`,
+      andSlope: (slope: string) => `and ${slope}`,
       reducedChi2: "χ²/dof",
       chi2Detail: (chi2: string, dof: number, reading: string) =>
         `χ² ${chi2} on ${String(dof)} degrees of freedom. ${reading}`,

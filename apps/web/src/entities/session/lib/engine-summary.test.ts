@@ -93,10 +93,12 @@ describe("uncertainties", () => {
     expect(found.get("mu_300_k")).toEqual({
       text: "-0,1237 to 0,0805 eV",
       varies: true,
+      isRange: true,
     });
     expect(found.get("b2.mass_ratio")).toEqual({
       text: "± 8,296",
       varies: false,
+      isRange: false,
     });
     // Neither a span nor an error: nothing to show.
     expect(found.has("b3.weight")).toBe(false);
@@ -132,6 +134,7 @@ describe("uncertainties", () => {
     ).toEqual({
       text: "-1,56 to ≥ 3,016 eV",
       varies: false,
+      isRange: true,
     });
   });
   test("gives a nested grid's window range for Δ in place of its profile", () => {
@@ -162,6 +165,7 @@ describe("uncertainties", () => {
     expect(uncertainties(grid, mode, "acPh").get("b3.edge_offset_k")).toEqual({
       text: "-0,15 … -0,05 (grid window) eV",
       varies: false,
+      isRange: true,
     });
     const engine =
       grid.status === "done" ? grid.result.diagnostics?.engine : null;

@@ -136,6 +136,8 @@ const LEVEL_AT_0_K = "derived_mu_0_k";
 interface Uncertainty {
   text: string;
   varies: boolean;
+  /** Two ends the value may lie between, and not one local standard error. */
+  isRange: boolean;
 }
 
 type Parameter = Schema<"FitModeResponse">["parameters"][number];
@@ -174,6 +176,7 @@ const gridUncertainty = (
       parameter.display_unit,
     ),
     varies: false,
+    isRange: true,
   };
 };
 
@@ -193,6 +196,7 @@ const spanOrErrorUncertainty = (
         parameter.display_unit,
       ),
       varies: true,
+      isRange: true,
     };
   }
 
@@ -203,6 +207,7 @@ const spanOrErrorUncertainty = (
           parameter.display_unit,
         ),
         varies: false,
+        isRange: false,
       }
     : null;
 };
@@ -225,7 +230,11 @@ const uncertaintyOf = (
   );
 
   if (range !== null) {
-    return { text: withUnit(range, parameter.display_unit), varies: false };
+    return {
+      text: withUnit(range, parameter.display_unit),
+      varies: false,
+      isRange: true,
+    };
   }
 
   return spanOrErrorUncertainty(parameter, sources);

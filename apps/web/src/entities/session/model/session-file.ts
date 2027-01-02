@@ -413,6 +413,9 @@ const isResult = shape({
   parameter_status: optional(recordOf(isString)),
   uncertainty: optional(oneOf("not_assessed")),
   last_changes: optional(recordOf(orNull(isNumber))),
+  accepted: optional(
+    orNull(shape({ band_offset_slope_ev_per_k: optional(orNull(isNumber)) })),
+  ),
 });
 
 const isRequest = shape({

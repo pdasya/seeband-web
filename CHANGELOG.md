@@ -8,6 +8,10 @@
   reports it with the result; an error in it passes into m₂/m₁. The default is 0, which changes no
   number. TPB refuses a slope. The API and the site do not take it for these bands yet.
 
+- Web: on Results, the ranges of Δ and m₂/m₁ in DPB name the temperature slope of Δ the fit ran with,
+  "for dΔ/dT = 0" where none was given. In 30 fits of synthetic curves with a hidden slope, chosen
+  to be hard, the true Δ or m₂/m₁ lay outside its range in 22. The dΔ/dT row also shows the slope of the fit. No value changes.
+
 - Web: on Results, the range of Δ in DPB with a valence and a conduction band says "for constant
   n − p". Synthetic curves of one band whose n − p grows with T gave a Δ and a closed range as well,
   so the range holds only under that assumption. No value changes.
