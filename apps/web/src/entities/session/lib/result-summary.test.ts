@@ -219,6 +219,27 @@ describe("parameterRows", () => {
     expect(row?.value).toMatch(/ mₑ$/);
   });
 
+  test("gives the slope of Δ the fit ran with, and the entered one where its result has none", () => {
+    const slopeShown = (fit: FitState) =>
+      parameterRows({
+        mode: modeOf("dpb_s"),
+        scattering: "acPh",
+        saved: undefined,
+        fit,
+        selection: {
+          model: "dpb",
+          parameterization: "explicit_potential_v1",
+          bandOffsetSlopeEvPerK: -2e-4,
+        },
+      }).find(({ symbol }) => symbol === "dΔ/dT")?.value;
+    const ran = (slope: number) =>
+      done({ accepted: { bounds: {}, band_offset_slope_ev_per_k: slope } });
+
+    expect(slopeShown(ran(3e-4))).toBe("3 × 10⁻⁴ eV/K");
+    expect(slopeShown(ran(0))).toBeUndefined();
+    expect(slopeShown(done({}))).toBe("-2 × 10⁻⁴ eV/K");
+  });
+
   test("marks a bound only on a result that fitted something", () => {
     const at = (fit: Parameters<typeof parameterRows>[0]["fit"]) =>
       parameterRows({

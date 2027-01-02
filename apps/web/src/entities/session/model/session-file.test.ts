@@ -356,6 +356,15 @@ test.each([
     },
   ],
   [
+    "a slope of Δ in the result as text",
+    (content: Record<string, unknown>) => {
+      (content.fit as { result: Record<string, unknown> }).result.accepted = {
+        bounds: {},
+        band_offset_slope_ev_per_k: "0.0003",
+      };
+    },
+  ],
+  [
     "a fit range as text",
     (content: Record<string, unknown>) => {
       (content.selection as Record<string, unknown>).minTemperatureK = "10";
