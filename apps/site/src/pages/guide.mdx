@@ -141,8 +141,9 @@ The badge beside **Fit** says how it ended:
 
 None of these says the model suits the sample. A second badge, such as **ρ not
 described**, names the curves that miss their data: their χ² per point is above
-2, under the errors of the fit. Without it the model can still be wrong. Look
-also at the RMSE, at the curves against the data, and at parameters at their
+2, under the errors of the fit (the documented errors for a verified fit). It
+also judges interpolated data. Without it the model can still be wrong, and a
+result without these numbers shows none. Look also at the RMSE, at the curves against the data, and at parameters at their
 bounds.
 
 ### One band on S
@@ -177,9 +178,9 @@ where S is small, weigh most in it: here 25 K, where S is −9 µV/K. Above 240 
     <img
       src="/guide/dpb-fit.png"
       width="1440"
-      height="1511"
+      height="1535"
       loading="lazy"
-      alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons on 50 to 800 K: S is followed closely, ρ deviates at low temperatures, RH misses its size and its rise, and the Result block marks ρ and RH with cautions."
+      alt="The fit screen after a DPB fit of S, ρ and RH with acoustic phonons on 50 to 800 K: S is followed closely, ρ deviates at low temperatures, RH misses its size and its rise. A badge beside the status says ρ and RH are not described, and the Result block marks both with cautions."
     />
   </a>
   <figcaption>
@@ -204,8 +205,8 @@ from it.
 - χ²/dof is 6,2: the residuals are larger than the stated errors.
 
 So this model, with this scattering, does not describe these data within
-their errors, and the app says so with a caution on ρ and $R_H$. That is a
-result, not a failure of the fit. The [worked examples](/examples/) compare the
+their errors, and the app says so: **ρ, $R_H$ not described** beside the status,
+and a caution on each. That is a result, not a failure of the fit. The [worked examples](/examples/) compare the
 scattering mechanisms on this sample.
 
 ### Hall data, even one point

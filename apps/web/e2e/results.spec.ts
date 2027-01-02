@@ -543,6 +543,9 @@ test("a settled fit that misses a curve says so beside its status, on both pages
     .locator('[data-slot="badge"]')
     .filter({ hasText: "not described" });
   await expect(badge).toHaveText("ρ not described");
+  await expect(
+    page.getByRole("status").filter({ hasText: "ρ not described" }),
+  ).toContainText("Numerically settled");
   await toResults(page);
   await expect(badge).toHaveText("ρ not described");
   await expect(badge).toHaveAttribute("data-variant", "warning");

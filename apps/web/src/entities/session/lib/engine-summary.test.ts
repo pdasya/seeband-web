@@ -647,6 +647,7 @@ describe("notDescribedText", () => {
         engineFit({ seebeck: curve(20), resistivity: curve(3) }),
       ),
     ).toBeNull();
+    expect(notDescribedText(engineFit({ seebeck: curve(9, 0) }))).toBeNull();
   });
 
   test("goes by the χ² of the curves shown", () => {
